@@ -52,20 +52,19 @@ review_round: 2
 
 On 2026-10-24 Edwin said he does not like the line above the Claude prompt and wants its facts in the agent strip above the cockpit's terminal. He then decided to "hide the whole line in cockpit terminals". [[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands|FEAT-0162]] moves the facts to the strip and takes the line out of cockpit terminals.
 
-- **To be retired when FEAT-0162's TASK-0684 lands:** criteria 1 to 4 and 6 below (the segment on the line, its counts, the button, cutting it in a narrow terminal), and TST-0097 steps 1 to 5 and 10. Do not walk those steps meanwhile.
-- **Still this feature's, unless Edwin answers FEAT-0162 question 2 otherwise:** criterion 5 (the two commands), criterion 7 (nothing outside a cockpit terminal) and criterion 8 (the line route's guard), with TST-0097 steps 6 to 9. The shell's other-projects file and `GET /api/cockpit/line` stay, because the commands read them.
-- If question 2 removes the commands too, this feature is superseded by FEAT-0162 and TST-0097 is retired.
+- **Retired 2026-10-24 by TASK-0684:** criteria 1 to 4 and 6 below (the segment on the line, its counts, the button, cutting it in a narrow terminal), and TST-0097's steps for them. The cockpit plugin no longer draws on the line.
+- **Still this feature's:** criterion 5 (the two commands), criterion 7 (nothing outside a cockpit terminal) and criterion 8 (the line route's guard). Edwin kept the commands (FEAT-0162 decision 3). TST-0097 now checks only these. The shell's other-projects file and `GET /api/cockpit/line` stay, because `/cockpit-needs` reads them.
 
 ## Acceptance Criteria
 
 Written 2026-10-21, after round 1 of the review found the note had none. Each restates a Scope item or a promise the change note makes, as something a walk or a test can show.
 
-1. In a Claude session in a cockpit terminal, the project line ends with "N needs you" (one) or "N need you" (more) when this project owes something. N is the sidecar's needs-you total, the same number as the cockpit's badges.
-2. It shows "M in other projects" only when M is above zero. M sums the other projects' counts that are under a day old, from a file the shell rewrote within the last 2 minutes. It reads "M+" when any project's count is missing or older. It never reads 0.
-3. When this project's sidecar does not answer, this project's count and the button are left out; nothing is shown as 0.
-4. `[ Open in cockpit ]` opens `cockpit://<workspace>/<focus item>`, or `cockpit://<workspace>` when nothing is in focus, and the cockpit window comes forward there. The button needs only the sidecar's answer, not the other projects' file.
+1. **Retired 2026-10-24 ([[FEAT-0162]], [[TASK-0684]]).** ~~In a Claude session in a cockpit terminal, the project line ends with "N needs you" (one) or "N need you" (more) when this project owes something. N is the sidecar's needs-you total, the same number as the cockpit's badges.~~
+2. **Retired 2026-10-24 ([[FEAT-0162]], [[TASK-0684]]).** ~~It shows "M in other projects" only when M is above zero. M sums the other projects' counts that are under a day old, from a file the shell rewrote within the last 2 minutes. It reads "M+" when any project's count is missing or older. It never reads 0.~~
+3. **Retired 2026-10-24 ([[FEAT-0162]], [[TASK-0684]]).** ~~When this project's sidecar does not answer, this project's count and the button are left out; nothing is shown as 0.~~
+4. **Retired 2026-10-24 ([[FEAT-0162]], [[TASK-0684]]).** ~~`[ Open in cockpit ]` opens `cockpit://<workspace>/<focus item>`, or `cockpit://<workspace>` when nothing is in focus, and the cockpit window comes forward there. The button needs only the sidecar's answer, not the other projects' file.~~
 5. `/cockpit-needs` and `/cockpit-release` open a pane with the answer and start no Claude turn. `/cockpit-release`'s blocked count is the release gate's own count.
-6. In a narrow terminal the cockpit's part is cut before project-os's facts.
+6. **Retired 2026-10-24 ([[FEAT-0162]], [[TASK-0684]]).** ~~In a narrow terminal the cockpit's part is cut before project-os's facts.~~
 7. In a terminal the cockpit did not open, or with `COCKPIT_NO_INSTRUMENT` set, neither the cockpit's part nor the two commands appear.
 8. `GET /api/cockpit/line` refuses a request from another machine, and answers 500, never a zero, when it cannot read.
 

@@ -3,11 +3,10 @@
 //
 // The strip is in the shell's own window, so it asks the main process over
 // IPC instead of reading `needs-elsewhere.json` as the Claude plugin does
-// (FEAT-0157). The rules are the plugin's (`segmentFacts` in
-// `desktop/plugin/claude-code/hooks/register.ts`), so the row and the line
-// say the same thing: a project's count is added only when it is under a day
-// old; a missing or older one makes the total `M+`; the fact is shown only
-// above zero and never as 0.
+// (FEAT-0157). The rules are the ones the plugin's line segment used until
+// TASK-0684 removed it: a project's count is added only when it is under a
+// day old; a missing or older one makes the total `M+`; the fact is shown
+// only above zero and never as 0.
 //
 // It imports nothing from Electron, so the node suite runs it as built.
 

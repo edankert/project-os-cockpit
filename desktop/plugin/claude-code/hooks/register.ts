@@ -351,27 +351,14 @@ function ensurePoll($: EngineInterface, st: DeliveryState): void {
 }
 
 // ---------------------------------------------------------------------------
-// The cockpit's facts on the project line (FEAT-0157).
+// What the cockpit answers at the prompt (FEAT-0157 / TASK-0675).
 //
-// project-os draws one line above the prompt (its plugin, ADAPTER.md "The
-// project line"). This plugin adds a segment keyed `segment:cockpit` to the
-// end of it: how many things need the person here, how many in the other
-// projects, and an Open in cockpit button. The two plugins never call each
-// other; whichever hook is outer joins the two. The facts are read in the
-// background; drawing never asks the sidecar anything. A number that could
-// not be read is left out, never shown as zero. The plan, with the sources
-// and the rules for each number, is docs/features/session-band/plan/PLAN.md.
-
-/** How often the line's facts are read again. */
-const LINE_POLL_MS = 10_000
-/** The other projects' file is ignored once the shell stops refreshing it. */
-const ELSEWHERE_FRESH_MS = 2 * 60_000
-/** A project's own count is too old to add up after a day. */
-const COUNT_FRESH_MS = 24 * 60 * 60_000
-
-export const SEGMENT_KEY = 'segment:cockpit'
-export const OPEN_KEY = 'cockpit:open'
-const PROJECT_LINE_KEY = 'project-os:line'
+// `/cockpit-needs` and `/cockpit-release` draw the cockpit's answer in a pane
+// and start no Claude turn. The cockpit's facts also used to sit on the
+// project line above the prompt, with an Open in cockpit button; FEAT-0162
+// moved them to the strip above the cockpit's terminal, and Edwin chose to
+// drop the button (TASK-0684), so nothing here draws on the line any more.
+// A number that could not be read is left out, never shown as zero.
 
 /** What `GET /api/cockpit/line` answers. */
 export type LineAnswer = {
@@ -386,69 +373,12 @@ export type Elsewhere = {
   projects: { project: string; workspace_id: string; count: number | null; as_of: string | null; source: string }[]
 }
 
-/** The segment's facts; each is absent when it could not be read. */
-export type SegmentFacts = { here?: string; others?: string; url?: string }
-
 /** The line route's answer, or undefined when it did not answer as promised. */
 export function lineAnswer(json: unknown): LineAnswer | undefined {
   const j = json as Partial<LineAnswer> | undefined
   const total = j?.needs_you?.total
   if (typeof total !== 'number' || !Number.isFinite(total) || !Array.isArray(j?.needs_you?.kinds)) return undefined
   return { needs_you: j!.needs_you!, open_target: typeof j!.open_target === 'string' ? j!.open_target : null }
-}
-
-const WORKSPACE_ID = /^[A-Za-z0-9_-]{1,64}$/
-const NOTE_ID = /^[A-Z]+-[0-9]+$/
-
-/** The button's link, or undefined when either part fails its pattern. */
-export function openUrl(workspaceId: unknown, target: string | null): string | undefined {
-  if (typeof workspaceId !== 'string' || !WORKSPACE_ID.test(workspaceId)) return undefined
-  if (target === null) return `cockpit://${workspaceId}`
-  return NOTE_ID.test(target) ? `cockpit://${workspaceId}/${target}` : undefined
-}
-
-/** The workspace this session's terminal belongs to: the shell names each
- *  workspace's instrument folder after its ID (`instrument/<ws>`). */
-export function workspaceOf(instrumentDir: string | undefined): string | undefined {
-  const name = instrumentDir?.replace(/\/+$/, '').split('/').pop()
-  return name || undefined
-}
-
-/** The segment's facts from what was read, by the plan's rules. The button's
- *  workspace is the instrument folder's, so it does not wait for the shell's
- *  first `needs-elsewhere.json` (FEAT-0157 review, round 1). */
-export function segmentFacts(
-  answer: LineAnswer | undefined, elsewhere: Elsewhere | undefined, now: number, workspaceId?: string,
-): SegmentFacts {
-  const facts: SegmentFacts = {}
-  const total = answer?.needs_you.total ?? 0
-  if (total > 0) facts.here = `${total} ${total === 1 ? 'needs' : 'need'} you`
-  const written = elsewhere ? Date.parse(elsewhere.written_at) : NaN
-  if (elsewhere && Array.isArray(elsewhere.projects) && Number.isFinite(written) && now - written <= ELSEWHERE_FRESH_MS) {
-    let sum = 0
-    let partial = false
-    for (const p of elsewhere.projects) {
-      const at = p.as_of ? Date.parse(p.as_of) : NaN
-      if (typeof p.count === 'number' && Number.isFinite(at) && now - at < COUNT_FRESH_MS) sum += p.count
-      else partial = true
-    }
-    if (sum > 0) facts.others = `${sum}${partial ? '+' : ''} in other projects`
-  }
-  if (answer) {
-    const url = openUrl(workspaceId, answer.open_target)
-    if (url) facts.url = url
-  }
-  return facts
-}
-
-/** What the segment says, as text: what decides whether to redraw. */
-export function segmentText(f: SegmentFacts): string {
-  return [f.here, f.others, f.url ? `[Open in cockpit]` : undefined].filter(Boolean).join(' · ')
-}
-
-/** The line's state; one Claude session per load. */
-const line: { answer?: LineAnswer; elsewhere?: Elsewhere; facts: SegmentFacts; text: string; poll?: Timer; reading?: boolean; commands?: boolean } = {
-  facts: {}, text: '',
 }
 
 /** The shell's `needs-elsewhere.json`, or undefined when there is none. */
@@ -460,64 +390,6 @@ async function readElsewhere($: EngineInterface): Promise<Elsewhere | undefined>
     return JSON.parse(String(await $.fs.read(`${dir}/needs-elsewhere.json`))) as Elsewhere
   } catch {
     return undefined
-  }
-}
-
-/** Reads both sources and redraws when the segment's text changed. */
-async function readLine($: EngineInterface): Promise<void> {
-  if (line.reading) return
-  line.reading = true
-  try {
-    const reply = await sidecarCall($, '/api/cockpit/line')
-    line.answer = reply?.status === 200 ? lineAnswer(reply.json) : undefined
-    line.elsewhere = await readElsewhere($)
-    const dir = (await $.env.get('COCKPIT_INSTRUMENT_DIR')) || undefined
-    line.facts = segmentFacts(line.answer, line.elsewhere, await $.clock.now(), workspaceOf(dir))
-    const text = segmentText(line.facts)
-    if (text !== line.text) {
-      line.text = text
-      $.ui.invalidate('ui.render')
-    }
-  } catch {
-    // Whatever failed, the segment keeps what it last read.
-  } finally {
-    line.reading = false
-  }
-}
-
-/** Starts the line's poll once, with a first read now. */
-function ensureLinePoll($: EngineInterface): void {
-  if (line.poll) return
-  line.poll = $.clock.every(LINE_POLL_MS, () => { void readLine($) })
-  void readLine($)
-}
-
-type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
-
-/** The tree beneath with `segment` appended to the element keyed
- *  `project-os:line`, or undefined when there is no such element. The tree
- *  from next(e) is frozen, so the path to it is rebuilt from copies. */
-export function joinToLine(tree: unknown, segment: unknown): unknown | undefined {
-  if (!tree || typeof tree !== 'object') return undefined
-  const n = tree as Node
-  if (n.props?.key === PROJECT_LINE_KEY) return { ...n, children: [...(n.children ?? []), segment] }
-  if (!Array.isArray(n.children)) return undefined
-  for (let i = 0; i < n.children.length; i++) {
-    const joined = joinToLine(n.children[i], segment)
-    if (joined !== undefined) return { ...n, children: n.children.map((c, j) => (j === i ? joined : c)) }
-  }
-  return undefined
-}
-
-/** Brings the cockpit forward on this project's focus item. */
-async function openCockpit($: EngineInterface): Promise<void> {
-  const url = line.facts.url
-  if (!url) return
-  try {
-    const r = await $.process.run(['open', url])
-    if (r.exitCode !== 0) throw new Error(r.stderr)
-  } catch {
-    $.ui.toast('Could not open the cockpit')
   }
 }
 
@@ -592,14 +464,16 @@ export const NEEDS_PANE = 'cockpit-needs'
 export const RELEASE_PANE = 'cockpit-release'
 
 /** Declares the two commands once per session. */
+const commands = { registered: false }
+
 async function registerCommands($: EngineInterface): Promise<void> {
-  if (line.commands) return
-  line.commands = true
+  if (commands.registered) return
+  commands.registered = true
   try {
     await $.command.register({ name: NEEDS_PANE, description: 'What needs you, here and in the other projects (from the cockpit)', immediate: true })
     await $.command.register({ name: RELEASE_PANE, description: "Where this project's next release stands (from the cockpit)", immediate: true })
   } catch {
-    line.commands = false
+    commands.registered = false
   }
 }
 
@@ -623,7 +497,6 @@ export const register: Register = on => {
 
   on('session.start', ($, e, next) => {
     ensurePoll($, st)
-    ensureLinePoll($)
     void registerCommands($)
     return next(e)
   })
@@ -655,41 +528,9 @@ export const register: Register = on => {
         void reportInterrupt($)
       }
       ensurePoll($, st)
-      // A turn can change what is owed: read the line's facts again now.
-      ensureLinePoll($)
-      void readLine($)
       void registerCommands($)
     }
     return next(e)
-  })
-
-  // The cockpit's segment on the project line (FEAT-0157 / TASK-0673), by
-  // the rules in project-os's ADAPTER.md, "The project line".
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const beneath = await next(e)
-    if (e.props.hasSurvey) return beneath
-    // A plugin reloaded mid-session hears no session.start.
-    ensureLinePoll($)
-    const f = line.facts
-    if (!f.here && !f.others && !f.url) return beneath
-    const { Box, Text, Button } = $.ui.resolve(e)
-    const words = [f.here, f.others].filter(Boolean).join(' · ')
-    // When the band is too narrow, the segment gives way before project-os's
-    // facts do (ADAPTER.md "The project line", rule 1): it shrinks first.
-    const segment = h(Box, { key: SEGMENT_KEY, flexDirection: 'row', flexShrink: 1000 },
-      h(Text, { wrap: 'truncate-end' }, words ? ` · ${words} ` : ' · '),
-      // The press is answered by the ui.press hook below, by key, without
-      // next(): a Button must carry an onPress, and this one never runs.
-      f.url ? h(Button, { key: OPEN_KEY, label: 'Open in cockpit', onPress: () => undefined }) : null)
-    const joined = joinToLine(beneath, segment)
-    if (joined !== undefined) return joined as typeof beneath
-    return h(Box, { flexDirection: 'column' }, beneath, segment) as typeof beneath
-  })
-
-  // The button answers by key, wherever project-os has moved it (TASK-0674).
-  on('ui.press', { plugin: 'project-os-cockpit', element: OPEN_KEY }, async ($, e) => {
-    await openCockpit($)
-    return { element: e.element }
   })
 
   // /cockpit-needs and /cockpit-release: a pane, and no Claude turn (TASK-0675).

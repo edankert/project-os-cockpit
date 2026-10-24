@@ -1,15 +1,16 @@
-// The cockpit's facts on the project line, the Open in cockpit button, and
-// the two commands that answer in a pane (FEAT-0157, TASK-0673 to TASK-0675).
+// The two commands that answer in a pane (FEAT-0157, TASK-0675), and the
+// project line above the prompt left to project-os alone (FEAT-0162,
+// TASK-0684: the cockpit's facts moved to the strip above its terminal, and
+// the Open in cockpit button went).
 //
 // Run with `claude plugin test desktop/plugin/claude-code`. The test's own
 // hooks stand for the world beneath the plugin: `fs.read` answers the
-// workspace's hook-env and needs-elsewhere.json, `http.fetch` is the sidecar,
-// `process.run` records what the button would run, and `ui.render` beneath
-// is either nothing (the engine's own) or project-os's line.
+// workspace's hook-env and needs-elsewhere.json, `http.fetch` is the sidecar
+// and counts what is asked of it, and `ui.render` beneath is project-os's line.
 
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { lineAnswer, needsRows, openUrl, releaseRows, segmentFacts, workspaceOf, NOT_ANSWERING, NO_ELSEWHERE } from '../hooks/register.ts'
+import { lineAnswer, needsRows, releaseRows, NOT_ANSWERING, NO_ELSEWHERE } from '../hooks/register.ts'
 
 const DIR = '/instrument/ws-7'
 const NOW = Date.UTC(2026, 9, 14, 21, 30)
@@ -25,10 +26,10 @@ const ELSEWHERE = {
   ],
 }
 
-type World = { line: unknown; lineStatus: number; elsewhere: unknown; release: unknown; runs: string[][]; opened: string[]; submitted: string[]; projectLine: boolean }
+type World = { line: unknown; lineStatus: number; elsewhere: unknown; release: unknown; runs: string[][]; opened: string[]; submitted: string[]; projectLine: boolean; lineReads: number }
 
 function world(on: On, w: Partial<World> = {}): World {
-  const s: World = { line: LINE, lineStatus: 200, elsewhere: ELSEWHERE, release: undefined, runs: [], opened: [], submitted: [], projectLine: false, ...w }
+  const s: World = { line: LINE, lineStatus: 200, elsewhere: ELSEWHERE, release: undefined, runs: [], opened: [], submitted: [], projectLine: false, lineReads: 0, ...w }
   mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
   mock.clock(on, { now: NOW })
   on('fs.read', ($, e, next) => {
@@ -41,6 +42,7 @@ function world(on: On, w: Partial<World> = {}): World {
   })
   on('http.fetch', ($, e) => {
     const path = e.url.replace('http://127.0.0.1:8766', '')
+    if (path === '/api/cockpit/line') s.lineReads++
     if (path === '/api/cockpit/line') return { value: { status: s.lineStatus, ok: s.lineStatus === 200, headers: {}, text: JSON.stringify(s.line ?? { ok: false }) } }
     if (path === '/api/cockpit/release' && s.release) return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify(s.release) } }
     if (path === '/api/cockpit/release') throw new Error('connection refused')
@@ -77,129 +79,23 @@ async function started($: any): Promise<void> {
   await settle()
 }
 
-describe("the segment's facts (TASK-0673)", () => {
-  test('this project, the other projects, and the button', () => {
-    expect(segmentFacts(lineAnswer(LINE), ELSEWHERE as any, NOW, 'ws-7')).toEqual({
-      here: '3 need you', others: '5 in other projects', url: 'cockpit://ws-7/FEAT-0157',
-    })
-  })
-
-  test('one thing owed reads "1 needs you"', () => {
-    const one = lineAnswer({ ...LINE, needs_you: { total: 1, kinds: [LINE.needs_you.kinds[1]] } })
-    expect(segmentFacts(one, undefined, NOW, 'ws-7').here).toBe('1 needs you')
-  })
-
-  test("the button's workspace is the instrument folder's, with or without the other projects' file", () => {
-    expect(workspaceOf('/instrument/ws-7')).toBe('ws-7')
-    expect(workspaceOf('/instrument/ws-7/')).toBe('ws-7')
-    expect(workspaceOf(undefined)).toBeUndefined()
-    expect(segmentFacts(lineAnswer(LINE), undefined, NOW, 'ws-7').url).toBe('cockpit://ws-7/FEAT-0157')
-    // The file's own workspace field is not where it comes from.
-    expect(segmentFacts(lineAnswer(LINE), { ...ELSEWHERE, workspace_id: 'ws-other' } as any, NOW, 'ws-7').url).toBe('cockpit://ws-7/FEAT-0157')
-  })
-
-  test('zero here draws no count, and the button stays', () => {
-    const f = segmentFacts(lineAnswer({ ...LINE, needs_you: { total: 0, kinds: [] } }), ELSEWHERE as any, NOW, 'ws-7')
-    expect(f.here).toBeUndefined()
-    expect(f.url).toBe('cockpit://ws-7/FEAT-0157')
-  })
-
-  test('no file draws no other-projects count', () => {
-    expect(segmentFacts(lineAnswer(LINE), undefined, NOW).others).toBeUndefined()
-  })
-
-  test('a file the shell stopped refreshing draws no other-projects count', () => {
-    const stale = { ...ELSEWHERE, written_at: iso(3 * 60_000) }
-    expect(segmentFacts(lineAnswer(LINE), stale as any, NOW).others).toBeUndefined()
-  })
-
-  test('an unknown or day-old project adds a plus, and a sum of zero draws nothing', () => {
-    const unknown = { ...ELSEWHERE, projects: [...ELSEWHERE.projects, { project: 'x', workspace_id: 'ws-9', count: null, as_of: null, source: 'unknown' }] }
-    expect(segmentFacts(lineAnswer(LINE), unknown as any, NOW).others).toBe('5+ in other projects')
-    const old = { ...ELSEWHERE, projects: [{ project: 'y', workspace_id: 'ws-8', count: 9, as_of: iso(25 * 3600_000), source: 'cold' }] }
-    expect(segmentFacts(lineAnswer(LINE), old as any, NOW).others).toBeUndefined()
-  })
-
-  test('a failed line route draws no count and no button', () => {
-    expect(lineAnswer({ ok: false, error: 'line not computed' })).toBeUndefined()
-    const f = segmentFacts(undefined, ELSEWHERE as any, NOW, 'ws-7')
-    expect(f.here).toBeUndefined()
-    expect(f.url).toBeUndefined()
-    expect(f.others).toBe('5 in other projects')
-  })
-})
-
-describe('the segment on the band (TASK-0673)', () => {
-  test("it joins the end of project-os's line when that is beneath", async ($, on) => {
-    world(on, { projectLine: true })
+describe('the project line is project-os\'s alone (TASK-0684)', () => {
+  test('nothing is added to the line, and the line route is not polled', async ($, on) => {
+    const w = world(on, { projectLine: true })
     await started($)
     const ui = await $.ui.mount({ plugin: 'project-os-cockpit', surface: 'terminal', ...BAND })
-    const lineEl = await ui.find({ key: 'project-os:line' })
-    expect(lineEl!.text).toMatch(/^FEAT-0157 doing · PHASE-046 · 3 need you · 5 in other projects/)
-    expect(await ui.find({ key: 'cockpit:open' })).toBeDefined()
-    // One segment, inside the line: the cockpit draws no line of its own.
-    expect(await ui.findAll({ key: 'segment:cockpit' })).toHaveLength(1)
-    expect(lineEl!.text).toContain('Open in cockpit')
-  })
-
-  test('with nothing beneath it is drawn on its own', async ($, on) => {
-    world(on)
-    await started($)
-    const ui = await $.ui.mount({ plugin: 'project-os-cockpit', surface: 'terminal', ...BAND })
-    expect(await ui.find({ key: 'project-os:line' })).toBeUndefined()
-    expect((await ui.find({ key: 'segment:cockpit' }))!.text).toContain('3 need you · 5 in other projects')
-  })
-
-  test('a survey passes through untouched', async ($, on) => {
-    world(on)
-    await started($)
-    const ui = await $.ui.mount({ plugin: 'project-os-cockpit', surface: 'terminal', ...BAND, props: { ...BAND.props, hasSurvey: true } })
+    expect((await ui.find({ key: 'project-os:line' }))!.text).toBe('FEAT-0157 doing · PHASE-046')
     expect(await ui.find({ key: 'segment:cockpit' })).toBeUndefined()
-  })
-
-  test('a failed line route draws no count and no button on the band', async ($, on) => {
-    world(on, { lineStatus: 500, line: { ok: false } })
-    await started($)
-    const ui = await $.ui.mount({ plugin: 'project-os-cockpit', surface: 'terminal', ...BAND })
     expect(await ui.find({ key: 'cockpit:open' })).toBeUndefined()
-    const seg = await ui.find({ key: 'segment:cockpit' })
-    expect(seg?.text ?? '').not.toContain('need you')
-  })
-})
-
-describe('Open in cockpit (TASK-0674)', () => {
-  test('the link names the workspace and the focus item, or only the workspace', () => {
-    expect(openUrl('ws-7', 'FEAT-0157')).toBe('cockpit://ws-7/FEAT-0157')
-    expect(openUrl('ws-7', null)).toBe('cockpit://ws-7')
+    expect(w.lineReads).toBe(0)
   })
 
-  test('a malformed workspace or target gives no link', () => {
-    expect(openUrl('ws 7; rm -rf ~', 'FEAT-0157')).toBeUndefined()
-    expect(openUrl('ws-7', 'FEAT-0157/../../x')).toBeUndefined()
-    expect(openUrl(undefined, 'FEAT-0157')).toBeUndefined()
-  })
-
-  test('a press runs open with the link as one argument', async ($, on) => {
-    const w = world(on)
+  test('with no line beneath, the plugin draws nothing of its own', async ($, on) => {
+    world(on)
     await started($)
     const ui = await $.ui.mount({ plugin: 'project-os-cockpit', surface: 'terminal', ...BAND })
-    await ui.press({ key: 'cockpit:open' })
-    expect(w.runs).toEqual([['open', 'cockpit://ws-7/FEAT-0157']])
-  })
-
-  test('a malformed folder name draws no button', () => {
-    expect(segmentFacts(lineAnswer(LINE), ELSEWHERE as any, NOW, workspaceOf('/instrument/ws 7')).url).toBeUndefined()
-    expect(segmentFacts(lineAnswer(LINE), ELSEWHERE as any, NOW, workspaceOf('/instrument/..')).url).toBeUndefined()
-  })
-
-  test("before the shell has written the other projects' file, the button is there and works", async ($, on) => {
-    const w = world(on, { elsewhere: undefined })
-    await started($)
-    const ui = await $.ui.mount({ plugin: 'project-os-cockpit', surface: 'terminal', ...BAND })
-    const seg = await ui.find({ key: 'segment:cockpit' })
-    expect(seg!.text).not.toContain('in other projects')
-    await ui.press({ key: 'cockpit:open' })
-    expect(w.runs).toEqual([['open', 'cockpit://ws-7/FEAT-0157']])
+    expect(await ui.find({ key: 'segment:cockpit' })).toBeUndefined()
+    expect(await ui.find({ type: 'Button' })).toBeUndefined()
   })
 })
 
