@@ -3183,6 +3183,16 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   font-weight: 600;
   white-space: nowrap;
 }
+/* The agents a live session runs (TASK-0689). */
+.agent-strip-agents {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
 .agent-strip-meter {
   flex: none;
   font-variant-numeric: tabular-nums;

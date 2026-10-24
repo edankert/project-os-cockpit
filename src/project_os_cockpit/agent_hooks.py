@@ -61,6 +61,11 @@ PROMPT_CLIP = 500      # chars kept per prompt
 FILES_MAX = 200        # touched files kept per session
 STATUS_TOUCHED_MAX = 60  # notes whose status changed, kept per session (TASK-0194)
 MESSAGE_CLIP = 300     # chars kept for notification/stop messages
+#: What a session is running (ISS-0327 / TASK-0689): tool calls not yet
+#: answered, the agents it started, and the `Agent` calls whose agent has not
+#: started yet, each kept to this many.
+WORK_MAX = 20
+RUNNING_CLIP = 200     # chars kept of a running call's first words
 PERSIST_INTERVAL_SECONDS = 5.0
 # A cockpit-terminal session with the opt-in external hook enabled fires
 # BOTH capture paths, posting the same payload ~100ms apart. Identical
@@ -176,6 +181,17 @@ def _normalize_reset(value: Any) -> str | None:
         except (ValueError, OverflowError, OSError):
             return None
     return None
+
+
+def _call_words(tool: str, tool_input: dict[str, Any]) -> str:
+    """The first words of what a tool call does: a `Bash` command, an
+    `Agent` call's description, the file an edit touches, or a search's
+    pattern. Empty when none of these is there."""
+    for key in ("command", "description", "file_path", "path", "pattern", "url", "query"):
+        value = tool_input.get(key)
+        if isinstance(value, str) and value.strip():
+            return _clip(" ".join(value.split()), RUNNING_CLIP)
+    return ""
 
 
 def _clip(value: Any, limit: int) -> str:
@@ -304,6 +320,9 @@ class AgentSessionTracker:
                 "chg_ids": [],
                 "dispatches": [],
                 "undocumented": False,
+                "open_calls": {},
+                "agents": {},
+                "agent_requests": [],
             }
             self._sessions[sid] = sess
             self._order.append(sid)
@@ -605,6 +624,13 @@ class AgentSessionTracker:
                     activity["cost"] = snap
                 elif not has_model:
                     ignored = True
+            elif event == "PostToolUseFailure":
+                # A failed call writes no file; it only ends the call
+                # (`_track_work_locked`).
+                tool = body.get("tool_name")
+                if isinstance(tool, str) and tool:
+                    activity["tool"] = tool
+                state = "busy"
             elif event in ("SubagentStart", "SubagentStop"):
                 agent_type = body.get("agent_type")
                 if isinstance(agent_type, str) and agent_type:
@@ -619,6 +645,8 @@ class AgentSessionTracker:
                 log.debug("agent-hook: ignoring unknown event %r", event)
                 ignored = True
 
+            if not ignored:
+                self._track_work_locked(sess, event, body, ts)
             # Background tools can finish after Escape. Hold the interruption
             # until a new prompt or session exit, including a late Stop event.
             if sess.get("interrupted") and event != "SessionEnd":
@@ -642,6 +670,104 @@ class AgentSessionTracker:
             "activity": None if ignored else activity,
             "ignored": ignored,
         }
+
+    # ---- what a session is running (ISS-0327 / TASK-0689) ----
+
+    @staticmethod
+    def _track_work_locked(
+        sess: dict[str, Any], event: str, body: dict[str, Any], ts: str,
+    ) -> None:
+        """Keep the tool calls a session has open and the agents it runs.
+
+        A call opens at `PreToolUse` and closes at its `PostToolUse` or
+        `PostToolUseFailure`, by `tool_use_id`. A call refused at the
+        permission prompt gets neither, so the main loop's open calls also
+        close at `Stop`, `Interrupt` and the next prompt. An agent's calls
+        close with the agent. A turn ending does not end an agent: one
+        started in the background outlives it.
+        """
+        calls = sess.setdefault("open_calls", {})
+        agents = sess.setdefault("agents", {})
+        requests = sess.setdefault("agent_requests", [])
+        raw_agent = body.get("agent_id")
+        agent_id = raw_agent[:128] if isinstance(raw_agent, str) and raw_agent else None
+        tuid = body.get("tool_use_id")
+        tuid = tuid[:128] if isinstance(tuid, str) and tuid else None
+
+        if event in ("SessionStart", "SessionEnd"):
+            # A resumed session reuses its id; what it ran before is over.
+            calls.clear()
+            agents.clear()
+            requests.clear()
+        elif event in ("Stop", "Interrupt", "UserPromptSubmit"):
+            for key in [k for k, c in calls.items() if c.get("agent_id") is None]:
+                del calls[key]
+        elif event == "PreToolUse" and tuid:
+            tool = body.get("tool_name")
+            if not isinstance(tool, str) or not tool:
+                return
+            tool_input = body.get("tool_input")
+            tool_input = tool_input if isinstance(tool_input, dict) else {}
+            calls[tuid] = {
+                "tool": tool, "words": _call_words(tool, tool_input),
+                "started": ts, "agent_id": agent_id,
+            }
+            while len(calls) > WORK_MAX:
+                del calls[next(iter(calls))]
+            if tool in ("Agent", "Task"):
+                kind = tool_input.get("subagent_type")
+                described = tool_input.get("description")
+                requests.append({
+                    "type": kind if isinstance(kind, str) else "",
+                    "description": _clip(described.strip(), RUNNING_CLIP)
+                    if isinstance(described, str) else "",
+                })
+                del requests[:-WORK_MAX]
+        elif event in ("PostToolUse", "PostToolUseFailure") and tuid:
+            calls.pop(tuid, None)
+        elif event == "SubagentStart" and agent_id:
+            kind = body.get("agent_type")
+            kind = kind if isinstance(kind, str) else ""
+            # The oldest `Agent` call for this kind of agent is the one that
+            # started it. Two of one kind started together may swap
+            # descriptions; both are still listed.
+            description = ""
+            for i, req in enumerate(requests):
+                if req.get("type") == kind:
+                    description = req.get("description") or ""
+                    del requests[i]
+                    break
+            agents[agent_id] = {
+                "id": agent_id, "type": kind,
+                "description": description, "started": ts,
+            }
+            while len(agents) > WORK_MAX:
+                del agents[next(iter(agents))]
+        elif event == "SubagentStop" and agent_id:
+            agents.pop(agent_id, None)
+            for key in [k for k, c in calls.items() if c.get("agent_id") == agent_id]:
+                del calls[key]
+
+    @staticmethod
+    def _work_view(sess: dict[str, Any], live: bool) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+        """(`agents`, `running`) as the session list serves them: each agent
+        with its own oldest open call, and the main loop's oldest open call.
+        Empty and None for a session that is not live."""
+        if not live:
+            return [], None
+        calls = list((sess.get("open_calls") or {}).values())
+
+        def oldest(owner: str | None) -> dict[str, Any] | None:
+            for call in calls:   # insertion order is start order
+                if call.get("agent_id") == owner:
+                    return {k: call[k] for k in ("tool", "words", "started")}
+            return None
+
+        agents = [
+            {**agent, "running": oldest(agent["id"])}
+            for agent in (sess.get("agents") or {}).values()
+        ]
+        return agents, oldest(None)
 
     # ---- dispatch ledger (FEAT-0025 / TASK-0135 + TASK-0136) ----
 
@@ -1043,6 +1169,7 @@ class AgentSessionTracker:
     @staticmethod
     def _slim(sess: dict[str, Any], *, live: bool) -> dict[str, Any]:
         prompts = sess.get("prompts") or []
+        agents, running = AgentSessionTracker._work_view(sess, live)
         return {
             "session_id": sess["session_id"],
             "agent": sess.get("agent"),
@@ -1063,6 +1190,9 @@ class AgentSessionTracker:
             "status_touched": dict(sess.get("status_touched") or {}),
             "cost": sess.get("cost"),
             "model": sess.get("model"),
+            # The agents it runs and the call it is running (TASK-0689).
+            "agents": agents,
+            "running": running,
             "chg_ids": list(sess.get("chg_ids") or []),
             "dispatches": [dict(d) for d in sess.get("dispatches") or []],
             "undocumented": bool(sess.get("undocumented")),

@@ -28,6 +28,7 @@ function sidecar(on: On, hookEnv: () => string = () => HOOK_ENV): Post[] {
   on('classic.SessionStart', () => ({}))
   on('classic.UserPromptSubmit', () => ({}))
   on('classic.PostToolUse', () => ({}))
+  on('classic.PostToolUseFailure', () => ({}))
   on('classic.Notification', () => ({}))
   on('classic.PermissionRequest', () => ({}))
   on('classic.Stop', () => ({}))
@@ -75,6 +76,7 @@ describe('lifecycle events', () => {
     await $.classic.PermissionRequest({ session_id: 's-11', tool_name: 'Bash', tool_input: { command: 'ls' } })
     await $.classic.SubagentStart({ session_id: 's-11', agent_type: 'Explore', agent_id: 'a-1' })
     await $.classic.SubagentStop({ session_id: 's-11', agent_type: 'Explore', agent_id: 'a-1' })
+    await $.classic.PostToolUseFailure({ session_id: 's-11', tool_name: 'Bash', tool_use_id: 'toolu_9', tool_input: { command: 'false' }, error: 'exit 1' } as any)
     await settle()
     const sent = (name: string) => posts.find(p => p.body.hook_event_name === name)?.body
     expect(sent('PostToolUse')).toEqual(expect.objectContaining({ tool_name: 'Edit', tool_input: { file_path: '/repo/a.md' } }))
@@ -82,6 +84,8 @@ describe('lifecycle events', () => {
     expect(sent('PermissionRequest')).toEqual(expect.objectContaining({ tool_name: 'Bash' }))
     expect(sent('SubagentStart')).toEqual(expect.objectContaining({ agent_type: 'Explore', agent_id: 'a-1' }))
     expect(sent('SubagentStop')).toEqual(expect.objectContaining({ agent_type: 'Explore', agent_id: 'a-1' }))
+    // A failed call ends what the cockpit shows as running (TASK-0689).
+    expect(sent('PostToolUseFailure')).toEqual(expect.objectContaining({ tool_use_id: 'toolu_9', tool_name: 'Bash' }))
     expect(posts.every(p => p.body._cockpit_plugin === true && p.body.session_id === 's-11')).toBe(true)
   })
 
@@ -215,6 +219,20 @@ test('PreToolUse is rebuilt into the stdin shape, with the edited file', async (
     tool_input: expect.objectContaining({ file_path: '/repo/docs/TASK-0001.md' }),
     _cockpit_plugin: true,
   }))
+})
+
+test("a call made inside an agent names the agent beside the call, not in its input (TASK-0689)", async ($, on) => {
+  mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+  const posts = sidecar(on)
+  on('session.id', () => ({ value: 's-12' }))
+  on('session.cwd', () => ({ value: '/repo' }))
+  on('tool.call', () => ({ result: 'ran' }))
+  await $.tool.call({ tool: 'Bash', command: 'git diff', agentId: 'a-7' })
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  await settle()
+  const pres = posts.filter(p => p.body.hook_event_name === 'PreToolUse').map(p => p.body)
+  expect(pres[0]).toEqual(expect.objectContaining({ tool_name: 'Bash', agent_id: 'a-7', tool_input: { command: 'git diff' } }))
+  expect('agent_id' in pres[1]!).toBe(false)
 })
 
 /** A sidecar that takes the post and never answers. */

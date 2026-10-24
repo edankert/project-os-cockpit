@@ -27,7 +27,8 @@ Claude Code 2.1.299's mod interface fires a `classic.<Event>` event wherever it 
 | --- | --- | --- | --- |
 | SessionStart | `classic.SessionStart` | the input unchanged | `session_id`, `cwd`, `transcript_path` |
 | UserPromptSubmit | `classic.UserPromptSubmit` | the input unchanged | `prompt` |
-| PreToolUse | `classic.PreToolUse` | rebuilt: its input is the tool call (`tool`, the tool's arguments), not the stdin shape, so the plugin writes `hook_event_name`, `session_id`, `cwd`, `tool_name` and `tool_input` itself | `tool_name`, `tool_input.file_path` / `path` |
+| PreToolUse | `tool.call` (until 2026-10-24, `classic.PreToolUse`) | rebuilt: its input is the tool call (`tool`, the tool's arguments), not the stdin shape, so the plugin writes `hook_event_name`, `session_id`, `cwd`, `tool_name`, `tool_use_id` and `tool_input` itself, and `agent_id` for a call made inside an agent. `tool.call` replaced `classic.PreToolUse` because only it carries the loop (`agentId`), and it fires only for a call that runs ([[TASK-0689]]) | `tool_name`, `tool_use_id`, `agent_id`, `tool_input.file_path` / `path`, the start of `tool_input.command` |
+| PostToolUseFailure | `classic.PostToolUseFailure` | the input unchanged (since 2026-10-24, [[TASK-0689]]) | `tool_use_id` |
 | PostToolUse | `classic.PostToolUse` | the input unchanged | `tool_name`, `tool_input` |
 | Notification | `classic.Notification` | the input unchanged | `notification_type`, `message` |
 | PermissionRequest | `classic.PermissionRequest` | the input unchanged | `tool_name` |

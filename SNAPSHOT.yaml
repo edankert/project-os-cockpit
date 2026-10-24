@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 688
+  TASK: 689
   TST: 98
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -971,6 +971,11 @@ items:
       path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0689:
+      file: docs/tasks/TASK-0689-A-Session-Says-Which-Agents-It-Has-Running-And-What-It-Is-Running.md
+      status: done
+      parent: ISS-0327
+      phase: "[[PHASE-046]]"
     TASK-0682:
       file: docs/features/strip-project-row/plan/tasks/TASK-0682-The-Sidecar-Answers-What-The-Strips-Project-Row-Needs-In-One-Request.md
       status: done
@@ -1087,11 +1092,6 @@ items:
       phase: "[[PHASE-046]]"
     TASK-0652:
       file: docs/features/cockpit-plugin/plan/tasks/TASK-0652-A-New-Cockpit-Terminal-Starts-Without-Another-Sessions-Variables.md
-      status: done
-      parent: FEAT-0156
-      phase: "[[PHASE-046]]"
-    TASK-0651:
-      file: docs/features/cockpit-plugin/plan/tasks/TASK-0651-The-Sidecar-Prefers-The-Plugin-And-CI-Checks-It.md
       status: done
       parent: FEAT-0156
       phase: "[[PHASE-046]]"
@@ -1674,7 +1674,7 @@ items:
     ISS-0327:
       file: "docs/issues/ISS-0327-The-Session-List-Does-Not-Say-Which-Agents-A-Session-Has-Running-Or-What-Command-It-Is-Running.md"
       title: "The cockpit's session list does not say which agents a session has running, such as a review agent, or which command it is running now, so Deck cannot show them"
-      status: triage
+      status: fixed
       owner: user:edwin
       phase: ""
       severity: medium
@@ -2881,7 +2881,7 @@ items:
       owner: user:edwin
       goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
       features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159", "FEAT-0162"]
-      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688]
+      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689]
       note: "OPENED 2026-10-08 as PLANNED on Edwin's 'Plan the implementation in a new phase', after Claude Code mods shipped in v2.1.287 (installed 2.1.292) and the 2026-09-04 function-hooks review came due. Four features at backlog, feature notes only (feature-scaffold short path): FEAT-0156 plugin and telemetry first, then FEAT-0157 band and commands and FEAT-0158 submitted dispatch in either order, FEAT-0159 answerable approvals last and blocked on ISS-0301's secret. Risk notes are filed when the phase starts; the scan's findings are in the note. Leg 5 (porting project-os gates to a mod) and leg 6 (project-os as a plugin marketplace) are OUT: both are upstream-owned and recorded as follow-ups for project-os. Not active, no focus set; note writes need none (HC-001 exempts docs/)."
     PHASE-045:
       file: "docs/phases/PHASE-045-The-Cockpit-In-Layers.md"
@@ -3828,15 +3828,15 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 161
     features_done: 136
-    tasks_total: 682
-    tasks_done: 643
+    tasks_total: 683
+    tasks_done: 644
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
     test_cases_passing: 181
     tests_failing: 0
     issues_open: 19
-    issues_triage: 4
+    issues_triage: 3
     risks_open: 11
     releases_total: 1
     decisions_total: 34

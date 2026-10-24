@@ -3,7 +3,7 @@ type: "[[issue]]"
 id: ISS-0327
 aliases: ["ISS-0327"]
 title: "The cockpit's session list does not say which agents a session has running, such as a review agent, or which command it is running now, so Deck cannot show them"
-status: triage
+status: fixed
 phase: ""
 owner: user:edwin
 created: 2026-10-24
@@ -14,8 +14,9 @@ question: ""
 severity: medium
 component: "cockpit-server"
 parent: ""
-related: ["[[FEAT-0019-Agent-Hook-Ingestion]]", "[[project-os-deck#DES-0007]]", "[[project-os-deck#FEAT-0038]]"]
+related: ["[[CHG-20261024-A-Session-Says-Which-Agents-It-Runs-And-What-It-Is-Running]]", "[[FEAT-0019-Agent-Hook-Ingestion]]", "[[project-os-deck#DES-0007]]", "[[project-os-deck#FEAT-0038]]"]
 tests: []
+tasks: ["[[TASK-0689]]"]
 ---
 
 # The session list does not say which agents a session has running, or what command it is running
@@ -59,10 +60,21 @@ Neither is kept. The entry's `state` says `busy`, and nothing says why.
 
 ## Next Actions
 
-- [ ] Triage: decide whether this belongs to [[FEAT-0019-Agent-Hook-Ingestion]] or a new feature.
-- [ ] Record `agents` and `running` on the session, and serve them in `/api/cockpit/sessions`; add them to the capability register so Deck can adopt them (`docs/reference/cockpit-capability-register.md`).
-- [ ] Check two edge cases while building: a tool call made inside an agent arrives under the parent session, so `running` should say whose it is or keep the parent's own; a `Bash` call started in the background gets its `PostToolUse` at once, so it is never "running" here, and a long background run needs another sign.
+- [x] Triage: fixed under [[TASK-0689-A-Session-Says-Which-Agents-It-Has-Running-And-What-It-Is-Running|TASK-0689]] in PHASE-046, built in the cockpit (Edwin, 2026-10-24).
+- [x] Record `agents` and `running` on the session, and serve them in `/api/cockpit/sessions`; add them to the capability register so Deck can adopt them (`docs/reference/cockpit-capability-register.md`).
+- [x] Check two edge cases while building: a tool call made inside an agent arrives under the parent session, so `running` should say whose it is or keep the parent's own; a `Bash` call started in the background gets its `PostToolUse` at once, so it is never "running" here, and a long background run needs another sign.
 
 ## Notes
 
-- Filed from project-os-deck on 2026-10-24, from a separate worktree of this repository on the branch `deck-iss-session-agents`, because another session had uncommitted work in the main checkout. Merge that branch into `main` once that session has committed.
+- Filed from project-os-deck on 2026-10-24, from a separate worktree of this repository on the branch `deck-iss-session-agents`, because another session had uncommitted work in the main checkout. Merged into `main` as `d31a170`.
+
+## Review (2026-10-24)
+
+The problem is as described: `agent_hooks.py` writes subagent and tool facts onto the passing activity event only, and `_slim`, which feeds both `/api/cockpit/sessions` and `/api/cockpit/state`, has neither. Three gaps the fix must handle:
+
+1. **The cockpit plugin buries the agent id.** For a call inside an agent, Claude Code hands the plugin `agentId`; `preToolUsePayload` spreads it into `tool_input`. The `PostToolUse` post keeps `agent_id`, because it is forwarded as Claude Code's own JSON.
+2. **A tool call does not always end with a `PostToolUse`.** A failed call sends `PostToolUseFailure`, which nothing handles; a call refused at the permission prompt sends nothing.
+3. **An agent can outlive the turn that started it**, when started in the background, so a turn ending must not clear `agents`.
+
+Waiting on tests is better read from the test-run file than from `running`, which never sees a background run or a pre-push run; the strip's project row already shows it.
+

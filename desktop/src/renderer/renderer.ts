@@ -15719,6 +15719,16 @@ interface AgentSessionSlim {
   prompts?: { ts: string; text: string }[];
   /** A live Claude session on a model the repo does not pin (TASK-0687). */
   model_warning?: { model: string; pin: string; text: string } | null;
+  /** The agents a live session runs, and the call its main loop runs now
+   *  (ISS-0327 / TASK-0689). Empty and null once it is not live. */
+  agents?: SessionAgent[];
+  running?: RunningCall | null;
+}
+
+interface RunningCall { tool: string; words: string; started: string; }
+interface SessionAgent {
+  id: string; type: string; description: string; started: string;
+  running: RunningCall | null;
 }
 
 // ----------------------------------------------------------------------
@@ -15859,6 +15869,7 @@ const agentStripAgent = $<HTMLSpanElement>('#agent-strip-agent');
 const agentStripText = $<HTMLSpanElement>('#agent-strip-text');
 const agentStripUndoc = $<HTMLSpanElement>('#agent-strip-undoc');
 const agentStripModel = $<HTMLSpanElement>('#agent-strip-model');
+const agentStripAgents = $<HTMLSpanElement>('#agent-strip-agents');
 const agentStripCtx = $<HTMLSpanElement>('#agent-strip-ctx');
 const agentStripWeight = $<HTMLSpanElement>('#agent-strip-weight');
 const agentStripCache = $<HTMLSpanElement>('#agent-strip-cache');
@@ -15964,9 +15975,34 @@ function drawModelWarning(session: AgentSessionSlim | null): void {
     : '';
 }
 
+/** A running call in a few words: `Bash: pytest -q`, or the tool alone. */
+function runningText(call: RunningCall | null | undefined): string {
+  if (!call) return '';
+  return call.words ? `${call.tool}: ${call.words}` : call.tool;
+}
+
+/** The session row's agents: how many of each kind a live session runs,
+ *  oldest kind first, and in the tooltip what each was asked and runs now.
+ *  Hidden when none runs or the session is not live (TASK-0689). */
+function drawSessionAgents(session: AgentSessionSlim | null): void {
+  const agents = session?.live ? session.agents ?? [] : [];
+  const counts = new Map<string, number>();
+  for (const a of agents) counts.set(a.type || 'agent', (counts.get(a.type || 'agent') ?? 0) + 1);
+  agentStripAgents.hidden = agents.length === 0;
+  agentStripAgents.textContent = [...counts].map(([kind, n]) => `${n} ${kind}`).join(' · ');
+  agentStripAgents.title = agents.map(a => {
+    const parts = [a.type || 'agent'];
+    if (a.description) parts.push(a.description);
+    const call = runningText(a.running);
+    if (call) parts.push(`running ${call}`);
+    return parts.join(' — ');
+  }).join('\n');
+}
+
 function showAgentStrip(activity: AgentActivity | null, session: AgentSessionSlim | null): void {
   stripSession = session;
   drawModelWarning(session);
+  drawSessionAgents(session);
   // `session` may be live (session.live) or the most-recent ended one
   // (the snapshot's last_session fallback) so the files view persists
   // between runs. Only truly hide when there's no session to show and
@@ -15996,7 +16032,12 @@ function showAgentStrip(activity: AgentActivity | null, session: AgentSessionSli
   if (live && sessionActivity?.prompt) stripLastPrompt = sessionActivity.prompt;
   else if (session.last_prompt) stripLastPrompt = session.last_prompt;
   let detail = '';
-  if (live && sessionActivity?.tool && sessionActivity?.file) {
+  // The call the main loop runs now, in its own words (TASK-0689); else the
+  // last tool event, as before.
+  const running = live ? runningText(session.running) : '';
+  if (running) {
+    detail = running;
+  } else if (live && sessionActivity?.tool && sessionActivity?.file) {
     const short = (sessionActivity.rel || sessionActivity.file).split('/').pop() || sessionActivity.file;
     detail = `${sessionActivity.tool} · ${short}`;
   } else if (live && sessionActivity?.tool) {

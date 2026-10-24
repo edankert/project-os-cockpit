@@ -12,8 +12,11 @@
 //     through `forward`, and SessionEnd, which waits for its post. Claude
 //     Code raises `classic.<Event>` wherever it would run a settings hook,
 //     with that same JSON, so they are forwarded unchanged.
-//   * PreToolUse, rebuilt: `classic.PreToolUse` hands over the tool call
-//     itself (`tool` and the tool's arguments), not the stdin shape.
+//   * PreToolUse, rebuilt from `tool.call`, which hands over the tool call
+//     itself (`tool` and the tool's arguments), not the stdin shape. It is
+//     `tool.call` and not `classic.PreToolUse` because only `tool.call`
+//     says which loop the call runs in (`agentId`), and it fires only for a
+//     call that runs, so a refused call never shows as running (TASK-0689).
 //   * the cockpit's own `Statusline` event, rebuilt from `session.measure`
 //     into the shape statusline.sh forwarded, so the sidecar and the
 //     renderer read cost, context and rate limits as before.
@@ -158,9 +161,12 @@ const forward = <E, R>($: EngineInterface, e: E, next: (e: E) => R): R => {
   return next(e)
 }
 
-/** PreToolUse in the stdin shape, from the tool call `classic.PreToolUse` hands over. */
+/** PreToolUse in the stdin shape, from the tool call `tool.call` hands over. */
 async function preToolUsePayload($: EngineInterface, e: Payload): Promise<Payload> {
-  const { tool, tool_use_id: toolUseId, ...input } = e
+  // `agentId` marks a call made inside an agent; the stdin shape names it
+  // `agent_id`, beside the call rather than inside its input (TASK-0689).
+  // `requestMeta` is a hook's note to an MCP server, never an argument.
+  const { tool, tool_use_id: toolUseId, agentId, requestMeta: _meta, ...input } = e
   return {
     hook_event_name: 'PreToolUse',
     session_id: await $.session.id(),
@@ -168,6 +174,7 @@ async function preToolUsePayload($: EngineInterface, e: Payload): Promise<Payloa
     tool_name: tool,
     tool_use_id: toolUseId,
     tool_input: input,
+    ...(typeof agentId === 'string' && agentId ? { agent_id: agentId } : {}),
   }
 }
 
@@ -553,19 +560,21 @@ export const register: Register = on => {
   })
 
 
-  // Eight of the nine events whose input is already the stdin JSON;
-  // SessionEnd, the ninth, is below. The engine reads each event name only
+  // Nine of the ten events whose input is already the stdin JSON;
+  // SessionEnd, the tenth, is below. PostToolUseFailure ends a call the
+  // cockpit shows as running (TASK-0689). The engine reads each event name only
   // as a literal at the call site.
   on('classic.SessionStart', forward)
   on('classic.UserPromptSubmit', forward)
   on('classic.PostToolUse', forward)
+  on('classic.PostToolUseFailure', forward)
   on('classic.Notification', forward)
   on('classic.PermissionRequest', forward)
   on('classic.Stop', forward)
   on('classic.SubagentStart', forward)
   on('classic.SubagentStop', forward)
 
-  on('classic.PreToolUse', ($, e, next) => {
+  on('tool.call', ($, e, next) => {
     void preToolUsePayload($, e as unknown as Payload)
       .then(body => post($, body))
       .catch(() => undefined)
