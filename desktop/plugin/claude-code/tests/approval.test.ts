@@ -9,6 +9,7 @@
 
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
+import { offerable } from '../hooks/register.ts'
 
 const DIR = '/instrument/ws'
 
@@ -123,7 +124,9 @@ describe('an ask that is not offered', () => {
     ['a question put to the person', { ...call, tool: 'AskUserQuestion' }, { decision: 'ask' }],
     ['a plan to approve', { ...call, tool: 'ExitPlanMode' }, { decision: 'ask' }],
     ['a tool whose ceiling is ask', { ...call, ceiling: 'ask' }, { decision: 'ask' }],
-    ['an ask a hosted program answers', call, { decision: 'ask', decider: 'host' }],
+    // An ask a hosted program answers is tested on `offerable` below: since
+    // Claude Code 2.1.310 only core can set `decider`, so a hook beneath
+    // cannot stage it here (TASK-0688).
   ]
   for (const [name, e, beneath] of cases) {
     test(name, async ($, on) => {
@@ -136,6 +139,13 @@ describe('an ask that is not offered', () => {
       expect(posted(s, '/api/cockpit/approvals/ask')).toEqual([])
     })
   }
+
+  test('an ask a hosted program answers', () => {
+    // Core sets `decider: 'host'` on a hosted session's ask; the plugin leaves
+    // it to that program. The same ask without it is offered.
+    expect(offerable(call, { decision: 'ask', decider: 'host' }, 'default')).toBe(false)
+    expect(offerable(call, { decision: 'ask' }, 'default')).toBe(true)
+  })
 
   test('with the kill switch on', async ($, on) => {
     mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR, COCKPIT_NO_INSTRUMENT: '1' })

@@ -22,6 +22,7 @@ tasks:
   - "[[TASK-0670-A-Permission-Prompt-Sits-In-The-Needs-You-List-Like-Its-Other-Rows]]"
   - "[[TASK-0677-The-Secret-Leak-Test-Runs-On-Python-3-11-And-3-12]]"
   - "[[TASK-0680-FEAT-0159-Review-Round-1-Fixes]]"
+  - "[[TASK-0688-The-Hosted-Ask-Test-Checks-The-Plugins-Rule-Directly]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0096-A-Permission-Prompt-Is-Answered-From-The-Needs-You-Card]]"
