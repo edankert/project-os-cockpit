@@ -136,3 +136,14 @@ test('the person\'s own ZDOTDIR and plugin folders are kept', () => {
   assert.equal(inheritedValue('CLAUDE_CODE_PLUGIN_DIRS', '/a:/b', root, plugin), '/a:/b');
   assert.equal(inheritedValue('CLAUDE_CODE_PLUGIN_DIRS', `/a:${plugin}`, root, undefined), `/a:${plugin}`);
 });
+
+// FEAT-0162 / TASK-0685: the strip above the terminal shows the project's
+// facts, so project-os's line above the Claude prompt is turned off. The
+// harness's instrumentation is off, and the variable is still set.
+test('a terminal turns off project-os\'s line, through the environment and the new tmux session', () => {
+  const h = harness({ appEnv: own, serverEnv: {} });
+  const spawn = h.spawns[0];
+  assert.equal(spawn.env.PROJECT_OS_NO_LINE, '1');
+  const i = spawn.args.indexOf('PROJECT_OS_NO_LINE=1');
+  assert.ok(i > 0 && spawn.args[i - 1] === '-e', 'the tmux session is created with it');
+});

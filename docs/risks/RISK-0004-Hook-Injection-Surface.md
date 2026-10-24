@@ -87,3 +87,13 @@ The Codex installer preserves unrelated handlers and refuses malformed configura
 - **The plugin now runs one command.** The Open in cockpit button runs `open cockpit://<workspace>/<note>` through `$.process.run`, as an argument list with no shell. Both parts are checked against strict patterns first, and a value that fails draws no button (`tests/line.test.ts`).
 - **Something else does write under `~/.claude` now, and it is not the cockpit.** The project-os template's own plugin (project-os-dev FEAT-0041) is declared in this repository's `.claude/settings.json`, and Claude Code records that marketplace once per machine in `~/.claude/plugins/known_marketplaces.json`. That is Claude Code honouring the repo's settings, as it does in every synced repo, inside a cockpit terminal or not. This risk's rule is about what the cockpit writes, and it still writes nothing there.
 - **The version pin moved to Claude Code 2.1.300**, where the drawing, the button and the commands were tested.
+
+## The terminal turns off project-os's line — 2026-10-24
+
+[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands|FEAT-0162]] moved the project's facts into the strip above the cockpit's terminal, and [[TASK-0684]] removed the cockpit plugin's drawing from the line above the Claude prompt. What that changes for this risk:
+
+- **The shell sets one more variable in every terminal it starts: `PROJECT_OS_NO_LINE=1`** ([[TASK-0685]], `desktop/src/ipc/terminal.ts`). project-os's own plugin reads it and draws no line; the wrong-model warning, the close-out marker and the CI fetch stay (project-os-dev TASK-0220, project-os `3e12a76`). Unlike the instrumentation variables, it is set with `COCKPIT_NO_INSTRUMENT=1` and in shells other than zsh, because the strip shows the facts in those terminals too. It changes no agent behaviour beyond the drawing: a session in a cockpit terminal makes the same calls, minus the routing hint, `test-status.py` and the validator that fed the line.
+- **A tmux session keeps the environment it was created with.** A cockpit terminal created before this change keeps drawing the line until its tmux session ends.
+- **The plugin no longer runs a command.** The Open in cockpit button and its `open` call are gone ([[TASK-0684]]).
+- **`terminal-inherited-env.test.mjs` asserts the variable** in the spawn environment and on the new tmux session, with instrumentation off.
+

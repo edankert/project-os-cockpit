@@ -269,10 +269,19 @@ function spawnPty(window: BrowserWindow, opts: SpawnOpts): PtyRecord {
   const instrument = shell.endsWith('zsh')
     ? ensureInstrumentation(opts.workspaceId)
     : null;
+  // What this terminal's shell is started with, beyond the app's own.
+  // PROJECT_OS_NO_LINE turns off project-os's line above the Claude prompt:
+  // the strip above this terminal shows the same facts (FEAT-0162,
+  // TASK-0685). It is set with instrumentation off too, because the strip
+  // still shows them then.
+  const shellEnv: Record<string, string> = {
+    PROJECT_OS_NO_LINE: '1',
+    ...(instrument ? instrument.env : {}),
+  };
   const env = {
     ...cleanEnv(process.env),
     TERM: 'xterm-256color',
-    ...(instrument ? instrument.env : {}),
+    ...shellEnv,
   };
   const tmux = tmuxBinary();
   let proc: pty.IPty;
@@ -289,7 +298,7 @@ function spawnPty(window: BrowserWindow, opts: SpawnOpts): PtyRecord {
       '-s', tmuxSessionName(opts.workspaceId),
       '-c', cwd,
     ];
-    for (const [key, value] of Object.entries(instrument?.env ?? {})) {
+    for (const [key, value] of Object.entries(shellEnv)) {
       args.push('-e', `${key}=${value}`);
     }
     proc = pty.spawn(tmux, args, {
