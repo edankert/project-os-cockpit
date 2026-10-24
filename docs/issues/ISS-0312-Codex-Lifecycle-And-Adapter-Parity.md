@@ -6,7 +6,9 @@ title: "A Codex session in the cockpit has never been walked end to end, and its
 status: fixed
 owner: user:edwin
 created: 2026-09-16
-updated: 2026-09-25
+updated: 2026-10-24
+verification_waiver: "TST-0011 went from passing to ready on 2026-10-24 after its independent review (changes-requested): the 2026-09-25 run records nothing seen, and the 2026-10-14 move to the cockpit plugin changed what items 1, 2, 3, 6 and 10 check. The work itself is not in doubt; the re-walk is owed. Remove this waiver when TST-0011 passes again."
+waiver_expires: 2026-11-07
 reported_by: user:edwin
 source: ["Review requested by Edwin, 2026-09-16", "https://learn.chatgpt.com/docs/hooks", "https://learn.chatgpt.com/docs/build-skills", "https://learn.chatgpt.com/docs/agent-configuration/subagents"]
 severity: high

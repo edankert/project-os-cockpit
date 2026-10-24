@@ -6,15 +6,15 @@ title: "The in-flight predicate — a requirement or test asks only while a subj
 status: done
 owner: user:edwin
 created: 2026-08-16
-updated: "2026-08-16"
+updated: "2026-10-24"
 phase: "[[PHASE-034-Three-Phases-And-Publication-Is-The-Third]]"
 source: ["[[ADR-0028]] decisions 3 and 4", "Edwin 2026-08-16: 'can we do this to other items as well (probably not issues)?'"]
 parent: "[[FEAT-0101-Obligations-Route-By-The-State-Of-Their-Subject]]"
 effort: M
 depends: ["[[TASK-0423-An-Obligations-View-Is-Decided-Per-Item]]"]
 blocks: ["[[TASK-0425-The-Quiet-Is-On-Screen]]"]
-related: ["[[ADR-0028-Work-Has-Three-Phases]]", "[[ADR-0027-The-Registry-Counts-What-Needs-A-Person]]"]
-tests: ["[[TST-0025-Obligation-Routing-Is-Per-Item-And-Complete]]", "[[TST-0026-The-In-Flight-Rule-Against-The-Live-Fleet]]"]
+related: ["[[TST-0026-The-In-Flight-Rule-Against-The-Live-Fleet]]", "[[ADR-0028-Work-Has-Three-Phases]]", "[[ADR-0027-The-Registry-Counts-What-Needs-A-Person]]"]
+tests: ["[[TST-0025-Obligation-Routing-Is-Per-Item-And-Complete]]"]
 ---
 
 # The in-flight predicate

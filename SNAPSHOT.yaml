@@ -3314,7 +3314,7 @@ items:
     TST-0026:
       file: "docs/tests/TST-0026-The-In-Flight-Rule-Against-The-Live-Fleet.md"
       title: "The in-flight rule against the live fleet — the 64 to 31 claim is measured on the real corpus, and a repo with no phases routes correctly"
-      status: passing
+      status: retired
       owner: user:edwin
       phase: "[[PHASE-034-Three-Phases-And-Publication-Is-The-Third]]"
       scope: system
@@ -3412,7 +3412,7 @@ items:
       path: "docs/features/agent-hooks/plan/tests/TST-0010-Agent-Hook-Ingestion.md"
     TST-0011:
       title: "Live-session instrumentation + activity surfaces — manual checklist"
-      status: passing
+      status: ready
       path: "docs/features/agent-hooks/plan/tests/TST-0011-Live-Session-Instrumentation.md"
     TST-0012:
       title: "Scoped stats payload + cache"
@@ -3784,7 +3784,7 @@ metrics:
     tasks_total: 675
     tasks_done: 636
     tests_total: 51
-    tests_passing: 2
+    tests_passing: 0
     test_cases_total: 182
     test_cases_passing: 181
     tests_failing: 0

@@ -3,18 +3,23 @@ type: "[[test]]"
 id: TST-0011
 aliases: ["TST-0011"]
 title: "Live-session instrumentation + activity surfaces — manual checklist"
-status: "passing"
+status: "ready"
+kind: manual
 covers: ["[[FEAT-0019-Agent-Hook-Ingestion]]", "[[FEAT-0020-Agent-Activity-Surfaces]]", "[[FEAT-0021-Task-Dispatch]]", "[[FEAT-0022-Session-Insight-And-Traceability]]", "[[FEAT-0023-Overview-Scopes]]", "[[FEAT-0024-Agent-Verbs]]", "[[FEAT-0025-Dispatch-Runtime]]", "[[FEAT-0026-Verb-Polish]]", "[[FEAT-0027-External-Session-Signal]]"]
 phase: "[[PHASE-007-Agent-Instrumentation]]"
 owner: user:edwin
 created: 2026-07-05
-updated: "2026-09-25"
+updated: "2026-10-24"
 scope: feature
 level: e2e
 entrypoint: ""
 tasks: ["[[TASK-0115]]", "[[TASK-0116]]", "[[TASK-0118]]", "[[TASK-0119]]", "[[TASK-0121]]", "[[TASK-0124]]", "[[TASK-0129]]", "[[TASK-0130]]", "[[TASK-0132]]", "[[TASK-0133]]", "[[TASK-0134]]", "[[TASK-0138]]", "[[TASK-0142]]"]
 last_verified: "2026-09-25"
 last_run: "2026-09-25"
+reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)"]
+review_date: 2026-10-24
+review_round: 1
+review_verdict: changes-requested
 ---
 
 # TST-0011 — Live-session instrumentation (manual)
@@ -27,7 +32,7 @@ The automated suite (TST-0010) proves the ingestion pipeline with synthetic payl
 
 1. **Claude Code injection (TASK-0115).** Open a workspace, open the terminal (⌘`), run `claude`, submit a prompt. Expect: rail dot flips to busy within ~1s, activity strip appears above the terminal showing the prompt; `~/.claude` untouched (`ls -la ~/.claude` mtimes unchanged); `claude` outside the cockpit behaves normally.
 2. **needs-input (TASK-0114/0119/0120).** Trigger a permission prompt inside the session. Expect: red pulsing rail dot, OS notification, inbox bell with badge in the top bar; clicking the inbox row jumps to the workspace terminal.
-3. **Statusline meters (TASK-0117).** During the session the strip shows ctx % and $ cost within ~10s of activity.
+3. **Statusline meters (TASK-0117).** During the session the strip shows ctx % and $ cost, updated when each turn ends. Before 2026-10-14 the status line posted every five seconds during a turn; since CHG-20261014-Claude-Sessions-Report-Through-The-Cockpit-Plugin the plugin posts the figures from `session.measure` at the end of a turn.
 4. **Live nav trail (TASK-0120).** Have the agent edit a docs note; the matching nav row flashes an "agent" chip that decays after ~8s.
 5. **Codex lifecycle (ISS-0312).** Start a new cockpit shell or source its generated `.zshrc` so the updated wrapper is loaded, then run `codex` in the embedded terminal. Review its hooks with `/hooks` if Codex asks. Submit a prompt, trigger an approval, finish the turn, submit another prompt, and exit. Expect the project icon and strip to show busy → needs-input → waiting → busy → idle; Needs you includes a fresh waiting or approval state; the icon becomes old after the one-hour age boundary. The strip says `cache unknown` rather than claiming a Codex cache price. Repeat with a Claude session waiting in the same project and check that the Codex busy state remains visible while the Claude review item stays in Needs you.
 6. **Dispatch (TASK-0121/0122).** Right-click a backlog TASK row → "Start with Claude Code". Expect: terminal opens, templated command typed, agent focus set (strip shows the item). On a TASK/ISS note the top-bar ▶ button dispatches with the remembered agent.
@@ -109,3 +114,23 @@ A complete passing verdict is not recorded: the disposable Claude profile report
 - Queue a task during a long Bash command, switch workspace and return; after normal Stop, verify the queued prompt produces its own UserPromptSubmit and reply.
 - Interrupt a long command while a task is queued. Wait beyond the command's completion; Needs You must still say interrupted and the queue must stay held. Submit a new prompt deliberately and verify recovery.
 - Enable the separate Codex setting in disposable configuration with pre-existing user hooks. Review hooks normally, run an external CLI and compare the correct workspace. Repeat while embedded telemetry is active; activity must not duplicate. Restart, then disable and confirm unrelated entries remain. Exercise the generated-hook fallback with no sidecar separately; this fixture does not claim a live CLI run.
+
+## Review
+
+**Round 1, 2026-10-24: changes-requested.** The test was `passing` with no review, and the `[REVIEW]` check became an error on 2026-10-23. Two `independent-reviewer` sessions (A and B) worked from the same packet in clean contexts. Both are the same model as the author (`claude-opus-5-5`); independence here is the clean context (ADR-0013). The status moved from `passing` to `ready`, because the 2026-09-25 run no longer describes the current build.
+
+| # | Claim | Combined verdict | Evidence |
+|---|---|---|---|
+| 1 | All 13 items have a `pass` in the latest run, and it covers the checklist as written | holds, with gaps | Both. The 2026-09-25 run (cfb53b0) has 13 `pass` rows, and row 5 matches item 5's current wording. But the rows copy the checklist text and record nothing that was seen. Rows 1, 2 and 6 stop after the first sentence, and row 13 reads `COCKPITNOINSTRUMENT=1` for `COCKPIT_NO_INSTRUMENT=1`. |
+| 2 | Nothing later in the note contradicts that run | refuted | Both. The Evidence section ("The full Codex lifecycle row remains open") and the September 23 section ("A complete passing verdict is not recorded … the real waiting-Claude/busy-Codex check remains open") were left in place by cfb53b0. The run gives no observation for that mixed Claude/Codex check, nor for the one-hour age boundary. |
+| 3 | Items 3 and 13 still hold in the current code | item 3 refuted; item 13 holds | Both. Since d9ecdd2 (2026-10-14) Claude reports through the cockpit plugin, `statusline.sh` is no longer written (`desktop/src/ipc/agent-instrument.ts:31-32`), and cost figures arrive at the end of a turn (`desktop/plugin/claude-code/hooks/register.ts:751`). Item 3 is reworded above. The kill switch is still checked (`agent-instrument.ts:59`, `register.ts:62`), but `claude` is no longer wrapped, so "no wrapper functions" now tests only the Codex wrapper. |
+| 4 | Eligible for `passing`, not an acceptance test | holds under STATUSES.md, contested | A: it is `level: e2e` with no `command:`, which STATUSES.md:134 lets hold `passing`; the validator asked for `kind: manual`, now added. B: TAXONOMY.md:82 defines acceptance as "the thing a person tests by hand", which fits this note. |
+
+Other findings, from the two reports:
+
+- The 2026-10-14 work also changed what items 1, 2, 6 and 10 rest on: item 1's shell-wrapper injection became the plugin (checked by TST-0094), a prompt sent to a live Claude session is now handed to the plugin rather than typed (3d02c05), and permission prompts gained Approve and Deny buttons in Needs you (ab8cbfe). None of those change notes named this test.
+- cfb53b0 closed ISS-0312 and ticked PHASE-007's exit criteria on the strength of the 2026-09-25 run.
+
+**What is owed:** a walk against the current build that writes down, per item, what was seen. Items 1, 2, 3, 5, 6, 10 and 13 matter most; for item 5, record which Claude session was waiting, in which project, and what Needs you showed. Then set the status from that walk.
+
+Until then, the five finished items that rest on this test (FEAT-0019, FEAT-0027, TASK-0634, TASK-0635, ISS-0312) carry a `verification_waiver` that expires on 2026-11-07. Edwin chose this on 2026-10-24. Remove the waivers when this test passes again.

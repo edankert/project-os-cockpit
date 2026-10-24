@@ -7,7 +7,9 @@ status: done
 phase: "[[PHASE-007-Agent-Instrumentation]]"
 owner: user:edwin
 created: 2026-07-05
-updated: 2026-09-25
+updated: 2026-10-24
+verification_waiver: "TST-0011 went from passing to ready on 2026-10-24 after its independent review (changes-requested): the 2026-09-25 run records nothing seen, and the 2026-10-14 move to the cockpit plugin changed what items 1, 2, 3, 6 and 10 check. The work itself is not in doubt; the re-walk is owed. Remove this waiver when TST-0011 passes again."
+waiver_expires: 2026-11-07
 reviewed_by: "model:claude-opus-5 (two independent-reviewer subagents, clean context; the 2026-07-20 review was model:claude-opus)"
 review_date: 2026-09-25
 review_round: 2
