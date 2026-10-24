@@ -7,15 +7,16 @@ status: active
 order: 46
 owner: user:edwin
 created: 2026-10-08
-updated: 2026-10-14
+updated: 2026-10-24
 goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
 features:
   - "[[FEAT-0156-Claude-Sessions-Report-Through-The-Cockpit-Plugin]]"
   - "[[FEAT-0157-The-Project-State-Sits-Above-The-Claude-Prompt]]"
   - "[[FEAT-0158-A-Dispatched-Prompt-Is-Submitted-Not-Typed]]"
   - "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]"
+  - "[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]"
 requirements: []
-tasks: ["[[TASK-0649]]", "[[TASK-0650]]", "[[TASK-0651]]", "[[TASK-0652]]", "[[TASK-0653]]", "[[TASK-0654]]", "[[TASK-0655]]", "[[TASK-0656]]", "[[TASK-0657]]", "[[TASK-0658]]", "[[TASK-0659]]", "[[TASK-0660]]", "[[TASK-0661]]", "[[TASK-0662]]", "[[TASK-0664]]", "[[TASK-0665]]", "[[TASK-0666]]", "[[TASK-0667]]", "[[TASK-0670]]", "[[TASK-0671]]", "[[TASK-0672]]", "[[TASK-0673]]", "[[TASK-0674]]", "[[TASK-0675]]", "[[TASK-0676]]", "[[TASK-0677]]", "[[TASK-0679]]", "[[TASK-0680]]"]
+tasks: ["[[TASK-0649]]", "[[TASK-0650]]", "[[TASK-0651]]", "[[TASK-0652]]", "[[TASK-0653]]", "[[TASK-0654]]", "[[TASK-0655]]", "[[TASK-0656]]", "[[TASK-0657]]", "[[TASK-0658]]", "[[TASK-0659]]", "[[TASK-0660]]", "[[TASK-0661]]", "[[TASK-0662]]", "[[TASK-0664]]", "[[TASK-0665]]", "[[TASK-0666]]", "[[TASK-0667]]", "[[TASK-0670]]", "[[TASK-0671]]", "[[TASK-0672]]", "[[TASK-0673]]", "[[TASK-0674]]", "[[TASK-0675]]", "[[TASK-0676]]", "[[TASK-0677]]", "[[TASK-0679]]", "[[TASK-0680]]", "[[TASK-0682]]", "[[TASK-0683]]", "[[TASK-0684]]", "[[TASK-0685]]", "[[TASK-0686]]", "[[TASK-0687]]"]
 issues: ["[[ISS-0319]]"]
 related:
   - "[[REFERENCE-FUNCTION-HOOKS-REVIEW]]"
@@ -63,6 +64,8 @@ Four features, in delivery order. Each is filed at `backlog` with its feature no
 3. [[FEAT-0158-A-Dispatched-Prompt-Is-Submitted-Not-Typed]]. A prompt dispatched from the cockpit reaches a Claude session through `$.prompt.submit` and is confirmed when its turn starts. Codex keeps the keystroke path.
 4. [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]. **Last.** It was blocked on [[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]'s secret until 2026-10-14, when it started and took on building that secret for two routes. The cockpit's approve and deny buttons become the actual answer to a Claude permission prompt, within a bounded wait, after which the terminal prompt appears as it does today.
 
+5. [[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]. **Added 2026-10-24.** Edwin does not want the project's facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, and decided to "hide the whole line in cockpit terminals". This feature narrows feature 2: the cockpit's segment and button leave the line, project-os's line is turned off in cockpit terminals by a switch project-os adds upstream, and the strip grows a project row with the focus item, needs-you counts, a test run as it runs and CI. It joins this phase rather than opening one because it rewrites this phase's own exit criterion about the line.
+
 Features 2 and 3 can be built in either order once feature 1 is done.
 
 **Feature 2 needs work in project-os-dev, by Edwin's decision of 2026-10-14.** [[project-os-dev#FEAT-0041-Project-Os-Mod]] draws the line, and this phase cannot finish until it exists. See "What changed on 2026-10-14" under Out of Scope.
@@ -85,7 +88,8 @@ Features 2 and 3 can be built in either order once feature 1 is done.
 - [ ] Every Codex row of the TST-0011 live walk passes unchanged.
 - [ ] No code path writes a prompt or an answer into a Claude session's terminal. A prompt dispatched to a Claude session is recorded as delivered only after its turn started.
 - [ ] A permission prompt answered in the cockpit is answered in the session; a request without the shell's secret is refused, and a test shows that a `deny` from the user's own PreToolUse hook survives every cockpit answer.
-- [ ] In a cockpit terminal, the project-os line above the Claude prompt ends with this project's and the other projects' needs-you counts, each left out rather than shown as 0 when it cannot be trusted, and an Open in cockpit button that opens the focus item; `/cockpit-needs` and `/cockpit-release` answer in a pane without a Claude turn ([[TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line]]). **Built 2026-10-14; waits for the TST-0097 walk.** Seen live with both plugins loaded; the button was not pressed live.
+- [ ] In a cockpit terminal, the project-os line above the Claude prompt ends with this project's and the other projects' needs-you counts, each left out rather than shown as 0 when it cannot be trusted, and an Open in cockpit button that opens the focus item; `/cockpit-needs` and `/cockpit-release` answer in a pane without a Claude turn ([[TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line]]). **Built 2026-10-14; waits for the TST-0097 walk.** Seen live with both plugins loaded; the button was not pressed live. **2026-10-24: to be rewritten by FEAT-0162** to the criterion below, keeping only the two commands' half if Edwin keeps them.
+- [ ] In a cockpit terminal there is no project line above the Claude prompt, and the agent strip above the terminal shows the focus item, the needs-you counts, a test run as it runs and CI while it runs or after it fails, each left out rather than shown as 0 when it cannot be read; outside the cockpit, project-os's line is unchanged ([[TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI]]). Added 2026-10-24.
 - [ ] `claude plugin validate` and `claude plugin test` run in CI and fail the build, against a pinned Claude Code version that the plugin declares.
 - [ ] Each change note that adds or changes capability updates `docs/reference/cockpit-capability-register.md` in the same commit (CLAUDE.md, "A sibling application tracks this cockpit's capability"). This applies when the work lands, not now.
 - [ ] Or, if the mods interface changes faster than it can be pinned: the phase closes `deferred`, the shell-script path is still the one that runs, and the reason is written here.

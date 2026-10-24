@@ -7,7 +7,7 @@ status: active
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-10-14
-updated: 2026-10-14
+updated: 2026-10-24
 source: ["[[FEAT-0157-The-Project-State-Sits-Above-The-Claude-Prompt]]"]
 scope: feature
 level: acceptance
@@ -31,6 +31,9 @@ tags: [test, acceptance, cockpit-plugin, claude-code]
 ---
 
 # The cockpit's counts and Open button sit on the project line
+
+> [!warning] Being narrowed (2026-10-24)
+> Edwin no longer wants the cockpit's facts on the line above the Claude prompt, and decided to hide the whole line in cockpit terminals ([[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands|FEAT-0162]]). **Do not walk steps 1 to 5 and 10**; they are removed when FEAT-0162's TASK-0684 lands. Steps 6 to 9 stay unless Edwin removes the two commands (FEAT-0162 question 2), in which case this check is retired. After TASK-0685, step 8's plain terminal still shows project-os's line; step 1's cockpit terminal shows none.
 
 ## Purpose
 

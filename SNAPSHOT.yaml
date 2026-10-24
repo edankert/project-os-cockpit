@@ -71,7 +71,7 @@ counters:
   CHG:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
-  FEAT: 161
+  FEAT: 162
   ISS: 326
   PHASE: 46
   REQ: 72
@@ -79,8 +79,8 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 681
-  TST: 97
+  TASK: 687
+  TST: 98
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
 focus:
@@ -104,7 +104,7 @@ focus:
   # 2026-10-21, close: TASK-0678 is done and ISS-0326 fixed (CHG-20261021-The-Cockpit-Reads-Ride-Results-And-Owes-What-The-Release-Test-Owes). Focus returns to where it was.
   # 2026-10-22: TASK-0681 (FEAT-0161) puts the live test run and the latest CI run on the Tests page, the cockpit's part of project-os-dev FEAT-0042.
   # 2026-10-22, close: TASK-0681 is done (CHG-20261022-The-Tests-Page-Shows-The-Live-Test-Run-And-The-Latest-CI-Run). FEAT-0161 waits for its review and for project-os-dev to release it into the template. Focus returns to FEAT-0157.
-  task: ""
+  task: "TASK-0682"
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
   # TASK-0629 moved occasional walk navigation under Walk options and sitting state/equipment into required setup. The focused renderer suite passes 77 cases, and standalone Chrome rendered the current Android payload at desktop and narrow widths. Full Electron and Edwin walks remain open.
@@ -117,7 +117,8 @@ focus:
   # FEAT-0151 is now implementing correction after a completed check leaves the owed walk. The completed-check index is browser local and the server still computes owed rows from the ledger.
   # TASK-0630 is also adding build identity and an optional PNG attachment at authored evidence prompts. The existing note attachment endpoint stores the PNG under the affected check.
   # 2026-10-14, late: focus moves to FEAT-0157 (Edwin: "Can we first implement the rest of the features in this phase and then test!"). FEAT-0159 stays doing, waiting on TST-0096 step 9 and its review. FEAT-0157 waits on project-os-dev FEAT-0041 TASK-0198 for its line segment; TASK-0671, TASK-0672 and TASK-0675 can be built before that.
-  feature: "FEAT-0157"
+  # 2026-10-24: Edwin does not want the project facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, made taller to show a test run in progress and CI. FEAT-0162 plans the move; Edwin answered question 1 ('hide the whole line in cockpit terminals'); the tasks wait on questions 2 and 3 (FEAT-0162, Open questions). FEAT-0157 is narrowed by it.
+  feature: "FEAT-0162"
   phase: "PHASE-046"
   issue: ""
   note: "2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
@@ -125,6 +126,14 @@ focus:
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
   features:
+    FEAT-0162:
+      file: "docs/features/strip-project-row/FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands.md"
+      title: "The strip above the cockpit's terminal says where the project stands, how far a test run has got and whether CI is still running, instead of the line above the Claude prompt"
+      status: doing
+      owner: user:edwin
+      phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
+      tasks: [TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687]
+      note: "PLANNED 2026-10-24 on Edwin's word that he does not like the line above the Claude prompt and wants its facts in the agent strip above the console, made taller for test runs and CI. Narrows FEAT-0157: its line segment and Open in cockpit button are retired when this lands (criteria 1-4 and 6); its shell file and line route are reused. Edwin answered question 1 the same day: 'hide the whole line in cockpit terminals'; project-os gains a neutral switch upstream that the shell sets (decision 2), and the strip takes over the focus item, validator counts, routing hint, tests, CI and a wrong-model warning (TASK-0687). Tasks wait at backlog on questions 2 (do the two commands and the button stay) and 3 (what exactly the taller strip shows). Acceptance TST-0098."
     FEAT-0161:
       file: "docs/features/test-run-live/FEAT-0161-The-Tests-Page-Shows-The-Live-Test-Run-And-The-Latest-CI-Run.md"
       title: "The Tests page shows a test run as it happens, each command linked to its log, and the latest CI run of each workflow"
@@ -156,7 +165,7 @@ items:
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
       tasks: [TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0679]
-      note: "STARTED 2026-10-14 on Edwin's 'implement the rest of the features in this phase and then test', after he chose 'Build FEAT-0041 too' (project-os-dev builds the line upstream first). Six tasks: TASK-0671 the shell's needs-elsewhere file per instrument dir, TASK-0672 GET /api/cockpit/line, TASK-0673 the cockpit's segment on the project-os line (project-os-dev REFERENCE-PROJECT-LINE-CONTRACT, joined through the render chain, project-os never names the cockpit), TASK-0674 Open in cockpit via cockpit://, TASK-0675 /cockpit-needs and /cockpit-release in a pane, TASK-0676 guarantees, register, change note. Acceptance TST-0097. Open questions settled: commands in the cockpit plugin; cockpit:// link; other projects' count only when non-zero (Edwin)."
+      note: "STARTED 2026-10-14 on Edwin's 'implement the rest of the features in this phase and then test', after he chose 'Build FEAT-0041 too' (project-os-dev builds the line upstream first). Six tasks: TASK-0671 the shell's needs-elsewhere file per instrument dir, TASK-0672 GET /api/cockpit/line, TASK-0673 the cockpit's segment on the project-os line (project-os-dev REFERENCE-PROJECT-LINE-CONTRACT, joined through the render chain, project-os never names the cockpit), TASK-0674 Open in cockpit via cockpit://, TASK-0675 /cockpit-needs and /cockpit-release in a pane, TASK-0676 guarantees, register, change note. Acceptance TST-0097. Open questions settled: commands in the cockpit plugin; cockpit:// link; other projects' count only when non-zero (Edwin). 2026-10-24: narrowed by FEAT-0162 (Edwin wants these facts in the agent strip, not on the line). Do not walk TST-0097 steps 1-5 and 10; what is left of the feature depends on Edwin's answer about the two commands."
     FEAT-0158:
       file: "docs/features/submitted-dispatch/FEAT-0158-A-Dispatched-Prompt-Is-Submitted-Not-Typed.md"
       title: "A prompt dispatched from the cockpit reaches a Claude session as a submitted prompt, confirmed when its turn starts, instead of as typed keystrokes"
@@ -962,6 +971,36 @@ items:
       path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0682:
+      file: docs/features/strip-project-row/plan/tasks/TASK-0682-The-Sidecar-Answers-What-The-Strips-Project-Row-Needs-In-One-Request.md
+      status: done
+      parent: FEAT-0162
+      phase: "[[PHASE-046]]"
+    TASK-0683:
+      file: docs/features/strip-project-row/plan/tasks/TASK-0683-The-Strip-Above-The-Terminal-Grows-A-Project-Row.md
+      status: backlog
+      parent: FEAT-0162
+      phase: "[[PHASE-046]]"
+    TASK-0684:
+      file: docs/features/strip-project-row/plan/tasks/TASK-0684-The-Cockpits-Segment-Leaves-The-Line-Above-The-Claude-Prompt.md
+      status: backlog
+      parent: FEAT-0162
+      phase: "[[PHASE-046]]"
+    TASK-0685:
+      file: docs/features/strip-project-row/plan/tasks/TASK-0685-Cockpit-Terminals-Turn-Off-Project-Os-Line-Above-The-Prompt.md
+      status: backlog
+      parent: FEAT-0162
+      phase: "[[PHASE-046]]"
+    TASK-0686:
+      file: docs/features/strip-project-row/plan/tasks/TASK-0686-The-Project-Rows-Promises-Are-Proved-And-The-Register-Updated.md
+      status: backlog
+      parent: FEAT-0162
+      phase: "[[PHASE-046]]"
+    TASK-0687:
+      file: docs/features/strip-project-row/plan/tasks/TASK-0687-The-Strip-Names-A-Session-On-The-Wrong-Model.md
+      status: backlog
+      parent: FEAT-0162
+      phase: "[[PHASE-046]]"
     TASK-0681:
       file: docs/features/test-run-live/plan/tasks/TASK-0681-The-Tests-Page-Reads-The-Run-And-CI-Files-Watches-Them-And-Serves-The-Logs.md
       status: done
@@ -1048,16 +1087,6 @@ items:
       phase: "[[PHASE-046]]"
     TASK-0652:
       file: docs/features/cockpit-plugin/plan/tasks/TASK-0652-A-New-Cockpit-Terminal-Starts-Without-Another-Sessions-Variables.md
-      status: done
-      parent: FEAT-0156
-      phase: "[[PHASE-046]]"
-    TASK-0649:
-      file: docs/features/cockpit-plugin/plan/tasks/TASK-0649-The-Cockpit-Plugin-Posts-Every-Claude-Event-To-The-Sidecar.md
-      status: done
-      parent: FEAT-0156
-      phase: "[[PHASE-046]]"
-    TASK-0650:
-      file: docs/features/cockpit-plugin/plan/tasks/TASK-0650-The-Shell-Loads-The-Plugin-And-Stops-Generating-Claude-Files.md
       status: done
       parent: FEAT-0156
       phase: "[[PHASE-046]]"
@@ -2842,8 +2871,8 @@ items:
       status: active
       owner: user:edwin
       goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
-      features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159"]
-      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680]
+      features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159", "FEAT-0162"]
+      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687]
       note: "OPENED 2026-10-08 as PLANNED on Edwin's 'Plan the implementation in a new phase', after Claude Code mods shipped in v2.1.287 (installed 2.1.292) and the 2026-09-04 function-hooks review came due. Four features at backlog, feature notes only (feature-scaffold short path): FEAT-0156 plugin and telemetry first, then FEAT-0157 band and commands and FEAT-0158 submitted dispatch in either order, FEAT-0159 answerable approvals last and blocked on ISS-0301's secret. Risk notes are filed when the phase starts; the scan's findings are in the note. Leg 5 (porting project-os gates to a mod) and leg 6 (project-os as a plugin marketplace) are OUT: both are upstream-owned and recorded as follow-ups for project-os. Not active, no focus set; note writes need none (HC-001 exempts docs/)."
     PHASE-045:
       file: "docs/phases/PHASE-045-The-Cockpit-In-Layers.md"
@@ -3162,6 +3191,15 @@ items:
       path: "docs/risks/RISK-0004-Hook-Injection-Surface.md"
       mitigation_tasks: ["TASK-0633", "TASK-0634", "TASK-0635", "TASK-0636", "TASK-0637"]
   tests:
+    TST-0098:
+      file: "docs/tests/acceptance/TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI.md"
+      title: "The strip above the cockpit's terminal shows where the project stands, a test run as it runs and CI while it runs, and the line above the Claude prompt no longer carries the cockpit's facts"
+      status: active
+      owner: user:edwin
+      phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
+      scope: feature
+      level: acceptance
+      features: [FEAT-0162]
     TST-0097:
       file: "docs/tests/acceptance/TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line.md"
       title: "In a cockpit terminal, what needs the person here and elsewhere sits at the end of the project line with an Open in cockpit button, and two commands answer in a pane"
@@ -3779,10 +3817,10 @@ metrics:
     # 2026-07-17: deltas applied for FEAT-0018 close-out + FEAT-0028/0029
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
-    features_total: 160
+    features_total: 161
     features_done: 136
-    tasks_total: 675
-    tasks_done: 636
+    tasks_total: 681
+    tasks_done: 637
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

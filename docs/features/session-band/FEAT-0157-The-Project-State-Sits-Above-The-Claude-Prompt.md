@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-10-08
-updated: 2026-10-21
+updated: 2026-10-24
 source:
   - "Edwin 2026-10-08: 'Plan the implementation in a new phase.'"
   - "[[REFERENCE-FUNCTION-HOOKS-REVIEW]], 'Advisory hooks would stop paying context rent'"
@@ -28,6 +28,7 @@ acceptance_exception: ""
 acceptance: "[[TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line]]"
 design: ""
 related:
+  - "[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]"
   - "[[FEAT-0156-Claude-Sessions-Report-Through-The-Cockpit-Plugin]]"
   - "[[project-os-dev#FEAT-0041-Project-Os-Mod]]"
   - "[[project-os-dev#REFERENCE-PROJECT-LINE-CONTRACT]]"
@@ -46,6 +47,14 @@ review_round: 2
 # The cockpit's facts join the project line above the Claude prompt
 
 **Started 2026-10-14.** The project line itself is built first, upstream, by [[project-os-dev#FEAT-0041-Project-Os-Mod]]; Edwin chose that order ("Build FEAT-0041 too"). The delivery plan is `plan/PLAN.md`; the acceptance check is [[TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line|TST-0097]].
+
+## Narrowed by FEAT-0162
+
+On 2026-10-24 Edwin said he does not like the line above the Claude prompt and wants its facts in the agent strip above the cockpit's terminal. He then decided to "hide the whole line in cockpit terminals". [[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands|FEAT-0162]] moves the facts to the strip and takes the line out of cockpit terminals.
+
+- **To be retired when FEAT-0162's TASK-0684 lands:** criteria 1 to 4 and 6 below (the segment on the line, its counts, the button, cutting it in a narrow terminal), and TST-0097 steps 1 to 5 and 10. Do not walk those steps meanwhile.
+- **Still this feature's, unless Edwin answers FEAT-0162 question 2 otherwise:** criterion 5 (the two commands), criterion 7 (nothing outside a cockpit terminal) and criterion 8 (the line route's guard), with TST-0097 steps 6 to 9. The shell's other-projects file and `GET /api/cockpit/line` stay, because the commands read them.
+- If question 2 removes the commands too, this feature is superseded by FEAT-0162 and TST-0097 is retired.
 
 ## Acceptance Criteria
 

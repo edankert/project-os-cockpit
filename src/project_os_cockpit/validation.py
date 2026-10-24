@@ -269,6 +269,13 @@ class ValidationRunner:
             return cached
         return self.refresh()
 
+    def cached(self) -> dict[str, Any] | None:
+        """The last report, or None before the first run. Never runs the
+        validator: a reader that cannot wait seconds for a cold run, such as
+        the strip's project row (FEAT-0162), leaves the counts out instead."""
+        with self._lock:
+            return self._cached
+
     def refresh(self) -> dict[str, Any]:
         """Run the validator now, cache the report, fan out changes."""
         with self._run_lock:

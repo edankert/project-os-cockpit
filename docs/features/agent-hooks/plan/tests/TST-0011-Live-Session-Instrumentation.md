@@ -14,8 +14,8 @@ scope: feature
 level: e2e
 entrypoint: ""
 tasks: ["[[TASK-0115]]", "[[TASK-0116]]", "[[TASK-0118]]", "[[TASK-0119]]", "[[TASK-0121]]", "[[TASK-0124]]", "[[TASK-0129]]", "[[TASK-0130]]", "[[TASK-0132]]", "[[TASK-0133]]", "[[TASK-0134]]", "[[TASK-0138]]", "[[TASK-0142]]"]
-last_verified: "2026-09-25"
-last_run: "2026-09-25"
+last_verified: "2026-10-24"
+last_run: "2026-10-24"
 reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)"]
 review_date: 2026-10-24
 review_round: 1
@@ -102,6 +102,21 @@ Edwin confirmed after that reload that the project-os-cockpit card reads “Code
 - **pass** · External-session signal (FEAT-0027). Settings gear → enable the external-terminal toggle: `~/.claude/settings.json` gains the cockpit's hook entries (backup file appears beside it). Run `claude` in a normal terminal under any project-os repo: the repo's rail dot tracks the session (full session record when the workspace's cockpit runs). Disable the toggle: the entries are gone, everything else in the file untouched. Kill a session mid-work: the dot decays to idle within ~10 minutes.
 - **pass** · Kill switch. Relaunch the app with `COCKPITNOINSTRUMENT=1`: no wrapper functions, `cockpit signal` works as before.
 
+### 2026-10-24 — partial (by user:edwin)
+- **pass** · Claude Code injection (TASK-0115). Open a workspace, open the terminal (⌘`), run `claude`, submit a prompt
+- **pass** · needs-input (TASK-0114/0119/0120). Trigger a permission prompt inside the session
+- **pass** · Statusline meters (TASK-0117). During the session the strip shows ctx % and $ cost, updated when each turn ends. Before 2026-10-14 the status line posted every five seconds during a turn; since CHG-20261014-Claude-Sessions-Report-Through-The-Cockpit-Plugin the plugin posts the figures from `session.measure` at the end of a turn.
+- **pass** · Live nav trail (TASK-0120). Have the agent edit a docs note; the matching nav row flashes an "agent" chip that decays after ~8s.
+- **skip** (not walked: needs the one-hour age boundary, and the run was recorded seven minutes after the review) · Codex lifecycle (ISS-0312). Start a new cockpit shell or source its generated `.zshrc` so the updated wrapper is loaded, then run `codex` in the embedded terminal. Review its hooks with `/hooks` if Codex asks. Submit a prompt, trigger an approval, finish the turn, submit another prompt, and exit. Expect the project icon and strip to show busy → needs-input → waiting → busy → idle; Needs you includes a fresh waiting or approval state; the icon becomes old after the one-hour age boundary. The strip says `cache unknown` rather than claiming a Codex cache price. Repeat with a Claude session waiting in the same project and check that the Codex busy state remains visible while the Claude review item stays in Needs you.
+- **pass** · Dispatch (TASK-0121/0122). Right-click a backlog TASK row → "Start with Claude Code"
+- **pass** · Sessions in Overview (TASK-0124/0127). Switch to Overview mode: a live-session banner sits under the hero (state, prompt, ctx/$ meters, terminal button) and updates within ~1s of agent events; "Agent sessions" renders as a column beside Recent activity; clicking a row opens the session detail page (prompts, files, produced CHGs) and back/forward work.
+- **pass** · Undocumented badge (TASK-0125). Have the agent edit a source file without touching any TASK/ISS/CHG note: amber "undocumented" chip on the strip; writing a CHG note clears it.
+- **pass** · Overview scopes (FEAT-0023). In Overview, the left pane lists Project + phases with progress bars; selecting a phase renders its scoped dashboard (hero, feature squares, exit criteria, scoped activity) with the phase context + Now card in the right pane; back/forward restore the exact scope; a file change refreshes numbers without losing scroll.
+- **pass** · Agent verbs + queue (FEAT-0024). Right-click a FEAT note → Agent ▸ shows Break down / Implement next / Refine scope / Close out (+ agent radios); picking one types the skill-referencing prompt. The ▶ button appears on PHASE/REQ/RISK notes too. Dispatch twice while the agent is busy: both queue (strip shows "queued 2"); when the session hits Stop, the first queued prompt lands in the live REPL; after quitting the CLI, the next runs as a fresh shell command.
+- **skip** (not walked: needs an app restart with prompts queued, and the app ran unrestarted from 10:34 to after this run) · Dispatch runtime (FEAT-0025/0026). Queue two dispatches in workspace A while its agent is busy, switch to workspace B: A's queued prompts still deliver on A's Stop/SessionEnd (check A's terminal after). Restart the app with items queued: the queue survives. The strip chip opens a popover with per-item ✕. A done task's Agent menu hides Implement; ⌘P "refine TASK-0115" dispatches; `cockpit dispatch TASK-0116 --verb refine` from an external terminal under the repo lands in the cockpit queue. A dispatched note shows its provenance line; the originating session row shows "← refine TASK-0115".
+- **skip** (not walked: needs the toggle's fresh settings backup and a ten-minute decay; the backup is dated 6 July) · External-session signal (FEAT-0027). Settings gear → enable the external-terminal toggle: `~/.claude/settings.json` gains the cockpit's hook entries (backup file appears beside it). Run `claude` in a normal terminal under any project-os repo: the repo's rail dot tracks the session (full session record when the workspace's cockpit runs). Disable the toggle: the entries are gone, everything else in the file untouched. Kill a session mid-work: the dot decays to idle within ~10 minutes.
+- **skip** (not walked: needs a relaunch with COCKPIT_NO_INSTRUMENT=1, and the app was not relaunched) · Kill switch. Relaunch the app with `COCKPITNOINSTRUMENT=1`: no wrapper functions, `cockpit signal` works as before.
+
 ## September 23 partial live run
 
 See [Codex parity implementation and verification](../../../../reference/codex-parity-verification-2026-09-23.md) for the exact isolated build, CLI, workspaces and observations. Approval, completed turn, child lifecycle, background-workspace queue submission, interruption through late tool completion, recovery, same-shell exit and History were observed. The external Codex setting was enabled through Settings, persisted through restart, captured a real external CLI and was disabled again. The production user configuration was untouched.
@@ -132,5 +147,7 @@ Other findings, from the two reports:
 - cfb53b0 closed ISS-0312 and ticked PHASE-007's exit criteria on the strength of the 2026-09-25 run.
 
 **What is owed:** a walk against the current build that writes down, per item, what was seen. Items 1, 2, 3, 5, 6, 10 and 13 matter most; for item 5, record which Claude session was waiting, in which project, and what Needs you showed. Then set the status from that walk.
+
+On 2026-10-24 Edwin recorded a run with nine items passing, at 10:51, seven minutes after this review was committed. Items 5, 11, 12 and 13 need an hour's wait, an app restart or a relaunch, none of which happened in that window, so they are recorded as not walked and the test stays `ready` (Edwin's choice, 2026-10-24: "go with your suggestions"). The nine passes stand as his.
 
 Until then, the five finished items that rest on this test (FEAT-0019, FEAT-0027, TASK-0634, TASK-0635, ISS-0312) carry a `verification_waiver` that expires on 2026-11-07. Edwin chose this on 2026-10-24. Remove the waivers when this test passes again.

@@ -1,0 +1,78 @@
+---
+type: "[[test]]"
+id: TST-0098
+aliases: ["TST-0098"]
+title: "The strip above the cockpit's terminal shows where the project stands, a test run as it runs and CI while it runs, and the line above the Claude prompt no longer carries the cockpit's facts"
+status: active
+phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
+owner: user:edwin
+created: 2026-10-24
+updated: 2026-10-24
+source: ["[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]"]
+scope: feature
+level: acceptance
+entrypoint: "The agent strip above the embedded terminal, in the cockpit window"
+command: ""
+last_verified: ""
+covers: ["[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]"]
+issues: []
+tasks: ["[[TASK-0682-The-Sidecar-Answers-What-The-Strips-Project-Row-Needs-In-One-Request]]", "[[TASK-0683-The-Strip-Above-The-Terminal-Grows-A-Project-Row]]", "[[TASK-0684-The-Cockpits-Segment-Leaves-The-Line-Above-The-Claude-Prompt]]", "[[TASK-0685-Cockpit-Terminals-Turn-Off-Project-Os-Line-Above-The-Prompt]]", "[[TASK-0687-The-Strip-Names-A-Session-On-The-Wrong-Model]]"]
+artifacts: []
+adequacy: ""
+mutation_score: ""
+reviewed_by: ""
+review_date: ""
+review_verdict: ""
+review_round: ""
+related: ["[[TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line]]", "[[TST-0064-Session-Visible-While-Runs]]"]
+area: ""
+after: []
+tags: [test, acceptance, agent-strip, test-runs, ci]
+---
+
+# The strip above the terminal shows the project, a test run and CI
+
+## Purpose
+
+Confirms what FEAT-0162 promises: the facts that used to sit on the line above the Claude prompt are in the agent strip above the cockpit's terminal, the strip shows a test run while it runs and CI while it runs, and a cockpit terminal no longer shows the project line. Steps 7 and 8 are written to FEAT-0162 question 2's recommended answer and change if Edwin answers otherwise.
+
+## Setup
+
+- The desktop app rebuilt and restarted after FEAT-0162's last task.
+- project-os-cockpit synced to the project-os template release that carries the line switch (TASK-0685).
+- A focus item set in this repo's `SNAPSHOT.yaml`, and at least one other project open in the cockpit with something owed.
+- For step 4, a commit pushed to a branch whose CI takes a few minutes; for step 5, a branch whose CI fails (a deliberately failing test on a scratch branch is the cheapest way).
+
+## Steps
+
+1. Open project-os-cockpit in the cockpit with no agent session running.
+2. Start a test run in the embedded terminal: `python3 tools/scripts/run-tests.py`.
+3. While it runs, stop it with Ctrl+C, then start it again and let it finish.
+4. Push the commit and run `python3 tools/scripts/ci-status.py --wait`.
+5. Switch to the branch whose CI fails and run `python3 tools/scripts/ci-status.py`.
+6. Click the focus item in the strip, then the test fact, then the needs-you count.
+7. Start `claude` in the cockpit terminal.
+8. Type `/cockpit-needs`, then Esc; type `/cockpit-release`, then Esc.
+9. Run `/model` and switch to a model other than the one `.claude/settings.json` pins.
+10. Open a plain macOS Terminal in the same repo and start `claude`.
+11. Narrow the cockpit window to its smallest width.
+
+## Expect
+
+- Step 1: the strip shows one row, the project row: the focus item's ID, status and phase; the validator's error and review-stale counts if above zero; `N need you` matching the Needs you badge; `M in other projects` if above zero. No session row.
+- Step 2: within a few seconds the project row shows how many commands have finished out of how many, how many failed or timed out, the command running now and the elapsed time, and these move as the run goes.
+- Step 3: after Ctrl+C the run reads as stopped or interrupted, not running. After the second run ends, the row says it passed or how many failed, and that fades after about 10 minutes.
+- Step 4: while CI runs, the row names the running workflow, the commit and how long it has run. When it finishes green, the CI fact goes.
+- Step 5: the row names the failed workflow and its commit in the error colour.
+- Step 6: the focus item's note opens; the Tests page opens; Needs you opens.
+- Step 7: there is no line above the Claude prompt: no focus item, no counts, no tests or CI, no `need you`, no Open in cockpit button. The strip now shows the session row above the project row.
+- Step 8: each command opens a pane with its answer, and no Claude turn starts.
+- Step 9: the warning row appears above the Claude prompt, and the strip's session row says, in the warning colour, which model runs and which the repo pins.
+- Step 10: the plain terminal shows project-os's line as before, with the focus item, counts and route, and no cockpit segment.
+- Step 11: the project row cuts its facts from the right; the focus item stays readable; no fact is shown as 0.
+
+## Not this check
+
+- The Tests page's own drawing of the run and CI: FEAT-0161.
+- The other projects' count matching the draft home window in detail: TST-0097 step 2 checked that rule, and the same function now feeds the strip.
+- Codex: the project row is the same whichever agent runs; Codex's session row is TST-0011.

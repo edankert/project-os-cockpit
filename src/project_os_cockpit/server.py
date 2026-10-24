@@ -56,6 +56,7 @@ from .approvals import ApprovalStore
 from . import escalation
 from .review import ReviewStore
 from .terminal import TERMINAL_BASE_PATH, TerminalProcess
+from . import project_row
 from . import test_runs
 from .validation import ValidationRunner
 from .watcher import Watcher
@@ -709,6 +710,9 @@ def _make_handler(
             project_root, bus, resolver=index.resolve,
         )
         bus.subscribe(validation.on_event)
+    # The routing hint for the strip's project row (FEAT-0162 / TASK-0682):
+    # one reader per server, so the hint script runs once per snapshot change.
+    route_reader = project_row.RouteReader(project_root)
     # Stats payload cache (TASK-0128): scope key → (index generation,
     # payload). Invalidation is generation comparison, nothing to evict.
     _stats_cache: dict[str, tuple[int, dict]] = {}
@@ -974,6 +978,27 @@ def _make_handler(
                     payload = cockpit.line_payload(index)
                 except Exception as exc:  # noqa: BLE001 -- any failure is "not read"
                     self._respond_json({"ok": False, "error": "line not computed: %s" % exc},
+                                       status=HTTPStatus.INTERNAL_SERVER_ERROR)
+                    return
+                self._respond_json(payload)
+                return
+
+            # Where the project stands, for the project row in the agent strip
+            # above the cockpit's terminal (FEAT-0162 / TASK-0682). It replaces
+            # the project line above the Claude prompt in cockpit terminals.
+            # Loopback-only like the line and test-run routes it stands in for,
+            # and a failure is a 500, never a zero.
+            if path == "/api/cockpit/project-row":
+                if not self._require_loopback("project row reads"):
+                    return
+                try:
+                    payload = project_row.payload(
+                        index, project_root,
+                        validation_report=validation.cached(),
+                        route_reader=route_reader,
+                    )
+                except Exception as exc:  # noqa: BLE001 -- any failure is "not read"
+                    self._respond_json({"ok": False, "error": "project row not computed: %s" % exc},
                                        status=HTTPStatus.INTERNAL_SERVER_ERROR)
                     return
                 self._respond_json(payload)
