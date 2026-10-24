@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-24
 updated: 2026-10-24
 source: ["[[TASK-0689-A-Session-Says-Which-Agents-It-Has-Running-And-What-It-Is-Running]]", "[[ISS-0327-The-Session-List-Does-Not-Say-Which-Agents-A-Session-Has-Running-Or-What-Command-It-Is-Running]]"]
-commit: ""
+commit: "327fbe1"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py", "desktop/plugin/claude-code/hooks/register.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html"]
 platforms: []
