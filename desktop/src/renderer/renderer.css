@@ -3175,6 +3175,14 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   color: var(--severity-medium);
   border: 1px solid var(--severity-medium);
 }
+/* A Claude session on a model the repo does not pin (TASK-0687): the warning
+   project-os draws above the prompt, in the same colour as that row. */
+.agent-strip-model {
+  flex: none;
+  color: var(--severity-medium);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .agent-strip-meter {
   flex: none;
   font-variant-numeric: tabular-nums;

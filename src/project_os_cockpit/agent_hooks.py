@@ -589,6 +589,13 @@ class AgentSessionTracker:
                             }
                     if slim_rl:
                         snap["rate_limits"] = slim_rl
+                # The session's model, so the strip can name a session on
+                # a model the repo does not pin (FEAT-0162 / TASK-0687).
+                model = body.get("model")
+                model_id = model.get("id") if isinstance(model, dict) else None
+                has_model = isinstance(model_id, str) and bool(model_id.strip())
+                if has_model:
+                    sess["model"] = model_id.strip()[:128]
                 if snap:
                     # When this reading was captured — lets the UI keep
                     # the freshest account-global usage across workspaces
@@ -596,7 +603,7 @@ class AgentSessionTracker:
                     snap["captured_at"] = ts
                     sess["cost"] = snap
                     activity["cost"] = snap
-                else:
+                elif not has_model:
                     ignored = True
             elif event in ("SubagentStart", "SubagentStop"):
                 agent_type = body.get("agent_type")
@@ -1055,6 +1062,7 @@ class AgentSessionTracker:
             # Notes whose status changed this session (TASK-0194).
             "status_touched": dict(sess.get("status_touched") or {}),
             "cost": sess.get("cost"),
+            "model": sess.get("model"),
             "chg_ids": list(sess.get("chg_ids") or []),
             "dispatches": [dict(d) for d in sess.get("dispatches") or []],
             "undocumented": bool(sess.get("undocumented")),

@@ -152,6 +152,7 @@ test('cost, context and rate limits are posted in the status line\'s shape', asy
   const posts = sidecar(on)
   on('session.id', () => ({ value: 's-9' }))
   on('session.cwd', () => ({ value: '/repo' }))
+  on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
   on('session.usage', () => ({
     value: { startedAt: 1_000_000, context: { window: 200_000, percent: 42 }, rateLimits: [], cost: { usd: 1.5 } },
   }))
@@ -176,8 +177,26 @@ test('cost, context and rate limits are posted in the status line\'s shape', asy
       five_hour: { used_percentage: 12, resets_at: '2026-10-14T18:00:00Z' },
       seven_day: { used_percentage: 30 },
     },
+    model: { id: 'claude-sonnet-5-5' },
     _cockpit_plugin: true,
   }))
+})
+
+test('a model the session cannot name leaves the model out, and the measurement is still posted (TASK-0687)', async ($, on) => {
+  mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+  mock.clock(on, { now: 1_000_000 })
+  const posts = sidecar(on)
+  on('session.id', () => ({ value: 's-9' }))
+  on('session.cwd', () => ({ value: '/repo' }))
+  on('session.model', () => { throw new Error('no model yet') })
+  on('session.usage', () => ({
+    value: { startedAt: 1_000_000, context: { window: 200_000, percent: 1 }, rateLimits: [], cost: { usd: 0 } },
+  }))
+  await $.session.measure({ context: { window: 200_000, tokens: 2_000, percent: 1 }, rateLimits: [], cost: { usd: 0 }, changed: ['context'] })
+  await settle()
+  expect(posts.length).toBe(1)
+  expect(posts[0]?.body.hook_event_name).toBe('Statusline')
+  expect('model' in posts[0]!.body).toBe(false)
 })
 
 test('PreToolUse is rebuilt into the stdin shape, with the edited file', async ($, on) => {

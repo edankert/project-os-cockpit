@@ -56,6 +56,7 @@ from .approvals import ApprovalStore
 from . import escalation
 from .review import ReviewStore
 from .terminal import TERMINAL_BASE_PATH, TerminalProcess
+from . import model_pin
 from . import project_row
 from . import test_runs
 from .validation import ValidationRunner
@@ -713,6 +714,7 @@ def _make_handler(
     # The routing hint for the strip's project row (FEAT-0162 / TASK-0682):
     # one reader per server, so the hint script runs once per snapshot change.
     route_reader = project_row.RouteReader(project_root)
+    pin_reader = model_pin.PinReader(project_root)
     # Stats payload cache (TASK-0128): scope key → (index generation,
     # payload). Invalidation is generation comparison, nothing to evict.
     _stats_cache: dict[str, tuple[int, dict]] = {}
@@ -3998,6 +4000,13 @@ def _make_handler(
                 sess = snap.get(key)
                 if isinstance(sess, dict):
                     sess["work_items"] = cockpit.work_items_for_session(index, sess)
+            # A live Claude session on a model the repo does not pin
+            # (FEAT-0162 / TASK-0687). `session` is only ever the live one;
+            # an ended session is `last_session` and gets no warning.
+            sess = snap.get("session")
+            if isinstance(sess, dict):
+                sess["model_warning"] = model_pin.warning(
+                    sess.get("agent"), sess.get("model"), pin_reader.pin())
             self._respond_json(snap)
 
         def _serve_cockpit_validation(self) -> None:

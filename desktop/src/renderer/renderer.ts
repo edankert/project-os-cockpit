@@ -15717,6 +15717,8 @@ interface AgentSessionSlim {
   undocumented: boolean;
   transcript_path?: string | null;
   prompts?: { ts: string; text: string }[];
+  /** A live Claude session on a model the repo does not pin (TASK-0687). */
+  model_warning?: { model: string; pin: string; text: string } | null;
 }
 
 // ----------------------------------------------------------------------
@@ -15856,6 +15858,7 @@ const agentStripDot = $<HTMLSpanElement>('#agent-strip-dot');
 const agentStripAgent = $<HTMLSpanElement>('#agent-strip-agent');
 const agentStripText = $<HTMLSpanElement>('#agent-strip-text');
 const agentStripUndoc = $<HTMLSpanElement>('#agent-strip-undoc');
+const agentStripModel = $<HTMLSpanElement>('#agent-strip-model');
 const agentStripCtx = $<HTMLSpanElement>('#agent-strip-ctx');
 const agentStripWeight = $<HTMLSpanElement>('#agent-strip-weight');
 const agentStripCache = $<HTMLSpanElement>('#agent-strip-cache');
@@ -15950,8 +15953,20 @@ function renderAgentStripCost(cost: AgentCostSnapshot | null | undefined): void 
   }
 }
 
+/** The session row's wrong-model warning: shown only while the session is
+ *  live, and gone when it ends or switches to the pinned model. */
+function drawModelWarning(session: AgentSessionSlim | null): void {
+  const warning = session?.live ? session.model_warning : null;
+  agentStripModel.hidden = !warning;
+  agentStripModel.textContent = warning ? warning.text : '';
+  agentStripModel.title = warning
+    ? `This session runs ${warning.model}; this repo pins ${warning.pin} (.claude/settings.json). Switch with /model, or start a new session.`
+    : '';
+}
+
 function showAgentStrip(activity: AgentActivity | null, session: AgentSessionSlim | null): void {
   stripSession = session;
+  drawModelWarning(session);
   // `session` may be live (session.live) or the most-recent ended one
   // (the snapshot's last_session fallback) so the files view persists
   // between runs. Only truly hide when there's no session to show and

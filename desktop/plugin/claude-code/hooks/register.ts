@@ -126,7 +126,7 @@ async function postWithin($: EngineInterface, body: Payload, ms: number): Promis
 /** session.measure's figures in the shape statusline.sh forwarded. */
 export function statuslinePayload(
   e: Pick<SessionMeasureInput, 'context' | 'rateLimits' | 'cost'>,
-  extra: { sessionId: string; cwd: string; startedAt?: number; now?: number },
+  extra: { sessionId: string; cwd: string; startedAt?: number; now?: number; model?: string },
 ): Payload {
   const cost: Payload = {}
   if (typeof e.cost?.usd === 'number') cost.total_cost_usd = e.cost.usd
@@ -146,6 +146,8 @@ export function statuslinePayload(
     cost,
     context_window: contextWindow,
     rate_limits: rateLimits,
+    // The strip names a session on a model the repo does not pin (TASK-0687).
+    ...(extra.model ? { model: { id: extra.model } } : {}),
   }
 }
 
@@ -592,10 +594,12 @@ export const register: Register = on => {
   on('session.measure', ($, e, next) => {
     void (async () => {
       try {
-        const [sessionId, cwd, usage, now] = await Promise.all([
+        const [sessionId, cwd, usage, now, model] = await Promise.all([
           $.session.id(), $.session.cwd(), $.session.usage(), $.clock.now(),
+          // The name as /model shows it, as project-os's warning reads it.
+          $.session.model().catch(() => undefined),
         ])
-        await post($, statuslinePayload(e, { sessionId, cwd, startedAt: usage.startedAt, now }))
+        await post($, statuslinePayload(e, { sessionId, cwd, startedAt: usage.startedAt, now, model }))
       } catch {
         // A reading the session could not give: skip this one.
       }
