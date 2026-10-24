@@ -154,6 +154,9 @@ interface CockpitApi {
   git: {
     push: (workspaceId: string) => Promise<{ ok: boolean; error?: string }>;
   };
+  needs: {
+    others: (workspaceId: string) => Promise<unknown>;
+  };
   fleetHealth: {
     get: () => Promise<{ rows: FleetHealthRow[]; generatedAt: number }>;
     recheck: () => Promise<{ rows: FleetHealthRow[]; generatedAt: number }>;
@@ -1001,6 +1004,7 @@ async function openWorkspace(id: string): Promise<void> {
   docView.hidden = true;
   sidecarBaseUrl = null;
   clearValidation();  // the report belongs to a repo no longer on screen
+  clearProjectRow();
   // Same reason as the agent strip below: the tray is per-workspace, and
   // leaving the old project's items up while the new sidecar starts would
   // invite triaging a file into the wrong repo.
@@ -1142,6 +1146,7 @@ cockpitApi.sidecar.onEvent((ev) => {
       docView.hidden = true;
       sidecarBaseUrl = null;
       clearValidation();  // the report belongs to a repo no longer on screen
+  clearProjectRow();
       currentRel = null;
       activeId = null;
       refreshFooterPath();
@@ -1159,6 +1164,7 @@ cockpitApi.sidecar.onEvent((ev) => {
       docView.hidden = true;
       sidecarBaseUrl = null;
       clearValidation();  // the report belongs to a repo no longer on screen
+  clearProjectRow();
       currentRel = null;
       activeId = null;
       refreshFooterPath();
@@ -15576,11 +15582,13 @@ function attachSidecarEventStream(baseUrl: string): void {
     try {
       applyValidationReport(JSON.parse((e as MessageEvent).data) as ValidationReport);
     } catch { /* malformed frame — keep the last good report */ }
+    scheduleProjectRow();
   });
   // The latest test run or CI result changed on disk (FEAT-0161). Only the
   // Tests page's panel listens; on any other page this is a no-op.
   es.addEventListener('cockpit:test-run', () => {
     void refreshTestRunPanel();
+    scheduleProjectRow();
   });
   // `cockpit:focus` stays on the main process's agent-focus bridge.
   es.onerror = () => {
@@ -15589,6 +15597,7 @@ function attachSidecarEventStream(baseUrl: string): void {
   };
   activeEventSource = es;
   void primeValidation(baseUrl);
+  scheduleProjectRow();
 }
 
 /** **The soft-reload suppression is gone** (ISS-0192).
@@ -15709,6 +15718,138 @@ interface AgentSessionSlim {
   transcript_path?: string | null;
   prompts?: { ts: string; text: string }[];
 }
+
+// ----------------------------------------------------------------------
+// The strip's project row (FEAT-0162 / TASK-0683)
+// ----------------------------------------------------------------------
+//
+// Where the project stands, in the strip above the terminal, whenever a
+// workspace is open: it replaces the project line above the Claude prompt in
+// cockpit terminals. `project-row.ts` decides the parts; the sidecar and the
+// shell word them. Only this row is redrawn, on the sidecar's test-run and
+// validation events, on workspace switch, and on a tick: every few seconds
+// while a test run or a CI workflow is running, and every 30 seconds otherwise
+// so the other projects' count and the elapsed times keep up.
+
+const projectRowEl = $<HTMLDivElement>('#project-row');
+const PROJECT_ROW_LIVE_MS = 5_000;
+const PROJECT_ROW_IDLE_MS = 30_000;
+let projectRowTimer: number | null = null;
+let projectRowSoon: number | null = null;
+/** Bumped on every read and every clear, so a slow answer for a workspace
+ *  no longer on screen is dropped instead of drawn. */
+let projectRowRead = 0;
+
+function clearProjectRow(): void {
+  projectRowRead++;
+  if (projectRowTimer != null) { window.clearTimeout(projectRowTimer); projectRowTimer = null; }
+  if (projectRowSoon != null) { window.clearTimeout(projectRowSoon); projectRowSoon = null; }
+  projectRowEl.hidden = true;
+  projectRowEl.replaceChildren();
+}
+
+/** Read the row again shortly; several events in a burst make one read. */
+function scheduleProjectRow(): void {
+  if (projectRowSoon != null) return;
+  projectRowSoon = window.setTimeout(() => {
+    projectRowSoon = null;
+    void refreshProjectRow();
+  }, 250);
+}
+
+async function refreshProjectRow(): Promise<void> {
+  if (projectRowTimer != null) { window.clearTimeout(projectRowTimer); projectRowTimer = null; }
+  const base = sidecarBaseUrl;
+  const wsId = activeId;
+  if (!base || !wsId) { clearProjectRow(); return; }
+  const read = ++projectRowRead;
+  const [row, others] = await Promise.all([
+    fetch(`${base}/api/cockpit/project-row`)
+      .then((r) => (r.ok ? r.json() as Promise<PrPayload> : null))
+      .catch(() => null),
+    // A bridge without this call (a harness) leaves the other projects out.
+    (cockpitApi.needs?.others(wsId) ?? Promise.resolve(null)).then((o) => o as PrOthers | null).catch(() => null),
+  ]);
+  if (read !== projectRowRead || base !== sidecarBaseUrl) return;
+  // A sidecar older than this route answers 404: the row stays away rather
+  // than showing a stale or partial reading as current.
+  drawProjectRow(projectRowParts(row, others));
+  projectRowTimer = window.setTimeout(
+    () => { void refreshProjectRow(); },
+    projectRowIsLive(row) ? PROJECT_ROW_LIVE_MS : PROJECT_ROW_IDLE_MS,
+  );
+}
+
+function openProjectRowPart(open: PrOpen): void {
+  if ('note' in open) void navigateTo(open.note);
+  else if (open.page === 'tests') void navigateTo('~tests');
+  else setNavMode('overview');
+}
+
+function drawProjectRow(parts: PrPart[]): void {
+  projectRowEl.replaceChildren();
+  projectRowEl.hidden = parts.length === 0;
+  for (const part of parts) {
+    // Each fact and the separator before it hide together when the row is
+    // too narrow (`fitProjectRow`).
+    const item = document.createElement('span');
+    item.className = 'project-row-item';
+    item.dataset.key = part.key;
+    const sep = document.createElement('span');
+    sep.className = 'project-row-sep';
+    sep.textContent = '·';
+    sep.setAttribute('aria-hidden', 'true');
+    item.appendChild(sep);
+    const open = part.open;
+    const el = document.createElement(open ? 'button' : 'span');
+    el.className = `project-row-part project-row-${part.key}`;
+    if (part.tone) el.dataset.tone = part.tone;
+    el.title = part.title;
+    if (part.tone === 'running') {
+      const mark = document.createElement('span');
+      mark.className = 'project-row-running';
+      mark.setAttribute('aria-hidden', 'true');
+      el.appendChild(mark);
+    }
+    el.appendChild(document.createTextNode(part.text));
+    if (open) {
+      (el as HTMLButtonElement).type = 'button';
+      el.addEventListener('click', () => openProjectRowPart(open));
+    }
+    item.appendChild(el);
+    projectRowEl.appendChild(item);
+  }
+  fitProjectRow();
+}
+
+/** When the row is wider than the strip, leave out the least needed facts
+ *  first. The test run and CI are what the row is for (Edwin, 2026-10-24:
+ *  "the ongoing testing and waiting for CI/CD"), so they are never dropped. */
+const PROJECT_ROW_DROP_ORDER: PrPart['key'][] = ['route', 'validator', 'needs', 'focus'];
+
+function fitProjectRow(): void {
+  if (projectRowEl.hidden) return;
+  const items = Array.from(projectRowEl.querySelectorAll<HTMLElement>('.project-row-item'));
+  const showSeps = (): void => {
+    let first = true;
+    for (const item of items) {
+      if (item.hidden) continue;
+      const sep = item.querySelector<HTMLElement>('.project-row-sep');
+      if (sep) sep.hidden = first;
+      first = false;
+    }
+  };
+  for (const item of items) item.hidden = false;
+  showSeps();
+  for (const key of PROJECT_ROW_DROP_ORDER) {
+    if (projectRowEl.scrollWidth <= projectRowEl.clientWidth) break;
+    const item = items.find((i) => i.dataset.key === key);
+    if (!item) continue;
+    item.hidden = true;
+    showSeps();
+  }
+}
+new ResizeObserver(() => fitProjectRow()).observe(projectRowEl);
 
 const agentStrip = $<HTMLDivElement>('#agent-strip');
 const agentStripDot = $<HTMLSpanElement>('#agent-strip-dot');

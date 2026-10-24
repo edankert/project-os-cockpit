@@ -4,7 +4,6 @@ id: TST-0011
 aliases: ["TST-0011"]
 title: "Live-session instrumentation + activity surfaces — manual checklist"
 status: "ready"
-kind: manual
 covers: ["[[FEAT-0019-Agent-Hook-Ingestion]]", "[[FEAT-0020-Agent-Activity-Surfaces]]", "[[FEAT-0021-Task-Dispatch]]", "[[FEAT-0022-Session-Insight-And-Traceability]]", "[[FEAT-0023-Overview-Scopes]]", "[[FEAT-0024-Agent-Verbs]]", "[[FEAT-0025-Dispatch-Runtime]]", "[[FEAT-0026-Verb-Polish]]", "[[FEAT-0027-External-Session-Signal]]"]
 phase: "[[PHASE-007-Agent-Instrumentation]]"
 owner: user:edwin
@@ -139,7 +138,7 @@ A complete passing verdict is not recorded: the disposable Claude profile report
 | 1 | All 13 items have a `pass` in the latest run, and it covers the checklist as written | holds, with gaps | Both. The 2026-09-25 run (cfb53b0) has 13 `pass` rows, and row 5 matches item 5's current wording. But the rows copy the checklist text and record nothing that was seen. Rows 1, 2 and 6 stop after the first sentence, and row 13 reads `COCKPITNOINSTRUMENT=1` for `COCKPIT_NO_INSTRUMENT=1`. |
 | 2 | Nothing later in the note contradicts that run | refuted | Both. The Evidence section ("The full Codex lifecycle row remains open") and the September 23 section ("A complete passing verdict is not recorded … the real waiting-Claude/busy-Codex check remains open") were left in place by cfb53b0. The run gives no observation for that mixed Claude/Codex check, nor for the one-hour age boundary. |
 | 3 | Items 3 and 13 still hold in the current code | item 3 refuted; item 13 holds | Both. Since d9ecdd2 (2026-10-14) Claude reports through the cockpit plugin, `statusline.sh` is no longer written (`desktop/src/ipc/agent-instrument.ts:31-32`), and cost figures arrive at the end of a turn (`desktop/plugin/claude-code/hooks/register.ts:751`). Item 3 is reworded above. The kill switch is still checked (`agent-instrument.ts:59`, `register.ts:62`), but `claude` is no longer wrapped, so "no wrapper functions" now tests only the Codex wrapper. |
-| 4 | Eligible for `passing`, not an acceptance test | holds under STATUSES.md, contested | A: it is `level: e2e` with no `command:`, which STATUSES.md:134 lets hold `passing`; the validator asked for `kind: manual`, now added. B: TAXONOMY.md:82 defines acceptance as "the thing a person tests by hand", which fits this note. |
+| 4 | Eligible for `passing`, not an acceptance test | holds under STATUSES.md, contested | A: it is `level: e2e` with no `command:`, which STATUSES.md:134 lets hold `passing`; the validator asked for `kind: manual`. It was added and removed the same day, because this repo's `tests/test_test_entrypoints.py` forbids a second field saying who runs a test; at `ready` the validator no longer asks. B: TAXONOMY.md:82 defines acceptance as "the thing a person tests by hand", which fits this note. |
 
 Other findings, from the two reports:
 

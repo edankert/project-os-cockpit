@@ -8,6 +8,7 @@ import { fleetHealth, liveSidecarUrl } from './fleet-health';
 import { existingInstrumentDir, instrumentationDisabled } from './agent-instrument';
 import { NeedsCount, NeedsCountDeps, needsYouCount } from './needs-count';
 import { NEEDS_ELSEWHERE_FILE, elsewherePayload, writeAtomic } from './needs-elsewhere-file';
+import { NeedsOthers, needsOthers } from './needs-others';
 import { getAllWorkspaces } from './workspaces';
 
 const INTERVAL_MS = 30_000;
@@ -35,6 +36,34 @@ export const shellNeedsDeps: NeedsCountDeps = {
   now: () => Date.now(),
 };
 
+/** The last pass's counts, which the strip's project row reads (FEAT-0162). */
+let lastRows: { id: string; name: string; count: NeedsCount }[] = [];
+let lastAt = 0;
+/** A pass older than this is redone before the strip is answered. */
+const ROWS_FRESH_MS = 45_000;
+
+async function countAll(): Promise<{ id: string; name: string; count: NeedsCount }[]> {
+  const workspaces = getAllWorkspaces();
+  const counts: NeedsCount[] = await Promise.all(workspaces.map((ws) => needsYouCount(ws, shellNeedsDeps)));
+  lastRows = workspaces.map((ws, i) => ({ id: ws.id, name: ws.name, count: counts[i]! }));
+  lastAt = Date.now();
+  return lastRows;
+}
+
+/** What needs the person in the projects other than `workspaceId`, for the
+ *  strip's project row. Answers from the 30-second pass when it is recent,
+ *  and counts again otherwise, so the row works with instrumentation off.
+ *  Never throws. */
+export async function othersFor(workspaceId: string): Promise<NeedsOthers> {
+  try {
+    const rows = Date.now() - lastAt < ROWS_FRESH_MS ? lastRows : await countAll();
+    return needsOthers(workspaceId, rows, Date.now());
+  } catch (err) {
+    console.error('[needs-elsewhere] counting for the strip failed:', err);
+    return { count: 0, partial: true, text: '' };
+  }
+}
+
 let running: Promise<void> | null = null;
 let again = false;
 let timer: NodeJS.Timeout | null = null;
@@ -44,9 +73,8 @@ async function writeAll(): Promise<void> {
   const folders = workspaces
     .map((ws) => ({ ws, dir: existingInstrumentDir(ws.id) }))
     .filter((f): f is { ws: typeof f.ws; dir: string } => f.dir !== null);
+  const rows = await countAll();
   if (!folders.length) return;
-  const counts: NeedsCount[] = await Promise.all(workspaces.map((ws) => needsYouCount(ws, shellNeedsDeps)));
-  const rows = workspaces.map((ws, i) => ({ id: ws.id, name: ws.name, count: counts[i]! }));
   const now = Date.now();
   for (const { ws, dir } of folders) {
     try {

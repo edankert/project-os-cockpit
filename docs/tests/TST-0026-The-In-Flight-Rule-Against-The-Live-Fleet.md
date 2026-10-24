@@ -4,7 +4,6 @@ id: TST-0026
 aliases: ["TST-0026"]
 title: "The in-flight rule against the live fleet — the 64 to 31 claim is measured on the real corpus, and a repo with no phases routes correctly"
 status: retired
-kind: manual
 covers: []
 owner: user:edwin
 created: 2026-08-16

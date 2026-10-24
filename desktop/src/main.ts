@@ -26,7 +26,7 @@ import { registerApprovalIpc } from './ipc/approvals';
 import { registerAgentsFleetIpc } from './ipc/agents-fleet';
 import { registerFleetHealthIpc, stopFleetHealth } from './ipc/fleet-health';
 import { isHomeWindow, openHomeWindow, registerHomeWindowIpc } from './ipc/home-window';
-import { startNeedsElsewhere } from './ipc/needs-elsewhere';
+import { othersFor, startNeedsElsewhere } from './ipc/needs-elsewhere';
 import { registerClipboardIpc } from './ipc/clipboard';
 import { registerGitIpc } from './ipc/git';
 import { attachContextMenu } from './ipc/context-menu';
@@ -494,6 +494,11 @@ app.whenReady().then(() => {
   // Each terminal's Claude plugin reads the other projects' counts from its
   // instrument folder; keep that file current (FEAT-0157).
   startNeedsElsewhere();
+  // The strip's project row asks what needs the person in the other projects
+  // (FEAT-0162 / TASK-0683): the same counts the home window and the Claude
+  // plugin's file use.
+  ipcMain.handle('needs:others', (_evt, workspaceId: unknown) =>
+    othersFor(typeof workspaceId === 'string' ? workspaceId : ''));
   buildMenu();
   registerWorkspaceIpc();
   registerSidecarIpc({ getActiveWindow: () => mainWindow });

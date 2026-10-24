@@ -335,7 +335,10 @@ def test_no_guard_call_has_its_answer_discarded() -> None:
     # 39 -> 41 on 2026-10-22, deliberately: [[FEAT-0161]]'s test run reading
     # and its log route, loopback-only because a log holds whatever a test
     # printed. `tests/test_test_runs.py` sends both a request from a remote peer.
-    assert sites == 41, f"expected 41 guard call sites, found {sites}"
+    # 41 -> 42 on 2026-10-24, deliberately: [[FEAT-0162]]'s project row route
+    # (TASK-0682), a read kept loopback-only like the line and test-run routes
+    # it stands in for. `tests/test_project_row.py` sends it a remote peer.
+    assert sites == 42, f"expected 42 guard call sites, found {sites}"
 
 
 def test_the_refusal_says_why(remote_server) -> None:

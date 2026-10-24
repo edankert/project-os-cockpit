@@ -127,6 +127,11 @@ const api = {
     push: (workspaceId: string): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('git:push', workspaceId),
   },
+  // What needs the person in the other projects, for the strip's project
+  // row (FEAT-0162 / TASK-0683).
+  needs: {
+    others: (workspaceId: string): Promise<unknown> => ipcRenderer.invoke('needs:others', workspaceId),
+  },
   // Per-workspace docs-validator state across the fleet (FEAT-0028).
   fleetHealth: {
     get: (): Promise<unknown> => ipcRenderer.invoke('fleet:health'),

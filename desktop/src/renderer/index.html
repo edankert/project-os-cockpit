@@ -222,6 +222,10 @@
         <article id="doc-view" class="doc-view cockpit-centre" hidden aria-label="Note"></article>
         <div id="status-bar" class="status-bar" hidden></div>
       </div>
+      <!-- The strip's project row (FEAT-0162 / TASK-0683): where the project
+           stands, whenever a workspace is open. It replaces the project line
+           above the Claude prompt in cockpit terminals. -->
+      <div id="project-row" class="project-row" hidden aria-label="Where the project stands"></div>
       <!-- Agent activity strip (FEAT-0020 / TASK-0118). Visible while
            an instrumented agent session is live in this workspace. -->
       <div id="agent-strip" class="agent-strip" hidden>
@@ -329,6 +333,8 @@
   <script src="./release-test.js"></script>
   <!-- The latest test run and CI on the Tests page (FEAT-0161). -->
   <script src="./test-run.js"></script>
+  <!-- The strip's project row (FEAT-0162). -->
+  <script src="./project-row.js"></script>
   <script src="./renderer.js"></script>
 </body>
 </html>
