@@ -34,12 +34,12 @@ tags: [test, acceptance, agent-strip, test-runs, ci]
 
 ## Purpose
 
-Confirms what FEAT-0162 promises: the facts that used to sit on the line above the Claude prompt are in the agent strip above the cockpit's terminal, the strip shows a test run while it runs and CI while it runs, and a cockpit terminal no longer shows the project line. Steps 7 and 8 are written to FEAT-0162 question 2's recommended answer and change if Edwin answers otherwise.
+Confirms what FEAT-0162 promises: the facts that used to sit on the line above the Claude prompt are in the agent strip above the cockpit's terminal, the strip shows a test run while it runs and CI while it runs, and a cockpit terminal no longer shows the project line. Edwin answered FEAT-0162's questions as recommended: the Open in cockpit button is gone and the two commands stay (step 8).
 
 ## Setup
 
-- The desktop app rebuilt and restarted after FEAT-0162's last task.
-- project-os-cockpit synced to the project-os template release that carries the line switch (TASK-0685).
+- The desktop app rebuilt and restarted after FEAT-0162's last task. Then close each cockpit terminal and open a new one: a tmux session keeps the environment it started with, so a terminal from before the restart still shows the line.
+- project-os-cockpit synced to project-os `411768c` or later: `3e12a76` carries the line switch (TASK-0685) and `411768c` makes `ci-status.py --wait` save CI's state while it waits (step 4).
 - A focus item set in this repo's `SNAPSHOT.yaml`, and at least one other project open in the cockpit with something owed.
 - For step 4, a commit pushed to a branch whose CI takes a few minutes; for step 5, a branch whose CI fails (a deliberately failing test on a scratch branch is the cheapest way).
 
@@ -62,14 +62,14 @@ Confirms what FEAT-0162 promises: the facts that used to sit on the line above t
 - Step 1: the strip shows one row, the project row: the focus item's ID, status and phase; the validator's error and review-stale counts if above zero; `N need you` matching the Needs you badge; `M in other projects` if above zero. No session row.
 - Step 2: within a few seconds the project row shows how many commands have finished out of how many, how many failed or timed out, the command running now and the elapsed time, and these move as the run goes.
 - Step 3: after Ctrl+C the run reads as stopped or interrupted, not running. After the second run ends, the row says it passed or how many failed, and that fades after about 10 minutes.
-- Step 4: while CI runs, the row names the running workflow, the commit and how long it has run. When it finishes green, the CI fact goes.
+- Step 4: within a few seconds of the first poll, the row names the running workflow, the commit and how long it has run, while `--wait` is still waiting. When it finishes green, the CI fact goes.
 - Step 5: the row names the failed workflow and its commit in the error colour.
 - Step 6: the focus item's note opens; the Tests page opens; Needs you opens.
 - Step 7: there is no line above the Claude prompt: no focus item, no counts, no tests or CI, no `need you`, no Open in cockpit button. The strip now shows the session row above the project row.
 - Step 8: each command opens a pane with its answer, and no Claude turn starts.
-- Step 9: the warning row appears above the Claude prompt, and the strip's session row says, in the warning colour, which model runs and which the repo pins.
+- Step 9: the warning row appears above the Claude prompt, and the strip's session row says `runs <model>; this repo pins <pin>` in the warning colour. Switching back with `/model` removes it within a minute.
 - Step 10: the plain terminal shows project-os's line as before, with the focus item, counts and route, and no cockpit segment.
-- Step 11: the project row cuts its facts from the right; the focus item stays readable; no fact is shown as 0.
+- Step 11: the project row leaves facts out until it fits: the routing hint first, then the validator counts, then the needs-you counts, then the focus item. A test run and CI are never left out. No fact is shown as 0.
 
 ## Not this check
 

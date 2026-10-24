@@ -104,7 +104,7 @@ focus:
   # 2026-10-21, close: TASK-0678 is done and ISS-0326 fixed (CHG-20261021-The-Cockpit-Reads-Ride-Results-And-Owes-What-The-Release-Test-Owes). Focus returns to where it was.
   # 2026-10-22: TASK-0681 (FEAT-0161) puts the live test run and the latest CI run on the Tests page, the cockpit's part of project-os-dev FEAT-0042.
   # 2026-10-22, close: TASK-0681 is done (CHG-20261022-The-Tests-Page-Shows-The-Live-Test-Run-And-The-Latest-CI-Run). FEAT-0161 waits for its review and for project-os-dev to release it into the template. Focus returns to FEAT-0157.
-  task: "TASK-0687"
+  task: "TASK-0686"
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
   # TASK-0629 moved occasional walk navigation under Walk options and sitting state/equipment into required setup. The focused renderer suite passes 77 cases, and standalone Chrome rendered the current Android payload at desktop and narrow widths. Full Electron and Edwin walks remain open.
@@ -993,7 +993,7 @@ items:
       phase: "[[PHASE-046]]"
     TASK-0686:
       file: docs/features/strip-project-row/plan/tasks/TASK-0686-The-Project-Rows-Promises-Are-Proved-And-The-Register-Updated.md
-      status: backlog
+      status: done
       parent: FEAT-0162
       phase: "[[PHASE-046]]"
     TASK-0687:
@@ -3820,7 +3820,7 @@ metrics:
     features_total: 161
     features_done: 136
     tasks_total: 682
-    tasks_done: 642
+    tasks_done: 643
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
