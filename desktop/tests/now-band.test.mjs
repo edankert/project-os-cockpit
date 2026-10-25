@@ -24,7 +24,7 @@ let renderer;
 before(async () => {
   const src = await fs.readFile(path.join(dist, 'now-band.js'), 'utf-8');   // fail loudly rather than skip
   const ctx = vm.createContext({});
-  vm.runInContext(`${src}\n;globalThis.__nb = { nowTrailParts, workerRows, nextDoneExpiry, runningText, ticketTitle, trailTitleWidths };`, ctx);
+  vm.runInContext(`${src}\n;globalThis.__nb = { nowTrailParts, workerRows, nextDoneExpiry, runningText, ticketTitle, trailTitleWidths, nowBandSidecarTooOld };`, ctx);
   const plain = (fn) => (...a) => JSON.parse(JSON.stringify(fn(...a)) ?? 'null');
   nb = Object.fromEntries(Object.entries(ctx.__nb).map(([k, fn]) => [k, plain(fn)]));
   html = await fs.readFile(path.join(dist, 'index.html'), 'utf-8');
@@ -67,6 +67,12 @@ test("the trail's titles share the room, the item's counting twice, and a too-sh
   assert.deepEqual(w(100, [700, 900, 500]), [0, 0, 100]);
   assert.deepEqual(w(0, [700, 900, 500]), [0, 0, 0]);
   assert.deepEqual(w(800, [0, 900, 500]), [0, 300, 500], 'a chip without a title takes no share');
+});
+
+test('a sidecar that predates the band is named as too old, and one with nothing to name is not', () => {
+  assert.equal(nb.nowBandSidecarTooOld({ session: null }), true, 'no `now` field at all');
+  assert.equal(nb.nowBandSidecarTooOld({ now: null }), false, 'a current sidecar with nothing to name');
+  assert.equal(nb.nowBandSidecarTooOld(null), false, 'no answer yet');
 });
 
 test("each worker's tickets are on its own row, newest first, grouped by what it did", () => {

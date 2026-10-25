@@ -71,3 +71,5 @@ The two rows above the terminal, `#project-row` and `#agent-strip`, become one b
 - *The sidecar's project-row route* still serves the focus, validator, needs-you and routing facts. Leaving it alone is what the task said to do; whether Deck reads them is TASK-0693's register check.
 
 **Also added.** `/api/cockpit/state` gives each ticket its `title` and `status` from the index (`now_trail.enrich_tickets`), for the ticket tooltips. `test_tickets_carry_their_title_and_status` covers it.
+
+**Added after Edwin's first look (2026-10-25).** Edwin saw agent rows with only their calls, and no trail. His window had been reloaded onto the new renderer, but its sidecars dated from 2026-10-24 13:39 (`/api/cockpit/runtime`: `sidecar_stale: true`), so `/api/cockpit/state` carried no `now` and no `tickets`. The band drew an empty line 1 and gave no reason. Line 1 now says the sidecar is older than the band and to restart the cockpit (`nowBandSidecarTooOld`: the payload has no `now` field at all; a current sidecar sends `null`). `now-band.test.mjs` covers it; node 247 pass.

@@ -15956,6 +15956,14 @@ function fitNowBand(): void {
  *  dim `focus is <ID> ↗` tag when the session works off the focus item. */
 function drawNowTrail(now: NbNow | null | undefined): void {
   nowTrail.replaceChildren();
+  if (nowBandSidecarTooOld(lastAgentSnap)) {
+    const old = document.createElement('span');
+    old.className = 'now-trail-stale';
+    old.textContent = 'This project\'s sidecar is older than the band: restart the cockpit to see the trail and each worker\'s tickets';
+    old.title = 'The sidecar was started before the Now band was built, so it does not serve `now` or `tickets`.';
+    nowTrail.appendChild(old);
+    return;
+  }
   const { crumbs, focus } = nowTrailParts(now);
   crumbs.forEach((crumb, i) => {
     if (i > 0) {

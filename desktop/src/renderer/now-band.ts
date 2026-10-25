@@ -136,6 +136,14 @@ function shareRoom(room: number, wants: number[], weights: number[], among: numb
   return out.map((w) => Math.floor(w));
 }
 
+/** True when the sidecar answered but predates the band: its state carries
+ *  no `now` at all (a current one sends `null` when there is nothing to
+ *  name). The band then says so instead of drawing an empty line 1 and
+ *  worker rows with no tickets. */
+function nowBandSidecarTooOld(snap: object | null | undefined): boolean {
+  return !!snap && !('now' in snap);
+}
+
 function ticketHow(t: NbTicket): NbHow {
   if (t.create) return 'created';
   if (t.write) return 'wrote';
