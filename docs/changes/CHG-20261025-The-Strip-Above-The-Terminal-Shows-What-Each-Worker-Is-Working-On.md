@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-25
 updated: 2026-10-25
 source: ["[[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On]]", "[[TASK-0690-The-Sidecar-Records-The-Tickets-Each-Worker-Reads-Writes-And-Creates]]", "[[TASK-0691-The-Sidecar-Names-The-Item-The-Session-Works-On-Now]]", "[[TASK-0692-The-Strip-Is-Redrawn-As-A-Now-Trail-And-One-Row-Per-Worker]]", "[[TASK-0693-The-Now-Bands-Promises-Are-Proved-And-The-Register-Updated]]"]
-commit: ""
+commit: "e835f15"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py", "src/project_os_cockpit/now_trail.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/now-band.ts", "desktop/src/renderer/project-row.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html"]
 platforms: []
