@@ -156,7 +156,25 @@ No trigger applies. No new external dependency, environment variable, path, long
 
 ## Verification
 
-Not started.
+Proved 2026-10-25 by tests and by screenshots of a separate Electron instance against a scratch sidecar fed a scripted session (TASK-0692, Verification). [[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches|TST-0099]], the walk on a real session in Edwin's window, has not been done, so the feature stays `doing`. Python tests are in `tests/test_now_trail.py` (N) and `tests/test_session_tickets.py` (S); renderer tests are in `desktop/tests/now-band.test.mjs` (B) and `project-row.test.mjs` (P).
+
+| # | Proved by | Still for the walk |
+|---|---|---|
+| 1 | N `test_the_ticket_written_this_prompt_is_the_now_item` (phase, parent and item with titles and statuses); B "the trail is phase, parent and item"; drawn with titles and statuses at four widths. | Clicking each element: TST-0099 step 7. |
+| 2 | N `test_the_newest_write_wins_and_a_read_never_chooses`, `test_an_agents_later_write_does_not_choose`, `test_an_agents_edit_does_not_move_the_now_item` (through the tracker). The band redraws on each hook event, 300 ms after it, as the strip did. | "Within a few seconds" on a real session: TST-0099 step 2. |
+| 3 | N `test_off_focus_work_names_the_focus_item`; B "the trail …" (no tag while on the focus item); seen at 1800 px. | Clicking the tag: TST-0099 step 7. |
+| 4 | N `test_with_no_write_the_focus_item_is_the_now_item`; B "a session that is not live has no worker rows". | TST-0099 step 1. |
+| 5 | B "each worker's tickets are on its own row" (newest first, grouped created, wrote, read) and "the main row names no call"; S `test_the_main_session_reads_writes_and_creates`; seen. | TST-0099 step 2. |
+| 6 | S `test_an_agents_calls_are_its_own_and_not_the_main_sessions`; B "each worker's tickets …" (an agent's ticket never on the main row; a mutation putting it there fails); seen with four agents. | TST-0099 step 4. |
+| 7 | S `test_a_write_to_a_note_that_exists_is_a_write_not_a_create`, `test_a_note_in_one_of_this_repos_worktrees_is_a_ticket`, `test_a_codex_patch_adds_and_updates_tickets`. | The planner's created note: TST-0099 step 4. |
+| 8 | B "at most four rows" (four, five and six workers); seen with six workers, `+3 more`, and the panel listing all six. | TST-0099 step 5. |
+| 9 | S `test_a_stopped_agent_is_served_for_a_minute_and_then_not`; B "a stopped agent stays a minute" (and when the band redraws); seen: a done row present, then gone a minute later. | TST-0099 step 6. |
+| 10 | N `test_an_agent_in_another_phase_is_named_and_one_on_the_trail_is_not` (an agent touching the trail is not named); B "an agent working in another phase says so"; seen (`in PHASE-016`, `in FEAT-0162`). | TST-0099 step 4. |
+| 11 | P "the row keeps only the test run and CI", "a finished run is red …", "the row is read more often …"; seen (`CI ✗ link-check`). | TST-0098 steps 2 to 5. |
+| 12 | B "the dropped items are gone" and "the meters are in the ▾ panel". **Except the rate-limit pip:** it left the strip in FEAT-0035 for the left pane's account budget block, so there was nothing to move. | TST-0099 step 5 and "Throughout". |
+| 13 | No field was removed or renamed: the sidecar diffs only add `tickets`, `agents_done` and `now` (and `title`/`status` on tickets in `/api/cockpit/state`). The full Python suite, including every earlier session-route test, passes: 2345 passed, 13 skipped. S `test_the_session_lists_keep_counting_an_agents_edits`. | Deck's adoption table: no change needed. |
+
+Change note: [[CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On]]. The register's `shell.agents.strip`, `shell.agents.project-row`, `api.read.agents` and `api.read.state` rows gained dated lines in the same commit.
 
 ## Links
 

@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0099
 aliases: ["TST-0099"]
 title: "The strip above the terminal shows the item the session works on as a trail, and one row per worker with the tickets it reads, writes and creates as it happens"
-status: draft
+status: active
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-10-25
@@ -51,18 +51,20 @@ Confirms what FEAT-0163 promises: above the terminal, the band names the item th
 5. While they run, open the ▾ panel.
 6. Wait about a minute after the agents finish.
 7. Hover and click each element of the trail and the focus tag.
+8. Narrow the cockpit window step by step to its smallest width.
 
 ## Expect
 
-- Step 1: line 1 shows the snapshot's focus item as a trail (`PHASE-… ▸ FEAT-… ▸ TASK-…`) with titles and status chips. No worker rows. No `focus is` tag.
+- Step 1: line 1 shows the snapshot's focus item as a trail (`PHASE-… ▸ FEAT-… ▸ TASK-…`), each chip with its ID, title and status. No worker rows. No `focus is` tag.
 - Step 2: within a few seconds the trail moves to the scratch task, and a dim `focus is <ID> ↗` tag follows it. The main row reads `main · claude` and lists the scratch task marked written. It shows no current call.
 - Step 3: the trail moves to the most recently edited ticket. The read ticket appears on the main row marked read and does not move the trail.
 - Step 4: one row per agent, at most 4 rows in all. Each agent row names its kind, the call it runs now, and the ticket it read; the planner's row shows its new note marked created. None of these tickets appears on the main row, and the trail does not move.
-- Step 4: an agent whose ticket is in another phase says so on its row.
-- Step 5: the ▾ panel lists every worker and shows the context %, weight, cache and cost meters and the rate-limit pip.
+- Step 4: an agent whose tickets are all in another phase says so on its row (`in PHASE-016`). An agent that also touches a ticket on the trail does not.
+- Step 5: the ▾ panel lists every worker and shows the context %, weight, cache and cost meters at its top. The rate-limit pip is not there: it has been in the left pane's account budget block since FEAT-0035.
 - Step 6: each finished agent's row is marked done for about a minute and then goes.
 - Throughout: the band shows no last prompt text, no state words beside the dot, no wrong-model warning, no validator or review-stale counts, no needs-you counts, no uncommitted or unpushed counts and no routing hint. A test run and CI still appear as TST-0098 steps describe.
-- Step 7: each trail element opens its note; the focus tag opens the focus item.
+- Step 7: each trail element opens its note, and its tooltip gives the full title; the focus tag opens the focus item.
+- Step 8: the phase title shortens and goes first, then the feature title, then the `focus is` tag, then the item's title. The IDs and statuses stay until the trail itself is cut off. The test run and CI never go. Agent rows lose their call before their tickets.
 
 ## Not this check
 

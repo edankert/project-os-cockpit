@@ -105,7 +105,7 @@ focus:
   # 2026-10-22: TASK-0681 (FEAT-0161) puts the live test run and the latest CI run on the Tests page, the cockpit's part of project-os-dev FEAT-0042.
   # 2026-10-22, close: TASK-0681 is done (CHG-20261022-The-Tests-Page-Shows-The-Live-Test-Run-And-The-Latest-CI-Run). FEAT-0161 waits for its review and for project-os-dev to release it into the template. Focus returns to FEAT-0157.
   # 2026-10-25: Edwin chose option A for the strip above the terminal, a 'Now' band with a phase, feature and task trail and one row per worker naming the tickets it reads, writes and creates (FEAT-0163), and a new phase section for the overview (FEAT-0164, PHASE-016 reopened). Edwin answered the three open questions the same day ('1. agree, meters in the panel 2. yes 3. your suggestion'), so FEAT-0165 (needs you by phase, ADR-0044) is planned too. TASK-0690 starts now; nothing waits on Edwin.
-  task: "TASK-0693"
+  task: ""
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
   # TASK-0629 moved occasional walk navigation under Walk options and sitting state/equipment into required setup. The focused renderer suite passes 77 cases, and standalone Chrome rendered the current Android payload at desktop and narrow widths. Full Electron and Edwin walks remain open.
@@ -122,7 +122,7 @@ focus:
   feature: "FEAT-0163"
   phase: "PHASE-046"
   issue: ""
-  note: "2026-10-25, later: TASK-0690, TASK-0691 and TASK-0692 are done: the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. TASK-0693 is next: the proofs, the capability register and the change note. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
+  note: "2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
 
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
@@ -1013,7 +1013,7 @@ items:
       phase: "[[PHASE-046]]"
     TASK-0693:
       file: "docs/features/strip-now-band/plan/tasks/TASK-0693-The-Now-Bands-Promises-Are-Proved-And-The-Register-Updated.md"
-      status: backlog
+      status: done
       parent: FEAT-0163
       phase: "[[PHASE-046]]"
     TASK-0694:
@@ -3256,7 +3256,7 @@ items:
     TST-0099:
       file: "docs/tests/acceptance/TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches.md"
       title: "The strip above the terminal shows the item the session works on as a trail, and one row per worker with the tickets it reads, writes and creates as it happens"
-      status: draft
+      status: active
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
       scope: feature
@@ -3918,7 +3918,7 @@ metrics:
     features_total: 164
     features_done: 136
     tasks_total: 693
-    tasks_done: 647
+    tasks_done: 648
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

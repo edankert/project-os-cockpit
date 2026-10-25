@@ -36,6 +36,8 @@ tags: [test, acceptance, agent-strip, test-runs, ci]
 
 Confirms what FEAT-0162 promises: the facts that used to sit on the line above the Claude prompt are in the agent strip above the cockpit's terminal, the strip shows a test run while it runs and CI while it runs, and a cockpit terminal no longer shows the project line. Edwin answered FEAT-0162's questions as recommended: the Open in cockpit button is gone and the two commands stay (step 8).
 
+**Narrowed on 2026-10-25 by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]].** The project row became line 1 of the Now band, and FEAT-0162 criteria 1, 2, 10 and 11 are retired. Their parts below are marked **do not walk**; [[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches|TST-0099]] checks what replaced them. Still walk the test run, CI, the missing project line, the two commands, the terminal's own warning row, the plain terminal, and the narrow window for the test run and CI.
+
 ## Setup
 
 - The desktop app rebuilt and restarted after FEAT-0162's last task. Then close each cockpit terminal and open a new one: a tmux session keeps the environment it started with, so a terminal from before the restart still shows the line.
@@ -59,17 +61,17 @@ Confirms what FEAT-0162 promises: the facts that used to sit on the line above t
 
 ## Expect
 
-- Step 1: the strip shows one row, the project row: the focus item's ID, status and phase; the validator's error and review-stale counts if above zero; `N need you` matching the Needs you badge; `M in other projects` if above zero. No session row.
+- Step 1: **do not walk** (retired by FEAT-0163; the trail replaces the focus item, TST-0099 step 1). Was: the strip shows one row, the project row: the focus item's ID, status and phase; the validator's error and review-stale counts if above zero; `N need you` matching the Needs you badge; `M in other projects` if above zero. No session row.
 - Step 2: within a few seconds the project row shows how many commands have finished out of how many, how many failed or timed out, the command running now and the elapsed time, and these move as the run goes.
 - Step 3: after Ctrl+C the run reads as stopped or interrupted, not running. After the second run ends, the row says it passed or how many failed, and that fades after about 10 minutes.
 - Step 4: within a few seconds of the first poll, the row names the running workflow, the commit and how long it has run, while `--wait` is still waiting. When it finishes green, the CI fact goes.
 - Step 5: the row names the failed workflow and its commit in the error colour.
-- Step 6: the focus item's note opens; the Tests page opens; Needs you opens.
-- Step 7: there is no line above the Claude prompt: no focus item, no counts, no tests or CI, no `need you`, no Open in cockpit button. The strip now shows the session row above the project row.
+- Step 6: the Tests page opens. **Do not walk** the focus item and the needs-you count: the focus item is now the trail (TST-0099 step 7), and the needs-you count left the strip.
+- Step 7: there is no line above the Claude prompt: no focus item, no counts, no tests or CI, no `need you`, no Open in cockpit button. The band now shows the main session's row under line 1.
 - Step 8: each command opens a pane with its answer, and no Claude turn starts.
-- Step 9: the warning row appears above the Claude prompt, and the strip's session row says `runs <model>; this repo pins <pin>` in the warning colour. Switching back with `/model` removes it within a minute.
+- Step 9: the warning row appears above the Claude prompt. **Do not walk** the strip's `runs <model>; this repo pins <pin>`: FEAT-0163 removed it from the strip, because the terminal's row already says it.
 - Step 10: the plain terminal shows project-os's line as before, with the focus item, counts and route, and no cockpit segment.
-- Step 11: the project row leaves facts out until it fits: the routing hint first, then the validator counts, then the needs-you counts, then the focus item. A test run and CI are never left out. No fact is shown as 0.
+- Step 11: a test run and CI are never left out, and no fact is shown as 0. **Do not walk** the old drop order (routing hint, validator counts, needs-you counts, focus item): none of those is on the band now, and TST-0099 step 8 checks what line 1 leaves out first.
 
 ## Not this check
 

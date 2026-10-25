@@ -124,17 +124,17 @@ Each question names the work that waits for it and a recommended default. Everyt
 
 Written now so they can be checked; criterion 6 follows decision 1, and criterion 9 depends on question 2 and uses the recommended answer. They are rewritten if Edwin answers otherwise.
 
-1. With a workspace open and no agent session, the strip shows the project row: the focus item with its status and phase, and the other facts in criterion 2 that can be read.
-2. The project row's needs-you counts follow FEAT-0157's rules: `N needs you` (one) or `N need you` (more) only above zero, equal to the cockpit's Needs you badge; `M in other projects` only above zero, `M+` when a project's count is missing or older than a day; neither is ever shown as 0.
+1. With a workspace open and no agent session, the strip shows the project row: the focus item with its status and phase, and the other facts in criterion 2 that can be read. **Retired 2026-10-25 by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]]**: line 1 of the Now band shows the trail of the item the session works on instead (FEAT-0163 criteria 1 and 4).
+2. The project row's needs-you counts follow FEAT-0157's rules: `N needs you` (one) or `N need you` (more) only above zero, equal to the cockpit's Needs you badge; `M in other projects` only above zero, `M+` when a project's count is missing or older than a day; neither is ever shown as 0. **Retired 2026-10-25 by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]]**: the needs-you counts left the strip, because the top bar's badges and the left pane already show them (FEAT-0163 decision 3).
 3. While `run-tests.py` is running, the project row shows how many commands have finished out of how many, the failed and timed-out counts, the command running now and the elapsed time, and it updates within a few seconds of each command finishing. A run whose process has gone reads as stopped, as on the Tests page.
 4. While the latest run of a CI workflow on the branch is running, the project row names it, its commit and how long it has run. When it fails, the row names it in red until a newer run passes. When CI is green or unknown, the row shows nothing about CI.
-5. Clicking the focus item opens its note; clicking the test or CI fact opens the Tests page.
+5. Clicking the focus item opens its note; clicking the test or CI fact opens the Tests page. **Half retired 2026-10-25 by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]]:** the focus item is now the trail, whose clicks FEAT-0163 criterion 1 promises. The test and CI clicks still hold.
 6. In a cockpit terminal running Claude, there is no project line above the prompt: neither project-os's facts nor the cockpit's segment. The wrong-model warning row still appears there when the model is wrong.
 7. In a plain terminal outside the cockpit, project-os's line is unchanged.
 8. The project row's sidecar route refuses a request from another machine, and answers 500, never zeros, when it cannot read.
 9. With question 2 answered as recommended, there is no Open in cockpit button anywhere in Claude Code, and `/cockpit-needs` and `/cockpit-release` still answer in a pane without a Claude turn.
-10. When a live Claude session in this workspace runs a model other than the one `.claude/settings.json` pins, the strip says so in the theme's warning colour, naming both models; the warning goes when the session ends or switches to the pinned model.
-11. The project row's routing hint matches what project-os's line would have shown for the same focus item.
+10. When a live Claude session in this workspace runs a model other than the one `.claude/settings.json` pins, the strip says so in the theme's warning colour, naming both models; the warning goes when the session ends or switches to the pinned model. **Retired 2026-10-25 by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]]**: the warning left the strip, because project-os's warning row in the terminal still shows it (criterion 6). The sidecar still serves `model_warning`.
+11. The project row's routing hint matches what project-os's line would have shown for the same focus item. **Retired 2026-10-25 by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]]**: the routing hint left the strip, because it is meant for the model (FEAT-0163 decision 3).
 
 ## Findings
 
