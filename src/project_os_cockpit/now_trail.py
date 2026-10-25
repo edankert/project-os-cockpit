@@ -1,0 +1,208 @@
+"""The item the main session is working on now, as a trail (FEAT-0163 / TASK-0691).
+
+The strip above the terminal opens on this trail: phase ▸ feature ▸ task, or
+phase ▸ issue, each with its title and status. The overview opens on the
+trail's phase (TASK-0694). Both read it from ``/api/cockpit/state`` as
+``now``, so the two can never name different work.
+
+**Which item.** FEAT-0163 decision 2, in this order:
+
+1. the ticket the main session last wrote or created during its current
+   prompt that is not at a terminal status;
+2. otherwise the ticket the main session last wrote or created;
+3. otherwise the snapshot's focus item, the most specific slot first.
+
+Only the main session's own writes and creates choose it. An agent's
+tickets never do, and nor does a read: a session reads a dozen notes to
+change one. A change note is never the Now item either. It records work
+done on another ticket, and the close-out that writes it would otherwise
+move the trail off the work at the last moment.
+
+**The trail.** The item, its parent (a task's feature or issue, a
+requirement's feature, the feature a test covers), and its phase (the
+item's own ``phase:``, else its parent's). A link that does not resolve is
+left out, never invented.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import re
+from typing import Any
+
+from . import statuses
+from .cockpit import focus_block
+from .index import Index
+
+#: The focus slots, the most specific first (TASK-0691).
+FOCUS_SLOTS = ("task", "issue", "feature", "phase")
+
+#: Where each type names its parent, in the order tried.
+PARENT_FIELDS: dict[str, tuple[str, ...]] = {
+    "task": ("parent",),
+    "requirement": ("implements",),
+    "test": ("covers", "verifies", "features"),
+}
+
+_ID = re.compile(r"[A-Z]{2,6}-\d{3,4}")
+
+
+def _parse(ts: Any) -> float | None:
+    try:
+        return _dt.datetime.fromisoformat(str(ts)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def _record(index: Index, note_id: str | None) -> Any:
+    if not note_id:
+        return None
+    path = index.by_id(note_id)
+    return index.get(path) if path is not None else None
+
+
+def _item(record: Any) -> dict[str, Any]:
+    return {
+        "id": record.note_id or "",
+        "title": record.title or record.note_id or "",
+        "status": record.status or "",
+        "type": (record.note_type or "").lower(),
+        "rel": record.rel_path,
+    }
+
+
+def _first_id(value: Any) -> str | None:
+    values = value if isinstance(value, (list, tuple)) else [value]
+    for v in values:
+        hit = _ID.search(str(v or ""))
+        if hit:
+            return hit.group(0)
+    return None
+
+
+def _parent(index: Index, record: Any) -> Any:
+    for field in PARENT_FIELDS.get((record.note_type or "").lower(), ()):
+        found = _record(index, _first_id(record.frontmatter.get(field)))
+        if found is not None:
+            return found
+    return None
+
+
+def _phase(index: Index, record: Any, parent: Any) -> Any:
+    if (record.note_type or "").lower() == "phase":
+        return None
+    for source in (record, parent):
+        if source is None:
+            continue
+        found = _record(index, _first_id(source.frontmatter.get("phase")))
+        if found is not None and (found.note_type or "").lower() == "phase":
+            return found
+    return None
+
+
+def trail(index: Index, record: Any) -> dict[str, Any]:
+    """The item, its parent and its phase, each worded as the strip shows it."""
+    parent = _parent(index, record)
+    phase = _phase(index, record, parent)
+    return {
+        "item": _item(record),
+        "parent": _item(parent) if parent is not None else None,
+        "phase": _item(phase) if phase is not None else None,
+    }
+
+
+def _feature_of(index: Index, record: Any) -> Any:
+    if (record.note_type or "").lower() == "feature":
+        return record
+    parent = _parent(index, record)
+    if parent is not None and (parent.note_type or "").lower() == "feature":
+        return parent
+    return None
+
+
+def _written(ticket: dict[str, Any]) -> float | None:
+    """When the worker last wrote or created this ticket; None for a read."""
+    times = [_parse((ticket.get(how) or {}).get("last")) for how in ("write", "create")]
+    times = [t for t in times if t is not None]
+    return max(times) if times else None
+
+
+def _choose(index: Index, session: dict[str, Any]) -> tuple[Any, str]:
+    """(record, source) from the main session's own tickets, or (None, '')."""
+    started = _parse(session.get("prompt_started"))
+    written: list[tuple[float, Any]] = []
+    for ticket in session.get("tickets") or []:
+        if str(ticket.get("id") or "").upper().startswith("CHG-"):
+            continue
+        when = _written(ticket)
+        record = _record(index, ticket.get("id"))
+        if when is None or record is None:
+            continue
+        written.append((when, record))
+    written.sort(key=lambda pair: pair[0], reverse=True)
+    for when, record in written:
+        if started is not None and when >= started and not statuses.is_completed(record.status):
+            return record, "prompt"
+    if written:
+        return written[0][1], "session"
+    return None, ""
+
+
+def _focus_record(index: Index, focus: dict[str, Any] | None) -> Any:
+    items = (focus or {}).get("items") or {}
+    for slot in FOCUS_SLOTS:
+        found = _record(index, (items.get(slot) or {}).get("id"))
+        if found is not None:
+            return found
+    return None
+
+
+def _agents_elsewhere(
+    index: Index, session: dict[str, Any], now: dict[str, Any],
+) -> dict[str, dict[str, list[dict[str, Any]]]]:
+    """For each running or just-stopped agent, the phases and features its
+    tickets belong to that are not the trail's (FEAT-0163 criterion 10).
+    An agent whose tickets all sit on the trail is left out."""
+    on_trail = {
+        (part or {}).get("id")
+        for part in (now.get("phase"), now.get("parent"), now.get("item"))
+    }
+    out: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for agent in [*(session.get("agents") or []), *(session.get("agents_done") or [])]:
+        phases: dict[str, dict[str, Any]] = {}
+        features: dict[str, dict[str, Any]] = {}
+        for ticket in agent.get("tickets") or []:
+            record = _record(index, ticket.get("id"))
+            if record is None:
+                continue
+            feature = _feature_of(index, record)
+            phase = _phase(index, record, _parent(index, record))
+            if feature is not None and feature.note_id not in on_trail:
+                features.setdefault(feature.note_id, _item(feature))
+            if phase is not None and phase.note_id not in on_trail:
+                phases.setdefault(phase.note_id, _item(phase))
+        if phases or features:
+            out[str(agent.get("id"))] = {
+                "phases": list(phases.values()), "features": list(features.values()),
+            }
+    return out
+
+
+def now_payload(index: Index, session: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What ``/api/cockpit/state`` serves as ``now``, or None when there is
+    neither a live session's ticket nor a focus item to name."""
+    block = focus_block(index)
+    focus = _focus_record(index, block)
+    record, source = (None, "")
+    if isinstance(session, dict):
+        record, source = _choose(index, session)
+    if record is None:
+        record, source = focus, "focus"
+    if record is None:
+        return None
+    out: dict[str, Any] = {"source": source, **trail(index, record)}
+    focus_ids = {(slot or {}).get("id") for slot in ((block or {}).get("items") or {}).values()}
+    out["is_focus"] = record.note_id in focus_ids
+    out["focus"] = None if out["is_focus"] or focus is None else _item(focus)
+    out["agents"] = _agents_elsewhere(index, session, out) if isinstance(session, dict) else {}
+    return out

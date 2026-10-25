@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import decisions
+from . import now_trail
 from . import (
     acceptance, agents, cockpit, criteria, note_writes, renderer, templates,
     terminal_proxy,
@@ -3995,6 +3996,12 @@ def _make_handler(
             cost snapshot + undocumented flag) blocks. The session record
             carries the same ``tickets``, per-agent ``tickets`` and
             ``agents_done`` as ``/api/cockpit/sessions`` (TASK-0690).
+            ``now`` is the item the main session works on now, as a trail
+            of phase, parent and item, with whether it is the focus item
+            and which agents work in another phase or feature
+            (``now_trail.py``, TASK-0691). It is left out of
+            ``/api/cockpit/sessions``: it costs index lookups per session,
+            and nothing that reads that list needs it yet.
             """
             snap = state.snapshot()
             snap.update(tracker.snapshot())
@@ -4014,6 +4021,14 @@ def _make_handler(
             if isinstance(sess, dict):
                 sess["model_warning"] = model_pin.warning(
                     sess.get("agent"), sess.get("model"), pin_reader.pin())
+            # The item the main session works on now, as a trail
+            # (FEAT-0163 / TASK-0691). A failure leaves it out rather than
+            # taking the rest of the state with it.
+            try:
+                snap["now"] = now_trail.now_payload(index, sess)
+            except Exception:  # noqa: BLE001 - the strip reads the rest
+                log.exception("now trail failed")
+                snap["now"] = None
             self._respond_json(snap)
 
         def _serve_cockpit_validation(self) -> None:

@@ -1003,7 +1003,7 @@ items:
       phase: "[[PHASE-046]]"
     TASK-0691:
       file: "docs/features/strip-now-band/plan/tasks/TASK-0691-The-Sidecar-Names-The-Item-The-Session-Works-On-Now.md"
-      status: backlog
+      status: done
       parent: FEAT-0163
       phase: "[[PHASE-046]]"
     TASK-0692:
@@ -3918,7 +3918,7 @@ metrics:
     features_total: 164
     features_done: 136
     tasks_total: 693
-    tasks_done: 645
+    tasks_done: 646
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
