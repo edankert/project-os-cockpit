@@ -7,7 +7,7 @@ status: active
 order: 46
 owner: user:edwin
 created: 2026-10-08
-updated: 2026-10-24
+updated: 2026-10-25
 goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
 features:
   - "[[FEAT-0156-Claude-Sessions-Report-Through-The-Cockpit-Plugin]]"
@@ -15,8 +15,9 @@ features:
   - "[[FEAT-0158-A-Dispatched-Prompt-Is-Submitted-Not-Typed]]"
   - "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]"
   - "[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]"
+  - "[[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On]]"
 requirements: []
-tasks: ["[[TASK-0649]]", "[[TASK-0650]]", "[[TASK-0651]]", "[[TASK-0652]]", "[[TASK-0653]]", "[[TASK-0654]]", "[[TASK-0655]]", "[[TASK-0656]]", "[[TASK-0657]]", "[[TASK-0658]]", "[[TASK-0659]]", "[[TASK-0660]]", "[[TASK-0661]]", "[[TASK-0662]]", "[[TASK-0664]]", "[[TASK-0665]]", "[[TASK-0666]]", "[[TASK-0667]]", "[[TASK-0670]]", "[[TASK-0671]]", "[[TASK-0672]]", "[[TASK-0673]]", "[[TASK-0674]]", "[[TASK-0675]]", "[[TASK-0676]]", "[[TASK-0677]]", "[[TASK-0679]]", "[[TASK-0680]]", "[[TASK-0682]]", "[[TASK-0683]]", "[[TASK-0684]]", "[[TASK-0685]]", "[[TASK-0686]]", "[[TASK-0687]]", "[[TASK-0688]]", "[[TASK-0689]]"]
+tasks: ["[[TASK-0649]]", "[[TASK-0650]]", "[[TASK-0651]]", "[[TASK-0652]]", "[[TASK-0653]]", "[[TASK-0654]]", "[[TASK-0655]]", "[[TASK-0656]]", "[[TASK-0657]]", "[[TASK-0658]]", "[[TASK-0659]]", "[[TASK-0660]]", "[[TASK-0661]]", "[[TASK-0662]]", "[[TASK-0664]]", "[[TASK-0665]]", "[[TASK-0666]]", "[[TASK-0667]]", "[[TASK-0670]]", "[[TASK-0671]]", "[[TASK-0672]]", "[[TASK-0673]]", "[[TASK-0674]]", "[[TASK-0675]]", "[[TASK-0676]]", "[[TASK-0677]]", "[[TASK-0679]]", "[[TASK-0680]]", "[[TASK-0682]]", "[[TASK-0683]]", "[[TASK-0684]]", "[[TASK-0685]]", "[[TASK-0686]]", "[[TASK-0687]]", "[[TASK-0688]]", "[[TASK-0689]]", "[[TASK-0690]]", "[[TASK-0691]]", "[[TASK-0692]]", "[[TASK-0693]]"]
 issues: ["[[ISS-0319]]"]
 related:
   - "[[REFERENCE-FUNCTION-HOOKS-REVIEW]]"
@@ -89,7 +90,7 @@ Features 2 and 3 can be built in either order once feature 1 is done.
 - [ ] No code path writes a prompt or an answer into a Claude session's terminal. A prompt dispatched to a Claude session is recorded as delivered only after its turn started.
 - [ ] A permission prompt answered in the cockpit is answered in the session; a request without the shell's secret is refused, and a test shows that a `deny` from the user's own PreToolUse hook survives every cockpit answer.
 - [ ] In a cockpit terminal, `/cockpit-needs` and `/cockpit-release` answer in a pane without a Claude turn, and neither exists outside one ([[TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line]]). **Rewritten 2026-10-24 by FEAT-0162:** this criterion used to promise the cockpit's counts and an Open in cockpit button at the end of the project line; those moved to the strip (the criterion below) and the button went.
-- [ ] In a cockpit terminal there is no project line above the Claude prompt, and the agent strip above the terminal shows the focus item, the needs-you counts, a test run as it runs and CI while it runs or after it fails, each left out rather than shown as 0 when it cannot be read; outside the cockpit, project-os's line is unchanged ([[TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI]]). Added 2026-10-24.
+- [ ] In a cockpit terminal there is no project line above the Claude prompt, and the agent strip above the terminal shows the focus item, the needs-you counts, a test run as it runs and CI while it runs or after it fails, each left out rather than shown as 0 when it cannot be read; outside the cockpit, project-os's line is unchanged ([[TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI]]). Added 2026-10-24. **To be rewritten by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]]'s TASK-0693** (Edwin, 2026-10-25): the focus item becomes the trail of the item the session works on, the needs-you counts leave the strip, and each worker gets a row naming the tickets it reads, writes and creates ([[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches|TST-0099]]).
 - [ ] `claude plugin validate` and `claude plugin test` run in CI and fail the build, against a pinned Claude Code version that the plugin declares.
 - [ ] Each change note that adds or changes capability updates `docs/reference/cockpit-capability-register.md` in the same commit (CLAUDE.md, "A sibling application tracks this cockpit's capability"). This applies when the work lands, not now.
 - [ ] Or, if the mods interface changes faster than it can be pinned: the phase closes `deferred`, the shell-script path is still the one that runs, and the reason is written here.

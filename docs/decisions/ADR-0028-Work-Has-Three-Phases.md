@@ -20,6 +20,7 @@ supersedes: ""
 superseded: ""
 related: ["[[ADR-0020-Obligations-Live-With-Their-Subject]]", "[[ADR-0027-The-Registry-Counts-What-Needs-A-Person]]", "[[ADR-0022]]", "[[FEAT-0101-Obligations-Route-By-The-State-Of-Their-Subject]]", "[[FEAT-0102-Publication-Becomes-A-View]]", "[[ISS-0172-A-Manual-Test-With-Subsections-Has-No-Runnable-Steps]]", "[[ISS-0173-The-Suites-Own-Ids-Are-Written-In-A-Form-Nothing-Reads]]", "[[PHASE-034-Three-Phases-And-Publication-Is-The-Third]]"]
 tags: [adr, obligations, publication]
+amended_by: ["[[ADR-0044]]"]
 ---
 
 # Work has three phases
