@@ -3626,7 +3626,12 @@ def _make_handler(
 
         def _serve_cockpit_sessions(self) -> None:
             """``GET /api/cockpit/sessions`` — newest-first session
-            index for the history browser (FEAT-0022 / TASK-0123)."""
+            index for the history browser (FEAT-0022 / TASK-0123).
+
+            Each session carries ``tickets``, the ticket notes its main
+            loop read, wrote and created; each entry in ``agents`` carries
+            its own; ``agents_done`` lists the agents that stopped in the
+            last minute (FEAT-0163 / TASK-0690)."""
             self._respond_json({
                 "schema_version": cockpit.SCHEMA_VERSION,
                 "sessions": tracker.sessions_payload(),
@@ -3987,7 +3992,9 @@ def _make_handler(
 
             FEAT-0019 adds the hook-fed ``activity`` (last activity
             event) and ``session`` (slim live-session record incl.
-            cost snapshot + undocumented flag) blocks.
+            cost snapshot + undocumented flag) blocks. The session record
+            carries the same ``tickets``, per-agent ``tickets`` and
+            ``agents_done`` as ``/api/cockpit/sessions`` (TASK-0690).
             """
             snap = state.snapshot()
             snap.update(tracker.snapshot())

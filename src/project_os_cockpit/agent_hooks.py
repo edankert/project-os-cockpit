@@ -35,6 +35,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import threading
 import uuid
 from pathlib import Path
@@ -66,6 +67,12 @@ MESSAGE_CLIP = 300     # chars kept for notification/stop messages
 #: started yet, each kept to this many.
 WORK_MAX = 20
 RUNNING_CLIP = 200     # chars kept of a running call's first words
+#: The tickets each worker reads, writes and creates (FEAT-0163 / TASK-0690):
+#: kept per worker, and how long an agent that stopped is still served.
+TICKETS_MAX = FILES_MAX
+AGENT_DONE_SECONDS = 60.0
+#: How long the list of this repository's git worktrees is trusted.
+WORKTREES_TTL_SECONDS = 60.0
 PERSIST_INTERVAL_SECONDS = 5.0
 # A cockpit-terminal session with the opt-in external hook enabled fires
 # BOTH capture paths, posting the same payload ~100ms apart. Identical
@@ -154,6 +161,33 @@ _WORK_NOTE_PREFIXES = (
     "TASK-", "ISS-", "FEAT-", "REQ-", "PHASE-", "RISK-", "CHG-", "ADR-", "TST-",
 )
 
+# ---- tickets a worker reads, writes and creates (FEAT-0163 / TASK-0690) ----
+#
+# A *worker* is the main session or one agent it started; a *ticket* is a
+# note whose file name starts with one of the prefixes above. The ID comes
+# from the file name, so a note an agent writes in a worktree is matched as
+# well as one under this docs root. A change note's ID is its whole stem.
+_TICKET_ID = re.compile(
+    r"^((?:%s)-\d+)(?=[-_.]|$)"
+    % "|".join(p.rstrip("-") for p in _WORK_NOTE_PREFIXES if p != "CHG-"),
+    re.IGNORECASE,
+)
+_READ_TOOLS = frozenset({"Read", "NotebookRead"})
+_PATCH_OP = re.compile(r"^\*\*\* (Update File|Add File|Move to): (.+)$", re.MULTILINE)
+#: The worker key of the main session's own calls.
+MAIN_WORKER = ""
+
+
+def _ticket_id(name: str) -> str | None:
+    """The ticket ID a note's file name carries, or None for any other file."""
+    if not name.lower().endswith(".md"):
+        return None
+    stem = name[:-3]
+    if stem.upper().startswith("CHG-"):
+        return stem
+    match = _TICKET_ID.match(stem)
+    return match.group(1).upper() if match else None
+
 
 def _utc_now_iso() -> str:
     return _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="milliseconds")
@@ -230,6 +264,9 @@ class AgentSessionTracker:
         self._live_ttl = float(
             os.environ.get("COCKPIT_AGENT_SESSION_TTL_SECONDS", "600")
         )
+        # This repository's other worktrees and when they were read
+        # (TASK-0690).
+        self._worktrees: tuple[float, list[Path]] = (0.0, [])
         if sessions_path is not None:
             self._seed(sessions_path)
 
@@ -367,6 +404,143 @@ class AgentSessionTracker:
                 )
         self._refresh_undocumented_locked(sess)
         return rel
+
+    # ---- tickets a worker reads, writes and creates (TASK-0690) ----
+
+    def _repo_worktrees_locked(self) -> list[Path]:
+        """This repository's other git worktrees, read with `git worktree
+        list` at most once a minute. An agent started with `isolation:
+        worktree` writes its notes there. An error reads as none."""
+        read_at, roots = self._worktrees
+        now = _dt.datetime.now().timestamp()
+        if now - read_at < WORKTREES_TTL_SECONDS:
+            return roots
+        repo = self._docs_root.parent
+        roots = []
+        try:
+            out = subprocess.run(
+                ["git", "-C", str(repo), "worktree", "list", "--porcelain"],
+                capture_output=True, text=True, timeout=2, check=False,
+            ).stdout
+            for line in out.splitlines():
+                if line.startswith("worktree "):
+                    root = Path(line[len("worktree "):]).resolve(strict=False)
+                    if relative_to_ci(root, repo) != "":
+                        roots.append(root)
+        except (OSError, subprocess.SubprocessError):
+            roots = []
+        self._worktrees = (now, roots)
+        return roots
+
+    def _ticket_at_locked(
+        self, file_path: str, cwd: Any,
+    ) -> tuple[str, str | None, Path] | None:
+        """(ID, docs-relative path or None, absolute path) when the file is a
+        ticket of THIS project: under its docs root, or under the docs folder
+        of one of its worktrees. A note of the same name in another repo
+        is not this project's ticket."""
+        nid = _ticket_id(file_path.replace("\\", "/").rsplit("/", 1)[-1])
+        if nid is None:
+            return None
+        candidate = Path(file_path)
+        if not candidate.is_absolute():
+            base = Path(cwd) if isinstance(cwd, str) and cwd else self._docs_root.parent
+            candidate = base / candidate
+        absolute = candidate.resolve(strict=False)
+        rel = relative_to_ci(absolute, self._docs_root)
+        if rel is not None:
+            return nid, rel, absolute
+        for root in self._repo_worktrees_locked():
+            if relative_to_ci(absolute, root / self._docs_root.name) is not None:
+                return nid, None, absolute
+        return None
+
+    def _track_tickets_locked(
+        self, sess: dict[str, Any], event: str, body: dict[str, Any],
+        ts: str, agent: str,
+    ) -> None:
+        """Record which ticket a tool call reads, writes or creates, on the
+        worker that made the call: the agent its `agent_id` names, or the
+        main session when there is none.
+
+        Recorded at PreToolUse, where the cockpit plugin says which loop the
+        call runs in (TASK-0689); a PostToolUse adds nothing. A Write to a
+        path that does not exist yet is a create. Codex's `apply_patch` is
+        read at PostToolUse, as its file record is: `Add File` is a create,
+        `Update File` and `Move to` are writes. A read through a shell
+        command is not seen, and the command is never parsed for one.
+        """
+        tool = body.get("tool_name")
+        tool_input = body.get("tool_input")
+        if not isinstance(tool, str) or not isinstance(tool_input, dict):
+            return
+        raw_agent = body.get("agent_id")
+        worker = raw_agent[:128] if isinstance(raw_agent, str) and raw_agent else MAIN_WORKER
+        tuid = body.get("tool_use_id")
+        tuid = tuid[:128] if isinstance(tuid, str) and tuid else None
+        cwd = body.get("cwd")
+        found: list[tuple[str, str, str | None]] = []   # (how, id, rel)
+
+        if event == "PreToolUse" and (
+            tool in _READ_TOOLS or (tool in _EDIT_TOOLS and tool != "apply_patch")
+        ):
+            file_path = (
+                tool_input.get("file_path") or tool_input.get("notebook_path")
+                or tool_input.get("path")
+            )
+            if not isinstance(file_path, str) or not file_path:
+                return
+            ticket = self._ticket_at_locked(file_path, cwd)
+            if ticket is None:
+                return
+            nid, rel, absolute = ticket
+            if tool in _READ_TOOLS:
+                how = "read"
+            elif tool == "Write" and not absolute.exists():
+                how = "create"
+            else:
+                how = "write"
+            found.append((how, nid, rel))
+        elif (
+            event == "PostToolUse" and agent == "codex" and tool == "apply_patch"
+            and isinstance(tool_input.get("command"), str)
+        ):
+            for match in _PATCH_OP.finditer(tool_input["command"]):
+                ticket = self._ticket_at_locked(match.group(2).strip(), cwd)
+                if ticket is not None:
+                    how = "create" if match.group(1) == "Add File" else "write"
+                    found.append((how, ticket[0], ticket[1]))
+
+        seen = sess.setdefault("ticket_calls", [])
+        for how, nid, rel in found:
+            # One call is recorded once, however many times it is posted.
+            if tuid:
+                key = f"{tuid}:{nid}"
+                if key in seen:
+                    continue
+                seen.append(key)
+                del seen[:-TICKETS_MAX]
+            tickets = sess.setdefault("tickets", {}).setdefault(worker, {})
+            entry = tickets.pop(nid, None) or {"id": nid, "rel": rel, "first": ts}
+            if rel and not entry.get("rel"):
+                entry["rel"] = rel
+            mark = entry.get(how) or {"first": ts, "count": 0}
+            mark["last"] = ts
+            mark["count"] += 1
+            entry[how] = mark
+            entry["last"] = ts
+            tickets[nid] = entry             # re-inserted: the newest is last
+            while len(tickets) > TICKETS_MAX:
+                del tickets[next(iter(tickets))]
+
+    @staticmethod
+    def _tickets_view(sess: dict[str, Any], worker: str) -> list[dict[str, Any]]:
+        """One worker's tickets, the most recently touched first."""
+        tickets = (sess.get("tickets") or {}).get(worker) or {}
+        return [
+            {k: (dict(v) if isinstance(v, dict) else v) for k, v in t.items()}
+            for t in reversed(list(tickets.values()))
+        ]
 
     def _refresh_undocumented_locked(self, sess: dict[str, Any]) -> None:
         """TASK-0125 rule: source files edited (outside docs/) while no
@@ -535,6 +709,8 @@ class AgentSessionTracker:
                                 activity["rel"] = rel
                             else:
                                 activity.pop("rel", None)
+                # Which worker read, wrote or created which ticket (TASK-0690).
+                self._track_tickets_locked(sess, event, body, ts, agent)
                 # A tool event means the agent is actively working —
                 # refresh busy so long tasks don't decay mid-flight.
                 state = "busy"
@@ -699,6 +875,9 @@ class AgentSessionTracker:
             calls.clear()
             agents.clear()
             requests.clear()
+            sess.pop("agents_done", None)
+            sess.pop("tickets", None)
+            sess.pop("ticket_calls", None)
         elif event in ("Stop", "Interrupt", "UserPromptSubmit"):
             for key in [k for k, c in calls.items() if c.get("agent_id") is None]:
                 del calls[key]
@@ -744,9 +923,20 @@ class AgentSessionTracker:
             while len(agents) > WORK_MAX:
                 del agents[next(iter(agents))]
         elif event == "SubagentStop" and agent_id:
-            agents.pop(agent_id, None)
+            stopped = agents.pop(agent_id, None)
             for key in [k for k, c in calls.items() if c.get("agent_id") == agent_id]:
                 del calls[key]
+            # Served for a minute more, marked done, with the tickets it
+            # touched (TASK-0690). Only the newest are kept, and the tickets
+            # of an agent no longer kept are dropped with it.
+            if stopped is not None:
+                done = sess.setdefault("agents_done", [])
+                done.append({**stopped, "ended": ts})
+                del done[:-WORK_MAX]
+                keep = {MAIN_WORKER, *agents, *(d["id"] for d in done)}
+                tickets = sess.get("tickets") or {}
+                for worker in [w for w in tickets if w not in keep]:
+                    del tickets[worker]
 
     @staticmethod
     def _work_view(sess: dict[str, Any], live: bool) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
@@ -764,10 +954,27 @@ class AgentSessionTracker:
             return None
 
         agents = [
-            {**agent, "running": oldest(agent["id"])}
+            {
+                **agent, "running": oldest(agent["id"]),
+                "tickets": AgentSessionTracker._tickets_view(sess, agent["id"]),
+            }
             for agent in (sess.get("agents") or {}).values()
         ]
         return agents, oldest(None)
+
+    @staticmethod
+    def _done_view(sess: dict[str, Any], live: bool) -> list[dict[str, Any]]:
+        """The agents that stopped in the last minute, newest first, each
+        with the tickets it touched (TASK-0690). `agents` keeps listing only
+        running agents, as ISS-0327 promised Deck."""
+        if not live:
+            return []
+        now = _dt.datetime.now(_dt.timezone.utc).timestamp()
+        return [
+            {**done, "tickets": AgentSessionTracker._tickets_view(sess, done["id"])}
+            for done in reversed(sess.get("agents_done") or [])
+            if now - _parse_iso(done.get("ended") or "") <= AGENT_DONE_SECONDS
+        ]
 
     # ---- dispatch ledger (FEAT-0025 / TASK-0135 + TASK-0136) ----
 
@@ -1193,6 +1400,11 @@ class AgentSessionTracker:
             # The agents it runs and the call it is running (TASK-0689).
             "agents": agents,
             "running": running,
+            # The tickets the main session itself read, wrote and created,
+            # and the agents that stopped in the last minute (TASK-0690).
+            # Each running agent carries its own in `agents`.
+            "tickets": AgentSessionTracker._tickets_view(sess, MAIN_WORKER),
+            "agents_done": AgentSessionTracker._done_view(sess, live),
             "chg_ids": list(sess.get("chg_ids") or []),
             "dispatches": [dict(d) for d in sess.get("dispatches") or []],
             "undocumented": bool(sess.get("undocumented")),
