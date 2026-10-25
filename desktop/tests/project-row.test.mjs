@@ -1,11 +1,16 @@
 // The strip's project row (FEAT-0162 / TASK-0683).
 //
+// Since FEAT-0163 (TASK-0692) the row is the test run and CI on line 1 of the
+// Now band; the focus item, the validator counts, the needs-you counts and the
+// routing hint left it.
+//
 // Runs the built project-row.js the way the renderer loads it, a plain script
 // defining globals, and the built needs-others.js as a module. Each test fails
-// when one promise breaks: a part's order, a fact left out when missing or
-// empty (never shown as 0), a tone, what a click opens, the other projects'
-// rules (fresh counts only, `M+` for a missing one, nothing at zero, never
-// this project's own count), and the faster tick while something runs.
+// when one promise breaks: the parts kept and their order, a fact left out
+// when missing or empty (never shown as 0), a tone, what a click opens, the
+// other projects' rules (fresh counts only, `M+` for a missing one, nothing at
+// zero, never this project's own count), and the faster tick while something
+// runs.
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,36 +43,20 @@ const FULL = {
   ci: { state: 'failed', text: 'CI ✗ link-check 65c6de9', url: 'https://github.com/x' },
   route: 'implement here',
 };
-const OTHERS = { count: 5, partial: false, text: '5 in other projects' };
 
-test('the parts come in the row order, each with its tone and what it opens', () => {
-  const row = parts(FULL, OTHERS);
-  assert.deepEqual(row.map((p) => p.key), ['focus', 'validator', 'needs', 'tests', 'ci', 'route']);
+test('the row keeps only the test run and CI, in that order, each opening the Tests page', () => {
+  const row = parts(FULL);
+  assert.deepEqual(row.map((p) => p.key), ['tests', 'ci']);
   const by = Object.fromEntries(row.map((p) => [p.key, p]));
-  assert.equal(by.focus.text, 'TASK-0683 doing · PHASE-046');
-  assert.deepEqual(by.focus.open, { note: 'features/x/TASK-0683.md' });
-  assert.equal(by.validator.tone, 'error');
-  assert.equal(by.validator.open, null);
-  assert.equal(by.needs.text, '10 need you · 5 in other projects');
-  assert.deepEqual(by.needs.open, { page: 'needs-you' });
   assert.equal(by.tests.tone, 'running');
   assert.deepEqual(by.tests.open, { page: 'tests' });
   assert.equal(by.ci.tone, 'error');
   assert.deepEqual(by.ci.open, { page: 'tests' });
-  assert.equal(by.route.text, 'route: implement here');
-  assert.equal(by.route.tone, 'dim');
 });
 
 test('a missing or empty fact is left out, never shown as 0', () => {
-  const row = parts({
-    focus: null, validator: { errors: 0, review_stale: 0, text: '' },
-    needs_you: { total: 0, text: '' }, tests: null, ci: null, route: null,
-  }, { count: 0, partial: false, text: '' });
-  assert.deepEqual(row, []);
-  assert.deepEqual(parts(null, OTHERS), [], 'no answer from the sidecar draws no row');
-  const onlyOthers = parts({ ...FULL, needs_you: { total: 0, text: '' } }, OTHERS);
-  assert.equal(onlyOthers.find((p) => p.key === 'needs').text, '5 in other projects');
-  assert.ok(!onlyOthers.some((p) => /\b0\b/.test(p.text)));
+  assert.deepEqual(parts({ ...FULL, tests: null, ci: { state: 'failed', text: '', url: '' } }), []);
+  assert.deepEqual(parts(null), [], 'no answer from the sidecar draws no row');
 });
 
 test('a finished run is red when it failed and plain when it passed; running CI has the running mark', () => {

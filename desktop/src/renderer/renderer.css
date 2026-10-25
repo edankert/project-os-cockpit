@@ -3072,20 +3072,125 @@ a.ov-phase-title:hover {
   .agent-strip-dot,
   .agents-row-dot { animation: none !important; }
 }
-/* ----- The strip's project row (FEAT-0162 / TASK-0683) ----- */
+/* ----- The Now band (FEAT-0163 / TASK-0692) ----- */
 
-.project-row {
+/* Line 1 (the trail, then the test run and CI), then one row per worker.
+   At the narrow window width the trail's titles shorten first; the test run
+   and CI never do, because they are what line 1 keeps them for. */
+.now-band {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
+  flex-direction: column;
   border-top: 1px solid var(--border);
   background: var(--bg-elevated);
   font-size: 12px;
   color: var(--text-muted);
-  min-height: 24px;
   flex: none;
+}
+.now-band[hidden], .now-line[hidden], .now-workers[hidden] { display: none !important; }
+.now-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+  min-height: 24px;
+  white-space: nowrap;
   overflow: hidden;
+}
+.now-line-spacer { flex: 1 1 0; min-width: 4px; }
+.now-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+/* Each chip keeps its own width; `fitNowTrail` gives each title its share
+   of the room left (`trailTitleWidths`). */
+.now-trail .ov-focus-chip { flex: none; max-width: none; padding: 0 6px; }
+.now-trail .ov-focus-title { max-width: 0; }
+/* On the band a status is a word, not a pill: three pills left no room for
+   the titles in the terminal's column. */
+.now-trail .status-chip {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 10.5px;
+}
+.now-trail-focus {
+  flex: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-faint);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.now-trail-focus:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
+.now-workers { display: flex; flex-direction: column; }
+.now-worker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 12px;
+  min-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.now-worker-kind { flex: none; font-weight: 600; color: var(--text); }
+.now-worker-agent .now-worker-kind { font-weight: 500; color: var(--text-muted); }
+.now-worker-tickets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.now-worker-verb { flex: none; color: var(--text-faint); font-size: 11px; }
+.now-worker-verb[data-how="created"] { color: var(--status-active); }
+.now-worker-sep { flex: none; color: var(--text-faint); }
+.now-ticket {
+  flex: none;
+  font-size: 11px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.now-ticket[data-how="read"] { color: var(--text-muted); }
+.now-ticket:hover:not(:disabled) { color: var(--accent-link); text-decoration: underline; }
+.now-worker-more, .now-worker-where, .now-worker-asked { flex: none; color: var(--text-faint); font-size: 11px; }
+.now-worker-asked { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.now-worker-where { color: var(--severity-medium); }
+/* The call gives way before the tickets do: the tickets are the row's point. */
+.now-worker-call {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.now-worker-done { flex: none; color: var(--text-faint); }
+.now-worker.is-done { opacity: 0.6; }
+.now-worker-more-row {
+  font: inherit;
+  color: var(--text-faint);
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.now-worker-more-row:hover { color: var(--text); text-decoration: underline; }
+
+/* The test run and CI on line 1 (FEAT-0162 / TASK-0683). */
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
   white-space: nowrap;
 }
 .project-row[hidden] { display: none !important; }
@@ -3106,7 +3211,6 @@ a.ov-phase-title:hover {
 }
 button.project-row-part { cursor: pointer; }
 button.project-row-part:hover { color: var(--text); text-decoration: underline; }
-.project-row-focus { color: var(--text); font-weight: 600; }
 .project-row-part[data-tone="dim"] { color: var(--text-faint); }
 .project-row-part[data-tone="error"] { color: var(--severity-critical); font-weight: 600; }
 .project-row-part[data-tone="ok"] { color: var(--text); }
@@ -3122,20 +3226,8 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   .project-row-running { animation: none; }
 }
 
-/* ----- Activity strip (TASK-0118) ----- */
+/* ----- The main session's row (TASK-0118, redrawn by TASK-0692) ----- */
 
-.agent-strip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-elevated);
-  font-size: 12px;
-  color: var(--text-muted);
-  min-height: 26px;
-  flex: none;
-}
 .agent-strip-dot {
   width: 8px;
   height: 8px;
@@ -3150,21 +3242,6 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   animation: ws-needs-input-pulse 0.9s ease-in-out infinite;
 }
 .agent-strip-dot[data-state="error"] { background: var(--severity-critical); }
-/* Persisted last-session view (idle): reads as past, not active. */
-.agent-strip.is-ended .agent-strip-dot { opacity: 0.55; }
-.agent-strip.is-ended .agent-strip-text { color: var(--text-muted); }
-.agent-strip-agent {
-  font-weight: 600;
-  color: var(--text);
-  flex: none;
-}
-.agent-strip-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.agent-strip-spacer { flex: 1; }
 .agent-strip-undoc,
 .ov-session-undoc {
   flex: none;
@@ -3174,24 +3251,6 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   font-weight: 600;
   color: var(--severity-medium);
   border: 1px solid var(--severity-medium);
-}
-/* A Claude session on a model the repo does not pin (TASK-0687): the warning
-   project-os draws above the prompt, in the same colour as that row. */
-.agent-strip-model {
-  flex: none;
-  color: var(--severity-medium);
-  font-weight: 600;
-  white-space: nowrap;
-}
-/* The agents a live session runs (TASK-0689). */
-.agent-strip-agents {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-  white-space: nowrap;
 }
 .agent-strip-meter {
   flex: none;
@@ -3235,18 +3294,6 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
 .agent-strip-expand:hover { color: var(--text); }
 .agent-strip-caret { transition: transform 0.12s ease; display: block; }
 .agent-strip-expand[aria-expanded="true"] .agent-strip-caret { transform: rotate(180deg); }
-/* In-flight boxes (FEAT-0038 / TASK-0192): the current prompt's work items,
-   inline in the strip line before ctx, using the overview block notation. */
-.agent-strip-inflight {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  overflow: hidden;
-}
-.agent-strip-inflight[hidden] { display: none; }
-.agent-strip-inflight .ov-phase-sq { cursor: pointer; }
-.agent-strip-inflight .ov-phase-sq.is-active,
 .agent-detail-work-row.is-active .ov-phase-sq {
   animation: prog-pulse 1.2s ease-in-out infinite;
 }
@@ -3262,6 +3309,10 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   flex: none;
 }
 .agent-detail-head { color: var(--text-faint); margin-bottom: 4px; }
+/* The session's meters, at the top of the ▾ panel since TASK-0692. */
+.agent-strip-meters { display: flex; gap: 10px; margin-bottom: 4px; }
+.agent-strip-meters:not(:has(> :not([hidden]))) { display: none; }
+.agent-detail-workers { margin: 0 -12px 6px; }
 .agent-detail-files { list-style: none; margin: 0; padding: 0; }
 .agent-detail-files li {
   padding: 1px 0;

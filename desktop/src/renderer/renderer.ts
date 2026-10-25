@@ -1017,18 +1017,15 @@ async function openWorkspace(id: string): Promise<void> {
   // fails to spawn (review finding F3).
   lastAgentSnap = null;
   showAgentStrip(null, null);
-  // `stripLastPrompt` and `workTransitions` are sticky *within* a
-  // workspace (the strip keeps showing the last prompt / touched notes
-  // between runs), but must not survive a switch — otherwise a project
-  // whose current session has no prompt of its own renders the previous
-  // workspace's prompt (ISS-0015). Clear them so the strip starts clean.
-  stripLastPrompt = '';
+  // `workTransitions` is sticky *within* a workspace (the ▾ panel keeps
+  // showing the touched notes between runs), but must not survive a switch,
+  // or a project shows the previous workspace's work (ISS-0015).
   workTransitions.clear();
   //: The checks payload is one repo's, and `buildCheckRow` reads the history
   //: for its comment count — including on a release page, which renders rows
   //: without ever fetching `~checks`. Left standing, a row in the workspace
   //: you switched TO could report a comment count belonging to the one you
-  //: left. Same rule as `stripLastPrompt` two lines up ([[ISS-0015]]): sticky
+  //: left. Same rule as `workTransitions` two lines up ([[ISS-0015]]): sticky
   //: within a workspace, never across one.
   checksData = null;
   checksHistory = {};
@@ -15723,6 +15720,10 @@ interface AgentSessionSlim {
    *  (ISS-0327 / TASK-0689). Empty and null once it is not live. */
   agents?: SessionAgent[];
   running?: RunningCall | null;
+  /** The tickets the main session read, wrote and created, and the agents
+   *  that stopped in the last minute (TASK-0690). */
+  tickets?: NbTicket[];
+  agents_done?: NbAgent[];
 }
 
 interface RunningCall { tool: string; words: string; started: string; }
@@ -15758,6 +15759,7 @@ function clearProjectRow(): void {
   if (projectRowSoon != null) { window.clearTimeout(projectRowSoon); projectRowSoon = null; }
   projectRowEl.hidden = true;
   projectRowEl.replaceChildren();
+  fitNowBand();
 }
 
 /** Read the row again shortly; several events in a burst make one read. */
@@ -15775,17 +15777,13 @@ async function refreshProjectRow(): Promise<void> {
   const wsId = activeId;
   if (!base || !wsId) { clearProjectRow(); return; }
   const read = ++projectRowRead;
-  const [row, others] = await Promise.all([
-    fetch(`${base}/api/cockpit/project-row`)
-      .then((r) => (r.ok ? r.json() as Promise<PrPayload> : null))
-      .catch(() => null),
-    // A bridge without this call (a harness) leaves the other projects out.
-    (cockpitApi.needs?.others(wsId) ?? Promise.resolve(null)).then((o) => o as PrOthers | null).catch(() => null),
-  ]);
-  if (read !== projectRowRead || base !== sidecarBaseUrl) return;
+  const row = await fetch(`${base}/api/cockpit/project-row`)
+    .then((r) => (r.ok ? r.json() as Promise<PrPayload> : null))
+    .catch(() => null);
+  if (read !== projectRowRead || base !== sidecarBaseUrl || wsId !== activeId) return;
   // A sidecar older than this route answers 404: the row stays away rather
   // than showing a stale or partial reading as current.
-  drawProjectRow(projectRowParts(row, others));
+  drawProjectRow(projectRowParts(row));
   projectRowTimer = window.setTimeout(
     () => { void refreshProjectRow(); },
     projectRowIsLive(row) ? PROJECT_ROW_LIVE_MS : PROJECT_ROW_IDLE_MS,
@@ -15793,17 +15791,14 @@ async function refreshProjectRow(): Promise<void> {
 }
 
 function openProjectRowPart(open: PrOpen): void {
-  if ('note' in open) void navigateTo(open.note);
-  else if (open.page === 'tests') void navigateTo('~tests');
-  else setNavMode('overview');
+  if (open.page === 'tests') void navigateTo('~tests');
 }
 
 function drawProjectRow(parts: PrPart[]): void {
   projectRowEl.replaceChildren();
   projectRowEl.hidden = parts.length === 0;
   for (const part of parts) {
-    // Each fact and the separator before it hide together when the row is
-    // too narrow (`fitProjectRow`).
+    // Each fact carries the separator before it.
     const item = document.createElement('span');
     item.className = 'project-row-item';
     item.dataset.key = part.key;
@@ -15831,56 +15826,40 @@ function drawProjectRow(parts: PrPart[]): void {
     item.appendChild(el);
     projectRowEl.appendChild(item);
   }
-  fitProjectRow();
+  // The first part has no separator before it.
+  const firstSep = projectRowEl.querySelector<HTMLElement>('.project-row-sep');
+  if (firstSep) firstSep.hidden = true;
+  fitNowBand();
 }
 
-/** When the row is wider than the strip, leave out the least needed facts
- *  first. The test run and CI are what the row is for (Edwin, 2026-10-24:
- *  "the ongoing testing and waiting for CI/CD"), so they are never dropped. */
-const PROJECT_ROW_DROP_ORDER: PrPart['key'][] = ['route', 'validator', 'needs', 'focus'];
+// ----- The Now band (FEAT-0163 / TASK-0692) -------------------------------
+//
+// Line 1: the Now trail, then the test run and CI (`#project-row` above),
+// then the ▾ caret. Below it, one row per worker while a session is live.
+// `now-band.ts` decides what each row says; this lays it out.
 
-function fitProjectRow(): void {
-  if (projectRowEl.hidden) return;
-  const items = Array.from(projectRowEl.querySelectorAll<HTMLElement>('.project-row-item'));
-  const showSeps = (): void => {
-    let first = true;
-    for (const item of items) {
-      if (item.hidden) continue;
-      const sep = item.querySelector<HTMLElement>('.project-row-sep');
-      if (sep) sep.hidden = first;
-      first = false;
-    }
-  };
-  for (const item of items) item.hidden = false;
-  showSeps();
-  for (const key of PROJECT_ROW_DROP_ORDER) {
-    if (projectRowEl.scrollWidth <= projectRowEl.clientWidth) break;
-    const item = items.find((i) => i.dataset.key === key);
-    if (!item) continue;
-    item.hidden = true;
-    showSeps();
-  }
-}
-new ResizeObserver(() => fitProjectRow()).observe(projectRowEl);
-
+const nowBand = $<HTMLDivElement>('#now-band');
+const nowLine = $<HTMLDivElement>('#now-line');
+const nowTrail = $<HTMLSpanElement>('#now-trail');
+const nowWorkers = $<HTMLDivElement>('#now-workers');
 const agentStrip = $<HTMLDivElement>('#agent-strip');
 const agentStripDot = $<HTMLSpanElement>('#agent-strip-dot');
 const agentStripAgent = $<HTMLSpanElement>('#agent-strip-agent');
-const agentStripText = $<HTMLSpanElement>('#agent-strip-text');
+const agentStripTickets = $<HTMLSpanElement>('#agent-strip-tickets');
 const agentStripUndoc = $<HTMLSpanElement>('#agent-strip-undoc');
-const agentStripModel = $<HTMLSpanElement>('#agent-strip-model');
-const agentStripAgents = $<HTMLSpanElement>('#agent-strip-agents');
 const agentStripCtx = $<HTMLSpanElement>('#agent-strip-ctx');
 const agentStripWeight = $<HTMLSpanElement>('#agent-strip-weight');
 const agentStripCache = $<HTMLSpanElement>('#agent-strip-cache');
 const agentStripCost = $<HTMLSpanElement>('#agent-strip-cost');
 const agentStripExpand = $<HTMLButtonElement>('#agent-strip-expand');
 const agentStripDetail = $<HTMLDivElement>('#agent-strip-detail');
-const agentStripInflight = $<HTMLSpanElement>('#agent-strip-inflight');
+const agentStripDetailBody = $<HTMLDivElement>('#agent-strip-detail-body');
 const attentionPanel = $<HTMLDivElement>('#ws-attention');
 
 let stripSession: AgentSessionSlim | null = null;
-let stripLastPrompt = '';
+/** The worker rows last drawn, for the ▾ panel's list of every worker. */
+let stripWorkers: NbRow[] = [];
+let stripDoneTimer: number | null = null;
 
 // ----- Activity strip (TASK-0118) -------------------------------------
 
@@ -15964,96 +15943,216 @@ function renderAgentStripCost(cost: AgentCostSnapshot | null | undefined): void 
   }
 }
 
-/** The session row's wrong-model warning: shown only while the session is
- *  live, and gone when it ends or switches to the pinned model. */
-function drawModelWarning(session: AgentSessionSlim | null): void {
-  const warning = session?.live ? session.model_warning : null;
-  agentStripModel.hidden = !warning;
-  agentStripModel.textContent = warning ? warning.text : '';
-  agentStripModel.title = warning
-    ? `This session runs ${warning.model}; this repo pins ${warning.pin} (.claude/settings.json). Switch with /model, or start a new session.`
-    : '';
+/** Show line 1 when it has something to say, and the band when any of it
+ *  does. The band belongs to the open workspace, so it is away without one. */
+function fitNowBand(): void {
+  const lineEmpty = nowTrail.childElementCount === 0 && projectRowEl.hidden && !stripSession;
+  nowLine.hidden = lineEmpty;
+  nowBand.hidden = !activeId || (lineEmpty && agentStrip.hidden && nowWorkers.hidden);
+  fitNowTrail();
 }
 
-/** A running call in a few words: `Bash: pytest -q`, or the tool alone. */
-function runningText(call: RunningCall | null | undefined): string {
-  if (!call) return '';
-  return call.words ? `${call.tool}: ${call.words}` : call.tool;
+/** Line 1's trail: phase ▸ feature ▸ item, each opening its note, and the
+ *  dim `focus is <ID> ↗` tag when the session works off the focus item. */
+function drawNowTrail(now: NbNow | null | undefined): void {
+  nowTrail.replaceChildren();
+  const { crumbs, focus } = nowTrailParts(now);
+  crumbs.forEach((crumb, i) => {
+    if (i > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'ov-focus-sep';
+      sep.textContent = '▸';
+      nowTrail.appendChild(sep);
+    }
+    const chip = buildFocusChip({ ...crumb, rel: crumb.rel ?? undefined });
+    if (i === crumbs.length - 1) chip.classList.add('is-item');
+    chip.title = `${crumb.id} ${crumb.title}${crumb.status ? ` (${crumb.status})` : ''}`;
+    nowTrail.appendChild(chip);
+  });
+  if (focus) {
+    const tag = document.createElement('button');
+    tag.type = 'button';
+    tag.className = 'now-trail-focus';
+    tag.textContent = `focus is ${shortNoteId(focus.id)} ↗`;
+    tag.title = `The snapshot's focus item: ${focus.id} ${focus.title}`;
+    if (focus.rel) tag.addEventListener('click', () => void navigateTo(focus.rel!));
+    else tag.disabled = true;
+    nowTrail.appendChild(tag);
+  }
 }
 
-/** The session row's agents: how many of each kind a live session runs,
- *  oldest kind first, and in the tooltip what each was asked and runs now.
- *  Hidden when none runs or the session is not live (TASK-0689). */
-function drawSessionAgents(session: AgentSessionSlim | null): void {
-  const agents = session?.live ? session.agents ?? [] : [];
-  const counts = new Map<string, number>();
-  for (const a of agents) counts.set(a.type || 'agent', (counts.get(a.type || 'agent') ?? 0) + 1);
-  agentStripAgents.hidden = agents.length === 0;
-  agentStripAgents.textContent = [...counts].map(([kind, n]) => `${n} ${kind}`).join(' · ');
-  agentStripAgents.title = agents.map(a => {
-    const parts = [a.type || 'agent'];
-    if (a.description) parts.push(a.description);
-    const call = runningText(a.running);
-    if (call) parts.push(`running ${call}`);
-    return parts.join(' — ');
-  }).join('\n');
+/** Below this much room for the titles, the focus tag gives way to them. */
+const NOW_TRAIL_TAG_ROOM = 160;
+
+/** Give each trail title its share of line 1's room, the item's title
+ *  twice the others'. Too narrow, the titles go first, then the focus tag;
+ *  the IDs and statuses stay until the trail itself is clipped. */
+function fitNowTrail(): void {
+  if (nowLine.hidden || nowBand.hidden) return;
+  const chips = Array.from(nowTrail.querySelectorAll<HTMLElement>('.ov-focus-chip'));
+  const titles = chips.map((c) => c.querySelector<HTMLElement>('.ov-focus-title'));
+  const tag = nowTrail.querySelector<HTMLElement>('.now-trail-focus');
+  for (const t of titles) if (t) t.style.maxWidth = '0px';
+  if (tag) tag.hidden = false;
+  // With every title at zero, what is left over is the titles' room.
+  // (`scrollWidth` never reads below `clientWidth`, so measure the content.)
+  const spare = (): number => {
+    const last = nowTrail.lastElementChild as HTMLElement | null;
+    if (!last) return 0;
+    const box = nowTrail.getBoundingClientRect();
+    const visible = last.hidden && last.previousElementSibling ? last.previousElementSibling : last;
+    return box.right - visible.getBoundingClientRect().right;
+  };
+  let room = spare();
+  if (room < NOW_TRAIL_TAG_ROOM && tag) { tag.hidden = true; room = spare(); }
+  const wants = titles.map((t) => (t ? t.scrollWidth : 0));
+  const weights = chips.map((c) => (c.classList.contains('is-item') ? 2 : 1));
+  const widths = trailTitleWidths(room, wants, weights);
+  titles.forEach((t, i) => { if (t) t.style.maxWidth = `${widths[i]}px`; });
+}
+new ResizeObserver(() => fitNowTrail()).observe(nowLine);
+
+/** A row's tickets: `wrote TASK-0691 · read FEAT-0163 ADR-0044`, each ID
+ *  opening its note, its tooltip naming every read, write and create. */
+function fillWorkerTickets(el: HTMLElement, row: NbRow): void {
+  el.replaceChildren();
+  row.groups.forEach((group, i) => {
+    if (i > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'now-worker-sep';
+      sep.textContent = '·';
+      el.appendChild(sep);
+    }
+    const verb = document.createElement('span');
+    verb.className = 'now-worker-verb';
+    verb.dataset.how = group.how;
+    verb.textContent = group.how;
+    el.appendChild(verb);
+    for (const ticket of group.tickets) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'now-ticket mono ov-typed';
+      b.dataset.type = typeForId(ticket.id);
+      b.dataset.how = group.how;
+      b.textContent = shortNoteId(ticket.id);
+      b.title = ticketTitle(ticket);
+      if (ticket.rel) b.addEventListener('click', () => void navigateTo(ticket.rel!));
+      else b.disabled = true;
+      el.appendChild(b);
+    }
+  });
+  if (row.more > 0) {
+    const more = document.createElement('span');
+    more.className = 'now-worker-more';
+    more.textContent = `+${row.more}`;
+    el.appendChild(more);
+  }
+  if (row.groups.length === 0 && row.description) {
+    const asked = document.createElement('span');
+    asked.className = 'now-worker-asked';
+    asked.textContent = row.description;
+    el.appendChild(asked);
+  }
+}
+
+/** One agent's row: its kind, its tickets, where they are when that is off
+ *  the trail, and the call it runs now, or `done`. */
+function buildAgentRow(row: NbRow): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'now-worker now-worker-agent';
+  el.dataset.key = row.key;
+  el.classList.toggle('is-done', row.done);
+  const kind = document.createElement('span');
+  kind.className = 'now-worker-kind';
+  kind.textContent = row.kind;
+  if (row.description) kind.title = row.description;
+  const tickets = document.createElement('span');
+  tickets.className = 'now-worker-tickets';
+  fillWorkerTickets(tickets, row);
+  el.append(kind, tickets);
+  if (row.elsewhere) {
+    const where = document.createElement('span');
+    where.className = 'now-worker-where';
+    where.textContent = row.elsewhere;
+    el.appendChild(where);
+  }
+  const spacer = document.createElement('span');
+  spacer.className = 'now-line-spacer';
+  el.appendChild(spacer);
+  const tail = document.createElement('span');
+  tail.className = row.done ? 'now-worker-done' : 'now-worker-call';
+  tail.textContent = row.done ? 'done' : row.call;
+  tail.title = tail.textContent;
+  el.appendChild(tail);
+  return el;
+}
+
+/** `+N more`: the workers past the band's four rows, opening the ▾ panel. */
+function buildMoreRow(hidden: number): HTMLElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'now-worker now-worker-more-row';
+  el.textContent = `+${hidden} more`;
+  el.title = 'Every worker, in the session details';
+  el.addEventListener('click', () => {
+    renderAgentStripDetail();
+    agentStripExpand.setAttribute('aria-expanded', 'true');
+  });
+  return el;
+}
+
+/** Redraw when the oldest `done` row's minute is up, since no event may come. */
+function scheduleDoneExpiry(session: NbSession | null): void {
+  if (stripDoneTimer != null) { window.clearTimeout(stripDoneTimer); stripDoneTimer = null; }
+  const wait = nextDoneExpiry(session, Date.now());
+  if (wait == null) return;
+  stripDoneTimer = window.setTimeout(() => {
+    stripDoneTimer = null;
+    showAgentStrip(lastAgentSnap?.activity ?? null, stripSession);
+  }, wait + 50);
 }
 
 function showAgentStrip(activity: AgentActivity | null, session: AgentSessionSlim | null): void {
   stripSession = session;
-  drawModelWarning(session);
-  drawSessionAgents(session);
-  // `session` may be live (session.live) or the most-recent ended one
-  // (the snapshot's last_session fallback) so the files view persists
-  // between runs. Only truly hide when there's no session to show and
-  // nothing queued.
+  drawNowTrail(lastAgentSnap?.now);
+  // `session` may be live or the most recent ended one, which the ▾ panel
+  // still shows. The worker rows are for a live session only.
+  const live = !!session?.live;
+  const { rows, hidden, all } = workerRows(session as NbSession | null, lastAgentSnap?.now);
+  stripWorkers = all;
+  scheduleDoneExpiry(session as NbSession | null);
+  // Keep the main row up while dispatches are queued: the chip is the only
+  // visible handle on the queue (FEAT-0024 / TASK-0133).
+  agentStrip.hidden = !live && activeQueueItems.length === 0;
+  const main = rows.find((r) => r.main);
+  if (session && live && main) {
+    const sessionActivity = activity?.session_id === session.session_id ? activity : null;
+    const projectState = agentStates.get(activeId || '');
+    agentStripDot.dataset.state = session.state || sessionActivity?.state
+      || (projectState?.session_id === session.session_id ? projectState.state : null)
+      || 'busy';
+    agentStripDot.title = agentStateLabel(agentStripDot.dataset.state);
+    agentStripAgent.textContent = `main · ${session.agent || sessionActivity?.agent || 'agent'}`;
+    fillWorkerTickets(agentStripTickets, main);
+    agentStripUndoc.hidden = !(sessionActivity?.undocumented || session.undocumented);
+  } else {
+    agentStripDot.dataset.state = 'idle';
+    agentStripAgent.textContent = '';
+    agentStripTickets.replaceChildren();
+    agentStripUndoc.hidden = true;
+  }
+  nowWorkers.replaceChildren();
+  for (const row of rows) if (!row.main) nowWorkers.appendChild(buildAgentRow(row));
+  if (hidden > 0) nowWorkers.appendChild(buildMoreRow(hidden));
+  nowWorkers.hidden = nowWorkers.childElementCount === 0;
   if (!session) {
-    // Keep the strip up while dispatches are queued — the chip is the
-    // only visible handle on the queue (FEAT-0024 / TASK-0133).
-    agentStrip.hidden = activeQueueItems.length === 0;
     agentStripDetail.hidden = true;
     agentStripExpand.setAttribute('aria-expanded', 'false');
-    renderAgentStripCache(null);
-    renderInflightBoxes();  // hides the boxes when there is no session
-    return;
   }
-  const live = session.live;
-  const sessionActivity = activity?.session_id === session.session_id ? activity : null;
-  const projectState = agentStates.get(activeId || '');
-  agentStrip.hidden = false;
-  agentStrip.classList.toggle('is-ended', !live);
-  const state = live
-    ? (session.state || sessionActivity?.state
-      || (projectState?.session_id === session.session_id ? projectState.state : null)
-      || 'busy')
-    : 'idle';
-  agentStripDot.dataset.state = state;
-  agentStripAgent.textContent = session.agent || sessionActivity?.agent || 'agent';
-  if (live && sessionActivity?.prompt) stripLastPrompt = sessionActivity.prompt;
-  else if (session.last_prompt) stripLastPrompt = session.last_prompt;
-  let detail = '';
-  // The call the main loop runs now, in its own words (TASK-0689); else the
-  // last tool event, as before.
-  const running = live ? runningText(session.running) : '';
-  if (running) {
-    detail = running;
-  } else if (live && sessionActivity?.tool && sessionActivity?.file) {
-    const short = (sessionActivity.rel || sessionActivity.file).split('/').pop() || sessionActivity.file;
-    detail = `${sessionActivity.tool} · ${short}`;
-  } else if (live && sessionActivity?.tool) {
-    detail = sessionActivity.tool;
-  }
-  const label = live ? agentStateLabel(state) : 'last session';
-  agentStripText.textContent = detail
-    ? `${label} — ${detail}`
-    : stripLastPrompt
-      ? `${label} — ${stripLastPrompt}`
-      : label;
-  agentStripText.title = stripLastPrompt;
-  agentStripUndoc.hidden = !((live && sessionActivity?.undocumented) || session.undocumented);
-  renderAgentStripCost(session.cost || (live ? sessionActivity?.cost : undefined));
-  renderAgentStripCache(lastAgentSnap?.cache, session.agent);
-  renderInflightBoxes();  // inline in-flight boxes before ctx (FEAT-0038)
+  agentStripExpand.hidden = !session;
+  renderAgentStripCost(session?.cost || (live ? activity?.cost : undefined));
+  renderAgentStripCache(session ? lastAgentSnap?.cache : null, session?.agent);
+  fitNowBand();
 }
 
 // Session progress views (FEAT-0036 / FEAT-0038): the block notation per
@@ -16123,36 +16222,6 @@ function activeWorkItemId(items: WorkItem[]): string | null {
   return best?.id ?? null;
 }
 
-// In-flight boxes: the CURRENT prompt's work items, inline before ctx,
-// filling as they complete (TASK-0192, replaces the second rail).
-function renderInflightBoxes(): void {
-  const items = stripSession && !agentStrip.hidden
-    ? sessionWorkItems().filter((it) => it.current_prompt) : [];
-  if (items.length === 0) {
-    agentStripInflight.hidden = true; agentStripInflight.replaceChildren(); return;
-  }
-  agentStripInflight.replaceChildren();
-  const activeId = activeWorkItemId(items);
-  const CAP = 12;
-  for (const it of items.slice(0, CAP)) {
-    const sq = document.createElement('span');
-    sq.className = 'ov-phase-sq';
-    sq.dataset.type = it.type || typeForId(it.id);
-    if (itemDone(it)) sq.dataset.bucket = 'done';
-    else if (it.id === activeId) sq.classList.add('is-active');
-    sq.title = `${it.id}${it.title ? ` ${it.title}` : ''}${it.status ? ` (${it.status})` : ''}`;
-    sq.addEventListener('click', () => navToWorkItem(it));
-    agentStripInflight.appendChild(sq);
-  }
-  if (items.length > CAP) {
-    const more = document.createElement('span');
-    more.className = 'prog-more';
-    more.textContent = `+${items.length - CAP}`;
-    agentStripInflight.appendChild(more);
-  }
-  agentStripInflight.hidden = false;
-}
-
 function noteWorkTransition(c: { id?: string; to?: string; from?: string; ts?: string; title?: string; type?: string }): void {
   if (c.id && typeof c.to === 'string') {
     const prev = workTransitions.get(c.id);
@@ -16163,7 +16232,6 @@ function noteWorkTransition(c: { id?: string; to?: string; from?: string; ts?: s
       title: c.title ?? prev?.title,
     });
   }
-  renderInflightBoxes();
   if (!agentStripDetail.hidden && stripDetailTab === 'work') renderAgentStripDetail();
 }
 
@@ -16292,11 +16360,33 @@ function buildValidationBlock(rows: ValidationRow[]): HTMLElement {
 
 function renderAgentStripDetail(): void {
   if (!stripSession) { agentStripDetail.hidden = true; return; }
-  agentStripDetail.replaceChildren();
+  // The meters above stay put; the body under them is drawn afresh.
+  const panel = agentStripDetailBody;
+  panel.replaceChildren();
   const head = document.createElement('div');
   head.className = 'agent-detail-head';
   head.textContent = `session ${stripSession.session_id.slice(0, 8)} · ${stripSession.prompt_count} prompt${stripSession.prompt_count === 1 ? '' : 's'}`;
-  agentStripDetail.appendChild(head);
+  panel.appendChild(head);
+
+  // Every worker, including the ones the band's four rows leave out.
+  if (stripWorkers.length > 1) {
+    const list = document.createElement('div');
+    list.className = 'agent-detail-workers';
+    for (const row of stripWorkers) {
+      if (!row.main) { list.appendChild(buildAgentRow(row)); continue; }
+      const el = document.createElement('div');
+      el.className = 'now-worker';
+      const kind = document.createElement('span');
+      kind.className = 'now-worker-kind';
+      kind.textContent = `main · ${row.kind}`;
+      const tickets = document.createElement('span');
+      tickets.className = 'now-worker-tickets';
+      fillWorkerTickets(tickets, row);
+      el.append(kind, tickets);
+      list.appendChild(el);
+    }
+    panel.appendChild(list);
+  }
 
   // Validator errors, above the tabs and above the work rows
   // (FEAT-0051 / TASK-0253). Deliberately outside the tab bar: this is
@@ -16305,7 +16395,7 @@ function renderAgentStripDetail(): void {
   // a tab would reproduce the problem it exists to fix — a signal you
   // have to go looking for.
   const errRows = validationRows(currentValidationErrors(), Date.now());
-  if (errRows.length > 0) agentStripDetail.appendChild(buildValidationBlock(errRows));
+  if (errRows.length > 0) panel.appendChild(buildValidationBlock(errRows));
 
   const items = sessionWorkItems();
   // Tab bar: progress | files (TASK-0190 renamed 'work' → 'progress').
@@ -16319,7 +16409,7 @@ function renderAgentStripDetail(): void {
     b.addEventListener('click', () => { stripDetailTab = key; renderAgentStripDetail(); });
     tabs.appendChild(b);
   }
-  agentStripDetail.appendChild(tabs);
+  panel.appendChild(tabs);
 
   if (stripDetailTab === 'work') {
     const list = document.createElement('div');
@@ -16378,7 +16468,7 @@ function renderAgentStripDetail(): void {
       row.addEventListener('click', () => navToWorkItem(it));
       list.appendChild(row);
     }
-    agentStripDetail.appendChild(list);
+    panel.appendChild(list);
   } else {
     const list = document.createElement('ul');
     list.className = 'agent-detail-files';
@@ -16403,7 +16493,7 @@ function renderAgentStripDetail(): void {
       }
       list.appendChild(li);
     }
-    agentStripDetail.appendChild(list);
+    panel.appendChild(list);
   }
   agentStripDetail.hidden = false;
 }
@@ -16420,6 +16510,8 @@ interface AgentSnap {
   rate_limits_at?: string;
   // Prompt-cache standing of the shown session (FEAT-0081 / TASK-0344).
   cache?: AgentCacheState | null;
+  // The item the main session works on now, as a trail (TASK-0691).
+  now?: NbNow | null;
 }
 let lastAgentSnap: AgentSnap | null = null;
 let agentSnapTimer: number | null = null;
@@ -17961,6 +18053,7 @@ function updateQueueChip(): void {
     ...open.map((d) => `${d.verb ?? 'default'} ${d.id}: ${deliveryRowText(d)}`),
   ].join('\n') + '\n(click to manage)';
   if (total > 0) agentStrip.hidden = false;
+  fitNowBand();
   if (!queuePopover.hidden) renderQueuePopover();
 }
 

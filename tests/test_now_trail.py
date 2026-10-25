@@ -137,6 +137,8 @@ def test_an_agent_in_another_phase_is_named_and_one_on_the_trail_is_not(tmp_path
     agents = [
         {"id": "a1", "tickets": [_ticket("TASK-0003")]},
         {"id": "a2", "tickets": [_ticket("TASK-0001", how="read")]},
+        # A ticket on the trail keeps an agent off the list, whatever else it reads.
+        {"id": "a3", "tickets": [_ticket("FEAT-0001", how="read"), _ticket("TASK-0003", how="read")]},
     ]
     now = now_payload(_index(tmp_path), _session(_ticket("TASK-0001"), agents=agents))
     assert set(now["agents"]) == {"a1"}
@@ -191,6 +193,17 @@ def test_the_state_route_serves_the_trail(tmp_path: Path) -> None:
         httpd.shutdown()
     assert (now["source"], now["item"]["id"], now["is_focus"]) == ("prompt", "ISS-0001", False)
     assert now["focus"]["id"] == "FEAT-0001"
+
+
+def test_tickets_carry_their_title_and_status(tmp_path: Path) -> None:
+    from project_os_cockpit.now_trail import enrich_tickets
+
+    session = _session(_ticket("TASK-0001"), _ticket("ISS-0999"),
+                       agents=[{"id": "a1", "tickets": [_ticket("FEAT-0002", how="read")]}])
+    enrich_tickets(_index(tmp_path), session)
+    assert (session["tickets"][0]["title"], session["tickets"][0]["status"]) == ("The row", "doing")
+    assert "title" not in session["tickets"][1], "a ticket the index lacks keeps its ID alone"
+    assert session["agents"][0]["tickets"][0]["title"] == "Another feature"
 
 
 def test_nothing_to_name_is_none(tmp_path: Path) -> None:

@@ -162,30 +162,52 @@ def _agents_elsewhere(
 ) -> dict[str, dict[str, list[dict[str, Any]]]]:
     """For each running or just-stopped agent, the phases and features its
     tickets belong to that are not the trail's (FEAT-0163 criterion 10).
-    An agent whose tickets all sit on the trail is left out."""
+    An agent with any ticket on the trail is left out: a reviewer that reads
+    the Now feature and an ADR from another phase is reviewing the Now work."""
     on_trail = {
         (part or {}).get("id")
-        for part in (now.get("phase"), now.get("parent"), now.get("item"))
+        for part in (now.get("parent"), now.get("item"))
     }
+    trail_phase = (now.get("phase") or {}).get("id")
     out: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for agent in [*(session.get("agents") or []), *(session.get("agents_done") or [])]:
         phases: dict[str, dict[str, Any]] = {}
         features: dict[str, dict[str, Any]] = {}
+        touches_trail = False
         for ticket in agent.get("tickets") or []:
             record = _record(index, ticket.get("id"))
             if record is None:
                 continue
             feature = _feature_of(index, record)
             phase = _phase(index, record, _parent(index, record))
-            if feature is not None and feature.note_id not in on_trail:
+            if record.note_id in on_trail or (feature is not None and feature.note_id in on_trail):
+                touches_trail = True
+            if feature is not None:
                 features.setdefault(feature.note_id, _item(feature))
-            if phase is not None and phase.note_id not in on_trail:
+            if phase is not None and phase.note_id != trail_phase:
                 phases.setdefault(phase.note_id, _item(phase))
-        if phases or features:
+        if not touches_trail and (phases or features):
             out[str(agent.get("id"))] = {
                 "phases": list(phases.values()), "features": list(features.values()),
             }
     return out
+
+
+def enrich_tickets(index: Index, session: dict[str, Any] | None) -> None:
+    """Add each ticket's title and status from the index, in place, on the
+    main session and on every agent, for the strip's tooltips (TASK-0692).
+    A ticket the index does not carry (a note created in a worktree, say)
+    keeps its ID alone."""
+    if not isinstance(session, dict):
+        return
+    workers = [session, *(session.get("agents") or []), *(session.get("agents_done") or [])]
+    for worker in workers:
+        for ticket in worker.get("tickets") or []:
+            record = _record(index, ticket.get("id"))
+            if record is not None:
+                ticket["title"] = record.title or ""
+                ticket["status"] = record.status or ""
+                ticket["rel"] = ticket.get("rel") or record.rel_path
 
 
 def now_payload(index: Index, session: dict[str, Any] | None) -> dict[str, Any] | None:

@@ -4025,6 +4025,7 @@ def _make_handler(
             # (FEAT-0163 / TASK-0691). A failure leaves it out rather than
             # taking the rest of the state with it.
             try:
+                now_trail.enrich_tickets(index, sess)
                 snap["now"] = now_trail.now_payload(index, sess)
             except Exception:  # noqa: BLE001 - the strip reads the rest
                 log.exception("now trail failed")

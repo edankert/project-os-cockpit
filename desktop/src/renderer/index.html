@@ -222,46 +222,52 @@
         <article id="doc-view" class="doc-view cockpit-centre" hidden aria-label="Note"></article>
         <div id="status-bar" class="status-bar" hidden></div>
       </div>
-      <!-- The strip's project row (FEAT-0162 / TASK-0683): where the project
-           stands, whenever a workspace is open. It replaces the project line
-           above the Claude prompt in cockpit terminals. -->
-      <div id="project-row" class="project-row" hidden aria-label="Where the project stands"></div>
-      <!-- Agent activity strip (FEAT-0020 / TASK-0118). Visible while
-           an instrumented agent session is live in this workspace. -->
-      <div id="agent-strip" class="agent-strip" hidden>
-        <span id="agent-strip-dot" class="agent-strip-dot" data-state="idle" aria-hidden="true"></span>
-        <span id="agent-strip-agent" class="agent-strip-agent"></span>
-        <span id="agent-strip-text" class="agent-strip-text" title=""></span>
-        <span id="agent-strip-undoc" class="agent-strip-undoc" hidden
-              title="Source files edited this session without touching a TASK/ISS/CHG note">undocumented</span>
-        <!-- A live Claude session on a model the repo does not pin
-             (FEAT-0162 / TASK-0687). -->
-        <span id="agent-strip-model" class="agent-strip-model" hidden></span>
-        <!-- The agents a live session has running, by kind (ISS-0327 /
-             TASK-0689); the tooltip says what each was asked and runs. -->
-        <span id="agent-strip-agents" class="agent-strip-agents" hidden></span>
-        <span class="agent-strip-spacer"></span>
-        <!-- In-flight boxes (FEAT-0038 / TASK-0192): the docs items being
-             worked for the CURRENT prompt, inline before ctx, filling as
-             they complete. -->
-        <span id="agent-strip-inflight" class="agent-strip-inflight" hidden></span>
-        <span id="agent-strip-ctx" class="agent-strip-meter" hidden title="Context window used"></span>
-        <!-- Prefix weight and cache standing (FEAT-0081 / TASK-0344).
-             `ctx %` is fill against the window; these are what the next
-             turn actually costs. -->
-        <span id="agent-strip-weight" class="agent-strip-meter" hidden title="Conversation weight — tokens the next turn reads or re-writes"></span>
-        <span id="agent-strip-cache" class="agent-strip-meter agent-strip-cache" hidden></span>
-        <span id="agent-strip-cost" class="agent-strip-meter" hidden title="Session cost"></span>
-        <button id="agent-strip-queue" type="button" class="agent-strip-queue" hidden
-                title="Queued dispatches (click to manage)"></button>
-        <button id="agent-strip-expand" type="button" class="agent-strip-expand"
-                title="Session details" aria-expanded="false" aria-label="Session details">
-          <svg class="agent-strip-caret" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M2 3.5 L8 3.5 L5 7.5 Z" fill="currentColor"></path>
-          </svg>
-        </button>
+      <!-- The Now band above the terminal (FEAT-0163 / TASK-0692). Line 1 is
+           the trail of the item the main session works on now, then the test
+           run and CI. Below it, one row per worker while a session is live:
+           the main session, then each agent it runs, with the tickets each
+           read, wrote and created. -->
+      <div id="now-band" class="now-band" hidden>
+        <div id="now-line" class="now-line">
+          <span id="now-trail" class="now-trail" aria-label="What the session works on now"></span>
+          <div id="project-row" class="project-row" hidden aria-label="The test run and CI"></div>
+          <button id="agent-strip-expand" type="button" class="agent-strip-expand"
+                  title="Session details" aria-expanded="false" aria-label="Session details">
+            <svg class="agent-strip-caret" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M2 3.5 L8 3.5 L5 7.5 Z" fill="currentColor"></path>
+            </svg>
+          </button>
+        </div>
+        <!-- The main session's row (FEAT-0020 / TASK-0118, redrawn by
+             TASK-0692). Shown while a session is live, or while dispatches
+             are queued, since the queue chip is the queue's only handle. -->
+        <div id="agent-strip" class="agent-strip now-worker" hidden>
+          <span id="agent-strip-dot" class="agent-strip-dot" data-state="idle" aria-hidden="true"></span>
+          <span id="agent-strip-agent" class="now-worker-kind"></span>
+          <span id="agent-strip-tickets" class="now-worker-tickets"></span>
+          <span id="agent-strip-undoc" class="agent-strip-undoc" hidden
+                title="Source files edited this session without touching a TASK/ISS/CHG note">undocumented</span>
+          <span class="now-line-spacer"></span>
+          <button id="agent-strip-queue" type="button" class="agent-strip-queue" hidden
+                  title="Queued dispatches (click to manage)"></button>
+        </div>
+        <!-- One row per agent the session runs, and per agent that stopped
+             in the last minute; at most three, then `+N more`. -->
+        <div id="now-workers" class="now-workers" hidden></div>
       </div>
-      <div id="agent-strip-detail" class="agent-strip-detail" hidden></div>
+      <!-- The ▾ panel: the session's meters, then its work and files. -->
+      <div id="agent-strip-detail" class="agent-strip-detail" hidden>
+        <div id="agent-strip-meters" class="agent-strip-meters">
+          <span id="agent-strip-ctx" class="agent-strip-meter" hidden title="Context window used"></span>
+          <!-- Prefix weight and cache standing (FEAT-0081 / TASK-0344).
+               `ctx %` is fill against the window; these are what the next
+               turn actually costs. -->
+          <span id="agent-strip-weight" class="agent-strip-meter" hidden title="Conversation weight — tokens the next turn reads or re-writes"></span>
+          <span id="agent-strip-cache" class="agent-strip-meter agent-strip-cache" hidden></span>
+          <span id="agent-strip-cost" class="agent-strip-meter" hidden title="Session cost"></span>
+        </div>
+        <div id="agent-strip-detail-body"></div>
+      </div>
       <div id="terminal-pane" class="terminal-pane" hidden>
         <div id="terminal-divider" class="terminal-divider" title="Drag to resize"></div>
         <div id="terminal-mount" class="terminal-mount"></div>
@@ -341,6 +347,7 @@
   <script src="./test-run.js"></script>
   <!-- The strip's project row (FEAT-0162). -->
   <script src="./project-row.js"></script>
+  <script src="./now-band.js"></script>
   <script src="./renderer.js"></script>
 </body>
 </html>
