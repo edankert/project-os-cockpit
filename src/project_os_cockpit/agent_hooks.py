@@ -31,10 +31,12 @@ CLIs cannot break ingestion.
 from __future__ import annotations
 
 import datetime as _dt
+import glob as _glob
 import json
 import logging
 import os
 import re
+import shlex
 import subprocess
 import threading
 import uuid
@@ -71,6 +73,8 @@ RUNNING_CLIP = 200     # chars kept of a running call's first words
 #: kept per worker, and how long an agent that stopped is still served.
 TICKETS_MAX = FILES_MAX
 AGENT_DONE_SECONDS = 60.0
+#: The notes one glob in a shell command may count (TASK-0701).
+SHELL_GLOB_MAX = 20
 #: How long the list of this repository's git worktrees is trusted.
 WORKTREES_TTL_SECONDS = 60.0
 PERSIST_INTERVAL_SECONDS = 5.0
@@ -176,6 +180,107 @@ _READ_TOOLS = frozenset({"Read", "NotebookRead"})
 _PATCH_OP = re.compile(r"^\*\*\* (Update File|Add File|Move to): (.+)$", re.MULTILINE)
 #: The worker key of the main session's own calls.
 MAIN_WORKER = ""
+
+
+#: Commands whose file arguments a worker reads (TASK-0701).
+_SHELL_READERS = frozenset({
+    "cat", "head", "tail", "less", "more", "bat", "nl", "sed", "awk", "grep",
+    "egrep", "fgrep", "rg", "ag", "wc", "cut", "sort", "uniq", "diff", "cmp",
+    "jq", "yq", "tee",
+})
+#: Words that run the command after them: `sudo cat x` reads x.
+_SHELL_WRAPPERS = frozenset({"sudo", "command", "env", "nice", "time", "nohup"})
+_SHELL_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_SHELL_PUNCT = frozenset("();<>|&")
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+
+def _strip_heredocs(command: str) -> str:
+    """The command without its here-documents' bodies, which are a script's
+    input and never a command's arguments."""
+    lines = command.split("\n")
+    kept: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        kept.append(line)
+        i += 1
+        for match in _HEREDOC.finditer(line):
+            while i < len(lines) and lines[i].strip() != match.group(2):
+                i += 1
+            i += 1                      # the delimiter's own line
+    return "\n".join(kept)
+
+
+def _shell_touches(command: str) -> list[tuple[str, str, str | None]]:
+    """`(how, path, cd)` for each file a shell command names to read or to
+    write (TASK-0701). `how` is "read" or "write"; `cd` is where an earlier
+    `cd` in the same command moved, or None.
+
+    A read is a file argument of a command that reads files, or a file fed
+    in with `<`. A write is the target of `>` or `>>`, an argument of `tee`,
+    or an argument of `sed -i`. A path is returned as written, globs and
+    all; the caller decides whether it is a note. A command the parser
+    cannot split names nothing."""
+    try:
+        lex = shlex.shlex(
+            _strip_heredocs(command).replace("\n", " ; "),
+            posix=True, punctuation_chars=True,
+        )
+        lex.whitespace_split = True
+        tokens = list(lex)
+    except ValueError:
+        return []
+    found: list[tuple[str, str, str | None]] = []
+    cd: str | None = None
+    words: list[str] = []
+
+    def flush() -> None:
+        nonlocal cd
+        rest = list(words)
+        words.clear()
+        while rest and (rest[0] in _SHELL_WRAPPERS or _SHELL_ASSIGNMENT.match(rest[0])):
+            rest.pop(0)
+        if not rest:
+            return
+        program, args = rest[0].rsplit("/", 1)[-1], rest[1:]
+        if program == "cd":
+            target = next((a for a in args if not a.startswith("-")), None)
+            if target:
+                target = os.path.expanduser(target)
+                cd = target if cd is None or os.path.isabs(target) else os.path.join(cd, target)
+            return
+        if program not in _SHELL_READERS:
+            return
+        writes = program == "tee" or (
+            program == "sed" and any(a == "-i" or (a.startswith("-i") and not a.startswith("--")) or a == "--in-place" or a.startswith("--in-place=") for a in args)
+        )
+        # Options and patterns are passed on too: none of them names a note,
+        # and the caller keeps only the arguments that do.
+        for arg in args:
+            if arg:
+                found.append(("write" if writes else "read", arg, cd))
+
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok and set(tok) <= _SHELL_PUNCT:
+            if "(" in tok or ")" in tok or tok in ("&", "&&") or tok[0] in "|;":
+                flush()                              # | || && ; & ( )
+            elif tok in (">", ">>", ">|", "&>", "&>>") and i + 1 < len(tokens):
+                found.append(("write", tokens[i + 1], cd))
+                i += 1
+            elif tok == "<" and i + 1 < len(tokens):
+                found.append(("read", tokens[i + 1], cd))
+                i += 1
+            else:                                    # >& <& << <<< and the like
+                i += 1
+            i += 1
+            continue
+        words.append(tok)
+        i += 1
+    flush()
+    return found
 
 
 def _ticket_id(name: str) -> str | None:
@@ -467,8 +572,9 @@ class AgentSessionTracker:
         call runs in (TASK-0689); a PostToolUse adds nothing. A Write to a
         path that does not exist yet is a create. Codex's `apply_patch` is
         read at PostToolUse, as its file record is: `Add File` is a create,
-        `Update File` and `Move to` are writes. A read through a shell
-        command is not seen, and the command is never parsed for one.
+        `Update File` and `Move to` are writes. A `Bash` call's command is
+        read for the notes it reads and writes (TASK-0701): see
+        `_shell_touches`.
         """
         tool = body.get("tool_name")
         tool_input = body.get("tool_input")
@@ -501,6 +607,29 @@ class AgentSessionTracker:
             else:
                 how = "write"
             found.append((how, nid, rel))
+        elif (
+            event == "PreToolUse" and tool == "Bash"
+            and isinstance(tool_input.get("command"), str)
+        ):
+            base = Path(cwd) if isinstance(cwd, str) and cwd else self._docs_root.parent
+            for how, path, cd in _shell_touches(tool_input["command"]):
+                where = base / os.path.expanduser(cd) if cd else base
+                path = os.path.expanduser(path)
+                if any(c in path for c in "*?["):
+                    pattern = path if os.path.isabs(path) else str(where / path)
+                    paths = sorted(_glob.glob(pattern))[:SHELL_GLOB_MAX]
+                else:
+                    paths = [path if os.path.isabs(path) else str(where / path)]
+                for one in paths:
+                    ticket = self._ticket_at_locked(one, None)
+                    if ticket is None:
+                        continue
+                    nid, rel, absolute = ticket
+                    if how == "write" and not absolute.exists():
+                        how_now = "create"
+                    else:
+                        how_now = how
+                    found.append((how_now, nid, rel))
         elif (
             event == "PostToolUse" and agent == "codex" and tool == "apply_patch"
             and isinstance(tool_input.get("command"), str)

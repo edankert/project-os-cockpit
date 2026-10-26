@@ -10,6 +10,10 @@ Each test fails when one promise breaks:
   under the docs folder of one of this repository's worktrees, and nowhere
   else;
 - one call is recorded once, however many times it is posted;
+- a note a `Bash` command reads or writes counts as a read or a write
+  (TASK-0701): a reader's file argument, `<`, `>`, `>>`, `tee`, `sed -i`, a
+  glob and a `cd` count; a folder, a here-document's body and an
+  unparseable command do not;
 - an agent that stopped is served for a minute, marked done, and then not;
 - `agents`, `files` and `work_notes` keep the meaning they had.
 """
@@ -197,6 +201,88 @@ def test_a_codex_patch_adds_and_updates_tickets(tmp_path: Path) -> None:
         "TASK-0683": {"write": 1},
         "ISS-0332": {"create": 1},
     }
+
+
+def _bash(tracker, tuid: str, command: str, cwd: Path, agent_id: str | None = None,
+          agent: str = "claude") -> None:
+    body = {"hook_event_name": "PreToolUse", "session_id": SID, "agent": agent,
+            "tool_use_id": tuid, "tool_name": "Bash", "cwd": str(cwd),
+            "tool_input": {"command": command}}
+    if agent_id:
+        body["agent_id"] = agent_id
+    tracker.ingest(body)
+
+
+def test_a_note_read_through_a_shell_command_is_a_read(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    feat = repo / "docs" / "features" / "f" / "FEAT-0163-The-Strip.md"
+    feat.write_text("x", encoding="utf-8")
+    tracker = _tracker(repo)
+    _bash(tracker, "b1", f"cat docs/{TASK_REL}", repo)
+    _bash(tracker, "b2", "sed -n 1,40p docs/features/f/FEAT-0163-The-Strip.md | head -5", repo)
+    _bash(tracker, "b3", "cd docs/features && grep -n Verification f/FEAT-0163-The-Strip.md", repo)
+    _bash(tracker, "b4", f"wc -l < {repo / 'docs' / TASK_REL}", tmp_path)
+    assert _marks(_session(tracker)["tickets"]) == {
+        "TASK-0683": {"read": 2},
+        "FEAT-0163": {"read": 2},
+    }
+
+
+def test_a_note_written_through_a_shell_command_is_a_write_or_a_create(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    tracker = _tracker(repo)
+    _bash(tracker, "b1", f"echo more >> docs/{TASK_REL}", repo)
+    _bash(tracker, "b2", "printf x > docs/issues/ISS-0340-New.md", repo)
+    _bash(tracker, "b3", "echo x | tee docs/issues/ISS-0341-Teed.md", repo)
+    _bash(tracker, "b4", f"sed -i '' s/a/b/ docs/{TASK_REL}", repo)
+    assert _marks(_session(tracker)["tickets"]) == {
+        "TASK-0683": {"write": 2},
+        "ISS-0340": {"create": 1},
+        "ISS-0341": {"create": 1},
+    }
+
+
+def test_a_glob_counts_each_note_it_matches(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    tasks = repo / "docs" / "features" / "f" / "plan" / "tasks"
+    for n in range(25):
+        (tasks / f"TASK-07{n:02d}-T.md").write_text("x", encoding="utf-8")
+    tracker = _tracker(repo)
+    _bash(tracker, "b1", "cat docs/features/*/plan/tasks/TASK-0683*.md", repo)
+    assert _marks(_session(tracker)["tickets"]) == {"TASK-0683": {"read": 1}}
+    _bash(tracker, "b2", "head -1 docs/features/f/plan/tasks/TASK-07*.md", repo)
+    assert len(_session(tracker)["tickets"]) == 1 + agent_hooks.SHELL_GLOB_MAX
+
+
+def test_a_shell_command_that_names_no_note_counts_nothing(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    tracker = _tracker(repo)
+    _bash(tracker, "b1", "grep -rn Verification docs/", repo)               # a folder
+    _bash(tracker, "b2", f"cat <<'EOF'\ncat docs/{TASK_REL}\nEOF", repo)       # a here-document's body
+    _bash(tracker, "b3", f'cat docs/{TASK_REL} "unclosed', repo)              # unbalanced quote
+    _bash(tracker, "b6", f"cat <<'A' <<'B'\nx\nA\ncat docs/{TASK_REL}\nB", repo)  # two bodies
+    _bash(tracker, "b4", f"git log -- docs/{TASK_REL}", repo)                # not a reader
+    _bash(tracker, "b5", "cat docs/README.md", repo)                         # not a ticket
+    assert _session(tracker)["tickets"] == []
+
+
+def test_an_agents_shell_read_is_its_own(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    tracker = _tracker(repo)
+    _start_agent(tracker, "a1", "Explore")
+    _bash(tracker, "b1", f"rg -n Strip docs/{TASK_REL}", repo, agent_id="a1")
+    sess = _session(tracker)
+    (agent,) = sess["agents"]
+    assert _marks(agent["tickets"]) == {"TASK-0683": {"read": 1}}
+    assert sess["tickets"] == []
+
+
+def test_a_codex_shell_read_is_a_read(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    tracker = AgentSessionTracker(docs_root=repo / "docs", sessions_path=repo / "sessions.json")
+    tracker.ingest({"hook_event_name": "SessionStart", "session_id": SID, "agent": "codex"})
+    _bash(tracker, "c1", f"cat docs/{TASK_REL}", repo, agent="codex")
+    assert _marks(_session(tracker)["tickets"]) == {"TASK-0683": {"read": 1}}
 
 
 def test_a_stopped_agent_is_served_for_a_minute_and_then_not(

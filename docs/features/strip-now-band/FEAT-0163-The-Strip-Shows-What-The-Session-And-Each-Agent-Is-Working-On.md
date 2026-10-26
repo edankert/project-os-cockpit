@@ -23,6 +23,7 @@ tasks:
   - "[[TASK-0692-The-Strip-Is-Redrawn-As-A-Now-Trail-And-One-Row-Per-Worker]]"
   - "[[TASK-0693-The-Now-Bands-Promises-Are-Proved-And-The-Register-Updated]]"
   - "[[TASK-0700-Each-Worker-Row-Shows-Its-Context-Cache-And-Cost-And-CI-Moves-To-The-Top-Bar]]"
+  - "[[TASK-0701-A-Note-Read-Or-Written-Through-A-Shell-Command-Counts-As-A-Ticket]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches]]"
@@ -90,11 +91,11 @@ Edwin does not get enough from the two rows above the terminal today: FEAT-0162'
 - **The state dot stays**, without the words beside it.
 - **Leaves the strip** (decision 3): the last prompt text, the session-state words, the wrong-model warning, the validator error count, the review-stale count, the needs-you counts for this project and for other projects, the uncommitted and unpushed counts, and the routing hint.
 - **Each row's meters** (decision 7): every worker row ends with that worker's context size, cache state and cost. The main session's come from Claude Code's statusline reading and its transcript; each agent's from its own transcript. The weight meter goes: its token count is in the ctx and cache tooltips.
+- **Notes read or written through a shell command** count on the row ([[TASK-0701-A-Note-Read-Or-Written-Through-A-Shell-Command-Counts-As-A-Ticket|TASK-0701]], Edwin 2026-10-26: "we need to track cat and grep as well"). A note named to `cat`, `grep`, `sed` and the other commands that read files is a read; a note that is the target of `>`, `>>`, `tee` or `sed -i` is a write. A recursive search over a folder names no note and counts none. This reverses the earlier Out item.
 
 **Out:**
 
 - A "make this the focus" button beside the focus tag. It was suggested in passing and not decided; file it if Edwin asks.
-- Reads made through a shell command such as `cat` or `rg`. The sidecar sees a file read only when the agent uses the Read tool (Findings).
 - Codex agents. Codex reports child agents, but no per-call agent ID; a Codex session gets a main row only.
 - The overview. That is [[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On|FEAT-0164]], which uses the same Now item.
 - Terminals that still show project-os's line after a relaunch. The template sync to project-os fbf672e (done 2026-10-25) covers the repos; Findings records one more cause.
@@ -136,7 +137,7 @@ Edwin does not get enough from the two rows above the terminal today: FEAT-0162'
 
 - **The sidecar already tracks each agent, but not what it touches** (checked 2026-10-25). `agent_hooks.py` keeps each agent's ID, kind, the Agent call's description and its oldest open call (`_track_work_locked`, `_work_view`, ISS-0327 and TASK-0689). `_record_file_locked` (around line 344) credits every edit to the session and ignores `agent_id`. The cockpit plugin sends `agent_id` with every PreToolUse an agent makes (`desktop/plugin/claude-code/hooks/register.ts`, `preToolUsePayload`). As a result an agent's edits today also move the session's in-flight boxes (`activeWorkItemId`, `renderer.ts`).
 - **PostToolUse may not carry the agent.** The plugin forwards `classic.PostToolUse` in Claude Code's stdin shape, and only `tool.call` is known to name the agent. TASK-0690 records at PreToolUse, and pairs a PostToolUse with it through `tool_use_id`.
-- **Reads are not recorded today.** Only edit tools are (`_EDIT_TOOLS`). TASK-0690 adds Read and NotebookRead. A read made through Bash, such as `cat` or `rg`, is not visible as a file read. This is a known limit, not a promise.
+- **Reads are not recorded today.** Only edit tools are (`_EDIT_TOOLS`). TASK-0690 adds Read and NotebookRead. A read made through Bash, such as `cat` or `rg`, is not visible as a file read. This is a known limit, not a promise. *(2026-10-26: TASK-0701 reads the `Bash` command for the notes it names, so this limit is gone except for a recursive search over a folder.)*
 - **"Created" can be told at PreToolUse.** A Write to a path that does not exist yet is a creation. A Codex `apply_patch` with `*** Add File:` is a creation too.
 - **A worktree agent edits outside the docs root.** An agent started with `isolation: worktree` writes to another checkout, so a match on the docs path misses it. Matching on the note ID in the file name, such as `TASK-0683` in `TASK-0683-….md`, catches it.
 - **Two agents of the same kind started together may swap descriptions.** This caveat from TASK-0689 still holds; the tickets are keyed by agent ID and are not affected.

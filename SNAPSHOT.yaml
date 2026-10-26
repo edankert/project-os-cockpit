@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 700
+  TASK: 701
   TST: 101
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -105,6 +105,7 @@ focus:
   # 2026-10-22: TASK-0681 (FEAT-0161) puts the live test run and the latest CI run on the Tests page, the cockpit's part of project-os-dev FEAT-0042.
   # 2026-10-22, close: TASK-0681 is done (CHG-20261022-The-Tests-Page-Shows-The-Live-Test-Run-And-The-Latest-CI-Run). FEAT-0161 waits for its review and for project-os-dev to release it into the template. Focus returns to FEAT-0157.
   # 2026-10-25: Edwin chose option A for the strip above the terminal, a 'Now' band with a phase, feature and task trail and one row per worker naming the tickets it reads, writes and creates (FEAT-0163), and a new phase section for the overview (FEAT-0164, PHASE-016 reopened). Edwin answered the three open questions the same day ('1. agree, meters in the panel 2. yes 3. your suggestion'), so FEAT-0165 (needs you by phase, ADR-0044) is planned too. TASK-0690 starts now; nothing waits on Edwin.
+  # 2026-10-26: Edwin asked for notes read through cat and grep to count on the worker rows. TASK-0701 did it (CHG-20261026-A-Note-Read-Through-Cat-Or-Grep-Shows-On-The-Workers-Row); the cockpit needs a restart to pick it up.
   task: ""
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
@@ -133,7 +134,7 @@ items:
       status: doing
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
-      tasks: [TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700]
+      tasks: [TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701]
       note: "PLANNED 2026-10-25 on Edwin's choice of option A, a 'Now' band, for the strip above the terminal; his answer that each worker's row shows 'the tickets it reads, writes and creates (as it happens)', at most 4 rows; and his '1. agree, meters in the panel': the strip drops what the window already shows elsewhere, and ctx, weight, cache and cost move into the detail panel. Replaces FEAT-0162's project row and FEAT-0020's session row, and narrows FEAT-0162 (criteria 1, 2, 10 and 11 retire when TASK-0692 lands). Nothing waits on Edwin. TASK-0690 starts now, then TASK-0691, TASK-0692, TASK-0693. Acceptance TST-0099."
     FEAT-0164:
       file: "docs/features/overview-now-phase/FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On.md"
@@ -996,6 +997,11 @@ items:
       path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0701:
+      file: docs/features/strip-now-band/plan/tasks/TASK-0701-A-Note-Read-Or-Written-Through-A-Shell-Command-Counts-As-A-Ticket.md
+      status: done
+      parent: FEAT-0163
+      phase: "[[PHASE-046]]"
     TASK-0700:
       file: docs/features/strip-now-band/plan/tasks/TASK-0700-Each-Worker-Row-Shows-Its-Context-Cache-And-Cost-And-CI-Moves-To-The-Top-Bar.md
       status: done
@@ -1095,11 +1101,6 @@ items:
       file: docs/tasks/TASK-0678-The-Cockpit-Reads-Ride-Results-And-Counts-Owed-Checks-As-The-Release-Test-Does.md
       status: done
       parent: ISS-0326
-    TASK-0672:
-      file: docs/features/session-band/plan/tasks/TASK-0672-The-Sidecar-Answers-What-The-Line-Needs-In-One-Request.md
-      status: done
-      parent: FEAT-0157
-      phase: "[[PHASE-046]]"
     TASK-0673:
       file: docs/features/session-band/plan/tasks/TASK-0673-The-Cockpits-Facts-Join-The-End-Of-The-Project-Line.md
       status: done
@@ -2934,7 +2935,7 @@ items:
       owner: user:edwin
       goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
       features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159", "FEAT-0162", "FEAT-0163"]
-      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700]
+      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701]
       note: "OPENED 2026-10-08 as PLANNED on Edwin's 'Plan the implementation in a new phase', after Claude Code mods shipped in v2.1.287 (installed 2.1.292) and the 2026-09-04 function-hooks review came due. Four features at backlog, feature notes only (feature-scaffold short path): FEAT-0156 plugin and telemetry first, then FEAT-0157 band and commands and FEAT-0158 submitted dispatch in either order, FEAT-0159 answerable approvals last and blocked on ISS-0301's secret. Risk notes are filed when the phase starts; the scan's findings are in the note. Leg 5 (porting project-os gates to a mod) and leg 6 (project-os as a plugin marketplace) are OUT: both are upstream-owned and recorded as follow-ups for project-os. Not active, no focus set; note writes need none (HC-001 exempts docs/)."
     PHASE-045:
       file: "docs/phases/PHASE-045-The-Cockpit-In-Layers.md"
@@ -3917,8 +3918,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 164
     features_done: 136
-    tasks_total: 694
-    tasks_done: 649
+    tasks_total: 695
+    tasks_done: 650
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
