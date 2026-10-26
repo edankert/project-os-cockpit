@@ -45,6 +45,8 @@ related:
 
 # The strip above the terminal says where the project stands
 
+**Acceptance check retired (2026-10-26).** Edwin: *"amend ADR-0044, retire the band tests, and start TASK-0702"*. [[TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI|TST-0098]] is retired without being run. [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]] removes the band, and it moves the test run and CI from the top bar onto the project cards ([[TASK-0703]], [[TASK-0716]]). This feature closes on its automated tests and an independent review.
+
 **Narrowed by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]] (2026-10-25).** Edwin chose to redraw the strip as a Now trail with one row per worker, and to drop from it what the window already shows. Criteria 1, 2, 10 and 11 below (the focus item with phase, the needs-you counts, the wrong-model warning in the strip, the routing hint) retire when FEAT-0163's TASK-0692 lands; walk only TST-0098's steps for the other criteria. Decision 1's "repeated in the strip" is reversed by FEAT-0163 decision 3; project-os's warning row in the terminal stays.
 
 **Planned 2026-10-24.** Edwin answered question 1 the same day: the whole line goes in cockpit terminals (Decisions, below). The tasks wait at `backlog` for his answers to questions 2 and 3; each task says which answer it needs. The delivery plan is `plan/PLAN.md`; the acceptance check is [[TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI|TST-0098]].

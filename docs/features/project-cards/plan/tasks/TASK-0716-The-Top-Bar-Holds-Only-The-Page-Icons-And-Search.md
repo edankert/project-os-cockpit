@@ -20,12 +20,12 @@ tests: ["[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"]
 
 # The top bar holds only the page icons and the search box: CI and the test run leave for the project cards, and no page badge counts commits not pushed
 
-The top bar loses what TASK-0700 put there, now that each project's card carries it. The push badge goes only if Edwin answers FEAT-0165 open question 1 with (a).
+The top bar loses what TASK-0700 put there, now that each project's card carries it. The push badge goes too: Edwin answered FEAT-0165 open question 1 with (a) on 2026-10-26 ([[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You]]).
 
 ## Definition of Done
 
 - [ ] The CI and test-run chips leave the top bar, with their code and tests, once TASK-0715's cards show both.
 - [ ] Each page badge counts only that page's counted waiting items (FEAT-0165's rule).
-- [ ] On answer (a) to FEAT-0165 open question 1: the overview's badge for commits not pushed is removed.
-- [ ] Renderer tests: no CI or test-run chip; badges equal to the waiting items; no push badge on answer (a).
+- [ ] The overview's badge for commits not pushed is removed ([[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You]]).
+- [ ] Renderer tests: no CI or test-run chip; badges equal to the waiting items; no push badge.
 - [ ] The capability register (`docs/reference/cockpit-capability-register.md`) gets the top bar's rows updated, and TASK-0700's top-bar placement marked retired, in the same commit as this task's change note (CLAUDE.md, "A sibling application tracks this cockpit's capability").

@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0099
 aliases: ["TST-0099"]
 title: "The strip above the terminal shows the item the session works on as a trail, and one row per worker with the tickets it reads, writes and creates as it happens"
-status: active
+status: retired
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-10-25
@@ -31,6 +31,9 @@ tags: [test, acceptance, agent-strip, agents]
 ---
 
 # The strip shows the Now trail and what each worker touches
+
+> [!warning] Retired 2026-10-26, never run
+> Edwin: "amend ADR-0044, retire the band tests, and start TASK-0702". This check tests the band above the terminal, which DES-0017 replaces with a card per worker in the right pane; TASK-0703 removes it. FEAT-0163 closes on its automated tests and an independent review. The surfaces that replace the band are checked by [[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane|TST-0103]].
 
 ## Purpose
 

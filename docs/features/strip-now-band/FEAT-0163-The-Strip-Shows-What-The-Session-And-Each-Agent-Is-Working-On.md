@@ -47,6 +47,8 @@ related:
 
 # The strip shows what the session and each agent is working on
 
+**Acceptance check retired (2026-10-26).** Edwin: *"amend ADR-0044, retire the band tests, and start TASK-0702"*. [[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches|TST-0099]] is retired without being run, because [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]] replaces the band with worker cards ([[TASK-0703]]). This feature closes on its automated tests, listed under Verification, and an independent review. What it built in the sidecar stays: the per-worker tickets, shell reads and meters feed the worker cards.
+
 The strip above the cockpit's terminal is redrawn as a "Now" band: one line saying which item the session works on, and one row per worker saying which tickets that worker reads, writes and creates. Edwin chose this layout (option A) and answered every question about it on 2026-10-25, so nothing waits on him. The delivery plan is `plan/PLAN.md`; the acceptance check is [[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches|TST-0099]].
 
 Terms used in this note:

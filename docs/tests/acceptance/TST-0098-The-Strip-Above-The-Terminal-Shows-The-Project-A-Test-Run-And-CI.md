@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0098
 aliases: ["TST-0098"]
 title: "The strip above the cockpit's terminal shows where the project stands, a test run as it runs and CI while it runs, and the line above the Claude prompt no longer carries the cockpit's facts"
-status: active
+status: retired
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-10-24
@@ -31,6 +31,9 @@ tags: [test, acceptance, agent-strip, test-runs, ci]
 ---
 
 # The strip above the terminal shows the project, a test run and CI
+
+> [!warning] Retired 2026-10-26, never run
+> Edwin: "amend ADR-0044, retire the band tests, and start TASK-0702". This check tests the band above the terminal and the top bar's test run and CI, which DES-0017 moves to the project cards; TASK-0703 removes it. FEAT-0162 closes on its automated tests and an independent review. The surfaces that replace the band are checked by [[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane|TST-0103]] and [[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers|TST-0105]].
 
 ## Purpose
 

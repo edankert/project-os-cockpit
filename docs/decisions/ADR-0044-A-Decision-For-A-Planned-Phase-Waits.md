@@ -25,6 +25,7 @@ amends: "[[ADR-0028-Work-Has-Three-Phases]]"
 supersedes: ""
 superseded: ""
 related: ["[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]", "[[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]]", "[[ADR-0027]]"]
+amended_by: ["[[ADR-0045]]"]
 ---
 
 # A decision for a planned phase waits under that phase

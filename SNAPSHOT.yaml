@@ -55,7 +55,7 @@ docs_system:
   # fix, every run, forever. Proposed upstream instead.
 
 counters:
-  ADR: 44
+  ADR: 45
   # ADR-0030: one note per acceptance check. Raised by sync-snapshot.py like any
   # other counter — the checks themselves are deliberately NOT snapshot items
   # (a repo can hold hundreds; the snapshot is active-and-recent context).
@@ -3343,7 +3343,7 @@ items:
     TST-0099:
       file: "docs/tests/acceptance/TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches.md"
       title: "The strip above the terminal shows the item the session works on as a trail, and one row per worker with the tickets it reads, writes and creates as it happens"
-      status: active
+      status: retired
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
       scope: feature
@@ -3370,7 +3370,7 @@ items:
     TST-0098:
       file: "docs/tests/acceptance/TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI.md"
       title: "The strip above the cockpit's terminal shows where the project stands, a test run as it runs and CI while it runs, and the line above the Claude prompt no longer carries the cockpit's facts"
-      status: active
+      status: retired
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
       scope: feature
@@ -3860,6 +3860,13 @@ items:
       phase: "[[PHASE-008-State-And-Review-Surfaces]]"
       note: "Migrated from REF-0001 when the design type landed (project-os-dev FEAT-0019). implemented, not accepted: PHASE-008 shipped from it."
   decisions:
+    ADR-0045:
+      file: "docs/decisions/ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You.md"
+      title: "Commits not pushed are shown on the project card and the overview's commits section, and no longer count as waiting on you"
+      status: accepted
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      note: "ACCEPTED 2026-10-26 by Edwin ('amend ADR-0044, retire the band tests, and start TASK-0702'). Amends ADR-0044 decision 5 for pushes only: unpushed commits leave the Whole project group and every badge, stay served by the obligations payload marked as not counting (ADR-0027 stands), and are shown on the project card's health line and the overview's Since the last push section. Built by TASK-0697 and TASK-0716."
     ADR-0044:
       file: "docs/decisions/ADR-0044-A-Decision-For-A-Planned-Phase-Waits.md"
       title: "A decision that belongs to a planned phase waits under that phase and leaves the badges, while one for an active phase still counts"
@@ -4021,4 +4028,4 @@ metrics:
     issues_triage: 3
     risks_open: 12
     releases_total: 1
-    decisions_total: 35
+    decisions_total: 36

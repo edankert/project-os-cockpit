@@ -122,7 +122,7 @@ One trigger applies: the to-do list depends on the input format of Claude Code's
 ## Open questions
 
 1. **Should the next worker follow more rules than the review one?** For example, the planner when the focus feature has no tasks, or main when the focus task is `backlog`. Default: the review rule only, as DES-0017 states it. TASK-0706 builds the default.
-2. **Should Edwin run TST-0099 (and TST-0098) before the band goes?** Options: (a) Edwin runs them on the current build, then FEAT-0162 and FEAT-0163 close after their reviews, and TASK-0703 removes the band after that; (b) TASK-0703 goes ahead, TST-0098 and TST-0099 are retired, and FEAT-0162 and FEAT-0163 close on their automated tests and review with the band recorded as replaced. Recommendation: (a) if Edwin can run them this week, because both features were built and reviewed against those checks; otherwise (b). TASK-0702 does not wait on this; TASK-0703 does.
+2. **Answered 2026-10-26: retire them.** Edwin: "amend ADR-0044, retire the band tests, and start TASK-0702". TST-0098 and TST-0099 are retired, never run, and FEAT-0162 and FEAT-0163 close on their automated tests and a review. The question was: **Should Edwin run TST-0099 (and TST-0098) before the band goes?** Options: (a) Edwin runs them on the current build, then FEAT-0162 and FEAT-0163 close after their reviews, and TASK-0703 removes the band after that; (b) TASK-0703 goes ahead, TST-0098 and TST-0099 are retired, and FEAT-0162 and FEAT-0163 close on their automated tests and review with the band recorded as replaced. Recommendation: (a) if Edwin can run them this week, because both features were built and reviewed against those checks; otherwise (b). TASK-0702 does not wait on this; TASK-0703 does.
 
 ## Verification
 

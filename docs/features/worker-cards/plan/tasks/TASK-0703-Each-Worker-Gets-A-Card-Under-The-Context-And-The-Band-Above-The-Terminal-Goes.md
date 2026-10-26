@@ -45,4 +45,4 @@ The worker cards appear below the context, drawn from data the sidecar already s
 ## Notes
 
 - The to-do squares are TASK-0705, the fade and the dashed next card TASK-0707.
-- FEAT-0162's and FEAT-0163's checks TST-0098 and TST-0099 test the band. Do not start this task until Edwin has answered FEAT-0167 open question 2.
+- FEAT-0162's and FEAT-0163's checks TST-0098 and TST-0099 tested the band. Edwin retired both on 2026-10-26 ("retire the band tests"), which answers FEAT-0167 open question 2, so nothing blocks this task.

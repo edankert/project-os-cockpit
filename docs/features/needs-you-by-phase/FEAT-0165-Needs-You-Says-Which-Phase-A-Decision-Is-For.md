@@ -82,7 +82,7 @@ Needs you groups its decisions by phase, and a decision for a planned phase stop
 2. A decision whose phases are all `planned` or `deferred` is not counted on any page badge, the rail badge or the waiting list's heading. The folded Planned line names how many wait there, in grey, as "N waiting, not counted"; opened, each planned phase lists its waiting rows.
 3. A decision for an active phase is counted and sits under that phase.
 4. ADRs without a phase, decisions with no phase or only closed phases, and triage issues sit under No phase, after the active phases, and are counted.
-5. Commits not pushed are not a waiting row and add nothing to any badge (pending Edwin's answer to open question 1).
+5. Commits not pushed are not a waiting row and add nothing to any badge ([[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You]], Edwin 2026-10-26).
 6. Setting a planned phase to `active` brings its decisions onto the badges at the next refresh.
 7. A decision that ADR-0028's rule rests stays resting whatever its phase.
 8. `counts_by_kind` still equals the owed items the badges count, and the heading's total equals the sum of the page badges (7 on 2026-10-26: Intent 2, Issues 3, Tests 2).
@@ -112,7 +112,7 @@ No trigger applies: no dependency, environment variable, path, long-running step
 
 ## Open questions
 
-1. **Do commits not pushed leave the waiting list and the badges?** DES-0017 removes the overview's push badge and has no "Push" verb; ADR-0044 decision 5 keeps pushes in the always-counted group. Options: (a) amend ADR-0044 decision 5 to drop pushes, so the count lives only on the commits section and the project card; (b) keep pushes counted and drop that line from DES-0017. Recommendation: (a), because the design was accepted after a consistency review and the count is still on screen in two places. TASK-0697 builds (a) only once Edwin says so; the rest of TASK-0697 does not wait.
+1. **Answered 2026-10-26: (a).** Edwin: "amend ADR-0044, retire the band tests, and start TASK-0702". Recorded as [[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You]]. The question was: **Do commits not pushed leave the waiting list and the badges?** DES-0017 removes the overview's push badge and has no "Push" verb; ADR-0044 decision 5 keeps pushes in the always-counted group. Options: (a) amend ADR-0044 decision 5 to drop pushes, so the count lives only on the commits section and the project card; (b) keep pushes counted and drop that line from DES-0017. Recommendation: (a), because the design was accepted after a consistency review and the count is still on screen in two places. TASK-0697 builds (a) only once Edwin says so; the rest of TASK-0697 does not wait.
 2. **Which navigator pages draw waiting rows under a phase?** DES-0017 describes the features page. The Issues and Tests pages have no phase tree, and triage issues have no phase. Default: a page whose navigator groups by phase draws the rows under each phase; any other page keeps today's leading Needs you group ([[ADR-0025-An-Owed-Row-May-Appear-Twice|ADR-0025]] allows both). TASK-0698 builds the default unless Edwin says otherwise.
 
 ## Verification
@@ -122,7 +122,7 @@ Not started.
 ## Links
 
 - Phase: [[PHASE-045-The-Cockpit-In-Layers]], moved from [[PHASE-016-The-Overview-Answers-Questions]] on 2026-10-26
-- Rule: [[ADR-0044-A-Decision-For-A-Planned-Phase-Waits]], amending [[ADR-0028-Work-Has-Three-Phases]]
+- Rule: [[ADR-0044-A-Decision-For-A-Planned-Phase-Waits]], amending [[ADR-0028-Work-Has-Three-Phases]], and amended for pushes by [[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You]]
 - Acceptance: [[TST-0101-Needs-You-Says-Which-Phase-A-Decision-Is-For]]
 - Design: [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]
 - Code: `src/project_os_cockpit/obligations.py` (`ids_in_flight`, `owed_items`, `badges_payload`), `desktop/src/renderer/renderer.ts` (the left pane's `#ws-attention` panel, the navigator trees, the badges)
