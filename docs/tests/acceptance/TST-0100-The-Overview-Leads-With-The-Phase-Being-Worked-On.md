@@ -3,11 +3,11 @@ type: "[[test]]"
 id: TST-0100
 aliases: ["TST-0100"]
 title: "The overview leads with the phase being worked on and its items, then the other active phases one row each, the planned phases dim and the completed phases folded"
-status: draft
+status: retired
 phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
 owner: user:edwin
 created: 2026-10-25
-updated: 2026-10-25
+updated: 2026-10-26
 source: ["[[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]]"]
 scope: feature
 level: acceptance
@@ -31,6 +31,9 @@ tags: [test, acceptance, overview, phases]
 ---
 
 # The overview leads with the phase being worked on
+
+> [!warning] Retired 2026-10-26, never run
+> Its subject, FEAT-0164, is cancelled: DES-0017 replaces the layout this check describes. The overview's new check is [[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|TST-0104]].
 
 ## Purpose
 

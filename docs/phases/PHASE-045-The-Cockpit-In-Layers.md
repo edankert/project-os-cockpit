@@ -14,8 +14,13 @@ features:
   - "[[FEAT-0153-Flows-As-Views]]"
   - "[[FEAT-0154-Subject-Threads]]"
   - "[[FEAT-0160-A-Draft-Window-Shows-What-Needs-You]]"
+  - "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"
+  - "[[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]"
+  - "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]"
+  - "[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"
+  - "[[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"
 requirements: []
-tasks: ["[[TASK-0646]]", "[[TASK-0647]]", "[[TASK-0648]]"]
+tasks: ["[[TASK-0646]]", "[[TASK-0647]]", "[[TASK-0648]]", "[[TASK-0697]]", "[[TASK-0698]]", "[[TASK-0699]]", "[[TASK-0702]]", "[[TASK-0703]]", "[[TASK-0704]]", "[[TASK-0705]]", "[[TASK-0706]]", "[[TASK-0707]]", "[[TASK-0708]]", "[[TASK-0709]]", "[[TASK-0710]]", "[[TASK-0711]]", "[[TASK-0712]]", "[[TASK-0713]]", "[[TASK-0714]]", "[[TASK-0715]]", "[[TASK-0716]]", "[[TASK-0717]]"]
 issues: []
 design: ["[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
 related:
@@ -64,6 +69,40 @@ Three features, one per option in the design, in the order the design recommends
 
 - [[FEAT-0160-A-Draft-Window-Shows-What-Needs-You]] (a draft, none of the three options): a second window on the same sidecars with three areas, Needs you across all projects, Where we are for a phase, and The AIs. It is cut by who has to act, changes no page of the present window and performs no act; a row opens the present window. Planned 2026-10-13 on Edwin's decision of that day.
 
+**DES-0017's build, accepted 2026-10-26.** Edwin accepted [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]] after four rounds on a design canvas: every page shows one note's context and a card per worker in the right pane, the left pane lists what waits on him under its phase, and each project card carries its own CI and workers. It is built by five features. DES-0017 takes no position on DES-0015's layers or DES-0016's levels and decides none of D1 to D16, so the three option features above stay `backlog`.
+
+- [[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page|FEAT-0166]]: the right pane shows one note's context on every page.
+- [[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane|FEAT-0167]]: a card per worker below the context, replacing the band above the terminal.
+- [[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For|FEAT-0165]]: what waits on Edwin sits under its phase, and a planned phase's items do not count. Moved here from [[PHASE-016-The-Overview-Answers-Questions|PHASE-016]] on 2026-10-26.
+- [[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|FEAT-0168]]: the overview lists the phases on the left and shows the workers in the centre. Replaces the cancelled FEAT-0164.
+- [[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers|FEAT-0169]]: the project cards, the top bar and the footer.
+
+### DES-0017's build order
+
+Each step lands something that can be seen or tested on its own. A new data source comes before the pane that draws it.
+
+1. TASK-0702: the right pane shows one note's context on every page (FEAT-0166).
+2. TASK-0703: the worker cards; the band above the terminal goes (FEAT-0167). Waits on FEAT-0167 open question 2.
+3. TASK-0704: the sidecar keeps each worker's to-do list (FEAT-0167). New data.
+4. TASK-0705: the to-do list as squares; the shared square drawing (FEAT-0167).
+5. TASK-0706: the sidecar names the next worker (FEAT-0167). New data.
+6. TASK-0707: the fade and the dashed next card; FEAT-0167 proved.
+7. TASK-0708: the context's finished rows fold; FEAT-0166 proved.
+8. TASK-0697: each owed decision gets its phase, and a planned phase's rest (FEAT-0165). Its push line waits on FEAT-0165 open question 1.
+9. TASK-0709: the overview's left pane lists the active phases (FEAT-0168).
+10. TASK-0698: what waits on Edwin is drawn under its phase (FEAT-0165).
+11. TASK-0699: FEAT-0165 proved.
+12. TASK-0710: the overview's centre opens on Now, in detail; the old sections leave (FEAT-0168).
+13. TASK-0711: Where the workers are (FEAT-0168).
+14. TASK-0712: the sidecar groups the commits not pushed by feature (FEAT-0168). New data.
+15. TASK-0713: Since the last push; FEAT-0168 proved.
+16. TASK-0714: the shell gathers each project's health line (FEAT-0169). New data.
+17. TASK-0715: the project cards (FEAT-0169).
+18. TASK-0716: the top bar holds only pages and search (FEAT-0169).
+19. TASK-0717: the footer; FEAT-0169 proved.
+
+Steps 3, 5, 8, 14 and 16 depend on nothing and can be built earlier, for example while step 2 waits for Edwin.
+
 Refining the design is in scope: a revision of [[DES-0015-The-Cockpit-In-Layers]] or [[DES-0016-Levels-Of-Abstraction]] is a commit against the note and its plates, logged in its Revisions section and in the refinement log below.
 
 **A second design now sits beside the first.** [[DES-0016-Levels-Of-Abstraction]], offered 2026-09-20, cuts the same material by reader instead of by payload size: seven levels from the portfolio of thirteen projects down to the agent's tool calls, with A0 (portfolio), A4 (the ticket in full), A5 (evidence) and A6 (trace) added to DES-0015's five. It does not replace the three features; it adds a level above them and two below, plus a drill-down contract and an altitude control. Which of the two designs is the model is decision D6.
@@ -111,6 +150,7 @@ Written so the phase can close on a refusal as honestly as on a build.
 - [ ] Each of the three features is either built and tested, or declined with the reason in its own note. Declining one does not block the others.
 - [ ] Whatever is built passes the design's ten-second test on Edwin's real data, recorded as an acceptance check: the person names the next decision, the in-flight item and the release blocker within ten seconds of opening a project, and the first screen loads under 50 KB.
 - [ ] Nothing built adds a status, a write path or a machine-written verdict, and the capability register names every new or changed row.
+- [ ] [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]] is built: FEAT-0165 to FEAT-0169 are `done`, each with its acceptance check (TST-0101 to TST-0105) `passing`, and the capability register names every row they added, changed or retired. Added 2026-10-26.
 - [ ] Every row of [[REFERENCE-COCKPIT-LEVELS-INVENTORY]] has a home in the settled design, or a decision recorded that retires it. Nothing is lost by omission.
 
 ## How to refine this

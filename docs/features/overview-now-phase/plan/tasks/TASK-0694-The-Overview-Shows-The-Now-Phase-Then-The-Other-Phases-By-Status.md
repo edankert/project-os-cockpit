@@ -3,11 +3,11 @@ type: "[[task]]"
 id: TASK-0694
 aliases: ["TASK-0694"]
 title: "The overview's phase section shows the Now phase with its items, then the other active phases one row each, the planned phases dim and the completed phases folded"
-status: backlog
+status: superseded
 phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
 owner: user:edwin
 created: 2026-10-25
-updated: 2026-10-25
+updated: 2026-10-26
 source: ["[[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]]"]
 parent: "[[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]]"
 effort: "L"
@@ -15,10 +15,14 @@ due: ""
 depends: ["[[TASK-0691-The-Sidecar-Names-The-Item-The-Session-Works-On-Now]]"]
 blocks: ["[[TASK-0696-The-Overviews-Phase-Section-Is-Proved-And-The-Register-Updated]]", "[[TASK-0698-Needs-You-Is-Drawn-By-Phase]]"]
 related: []
+superseded_by: "[[TASK-0709-The-Overviews-Left-Pane-Lists-The-Active-Phases]]"
 tests: ["[[TST-0100-The-Overview-Leads-With-The-Phase-Being-Worked-On]]"]
 ---
 
 # The overview shows the Now phase, then the other phases by status
+
+> [!warning] Superseded 2026-10-26 by [[TASK-0709-The-Overviews-Left-Pane-Lists-The-Active-Phases|TASK-0709]]
+> FEAT-0164 is cancelled because DES-0017 replaces its layout. This task was never started.
 
 `buildPhaseSection` is replaced by four parts: the Now phase with its items, the other active phases, the planned phases and the completed phases. Needs no answer from Edwin; needs TASK-0691's Now item.
 

@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0164
 aliases: ["FEAT-0164"]
 title: "The overview leads with the phase being worked on and its items, then the other active phases one row each, the planned phases dim, and the completed phases folded"
-status: planned
+status: cancelled
 phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
 owner: user:edwin
 created: 2026-10-25
-updated: 2026-10-25
+updated: 2026-10-26
 source:
   - "Edwin 2026-10-25, prompt 1: 'Also I think we need to do some work about the overview page it is a little bit too much of a mess. Instead what do we need to show on the overview page: the current actual active phase and features/tasks/issues/requirements in the phase which we are working on or are going to work on. Then the other phases with active items (i.e. active phases) these need to be shown differently and then the planned but not active phases and then the hidden completed phases ...'"
   - "Edwin 2026-10-25, prompt 2: '3. no they should not drop to one line links and definitely not at the bottom, where we won't see them'"
@@ -27,6 +27,8 @@ review_date: ""
 review_verdict: ""
 review_round: ""
 related:
+  - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"
+  - "[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"
   - "[[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On]]"
   - "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"
   - "[[FEAT-0031-Ambient-Status-Consolidation]]"
@@ -37,6 +39,11 @@ related:
 ---
 
 # The overview leads with the phase being worked on
+
+> [!warning] Cancelled 2026-10-26, replaced by DES-0017
+> This layout will not be built. Edwin accepted [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]] on 2026-10-26, and it reshapes the same page differently: the active phases move to the left pane, the six count tiles and the focus band leave the overview, and the centre shows what each worker is doing, where the workers are and the commits since the last push. [[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|FEAT-0168]] builds that, in [[PHASE-045-The-Cockpit-In-Layers|PHASE-045]].
+>
+> Why cancelled and not re-scoped: every acceptance criterion below changes or reverses, starting with criterion 1 (the digest and the six tiles stay at full size), and the title would then describe a page that does not exist. Its three tasks are `superseded` by FEAT-0168's: TASK-0694 by TASK-0709, TASK-0695 by TASK-0710, TASK-0696 by TASK-0713. [[TST-0100-The-Overview-Leads-With-The-Phase-Being-Worked-On|TST-0100]] is retired. The rest of this note is the plan as it stood on 2026-10-25.
 
 The overview's Phases section is replaced: the phase being worked on comes first with its items by name, then the other active phases, the planned phases and the completed ones, each shown differently. Edwin decided the content in prompts 1 and 2 and answered the last question on 2026-10-25, so nothing waits on him. The acceptance check is [[TST-0100-The-Overview-Leads-With-The-Phase-Being-Worked-On|TST-0100]].
 

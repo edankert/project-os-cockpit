@@ -1,0 +1,134 @@
+---
+type: "[[feature]]"
+id: FEAT-0168
+aliases: ["FEAT-0168"]
+title: "The overview lists the active phases in the left pane and shows in its centre what each worker is doing, where the workers are in the project, and the commits since the last push grouped by feature"
+status: planned
+phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+owner: user:edwin
+created: 2026-10-26
+updated: 2026-10-26
+source:
+  - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], sections 'The left pane, top', 'The centre, on the overview' and 'Where the data comes from', and plate 1"
+  - "Edwin 2026-10-26, opening the redesign: 'things need to be simpler as discussed there is too much information on the screen (text is not neccesarily the right way to present things)'"
+  - "Edwin 2026-10-26, accepting DES-0017: 'I am happy, please write up the design and then split up the build into tasks'"
+goal: "A person opening a project's overview sees the active phases in the left pane, two lines each with the workers on them, and in the centre what each worker is doing now, which items of each phase the workers are on, and the commits since the last push grouped by feature. The six lifetime counters, the static focus card and the long commit lines leave the overview."
+requirements: []
+tasks:
+  - "[[TASK-0709-The-Overviews-Left-Pane-Lists-The-Active-Phases]]"
+  - "[[TASK-0710-The-Overviews-Centre-Opens-On-Now-In-Detail]]"
+  - "[[TASK-0711-The-Overview-Shows-Where-The-Workers-Are]]"
+  - "[[TASK-0712-The-Sidecar-Groups-The-Commits-Since-The-Last-Push-By-Feature]]"
+  - "[[TASK-0713-The-Overview-Shows-The-Commits-Since-The-Last-Push-By-Feature]]"
+release: ""
+acceptance_exception: ""
+acceptance: "[[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"
+design: "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"
+reviewed_by: ""
+review_date: ""
+review_verdict: ""
+review_round: ""
+related:
+  - "[[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]]"
+  - "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"
+  - "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]"
+  - "[[FEAT-0052-History-Timeline]]"
+  - "[[FEAT-0053-History-Navigation]]"
+  - "[[REQ-0022-Overview-State-Above-History]]"
+  - "[[ISS-0100-Rows-Are-Flex-Chains-Not-Columns]]"
+  - "[[ISS-0101-Four-State-Fields-One-Counted-Twice]]"
+---
+
+# The overview shows the phases on the left and the workers in the centre
+
+The overview is rebuilt as [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]]'s plate 1. The active phases move to the top of the left pane, and the centre shows three sections about the present: Now, in detail; Where the workers are; Since the last push. This replaces [[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On|FEAT-0164]], which is cancelled. The acceptance check is [[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|TST-0104]].
+
+## Goal
+
+Edwin finds the overview mostly lifetime numbers: six counters, a static focus card, a phase map with no sign of who is on what, and commit lines too long to read at a glance (DES-0017, "Problem"). After this feature the overview answers what is happening now and how far it has got, and drops what only describes the past.
+
+## Scope
+
+**In, the left pane's top on the overview:**
+
+- Each active phase in two lines: the ID in its type's colour, the title, and a dot for each worker on the phase; then a progress bar and the percentage done.
+- A phase that is nearly done adds a hint such as "1 item left · close out".
+- A folded Planned line and a folded Completed line, each with today's open/close arrow, an uppercase name and a count. Opened, Planned lists every planned phase.
+- What waits on you under each phase is [[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For|FEAT-0165]]'s TASK-0698, drawn into these rows.
+- On every other page the top of the left pane keeps today's navigator.
+
+**In, the centre:**
+
+1. **Now, in detail.** One card per worker that has an item. The card heads with the worker and the note it works on (a task for main, the feature being planned for the planner), then the note's title, then the worker's to-do list as a checklist with the same squares as its worker card. An entry blocked on a permission is red and says so. At a narrow width the cards stack.
+2. **Where the workers are.** The squares of each phase a worker is on, one row each, with rings showing which worker is on which item. Clicking a phase in the left pane adds its row.
+3. **Since the last push.** The count of commits not pushed and a Push button, then one row per feature: its ID, its number of commits, and the latest commit's subject. Commits whose message names no feature group as "no feature". The button is the existing push a person clicks, which refuses a remote that deploys.
+
+**Leaves the overview:** the six lifetime counters, the static focus card (`buildFocusBand`), the phase section (`buildPhaseSection`) and the long commit lines.
+
+**Out:**
+
+- The waiting rows' rule and drawing: FEAT-0165.
+- The worker cards in the right pane: [[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane|FEAT-0167]]. This feature reuses its square drawing (TASK-0705).
+- The per-phase page (`~overview/<PHASE>`), unchanged.
+- The History page and rail button ([[FEAT-0053-History-Navigation|FEAT-0053]]), unchanged; history stays reachable there.
+- Pushing by itself. The cockpit still never pushes without a person's click.
+- A full layout for narrow windows, which DES-0017 leaves out.
+
+## Decisions
+
+1. **The layout is DES-0017's**, accepted by Edwin on 2026-10-26.
+2. **A worker is "on" a phase when the note it works on now belongs to it** (planner). For main that is the Now item ([[TASK-0691]]); for an agent it is the last ticket it wrote, or else the last it read. The phase comes from the note's `phase:`, or its parent's.
+3. **A commit belongs to the feature its message names, or to the parent feature of a task it names** (planner). DES-0017 says "grouped by the IDs in each message"; most commits here name tasks rather than features. A commit naming two features counts under the first. One naming only an issue, a change note or nothing is "no feature".
+4. **"Nearly done" means one or two items left** (planner). DES-0017 shows "1 item left · close out"; a phase whose items are all resolved but which is still `active` says "close out" alone.
+5. **The Since you looked digest and the history tile leave the overview with the counters** (planner, open to dispute). DES-0017 gives the centre exactly three sections and moves the since-line onto the project card ([[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers|FEAT-0169]]). Open question 1.
+
+## Acceptance Criteria
+
+1. On the overview, the left pane's top lists each active phase in two lines: ID, title and worker dots; a bar and the percentage done. A nearly done phase adds its hint.
+2. Planned and Completed are folded lines with a count; opened, Planned lists every planned phase.
+3. The centre has three sections, in order: Now, in detail; Where the workers are; Since the last push.
+4. Now, in detail has one card per worker with an item, headed by the worker and its note, with the note's title and the worker's to-do list as a checklist; a blocked entry is red and says why.
+5. Where the workers are shows one square row per phase a worker is on, each worker's ring on its item; clicking a phase in the left pane adds its row.
+6. Since the last push shows the count, a Push button that refuses a deploy remote, and one row per feature with its ID, commit count and latest subject, plus "no feature".
+7. The six counters, the focus card, the phase section and the long commit lines are gone from the overview.
+8. A worker's dot, ring and card share its colour.
+9. Every note ID is in its type's colour; none is link blue.
+10. A project with no phase notes still shows a useful overview: the centre's three sections, with Where the workers are drawing the workers' notes without a phase row.
+
+## Findings
+
+- **Where the code is.** `renderProjectOverview` (`renderer.ts`, around line 4918) builds the focus band, the tiles, the phase section or the Now board, and the history tile; `buildFocusBand` (around 11486) and `buildPhaseSection` (around 11857) are the parts that leave. The left pane's top is the navigator; on the overview it gets the phase list instead.
+- **The phases' items and statuses** are in the stats payload (`StatsPhase.features` and `loose`), which already draws today's phase squares.
+- **Commits.** `/api/cockpit/commits` (`server.py`, around line 1618) serves recent commits, and `git_state.py` knows the upstream. Grouping by feature is new (TASK-0712).
+- **The push** is `ipc/git.ts`, which refuses a deploy remote (`remoteKind`). The fleet roll-up already offers it (`shell.fleet.rollup`).
+
+## Impact analysis (2026-10-26)
+
+Checked: [[REQ-0022-Overview-State-Above-History|REQ-0022]] (state above history on the overview), [[ISS-0100-Rows-Are-Flex-Chains-Not-Columns|ISS-0100]] and [[ISS-0101-Four-State-Fields-One-Counted-Twice|ISS-0101]] (the phase row's columns and fields), [[FEAT-0052-History-Timeline|FEAT-0052]] and FEAT-0053 (history), FEAT-0036's Now board for projects without phases, the capability register's `shell.pages.overview`, and CLAUDE.md's rule that pushing is a person's click.
+
+1. **REQ-0022** (implemented) requires the overview's state sections above its history sections. The new centre is all current state except Since the last push, which is last. Consistent, but its criteria cite sections that go (the focus band, the stat tiles); the change note records that they no longer exist.
+2. **ISS-0100 and ISS-0101** settled the old phase rows' columns and fields. Those rows go; the left pane's rows are new and two lines each. No conflict.
+3. **The Now board** for a project with no phases goes with the rest of the centre. Criterion 10 says what replaces it.
+4. **Pushing.** The button is the existing click, so the rule holds.
+
+No requirement conflicts.
+
+## Risk scan (2026-10-26)
+
+No trigger applies. The commit grouping reads `git log` against the upstream, which `git_state.py` already reads; it adds no dependency, variable, path or credential. It is bounded to commits not pushed, so it adds no long-running step.
+
+## Open questions
+
+1. **Do the Since you looked digest and the history tile leave the overview?** DES-0017 lists exactly three centre sections and says the counters, the focus card and the long commit lines leave; it does not name the digest or the history tile. Default: both leave, because the since-line is on the project card and history has its own page. TASK-0710 builds the default.
+
+## Verification
+
+Not started.
+
+## Links
+
+- Design: [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], plate 1
+- Phase: [[PHASE-045-The-Cockpit-In-Layers]]
+- Replaces: [[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]] (cancelled)
+- Acceptance: [[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]
+- Code: `desktop/src/renderer/renderer.ts` (`renderProjectOverview`, `buildFocusBand`, `buildPhaseSection`), `src/project_os_cockpit/server.py` (`/api/cockpit/commits`), `src/project_os_cockpit/git_state.py`, `desktop/src/ipc/git.ts`

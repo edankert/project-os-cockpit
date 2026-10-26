@@ -3,18 +3,17 @@ type: "[[phase]]"
 id: PHASE-016
 aliases: ["PHASE-016"]
 title: "The overview answers questions — every number on it leads somewhere, and every thing on it says what it is"
-status: active
+status: done
 order: 16
 owner: user:edwin
 created: 2026-07-30
-updated: 2026-10-25
+updated: 2026-10-26
 goal: "Turn the overview from a page of numbers into a page of answers: a validator count becomes work you can watch drain, the history band becomes documents rather than a git log, that history becomes reachable and traversable, and everything on the page says which item it is."
 features:
   - "[[FEAT-0051-Validator-Errors-As-Session-Work]]"
   - "[[FEAT-0052-History-Timeline]]"
   - "[[FEAT-0053-History-Navigation]]"
   - "[[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]]"
-  - "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"
 requirements: []
 issues:
   - "[[ISS-0097-Scoped-List-Rows-Have-No-Layout]]"
@@ -35,7 +34,9 @@ tags: [validation, agents]
 
 # The overview answers questions
 
-**Active again since 2026-10-25.** This is the overview's standing phase, reopened for two features (CLAUDE.md, "A standing phase is done when idle and reopened when work arrives"). [[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On|FEAT-0164]] makes the overview lead with the phase being worked on and its items, then the other active phases, the planned ones and the completed ones. [[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For|FEAT-0165]] groups Needs you by phase and lets a planned phase's decisions wait, on [[ADR-0044-A-Decision-For-A-Planned-Phase-Waits|ADR-0044]]. Edwin asked for both on 2026-10-25. Close the phase again when both are done.
+**Closed again on 2026-10-26, with nothing left to do.** Edwin accepted [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]] that day, and it replaces FEAT-0164's layout: the phases move to the left pane and the six count tiles leave the overview. FEAT-0164 is therefore `cancelled`, and its build is [[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|FEAT-0168]] in [[PHASE-045-The-Cockpit-In-Layers|PHASE-045]]. FEAT-0165 moved to PHASE-045 with the rest of that design's build. The paragraph below is the record of the reopening.
+
+**Active again from 2026-10-25 to 2026-10-26.** This is the overview's standing phase, reopened for two features (CLAUDE.md, "A standing phase is done when idle and reopened when work arrives"). [[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On|FEAT-0164]] makes the overview lead with the phase being worked on and its items, then the other active phases, the planned ones and the completed ones. [[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For|FEAT-0165]] groups Needs you by phase and lets a planned phase's decisions wait, on [[ADR-0044-A-Decision-For-A-Planned-Phase-Waits|ADR-0044]]. Edwin asked for both on 2026-10-25. Close the phase again when both are done.
 
 ## Merged 2026-07-30 — this phase absorbed three others
 
@@ -96,8 +97,8 @@ No classification table — and this repo has scars from exactly that kind of ta
 - [x] Rows are reachable — evidence: clicking the `COUNTER` row navigated `~overview` → the offending note; `METRICS` is deliberately not clickable and says why
 - [x] Close-out files what survives, and says so — evidence: the rule in `CLAUDE.md` (not `LIFECYCLE.md` — template-owned) plus two guards, one of which fails if the template ever adopts it
 - [x] Nothing is filed twice — evidence: dedup on `(code, subject)`, stated in the rule and guarded
-- [ ] The overview shows, under the digest and the six tiles, the phase being worked on with its items by name, then the other active phases one row each, the planned phases dim and the completed phases folded, and no one-line Now band ([[TST-0100-The-Overview-Leads-With-The-Phase-Being-Worked-On|TST-0100]]). Added 2026-10-25.
-- [ ] Needs you groups decisions by phase; a planned phase's decisions wait folded under it and leave the badges ([[TST-0101-Needs-You-Says-Which-Phase-A-Decision-Is-For|TST-0101]]). Added 2026-10-25.
+- [~] Cut 2026-10-26: DES-0017 replaces this layout, and FEAT-0164 is cancelled. Was: the overview shows, under the digest and the six tiles, the phase being worked on with its items by name, then the other active phases one row each, the planned phases dim and the completed phases folded, and no one-line Now band ([[TST-0100-The-Overview-Leads-With-The-Phase-Being-Worked-On|TST-0100]]). Added 2026-10-25.
+- [~] Moved 2026-10-26 to PHASE-045 with FEAT-0165, which DES-0017's build carries. Was: Needs you groups decisions by phase; a planned phase's decisions wait folded under it and leave the badges ([[TST-0101-Needs-You-Says-Which-Phase-A-Decision-Is-For|TST-0101]]). Added 2026-10-25.
 
 ## Notes
 

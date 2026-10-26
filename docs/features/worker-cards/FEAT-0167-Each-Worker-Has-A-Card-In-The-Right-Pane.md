@@ -1,0 +1,137 @@
+---
+type: "[[feature]]"
+id: FEAT-0167
+aliases: ["FEAT-0167"]
+title: "Each worker has a card in the right pane on every page, showing what it is doing, its to-do list as squares and the notes it touched last, in place of the band above the terminal"
+status: planned
+phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+owner: user:edwin
+created: 2026-10-26
+updated: 2026-10-26
+source:
+  - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], sections 'The squares', 'The right pane, workers' and 'Where the data comes from', and plate 3"
+  - "Edwin 2026-10-26, opening the redesign: 'I need to have more information about what is happening now, I mean really around what notes the agents are working on.'"
+  - "Edwin 2026-10-26, accepting DES-0017: 'I am happy, please write up the design and then split up the build into tasks'"
+goal: "Below the context in the right pane, on every page, one card per worker shows its context ring, name, model and cost, what it is doing now and for how long, its to-do list as squares, and the two or three notes it touched last. A finished agent fades, and the worker that comes next has a dashed card saying what it will do and what it waits for. The band above the terminal goes."
+requirements: []
+tasks:
+  - "[[TASK-0703-Each-Worker-Gets-A-Card-Under-The-Context-And-The-Band-Above-The-Terminal-Goes]]"
+  - "[[TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls]]"
+  - "[[TASK-0705-A-Worker-Cards-Third-Line-Draws-Its-To-Do-List-As-Squares]]"
+  - "[[TASK-0706-The-Sidecar-Names-The-Worker-That-Comes-Next]]"
+  - "[[TASK-0707-A-Finished-Agent-Fades-And-The-Next-Worker-Has-A-Dashed-Card]]"
+release: ""
+acceptance_exception: ""
+acceptance: "[[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]"
+design: "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"
+reviewed_by: ""
+review_date: ""
+review_verdict: ""
+review_round: ""
+related:
+  - "[[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On]]"
+  - "[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]"
+  - "[[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]"
+  - "[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"
+  - "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]"
+  - "[[RISK-0014-A-Workers-To-Do-List-Depends-On-Claude-Codes-Task-Tool-Input]]"
+  - "[[REQ-0019-Agent-Fleet-Visibility]]"
+---
+
+# Each worker has a card in the right pane
+
+Each worker (the main session, or an agent it started) gets a card in the right pane, below the context, on every page. The cards replace the band above the terminal that [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]] built, and add two things the band never had: the worker's to-do list and the worker that comes next. The layout is [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]]'s plate 3. The acceptance check is [[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane|TST-0103]].
+
+Terms used in this note:
+
+- **To-do list**: the list a Claude Code worker keeps with its task tools, as it shows in the terminal.
+- **Square**: one item drawn as a small square. Its fill is the item's state and a ring in a worker's colour marks the worker on it now (DES-0017, "The squares").
+- **Next worker**: the worker the lifecycle of the item in focus calls for next, before it has started.
+
+## Goal
+
+The band above the terminal names the tickets each worker touches, but only as a line of text, only above the terminal, and with nothing about what the worker plans to do. Edwin wants to see "what notes the agents are working on" without reading. The card gives each worker four lines in a fixed place on every page, with the plan drawn as squares.
+
+## Scope
+
+**In:**
+
+- One card per worker, main first, then the agents in the order they started. The same card on every page.
+- **Line 1:** a context ring showing how full the worker's context window is, its name, its model and its cost so far, from the meters [[TASK-0700]] serves.
+- **Line 2:** what it is doing now and for how long, for example "Editing FEAT-0163 · 2 min". When it waits on a permission prompt, the line reads "Waiting for your permission · Bash" in red and the card gets a red outline.
+- **Line 3:** the worker's to-do list as squares, in order: green done, blue in progress, hollow not started. A worker with no to-do list, a Codex worker among them, shows the notes it touched, in order, all green.
+- **Line 4:** the two or three notes it touched last, one row each: an icon for read, edited or created, the ID in its type's colour, the title, and how long ago. Clicking a row opens the note.
+- On the overview, clicking a card selects it, and the context above shows that worker's note ([[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page|FEAT-0166]]).
+- A finished agent's card fades and stays until Edwin's next prompt.
+- The next worker has a dashed card whose line 2 says what it will do and what it waits for, for example "Reviews FEAT-0163 once you have run TST-0099".
+- Each worker keeps one colour everywhere: main blue, planner orange, Explore purple, the independent reviewer teal.
+- The band above the terminal (`#now-band`) goes, and the terminal sits directly under the centre.
+- The sidecar keeps each Claude worker's to-do list, read from its task tool calls at PreToolUse, and serves it on `/api/cockpit/state` (new).
+- The sidecar names the next worker from the focus item's lifecycle and serves it on `/api/cockpit/state` (new).
+
+**Out:**
+
+- The squares on the overview's phase rows and the "Now, in detail" cards. Those are [[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|FEAT-0168]]; they reuse this feature's square drawing.
+- A to-do list for Codex. Codex exposes none the sidecar reads; its card uses the notes-touched fallback.
+- Changing how the tickets a worker touches are recorded. [[TASK-0690]] and [[TASK-0701]] did that and it stays.
+- Answering a permission prompt from the card. The projects panel does that ([[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers|FEAT-0169]], with [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit|FEAT-0159]]'s buttons).
+
+## Decisions
+
+1. **The layout is DES-0017's**, accepted by Edwin on 2026-10-26.
+2. **The band goes in the same task that draws the cards** (planner). Otherwise the cockpit would show each worker twice for a while.
+3. **A to-do entry's state comes from the task tool's own status field** (planner). Claude Code's to-do entries carry pending, in progress and completed. Red ("waiting on you") is not a to-do state; it comes from a permission prompt held for that worker, and marks the entry in progress.
+4. **The next worker follows one rule for now** (planner, from DES-0017's one example). A feature in focus at `review`, or whose tasks are all done with no review verdict, gets the independent reviewer; if its manual acceptance check is not `passing`, the card says it waits for Edwin to run it. Any other state names no next worker. Open question 1 asks whether Edwin wants more rules.
+5. **Colours for other agent types** (planner). DES-0017 names four. Any other agent type takes a colour from a fixed list of further tokens in start order, kept for that worker everywhere it appears.
+
+## Acceptance Criteria
+
+1. The right pane shows one card per worker below the context on every page, main first, then agents in start order.
+2. Line 1 shows a context ring, the name, the model and the cost; the values equal what `/api/cockpit/state` serves for that worker.
+3. Line 2 says what the worker does now and for how long; a worker blocked on a permission prompt reads "Waiting for your permission · <tool>" in red, and its card has a red outline.
+4. Line 3 shows the worker's to-do list as squares in order, with done green, in progress blue and not started hollow; it follows the list within a few seconds of a task tool call. A worker without a to-do list shows the notes it touched, all green.
+5. Hovering a square names its entry or note; clicking a note square opens the note.
+6. Line 4 shows the last two or three notes touched, each with read, edited or created, the ID, the title and the age; clicking a row opens the note.
+7. On the overview, clicking a card switches the context above to that worker's note.
+8. A finished agent's card fades and stays until the next prompt, then goes.
+9. With a feature in focus waiting for review, a dashed card for the independent reviewer says what it will do and what it waits for.
+10. A worker has the same colour on its card and everywhere else it appears.
+11. The band above the terminal is gone and the terminal sits directly under the centre.
+
+## Findings
+
+- **The data mostly exists.** `/api/cockpit/state` serves the workers, the tickets each one reads, writes and creates (TASK-0690, TASK-0701), the Now item (TASK-0691) and each worker's meters (TASK-0700). `agent_hooks.py` attributes each PreToolUse call to its worker through `agent_id` (around line 583).
+- **The to-do list is new.** No code reads Claude Code's task tools today (`grep TodoWrite` finds nothing). Which tool names and input shape the installed Claude Code sends must be read from a real PreToolUse payload first; TASK-0704 starts there. [[RISK-0014-A-Workers-To-Do-List-Depends-On-Claude-Codes-Task-Tool-Input|RISK-0014]] records that the shape can change.
+- **The band** is `#now-band`, laid out in `renderer.ts` around line 15838 from `now-band.ts`. Its rows' content moves to the cards; whatever of `now-band.ts` the cards can reuse is kept.
+- **Permission prompts held per worker** are FEAT-0159's; the card only reads whether one is held.
+
+## Impact analysis (2026-10-26)
+
+Checked: [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]] and [[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands|FEAT-0162]] (the band and its project row), [[REQ-0019-Agent-Fleet-Visibility|REQ-0019]] (agent detail on one dedicated screen), [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit|FEAT-0159]], and the capability register's band rows.
+
+1. **FEAT-0163 is `doing` and waits for Edwin to run [[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches|TST-0099]] on the band this feature removes.** If TASK-0703 lands first, TST-0099 can no longer be run. Open question 2.
+2. **FEAT-0162** also waits for [[TST-0098-The-Strip-Above-The-Terminal-Shows-The-Project-A-Test-Run-And-CI|TST-0098]], whose subject, the strip's project row, FEAT-0163 already narrowed and this feature removes. Same question.
+3. **REQ-0019** asks for agent detail on one screen across workspaces (`~agents`). The cards are per project and do not replace that screen. Consistent.
+
+No requirement conflicts.
+
+## Risk scan (2026-10-26)
+
+One trigger applies: the to-do list depends on the input format of Claude Code's task tools, an external contract this repository does not control. Recorded as [[RISK-0014-A-Workers-To-Do-List-Depends-On-Claude-Codes-Task-Tool-Input|RISK-0014]]. No new environment variable, path, long-running step or credential.
+
+## Open questions
+
+1. **Should the next worker follow more rules than the review one?** For example, the planner when the focus feature has no tasks, or main when the focus task is `backlog`. Default: the review rule only, as DES-0017 states it. TASK-0706 builds the default.
+2. **Should Edwin run TST-0099 (and TST-0098) before the band goes?** Options: (a) Edwin runs them on the current build, then FEAT-0162 and FEAT-0163 close after their reviews, and TASK-0703 removes the band after that; (b) TASK-0703 goes ahead, TST-0098 and TST-0099 are retired, and FEAT-0162 and FEAT-0163 close on their automated tests and review with the band recorded as replaced. Recommendation: (a) if Edwin can run them this week, because both features were built and reviewed against those checks; otherwise (b). TASK-0702 does not wait on this; TASK-0703 does.
+
+## Verification
+
+Not started.
+
+## Links
+
+- Design: [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], plate 3
+- Phase: [[PHASE-045-The-Cockpit-In-Layers]]
+- Acceptance: [[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]
+- Risk: [[RISK-0014-A-Workers-To-Do-List-Depends-On-Claude-Codes-Task-Tool-Input]]
+- Code: `src/project_os_cockpit/agent_hooks.py`, `src/project_os_cockpit/agent_meters.py`, `/api/cockpit/state` in `server.py`, `desktop/src/renderer/renderer.ts` (`#now-band`, `renderRightPane`), `desktop/src/renderer/now-band.ts`

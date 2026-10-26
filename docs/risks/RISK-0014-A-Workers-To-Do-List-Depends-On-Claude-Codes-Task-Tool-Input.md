@@ -1,0 +1,34 @@
+---
+type: "[[risk]]"
+id: RISK-0014
+aliases: ["RISK-0014"]
+title: "A worker's to-do list is read from the input of Claude Code's task tools, which Claude Code can rename or reshape in any release"
+status: open
+owner: user:edwin
+created: 2026-10-26
+updated: 2026-10-26
+source: ["[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]", "[[TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls]]"]
+likelihood: medium
+impact: low
+mitigation:
+  - "TASK-0704 parses the task tools' input from a captured fixture, ignores any shape it does not know with one log line, and never lets it break the hook"
+  - "A worker with no list falls back to the notes it touched, so a changed shape shows fewer squares rather than wrong ones"
+related: ["[[RISK-0004-Hook-Injection-Surface]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
+---
+
+# A worker's to-do list depends on Claude Code's task tool input
+
+## Description
+
+The worker cards draw each Claude worker's to-do list as squares ([[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane|FEAT-0167]]). The sidecar reads the list from the input of Claude Code's task tools as they pass through the PreToolUse hook ([[TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls|TASK-0704]]). Those tool names and their input are Claude Code's, not a published contract. A Claude Code release can rename the tools, split one into several, or change the fields, and the cards would then show no list or a stale one.
+
+## Mitigation
+
+- Parse from a payload captured from a real session, kept as a test fixture, never from memory of the shape.
+- Ignore an unknown shape with one log line; the hook keeps working.
+- Fall back to the notes the worker touched, all green, so the card still says something true.
+
+## Triggers
+
+- A worker's terminal shows a to-do list and its card shows none.
+- The sidecar's log names an unknown task tool shape after a Claude Code update.

@@ -71,16 +71,16 @@ counters:
   CHG:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
-  FEAT: 165
+  FEAT: 169
   ISS: 327
   PHASE: 46
   REQ: 72
-  RISK: 13
+  RISK: 14
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 701
-  TST: 101
+  TASK: 717
+  TST: 105
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
 focus:
@@ -106,7 +106,8 @@ focus:
   # 2026-10-22, close: TASK-0681 is done (CHG-20261022-The-Tests-Page-Shows-The-Live-Test-Run-And-The-Latest-CI-Run). FEAT-0161 waits for its review and for project-os-dev to release it into the template. Focus returns to FEAT-0157.
   # 2026-10-25: Edwin chose option A for the strip above the terminal, a 'Now' band with a phase, feature and task trail and one row per worker naming the tickets it reads, writes and creates (FEAT-0163), and a new phase section for the overview (FEAT-0164, PHASE-016 reopened). Edwin answered the three open questions the same day ('1. agree, meters in the panel 2. yes 3. your suggestion'), so FEAT-0165 (needs you by phase, ADR-0044) is planned too. TASK-0690 starts now; nothing waits on Edwin.
   # 2026-10-26: Edwin asked for notes read through cat and grep to count on the worker rows. TASK-0701 did it (CHG-20261026-A-Note-Read-Through-Cat-Or-Grep-Shows-On-The-Workers-Row); the cockpit needs a restart to pick it up.
-  task: ""
+  # 2026-10-26: Edwin accepted DES-0017 ("I am happy, please write up the design and then split up the build into tasks"). The build is four new features in PHASE-045 (FEAT-0166 context on every page, FEAT-0167 worker cards, FEAT-0168 the overview, FEAT-0169 project cards, top bar and footer) plus FEAT-0165, moved from PHASE-016. FEAT-0164 is cancelled; its layout is replaced by DES-0017. TASK-0702 is first. FEAT-0163 still waits for TST-0099 and its review, and TASK-0703 removes its band.
+  task: "TASK-0702"
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
   # TASK-0629 moved occasional walk navigation under Walk options and sitting state/equipment into required setup. The focused renderer suite passes 77 cases, and standalone Chrome rendered the current Android payload at desktop and narrow widths. Full Electron and Edwin walks remain open.
@@ -120,8 +121,8 @@ focus:
   # TASK-0630 is also adding build identity and an optional PNG attachment at authored evidence prompts. The existing note attachment endpoint stores the PNG under the affected check.
   # 2026-10-14, late: focus moves to FEAT-0157 (Edwin: "Can we first implement the rest of the features in this phase and then test!"). FEAT-0159 stays doing, waiting on TST-0096 step 9 and its review. FEAT-0157 waits on project-os-dev FEAT-0041 TASK-0198 for its line segment; TASK-0671, TASK-0672 and TASK-0675 can be built before that.
   # 2026-10-24: Edwin does not want the project facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, made taller to show a test run in progress and CI. FEAT-0162 plans the move; Edwin answered question 1 ('hide the whole line in cockpit terminals'); the tasks wait on questions 2 and 3 (FEAT-0162, Open questions). FEAT-0157 is narrowed by it.
-  feature: "FEAT-0163"
-  phase: "PHASE-046"
+  feature: "FEAT-0166"
+  phase: "PHASE-045"
   issue: ""
   note: "2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
 
@@ -136,22 +137,54 @@ items:
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
       tasks: [TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701]
       note: "PLANNED 2026-10-25 on Edwin's choice of option A, a 'Now' band, for the strip above the terminal; his answer that each worker's row shows 'the tickets it reads, writes and creates (as it happens)', at most 4 rows; and his '1. agree, meters in the panel': the strip drops what the window already shows elsewhere, and ctx, weight, cache and cost move into the detail panel. Replaces FEAT-0162's project row and FEAT-0020's session row, and narrows FEAT-0162 (criteria 1, 2, 10 and 11 retire when TASK-0692 lands). Nothing waits on Edwin. TASK-0690 starts now, then TASK-0691, TASK-0692, TASK-0693. Acceptance TST-0099."
+    FEAT-0166:
+      file: "docs/features/right-pane-context/FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page.md"
+      title: "The right pane shows one note's context on every page, naming whose note it is, and a card's finished rows fold into one line"
+      status: planned
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      tasks: [TASK-0702, TASK-0708]
+      note: "PLANNED 2026-10-26 from DES-0017 (accepted). The overview's right pane shows the selected worker's note instead of the record column; every page's context starts with a line naming the note and whose it is; a card mixing open and finished rows folds the finished ones into one line that is not a filter (TASK-0269). Acceptance TST-0102."
+    FEAT-0167:
+      file: "docs/features/worker-cards/FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane.md"
+      title: "Each worker has a card in the right pane on every page, showing what it is doing, its to-do list as squares and the notes it touched last, in place of the band above the terminal"
+      status: planned
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      tasks: [TASK-0703, TASK-0704, TASK-0705, TASK-0706, TASK-0707]
+      note: "PLANNED 2026-10-26 from DES-0017 (accepted). Replaces FEAT-0163's band above the terminal. New data: a worker's to-do list from Claude Code's task tool calls at PreToolUse (TASK-0704, RISK-0014) and the next worker from the focus item's lifecycle (TASK-0706). Acceptance TST-0103."
+    FEAT-0168:
+      file: "docs/features/overview-workers/FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre.md"
+      title: "The overview lists the active phases in the left pane and shows in its centre what each worker is doing, where the workers are in the project, and the commits since the last push grouped by feature"
+      status: planned
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      tasks: [TASK-0709, TASK-0710, TASK-0711, TASK-0712, TASK-0713]
+      note: "PLANNED 2026-10-26 from DES-0017 (accepted). Supersedes FEAT-0164's plan. The six lifetime counters, the static focus card and the long commit lines leave the overview. New data: commits since the upstream grouped by feature (TASK-0712). Acceptance TST-0104."
+    FEAT-0169:
+      file: "docs/features/project-cards/FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers.md"
+      title: "Each project card in the left pane carries its own workers, CI, test run and git state, the top bar holds only the page icons and search, and the footer shows usage"
+      status: planned
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      tasks: [TASK-0714, TASK-0715, TASK-0716, TASK-0717]
+      note: "PLANNED 2026-10-26 from DES-0017 (accepted). CI and the test run move from the top bar (TASK-0700) onto each project's card; the overview's badge for commits not pushed goes; the left pane's Usage block moves to the footer. New data: the health line per project (TASK-0714). Acceptance TST-0105."
     FEAT-0164:
       file: "docs/features/overview-now-phase/FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On.md"
       title: "The overview leads with the phase being worked on and its items, then the other active phases one row each, the planned phases dim, and the completed phases folded"
-      status: planned
+      status: cancelled
       owner: user:edwin
       phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
       tasks: [TASK-0694, TASK-0695, TASK-0696]
-      note: "PLANNED 2026-10-25 on Edwin's prompts 1 and 2 and his '2. yes': the overview reads Since you looked, the six count tiles, the Now phase with its features, tasks, issues and requirements, the other active phases one row each, the planned phases dim, the completed phases folded, then history. The one-line Now band goes, since the strip shows the same trail on every page. Reopens PHASE-016, the overview's standing phase. Nothing waits on Edwin; TASK-0694 needs TASK-0691's Now item, TASK-0695 needs TASK-0692. Acceptance TST-0100."
+      note: "CANCELLED 2026-10-26: DES-0017, which Edwin accepted that day, replaces this layout. The phases move to the left pane, the six count tiles leave, and the centre shows the workers; FEAT-0168 builds that. Its three tasks are superseded by FEAT-0168's (TASK-0694 by TASK-0709, TASK-0695 by TASK-0710, TASK-0696 by TASK-0713) and TST-0100 is retired. Was: PLANNED 2026-10-25 on Edwin's prompts 1 and 2 and his '2. yes': the overview reads Since you looked, the six count tiles, the Now phase with its features, tasks, issues and requirements, the other active phases one row each, the planned phases dim, the completed phases folded, then history. The one-line Now band goes, since the strip shows the same trail on every page. Reopens PHASE-016, the overview's standing phase. Nothing waits on Edwin; TASK-0694 needs TASK-0691's Now item, TASK-0695 needs TASK-0692. Acceptance TST-0100."
     FEAT-0165:
       file: "docs/features/needs-you-by-phase/FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For.md"
       title: "Needs you says which phase each decision is for, and a decision for a planned phase waits under that phase instead of counting on the badges"
       status: planned
       owner: user:edwin
-      phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
       tasks: [TASK-0697, TASK-0698, TASK-0699]
-      note: "PLANNED 2026-10-25 on Edwin's 'can we mark the needs you items for each phase, so we can hide away needs you items (decisions) which are not required for the actual current active phase?' and his '3. your suggestion'. The rule is ADR-0044 (accepted 2026-10-25, amends ADR-0028 decision 4): a decision for a planned phase rests, off the badges and folded under that phase; one for another active phase counts and shows on that phase's row; phase-less ADRs, triage issues and pushes form a Whole project group. Nothing waits on Edwin. Acceptance TST-0101."
+      note: "MOVED 2026-10-26 from PHASE-016 to PHASE-045 as part of DES-0017's build (Edwin: 'stop counting as suggested in FEAT-0165'). TASK-0698 is rewritten to draw the waits under each phase in DES-0017's left pane, after FEAT-0168's TASK-0709; TASK-0697 additionally takes pushes off the badges and calls the phase-less group 'No phase', both from DES-0017, which needs ADR-0044 decision 5 amended (open question in the note). Was: PLANNED 2026-10-25 on Edwin's 'can we mark the needs you items for each phase, so we can hide away needs you items (decisions) which are not required for the actual current active phase?' and his '3. your suggestion'. The rule is ADR-0044 (accepted 2026-10-25, amends ADR-0028 decision 4): a decision for a planned phase rests, off the badges and folded under that phase; one for another active phase counts and shows on that phase's row; phase-less ADRs, triage issues and pushes form a Whole project group. Nothing waits on Edwin. Acceptance TST-0101."
     FEAT-0162:
       file: "docs/features/strip-project-row/FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands.md"
       title: "The strip above the cockpit's terminal says where the project stands, how far a test run has got and whether CI is still running, instead of the line above the Claude prompt"
@@ -997,6 +1030,86 @@ items:
       path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0702:
+      file: "docs/features/right-pane-context/plan/tasks/TASK-0702-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page-And-Names-Whose-It-Is.md"
+      status: backlog
+      parent: FEAT-0166
+      phase: "[[PHASE-045]]"
+    TASK-0703:
+      file: "docs/features/worker-cards/plan/tasks/TASK-0703-Each-Worker-Gets-A-Card-Under-The-Context-And-The-Band-Above-The-Terminal-Goes.md"
+      status: backlog
+      parent: FEAT-0167
+      phase: "[[PHASE-045]]"
+    TASK-0704:
+      file: "docs/features/worker-cards/plan/tasks/TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls.md"
+      status: backlog
+      parent: FEAT-0167
+      phase: "[[PHASE-045]]"
+    TASK-0705:
+      file: "docs/features/worker-cards/plan/tasks/TASK-0705-A-Worker-Cards-Third-Line-Draws-Its-To-Do-List-As-Squares.md"
+      status: backlog
+      parent: FEAT-0167
+      phase: "[[PHASE-045]]"
+    TASK-0706:
+      file: "docs/features/worker-cards/plan/tasks/TASK-0706-The-Sidecar-Names-The-Worker-That-Comes-Next.md"
+      status: backlog
+      parent: FEAT-0167
+      phase: "[[PHASE-045]]"
+    TASK-0707:
+      file: "docs/features/worker-cards/plan/tasks/TASK-0707-A-Finished-Agent-Fades-And-The-Next-Worker-Has-A-Dashed-Card.md"
+      status: backlog
+      parent: FEAT-0167
+      phase: "[[PHASE-045]]"
+    TASK-0708:
+      file: "docs/features/right-pane-context/plan/tasks/TASK-0708-A-Context-Cards-Finished-Rows-Fold-Into-One-Line.md"
+      status: backlog
+      parent: FEAT-0166
+      phase: "[[PHASE-045]]"
+    TASK-0709:
+      file: "docs/features/overview-workers/plan/tasks/TASK-0709-The-Overviews-Left-Pane-Lists-The-Active-Phases.md"
+      status: backlog
+      parent: FEAT-0168
+      phase: "[[PHASE-045]]"
+    TASK-0710:
+      file: "docs/features/overview-workers/plan/tasks/TASK-0710-The-Overviews-Centre-Opens-On-Now-In-Detail.md"
+      status: backlog
+      parent: FEAT-0168
+      phase: "[[PHASE-045]]"
+    TASK-0711:
+      file: "docs/features/overview-workers/plan/tasks/TASK-0711-The-Overview-Shows-Where-The-Workers-Are.md"
+      status: backlog
+      parent: FEAT-0168
+      phase: "[[PHASE-045]]"
+    TASK-0712:
+      file: "docs/features/overview-workers/plan/tasks/TASK-0712-The-Sidecar-Groups-The-Commits-Since-The-Last-Push-By-Feature.md"
+      status: backlog
+      parent: FEAT-0168
+      phase: "[[PHASE-045]]"
+    TASK-0713:
+      file: "docs/features/overview-workers/plan/tasks/TASK-0713-The-Overview-Shows-The-Commits-Since-The-Last-Push-By-Feature.md"
+      status: backlog
+      parent: FEAT-0168
+      phase: "[[PHASE-045]]"
+    TASK-0714:
+      file: "docs/features/project-cards/plan/tasks/TASK-0714-The-Shell-Reads-Each-Projects-Health-Line.md"
+      status: backlog
+      parent: FEAT-0169
+      phase: "[[PHASE-045]]"
+    TASK-0715:
+      file: "docs/features/project-cards/plan/tasks/TASK-0715-Each-Project-Card-Shows-Its-Workers-Since-Line-And-Health.md"
+      status: backlog
+      parent: FEAT-0169
+      phase: "[[PHASE-045]]"
+    TASK-0716:
+      file: "docs/features/project-cards/plan/tasks/TASK-0716-The-Top-Bar-Holds-Only-The-Page-Icons-And-Search.md"
+      status: backlog
+      parent: FEAT-0169
+      phase: "[[PHASE-045]]"
+    TASK-0717:
+      file: "docs/features/project-cards/plan/tasks/TASK-0717-The-Footer-Shows-Usage-And-The-Left-Panes-Usage-Block-Goes.md"
+      status: backlog
+      parent: FEAT-0169
+      phase: "[[PHASE-045]]"
     TASK-0701:
       file: docs/features/strip-now-band/plan/tasks/TASK-0701-A-Note-Read-Or-Written-Through-A-Shell-Command-Counts-As-A-Ticket.md
       status: done
@@ -1029,39 +1142,37 @@ items:
       phase: "[[PHASE-046]]"
     TASK-0694:
       file: "docs/features/overview-now-phase/plan/tasks/TASK-0694-The-Overview-Shows-The-Now-Phase-Then-The-Other-Phases-By-Status.md"
-      status: backlog
+      status: superseded
       parent: FEAT-0164
       phase: "[[PHASE-016]]"
+      superseded_by: TASK-0709
     TASK-0695:
       file: "docs/features/overview-now-phase/plan/tasks/TASK-0695-The-Overviews-One-Line-Now-Band-Goes.md"
-      status: backlog
+      status: superseded
       parent: FEAT-0164
       phase: "[[PHASE-016]]"
+      superseded_by: TASK-0710
     TASK-0696:
       file: "docs/features/overview-now-phase/plan/tasks/TASK-0696-The-Overviews-Phase-Section-Is-Proved-And-The-Register-Updated.md"
-      status: backlog
+      status: superseded
       parent: FEAT-0164
       phase: "[[PHASE-016]]"
+      superseded_by: TASK-0713
     TASK-0697:
       file: "docs/features/needs-you-by-phase/plan/tasks/TASK-0697-The-Sidecar-Gives-Each-Owed-Decision-Its-Phase-And-Rests-A-Planned-Phases.md"
       status: backlog
       parent: FEAT-0165
-      phase: "[[PHASE-016]]"
+      phase: "[[PHASE-045]]"
     TASK-0698:
       file: "docs/features/needs-you-by-phase/plan/tasks/TASK-0698-Needs-You-Is-Drawn-By-Phase.md"
       status: backlog
       parent: FEAT-0165
-      phase: "[[PHASE-016]]"
+      phase: "[[PHASE-045]]"
     TASK-0699:
       file: "docs/features/needs-you-by-phase/plan/tasks/TASK-0699-Needs-You-By-Phase-Is-Proved-And-The-Register-Updated.md"
       status: backlog
       parent: FEAT-0165
-      phase: "[[PHASE-016]]"
-    TASK-0689:
-      file: docs/tasks/TASK-0689-A-Session-Says-Which-Agents-It-Has-Running-And-What-It-Is-Running.md
-      status: done
-      parent: ISS-0327
-      phase: "[[PHASE-046]]"
+      phase: "[[PHASE-045]]"
     TASK-0682:
       file: docs/features/strip-project-row/plan/tasks/TASK-0682-The-Sidecar-Answers-What-The-Strips-Project-Row-Needs-In-One-Request.md
       status: done
@@ -1091,35 +1202,6 @@ items:
       file: docs/features/strip-project-row/plan/tasks/TASK-0687-The-Strip-Names-A-Session-On-The-Wrong-Model.md
       status: done
       parent: FEAT-0162
-      phase: "[[PHASE-046]]"
-    TASK-0681:
-      file: docs/features/test-run-live/plan/tasks/TASK-0681-The-Tests-Page-Reads-The-Run-And-CI-Files-Watches-Them-And-Serves-The-Logs.md
-      status: done
-      parent: FEAT-0161
-      phase: "[[PHASE-037]]"
-    TASK-0678:
-      file: docs/tasks/TASK-0678-The-Cockpit-Reads-Ride-Results-And-Counts-Owed-Checks-As-The-Release-Test-Does.md
-      status: done
-      parent: ISS-0326
-    TASK-0673:
-      file: docs/features/session-band/plan/tasks/TASK-0673-The-Cockpits-Facts-Join-The-End-Of-The-Project-Line.md
-      status: done
-      parent: FEAT-0157
-      phase: "[[PHASE-046]]"
-    TASK-0674:
-      file: docs/features/session-band/plan/tasks/TASK-0674-Open-In-Cockpit-Brings-The-Cockpit-Forward-On-The-Focus-Item.md
-      status: done
-      parent: FEAT-0157
-      phase: "[[PHASE-046]]"
-    TASK-0675:
-      file: docs/features/session-band/plan/tasks/TASK-0675-Cockpit-Needs-And-Cockpit-Release-Answer-In-A-Pane-Without-A-Turn.md
-      status: done
-      parent: FEAT-0157
-      phase: "[[PHASE-046]]"
-    TASK-0676:
-      file: docs/features/session-band/plan/tasks/TASK-0676-The-Lines-Promises-Are-Proved-And-The-Register-Updated.md
-      status: done
-      parent: FEAT-0157
       phase: "[[PHASE-046]]"
     TASK-0667:
       file: docs/features/answerable-approvals/plan/tasks/TASK-0667-Tests-Prove-A-Deny-Survives-And-An-Answer-Without-The-Secret-Is-Refused.md
@@ -2923,11 +3005,11 @@ items:
     PHASE-016:
       file: "docs/phases/PHASE-016-The-Overview-Answers-Questions.md"
       title: "The overview answers questions — every number on it leads somewhere, and every thing on it says what it is"
-      status: active
+      status: done
       owner: user:edwin
       goal: "Turn the overview from a page of numbers into a page of answers: a validator count becomes work you can watch drain, the history band becomes documents rather than a git log, that history becomes reachable and traversable, and everything on the page says which item it is."
-      features: ["FEAT-0051", "FEAT-0052", "FEAT-0053", "FEAT-0164", "FEAT-0165"]
-      note: "REOPENED 2026-10-25 as the overview's standing phase (CLAUDE.md, 'A standing phase is done when idle and reopened when work arrives') for FEAT-0164 (the overview leads with the phase being worked on) and FEAT-0165 (needs you by phase, on ADR-0044). Close it again when both are done. Closed before on 2026-07-30 and 2026-08-06."
+      features: ["FEAT-0051", "FEAT-0052", "FEAT-0053", "FEAT-0164"]
+      note: "CLOSED AGAIN 2026-10-26: FEAT-0164 is cancelled (DES-0017 replaces its layout) and FEAT-0165 moved to PHASE-045 with the rest of DES-0017's build, so the standing phase is idle. ---- REOPENED 2026-10-25 as the overview's standing phase (CLAUDE.md, 'A standing phase is done when idle and reopened when work arrives') for FEAT-0164 (the overview leads with the phase being worked on) and FEAT-0165 (needs you by phase, on ADR-0044). Close it again when both are done. Closed before on 2026-07-30 and 2026-08-06."
     PHASE-046:
       file: "docs/phases/PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin.md"
       title: "A Claude session talks to the cockpit through a plugin — no generated shell files, no hijacked status line, no typed keystrokes"
@@ -2943,9 +3025,9 @@ items:
       status: active
       owner: user:edwin
       goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
-      features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160"]
-      tasks: ["TASK-0646", "TASK-0647", "TASK-0648"]
-      note: "ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
+      features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169"]
+      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717"]
+      note: "2026-10-26: home of DES-0017 (accepted), built by FEAT-0166 to FEAT-0169 and FEAT-0165 in that design's order, TASK-0702 first. DES-0017 decides none of D1 to D16. ---- ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
     PHASE-044:
       file: "docs/phases/PHASE-044-The-Walk-Page-Reads-As-A-Script.md"
       title: "The walk page reads as a script — changed screens as cards with before and after, each sitting as its procedure, and a tick per step"
@@ -3198,6 +3280,10 @@ items:
       # Sentinel parking-lot — does NOT advance the PHASE counter above.
 
   risks:
+    RISK-0014:
+      title: "A worker's to-do list is read from the input of Claude Code's task tools, which Claude Code can rename or reshape in any release"
+      status: open
+      file: "docs/risks/RISK-0014-A-Workers-To-Do-List-Depends-On-Claude-Codes-Task-Tool-Input.md"
     RISK-0013:
       title: "Once a cockpit click approves a Claude permission prompt, anything that can make that click, or forge the request behind it, can run a command in a Claude session"
       status: open
@@ -3266,7 +3352,7 @@ items:
     TST-0100:
       file: "docs/tests/acceptance/TST-0100-The-Overview-Leads-With-The-Phase-Being-Worked-On.md"
       title: "The overview leads with the phase being worked on and its items, then the other active phases one row each, the planned phases dim and the completed phases folded"
-      status: draft
+      status: retired
       owner: user:edwin
       phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
       scope: feature
@@ -3274,7 +3360,7 @@ items:
       features: [FEAT-0164]
     TST-0101:
       file: "docs/tests/acceptance/TST-0101-Needs-You-Says-Which-Phase-A-Decision-Is-For.md"
-      title: "Needs you groups decisions by phase: a planned phase's decisions wait folded under it and leave the badges, another active phase's count on its row, and the whole project's stay in view"
+      title: "What waits on you sits under its phase, and a planned phase's items leave the badges"
       status: draft
       owner: user:edwin
       phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
@@ -3922,9 +4008,9 @@ metrics:
     # 2026-07-17: deltas applied for FEAT-0018 close-out + FEAT-0028/0029
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
-    features_total: 164
+    features_total: 168
     features_done: 136
-    tasks_total: 695
+    tasks_total: 711
     tasks_done: 650
     tests_total: 51
     tests_passing: 0
@@ -3933,6 +4019,6 @@ metrics:
     tests_failing: 0
     issues_open: 19
     issues_triage: 3
-    risks_open: 11
+    risks_open: 12
     releases_total: 1
     decisions_total: 35
