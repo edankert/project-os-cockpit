@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-26
 updated: 2026-10-26
 source: ["[[TASK-0702-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page-And-Names-Whose-It-Is]]", "[[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "2b6799e"
 pr: ""
 impacts: ["desktop/src/renderer/context-pane.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html"]
 platforms: []
