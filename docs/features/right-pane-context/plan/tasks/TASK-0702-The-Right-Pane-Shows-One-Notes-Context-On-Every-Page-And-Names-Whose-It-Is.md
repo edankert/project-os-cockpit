@@ -43,3 +43,13 @@ The right pane gets the same top half on every page: one note's context. On the 
 
 - The fold of finished rows is TASK-0708, not this task.
 - The band above the terminal still shows its trail until TASK-0703; both can show for a while, which is the reason TASK-0703 comes next.
+
+## Next Actions
+
+- 2026-10-26, handoff: nothing is built yet. The task is `backlog` and in focus because it is first in DES-0017's build order. The planner wrote it in c442c77 and nothing has touched it since.
+- Next, start the build: set this task to `doing`, then work through the Steps above. It does not depend on either open decision.
+- Open decisions that block later tasks, not this one. Both were put to Edwin on 2026-10-26 and are not answered yet:
+  - ADR-0044 decision 5 counts commits not pushed, but DES-0017 drops that badge. This blocks the push line in TASK-0697 and the badge removal in TASK-0716.
+  - TST-0098 and TST-0099 check the band that TASK-0703 removes. Either they are run on the current build first, or they are retired. This blocks TASK-0703.
+- Edwin's words, 2026-10-26: "I am happy, please write up the design and then split up the build into tasks", and earlier "stop counting as suggested in FEAT-0165".
+- No approaches have been set aside yet.
