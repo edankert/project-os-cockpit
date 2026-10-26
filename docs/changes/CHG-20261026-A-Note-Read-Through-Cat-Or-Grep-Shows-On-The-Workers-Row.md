@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-26
 updated: 2026-10-26
 source: ["[[TASK-0701-A-Note-Read-Or-Written-Through-A-Shell-Command-Counts-As-A-Ticket]]", "[[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On]]"]
-commit: ""
+commit: "238fb22"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py"]
 platforms: []
