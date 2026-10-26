@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-26
 updated: 2026-10-26
 source: ["[[TASK-0700-Each-Worker-Row-Shows-Its-Context-Cache-And-Cost-And-CI-Moves-To-The-Top-Bar]]", "[[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On]]"]
-commit: ""
+commit: "2e63a18"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_meters.py", "src/project_os_cockpit/session_cache.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/now-band.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html"]
 platforms: []
