@@ -7,7 +7,7 @@ status: active
 order: 45
 owner: user:edwin
 created: 2026-09-17
-updated: 2026-10-13
+updated: 2026-10-26
 goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
 features:
   - "[[FEAT-0152-Home-First]]"
@@ -17,9 +17,11 @@ features:
 requirements: []
 tasks: ["[[TASK-0646]]", "[[TASK-0647]]", "[[TASK-0648]]"]
 issues: []
+design: ["[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
 related:
   - "[[DES-0015-The-Cockpit-In-Layers]]"
   - "[[DES-0016-Levels-Of-Abstraction]]"
+  - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"
   - "[[REFERENCE-ABSTRACTION-LEVELS-SCAN]]"
   - "[[REFERENCE-COCKPIT-LEVELS-INVENTORY]]"
   - "[[GLOSSARY]]"
@@ -120,6 +122,8 @@ Written so the phase can close on a refusal as honestly as on a build.
 - **To give up on it**, cancel the design and close this phase as `deferred` or `superseded`; the measurements in the design stay true either way.
 
 ## Refinement log
+
+- 2026-10-26 — A third design, [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], was drawn over four rounds on a design canvas and **accepted** by Edwin the same day: *"I am happy, please write up the design and then split up the build into tasks."* It began from *"I need to have more information about what is happening now, I mean really around what notes the agents are working on"*. It is narrower than DES-0015 and DES-0016. It gives every page the same right pane: one note's context, with one card per worker below it. It moves what waits on you under its phase in the left pane, and moves CI, workers and permission prompts onto the project cards. It decides none of D1 to D16. It bears on D1, since the overview's first screen changes, and on D11, since it keeps today's words.
 
 - 2026-10-13 — Edwin, after the cockpit's capabilities were sorted by who has to act ([[project-os-dev#REFERENCE-COCKPIT-SIMPLIFICATION-SORT]]): *"a new window beside the present one, keep the sidecar ... can we do this as a draft solution for now and probably best to do this in the cockpit project for now."* [[FEAT-0160-A-Draft-Window-Shows-What-Needs-You]] is planned with three tasks, and the phase moves to `active` for it. No design is accepted and no decision D1 to D16 is made. The draft bears on D1 (it sits beside the overview, in its own window), on D8 and D14 (it gives all projects a screen of their own) and on the Out of Scope line about windows, which now names the exception. Several sessions per project, a branch or copy per session and the runner are later steps, not work in this phase yet.
 

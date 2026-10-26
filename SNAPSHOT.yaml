@@ -67,7 +67,7 @@ counters:
   # DES was absent until 2026-07-30 despite DES-0001..0003 existing (ISS-0068):
   # nothing guarded design ID allocation and the validator does not check for a
   # missing counter. Upstream ships `DES: 0`.
-  DES: 16
+  DES: 17
   CHG:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
@@ -3727,6 +3727,12 @@ items:
   releases: {}
 
   designs:
+    DES-0017:
+      file: "docs/designs/DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing.md"
+      title: "Every page shows what each worker is doing and which notes it touches, the left pane lists what waits on you under its phase, and each project card carries its own CI and workers"
+      status: accepted
+      owner: user:edwin
+      note: "ACCEPTED 2026-10-26 by Edwin after four rounds on a design canvas (https://claude.ai/artifact/MeAaVioiCc7bWvhrp5TyMD). Same frame on every page: the right pane is one note's context (today's cards, finished rows folded) above one card per worker (context ring, model, cost; doing line; to-do list as squares; last notes touched). The left pane lists active phases with what waits on you under each; planned phases' items do not count (FEAT-0165, ADR-0044). Projects carries permission prompts and a card per project with workers, since-line and a health line (CI, test run, git, restart). The top bar keeps only pages and search. The band above the terminal is replaced by the worker cards. Homed in PHASE-045; the build is split by the planner."
     DES-0016:
       file: "docs/designs/DES-0016-Levels-Of-Abstraction.md"
       title: "Levels of abstraction: seven levels from the whole fleet down to the agent's tool calls, each one addressed to a reader and each one step closer to the ticket"
