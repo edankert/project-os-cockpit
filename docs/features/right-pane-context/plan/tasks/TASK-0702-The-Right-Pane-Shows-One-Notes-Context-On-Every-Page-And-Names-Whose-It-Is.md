@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0702
 aliases: ["TASK-0702"]
 title: "The right pane shows one note's context on every page, the overview showing main's note in place of the record column, and its first line names the note and whose it is"
-status: backlog
+status: done
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
@@ -24,20 +24,20 @@ The right pane gets the same top half on every page: one note's context. On the 
 
 ## Definition of Done
 
-- [ ] On a page with a note open, the pane's first line is the worker's dot (main's colour when the open note is main's Now item, else none), the ID, the title and "the open note"; today's context cards follow unchanged.
-- [ ] On the overview, the pane shows the context of main's note, the Now item from `/api/cockpit/state` ([[TASK-0691]]), with "main's note" on its first line. With no live session it is the focus item.
-- [ ] The pane accepts a selected worker's note, so TASK-0703 can switch it by a click; until then the selection is always main.
-- [ ] The overview's record column is removed from the right pane. The change note says where each of its four facts is reached instead.
-- [ ] The context scrolls on its own and its bottom edge fades out.
-- [ ] Every note ID drawn is in its type's colour from `cockpit.css`; none is link blue.
-- [ ] Renderer tests: the first line on a note page; the overview drawing main's note; the fallback to the focus item; no record column; no square or mark in front of any row.
-- [ ] The capability register (`docs/reference/cockpit-capability-register.md`) gets an updated `shell.context.pane` row, in the same commit as this task's change note (CLAUDE.md, "A sibling application tracks this cockpit's capability").
+- [x] On a page with a note open, the pane's first line is the worker's dot (main's colour when the open note is main's Now item, else none), the ID, the title and "the open note"; today's context cards follow unchanged. (evidence: desktop/tests/context-pane.test.mjs "a page with a note open shows that note…"; seen on the FEAT-0166 page at 1600 px)
+- [x] On the overview, the pane shows the context of main's note, the Now item from `/api/cockpit/state` ([[TASK-0691]]), with "main's note" on its first line. With no live session it is the focus item. (evidence: desktop/tests/context-pane.test.mjs "the overview shows main's note…" and "with no live session main's note is the focus item…"; seen on the overview and the release page)
+- [x] The pane accepts a selected worker's note, so TASK-0703 can switch it by a click; until then the selection is always main. (evidence: `contextSelection` read by `loadContextPane`; desktop/tests/context-pane.test.mjs "the pane accepts a selected worker's note…". The setter itself is TASK-0703's: the repo's unreachable-function guard refuses one with no caller)
+- [x] The overview's record column is removed from the right pane. The change note says where each of its four facts is reached instead. (evidence: desktop/tests/context-pane.test.mjs "the record column is gone…"; the table in [[CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]])
+- [x] The context scrolls on its own and its bottom edge fades out. (evidence: desktop/tests/context-pane.test.mjs "the context scrolls on its own…"; the fade seen over the Changed card)
+- [x] Every note ID drawn is in its type's colour from `cockpit.css`; none is link blue. (evidence: desktop/tests/context-pane.test.mjs "the first line's ID is in its type's colour…"; context rows already used `ov-typed`. A design note has no type colour token and stays grey)
+- [x] Renderer tests: the first line on a note page; the overview drawing main's note; the fallback to the focus item; no record column; no square or mark in front of any row. (evidence: desktop/tests/context-pane.test.mjs, 10 passed; desktop suite 260 passed)
+- [x] The capability register (`docs/reference/cockpit-capability-register.md`) gets an updated `shell.context.pane` row, in the same commit as this task's change note (CLAUDE.md, "A sibling application tracks this cockpit's capability"). (evidence: `shell.context.pane` row and the 2026-10-26 log line)
 
 ## Steps
 
-- [ ] Read `renderRightPane` and `renderContextGroup`, including the TASK-0269 and TASK-0274 comments.
-- [ ] Find where the overview draws the record column and remove it.
-- [ ] Draw the first line from the context payload and the Now item.
+- [x] Read `renderRightPane` and `renderContextGroup`, including the TASK-0269 and TASK-0274 comments.
+- [x] Find where the overview draws the record column and remove it.
+- [x] Draw the first line from the context payload and the Now item.
 
 ## Notes
 
@@ -46,10 +46,5 @@ The right pane gets the same top half on every page: one note's context. On the 
 
 ## Next Actions
 
-- 2026-10-26, handoff: nothing is built yet. The task is `backlog` and in focus because it is first in DES-0017's build order. The planner wrote it in c442c77 and nothing has touched it since.
-- Next, start the build: set this task to `doing`, then work through the Steps above. It does not depend on either open decision.
-- Open decisions that block later tasks, not this one. Both were put to Edwin on 2026-10-26 and are not answered yet:
-  - ADR-0044 decision 5 counts commits not pushed, but DES-0017 drops that badge. This blocks the push line in TASK-0697 and the badge removal in TASK-0716.
-  - TST-0098 and TST-0099 check the band that TASK-0703 removes. Either they are run on the current build first, or they are retired. This blocks TASK-0703.
-- Edwin's words, 2026-10-26: "I am happy, please write up the design and then split up the build into tasks", and earlier "stop counting as suggested in FEAT-0165".
-- No approaches have been set aside yet.
+- 2026-10-26: done; see [[CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]. Next in DES-0017's build order is TASK-0703, which sets `contextSelection` from a worker card's click and calls `loadContextPane(currentRel)`.
+- Put to Edwin: acceptance debt and the link to open review requests have no place in the shell now that the record column is gone.

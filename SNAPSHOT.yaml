@@ -107,7 +107,7 @@ focus:
   # 2026-10-25: Edwin chose option A for the strip above the terminal, a 'Now' band with a phase, feature and task trail and one row per worker naming the tickets it reads, writes and creates (FEAT-0163), and a new phase section for the overview (FEAT-0164, PHASE-016 reopened). Edwin answered the three open questions the same day ('1. agree, meters in the panel 2. yes 3. your suggestion'), so FEAT-0165 (needs you by phase, ADR-0044) is planned too. TASK-0690 starts now; nothing waits on Edwin.
   # 2026-10-26: Edwin asked for notes read through cat and grep to count on the worker rows. TASK-0701 did it (CHG-20261026-A-Note-Read-Through-Cat-Or-Grep-Shows-On-The-Workers-Row); the cockpit needs a restart to pick it up.
   # 2026-10-26: Edwin accepted DES-0017 ("I am happy, please write up the design and then split up the build into tasks"). The build is four new features in PHASE-045 (FEAT-0166 context on every page, FEAT-0167 worker cards, FEAT-0168 the overview, FEAT-0169 project cards, top bar and footer) plus FEAT-0165, moved from PHASE-016. FEAT-0164 is cancelled; its layout is replaced by DES-0017. TASK-0702 is first. FEAT-0163 still waits for TST-0099 and its review, and TASK-0703 removes its band.
-  task: "TASK-0702"
+  task: ""
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
   # TASK-0629 moved occasional walk navigation under Walk options and sitting state/equipment into required setup. The focused renderer suite passes 77 cases, and standalone Chrome rendered the current Android payload at desktop and narrow widths. Full Electron and Edwin walks remain open.
@@ -124,7 +124,7 @@ focus:
   feature: "FEAT-0166"
   phase: "PHASE-045"
   issue: ""
-  note: "2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
+  note: "2026-10-26, latest: TASK-0702 is done (CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page): the right pane shows one note's context on every page, main's note where no note is open, and the overview's record column is gone. ADR-0045 amends ADR-0044 so pushes stop counting, and TST-0098/0099 are retired. Next in DES-0017's build: TASK-0703. Put to Edwin: acceptance debt and the open review requests have no place in the shell now. Earlier, 2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
 
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
@@ -140,7 +140,7 @@ items:
     FEAT-0166:
       file: "docs/features/right-pane-context/FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page.md"
       title: "The right pane shows one note's context on every page, naming whose note it is, and a card's finished rows fold into one line"
-      status: planned
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
       tasks: [TASK-0702, TASK-0708]
@@ -1032,7 +1032,7 @@ items:
   tasks:
     TASK-0702:
       file: "docs/features/right-pane-context/plan/tasks/TASK-0702-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page-And-Names-Whose-It-Is.md"
-      status: backlog
+      status: done
       parent: FEAT-0166
       phase: "[[PHASE-045]]"
     TASK-0703:
@@ -3363,7 +3363,7 @@ items:
       title: "What waits on you sits under its phase, and a planned phase's items leave the badges"
       status: draft
       owner: user:edwin
-      phase: "[[PHASE-016-The-Overview-Answers-Questions]]"
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
       scope: feature
       level: acceptance
       features: [FEAT-0165]
@@ -4018,7 +4018,7 @@ metrics:
     features_total: 168
     features_done: 136
     tasks_total: 711
-    tasks_done: 650
+    tasks_done: 651
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

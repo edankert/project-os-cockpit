@@ -381,9 +381,7 @@ SERVER = (
 )
 
 
-@pytest.mark.parametrize(
-    "route", ["/api/cockpit/decisions", "/api/cockpit/review-queue"],
-)
+@pytest.mark.parametrize("route", ["/api/cockpit/review-queue"])
 def test_the_record_columns_endpoints_exist_on_both_sides(route: str) -> None:
     """A cross-process contract with no guard, per the ISS-0065 re-review.
 
@@ -396,6 +394,10 @@ def test_the_record_columns_endpoints_exist_on_both_sides(route: str) -> None:
     Nothing else in the suite compares the two spellings: the payload
     tests call `cockpit.*_payload()` directly and never touch a route, and
     the renderer tests read source without resolving what it fetches.
+
+    `/api/cockpit/decisions` left this list with the record column
+    (TASK-0702): the shell no longer fetches it, and the route itself is
+    still exercised end to end by the next test.
     """
     assert f'path == "{route}"' in SERVER.read_text(encoding="utf-8"), (
         f"server.py does not serve {route}"
@@ -453,21 +455,15 @@ def test_the_decisions_route_answers_through_the_http_handler(
         httpd.server_close()
 
 
-def test_the_record_column_does_not_harvest_a_nav_mode() -> None:
-    """ISS-0065's root cause, asserted structurally.
-
-    A count test cannot catch this: the payload was well-formed and the
-    tests all passed. What was wrong was *where the renderer looked*, so
-    that is what is pinned. `fillRecordColumn` must not source its cards
-    from `fetchRecordNotes`, whose contract is "walk a nav payload and
-    keep whatever has an id" — a shape that changes when a nav mode does.
-    """
-    fn = _renderer_code().split("async function fillRecordColumn(")[1]
-    fn = fn.split("\n}")[0]
-    assert "fetchRecordNotes" not in fn, (
-        "the record column is harvesting a nav mode again (ISS-0065)"
-    )
-    assert "fetchDecisions()" in fn and "fetchTestsRegister()" in fn
+def test_the_record_column_is_gone() -> None:
+    """ISS-0065's root cause was the record column harvesting a nav mode,
+    and this test used to pin where that column looked. TASK-0702 removed the
+    column: the overview's right pane shows one note's context instead
+    (FEAT-0166). So what is pinned now is that it did not come back, and the
+    helper that caused ISS-0065 stays gone (the next test)."""
+    code = _renderer_code()
+    assert "function fillRecordColumn(" not in code
+    assert "function renderOverviewRightPane(" not in code
 
 
 def test_the_nav_harvest_helper_is_gone() -> None:

@@ -19,12 +19,22 @@
   --accent-soft:  #e9eef5;
   --row-hover:    #eef0f3;
   --row-active:   #dfe6ee;
+  /* Each worker's colour (DES-0017): its dot on the context's first line and,
+     with FEAT-0167, its card. */
+  --worker-main:     #1d4ed8;
+  --worker-planner:  #c2410c;
+  --worker-explore:  #7e22ce;
+  --worker-reviewer: #0f766e;
 }
 :root[data-theme="dark"] {
   --bg-elevated:  #232629;
   --accent-soft:  #2a3548;
   --row-hover:    #2a2d31;
   --row-active:   #33373b;
+  --worker-main:     #6f95f0;
+  --worker-planner:  #e0814f;
+  --worker-explore:  #b07ae6;
+  --worker-reviewer: #3fb2a5;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -1705,8 +1715,43 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 14px;
+  padding: 12px 14px 28px;
+  /* The context scrolls on its own and fades at its bottom edge, above the
+     worker cards that sit below it (FEAT-0166). The bottom padding lets the
+     last row scroll clear of the fade. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
+/* The context's first line: whose note this is (FEAT-0166 / TASK-0702). */
+.ctx-who {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  margin: 0 0 12px;
+  font-size: 12.5px;
+}
+.ctx-who.is-link { cursor: pointer; }
+.ctx-who.is-link:hover .ctx-who-title { color: var(--text); }
+.ctx-who-dot {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--worker-other, var(--text-faint));
+}
+.ctx-who-dot[data-worker="main"] { background: var(--worker-main); }
+.ctx-who-id { flex: none; font-size: 11.5px; font-weight: 600; }
+.ctx-who-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.ctx-who-label { flex: none; font-size: 11px; color: var(--text-faint); }
 .right-pane-content > p.meta {
   color: var(--text-faint);
   font-size: 12px;
@@ -2583,27 +2628,7 @@ button.ov-stat:hover { border-color: var(--accent-link); }
   font-size: 10.5px;
 }
 .ctx-card .ov-mixbar { margin-bottom: 7px; }
-.ctx-kv {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  color: var(--text-muted);
-  padding: 3px 2px;
-  border-radius: 4px;
-  min-width: 0;
-}
-.ctx-kv:hover { background: var(--row-hover); }
-.ctx-kv-id { flex: none; font-size: 11px; color: var(--text-faint); }
-.ctx-kv-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.ctx-kv .status-chip { margin-left: auto; flex: none; }
 .ctx-note { margin: 4px 0 0; font-size: 11.5px; color: var(--text-faint); }
-.ctx-graph { margin-top: 4px; }
 /* Type-coloured ids on the new surfaces. Scoped to a shared `.ov-typed`
    marker class rather than a bare [data-type] selector — `data-type` is
    also carried by the phase squares, the nav rows, and the feed tags,
@@ -4384,12 +4409,6 @@ a.scoped-feat-name:hover { color: var(--accent-link); text-decoration: underline
 .settings-status.is-error { color: var(--severity-critical); }
 /* Verification health line in the record column (TASK-0203). */
 .ctx-note.is-warn { color: var(--severity-medium); }
-.ctx-counters {
-  font-size: 10.5px;
-  color: var(--text-faint);
-  padding: 2px 2px 8px;
-  overflow-wrap: anywhere;
-}
 /* ----------------------------------------------------------------------
    Review desk — ~review (FEAT-0041)
    ---------------------------------------------------------------------- */

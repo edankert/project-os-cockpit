@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0166
 aliases: ["FEAT-0166"]
 title: "The right pane shows one note's context on every page, naming whose note it is, and a card's finished rows fold into one line"
-status: planned
+status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26

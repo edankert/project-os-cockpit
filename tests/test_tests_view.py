@@ -1856,10 +1856,11 @@ def test_every_row_of_the_rehoming_table_is_reachable(owed_corpus: Index) -> Non
             )
     # 7. "am I done" → the badges.
     assert obligations.badges_payload(owed_corpus)["total"] > 0
-    # 8. Reviewed register → the record surfaces.
+    # 8. Reviewed register → the review page. The overview's Reviewed card
+    # left with the record column (TASK-0702); the page keeps the register.
     src = RENDERER.read_text(encoding="utf-8")
-    assert "fillReviewedCard" in src
-    assert "/api/cockpit/reviewed" in src
+    assert "buildReviewedRegister(payload.registers?.reviewed" in src
+    assert "fillReviewedCard" not in src
     # 9. Questions → nowhere, deliberately: no obligation kind claims them.
     assert "question" not in obligations.declared_types()
 
@@ -1909,16 +1910,12 @@ def test_the_review_route_stays_while_the_ledger_has_open_entries() -> None:
     Measured 2026-08-10: this repo's `.cockpit/review-requests.json` holds one
     OPEN entry. Where proposals, questions and offered designs finally land is
     ISS-0126 — Edwin's decision, and deliberately not guessed at — so the route
-    stays served and the record column links to it when, and only when, there
-    is something behind it.
+    stays served. The record column's link to it, shown only while the ledger
+    had open entries, left with the column (TASK-0702); the route and the
+    store did not.
     """
     src = RENDERER.read_text(encoding="utf-8")
     assert "normalised === '~review'" in src, "the route was deleted"
-    card = _renderer_fn("fillReviewedCard")
-    assert "openReviewRequestCount" in card
-    assert "if (open <= 0) return;" in card, (
-        "the ledger link must be absent when the ledger is empty"
-    )
     # The store itself is untouched — `review_queue_payload` and the resolve
     # path still exist, which is the DoD's "the review ledger and its store are
     # untouched".

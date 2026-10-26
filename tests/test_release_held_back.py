@@ -434,7 +434,7 @@ def test_no_attestation_path_to_a_check_appears_on_the_release_page() -> None:
     expected = {"renderReleasePage", "renderReleaseItemPage",
                 "buildReleasePage", "buildReleaseItemPage",
                 "mountReleaseGate", "buildGateSection", "composeRelease",
-                "holdFeatureBack", "fillUnreleasedCard",
+                "holdFeatureBack",
                 # FEAT-0145 — the workflow's own surfaces.
                 "settleReleaseChecks", "buildReleaseIdentity",
                 "buildSettleSection", "buildCoverageSection",

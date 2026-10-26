@@ -1400,7 +1400,7 @@ async function navigateToInner(
         return;
       }
     }
-    if (await renderReleasePage(tail)) return;
+    if (await renderReleasePage(tail)) { void loadContextPane(normalised); return; }
   }
   // ~publication — the third phase's view (FEAT-0102).
   if (normalised === '~publication') {
@@ -1561,6 +1561,7 @@ async function navigateToInner(
       docTabChanged = false;  // switching to agents clears the doc dot
       pushHistory('~agents', opts.replace ?? false);
       refreshFooterPath();
+      void loadContextPane('~agents');
     }
     return;
   }
@@ -1694,7 +1695,7 @@ async function navigateToInner(
   // Highlight the nav row matching the new doc (TASK-0083).
   refreshActiveNavRow();
   // Refresh the right pane against the new doc (TASK-0085).
-  void loadRightPane(normalised);
+  void loadContextPane(normalised);
   // Heartbeat the new URL so the cockpit's state snapshot stays
   // accurate (TASK-0086).
   void sendTabState();
@@ -4911,7 +4912,7 @@ async function renderOverviewPage(scope: string | null): Promise<boolean> {
   renderOverviewScopePane();
   if (scope && data.scope) renderScopedOverview(data);
   else renderProjectOverview(data);
-  void renderOverviewRightPane(scope && data.scope ? data.scope.rel : null, data);
+  void loadContextPane(scope ? `~overview/${scope}` : '~overview');
   return true;
 }
 
@@ -6542,7 +6543,6 @@ async function renderDesignPage(target: string): Promise<boolean> {
   const designs = await fetchDesignRegister();
   clearDocPageClasses();
   docView.classList.add('design-page');
-  rightPaneContent.replaceChildren();
   // A design note has real links — DES-0002 names DES-0001, TST-0019,
   // ISS-0023 and REQ-0022 — and clearing the pane without refilling it made
   // every one of them invisible on the surface built to show the design
@@ -6641,7 +6641,6 @@ async function renderReviewPage(target: string): Promise<boolean> {
 
   clearDocPageClasses();
   docView.classList.add('review-page');
-  rightPaneContent.replaceChildren();
 
   if (!target) {
     docView.replaceChildren(buildReviewEmpty(payload));
@@ -7839,7 +7838,6 @@ async function renderReleasePage(releaseId: string): Promise<boolean> {
 
   if (currentNavMode !== 'publication') setNavMode('publication');
   clearDocPageClasses();
-  rightPaneContent.replaceChildren();
   docView.replaceChildren(buildReleasePage(data, releaseId));
   docView.hidden = false;
   placeholder.hidden = true;
@@ -7885,7 +7883,6 @@ async function renderReleaseItemPage(
   if (!data?.exists) return false;
   if (currentNavMode !== 'publication') setNavMode('publication');
   clearDocPageClasses();
-  rightPaneContent.replaceChildren();
   docView.replaceChildren(buildReleaseItemPage(data, releaseId));
   docView.hidden = false;
   placeholder.hidden = true;
@@ -10030,6 +10027,7 @@ function commitVirtualPage(rel: string, opts: { replace?: boolean }): void {
   pushHistory(rel, opts.replace ?? false);
   refreshFooterPath();
   refreshActiveNavRow();
+  void loadContextPane(rel);
 }
 
 async function renderChecksPage(
@@ -10068,7 +10066,6 @@ async function renderChecksPage(
     setNavMode('tests');
   }
   clearDocPageClasses();
-  rightPaneContent.replaceChildren();
   //: **The address decides the filters; a repaint does not** ([[ISS-0262]]).
   //:
   //: Arriving at `~checks` is a navigation and the address is the whole of
@@ -11119,7 +11116,6 @@ async function renderTestRunPage(noteId: string): Promise<boolean> {
   if (currentNavMode !== 'tests') setNavMode('tests');
 
   clearDocPageClasses();
-  rightPaneContent.replaceChildren();
   docView.replaceChildren(buildTestRunner(detail));
   docView.hidden = false;
   placeholder.hidden = true;
@@ -14372,20 +14368,53 @@ function attachSplitter(el: HTMLElement, axis: 'nav' | 'right'): void {
 attachSplitter($<HTMLDivElement>('#splitter-nav'), 'nav');
 attachSplitter($<HTMLDivElement>('#splitter-right'), 'right');
 
-async function loadRightPane(rel: string): Promise<void> {
+// The right pane shows one note's context on every page (FEAT-0166 /
+// TASK-0702). `context-pane.ts` decides which note: the open one, or the
+// selected worker's when no note is open. Main is selected until a worker
+// card is clicked: TASK-0703 sets `contextSelection` and calls
+// `loadContextPane(currentRel)`.
+let contextSelection: CpSelection = { worker: 'main', note: null };
+let lastContextTarget: CpTarget | null = null;
+let contextLoadSeq = 0;
+
+async function loadContextPane(route: string): Promise<void> {
   if (!sidecarBaseUrl) return;
+  const seq = ++contextLoadSeq;
+  const target = contextTarget(route, contextSelection, lastAgentSnap?.now ?? null);
+  if (!target) {
+    lastContextTarget = null;
+    lastContextPayload = null;
+    rightPaneContent.innerHTML = '<p class="meta">No note to show yet: main has not worked on one.</p>';
+    return;
+  }
   try {
     const resp = await fetch(
-      `${sidecarBaseUrl}/api/cockpit/context?this=${encodeURIComponent(rel)}`,
+      `${sidecarBaseUrl}/api/cockpit/context?this=${encodeURIComponent(target.ask)}`,
     );
+    // A later navigation owns the pane now; this answer is for a page that left.
+    if (seq !== contextLoadSeq) return;
     if (!resp.ok) {
       rightPaneContent.innerHTML = `<p class="meta">Context fetch failed: HTTP ${resp.status}</p>`;
       return;
     }
     const data = (await resp.json()) as ContextPayload;
+    if (seq !== contextLoadSeq) return;
+    lastContextTarget = target;
     renderRightPane(data);
   } catch (err) {
+    if (seq !== contextLoadSeq) return;
     rightPaneContent.innerHTML = `<p class="meta">Context fetch failed: ${escapeHtml(String(err))}</p>`;
+  }
+}
+
+/** Redraw a worker's context when that worker moves to another note. A page
+ *  with a note open is left alone: its note did not change. */
+function refreshContextForWorker(): void {
+  const t = lastContextTarget;
+  if (!currentRel || (t && t.worker === null)) return;
+  const next = contextTarget(currentRel, contextSelection, lastAgentSnap?.now ?? null);
+  if (!next || !t || next.ask !== t.ask || next.worker !== t.worker) {
+    void loadContextPane(currentRel);
   }
 }
 
@@ -14398,14 +14427,21 @@ function renderRightPane(data: ContextPayload): void {
   const linked = data.linked || [];
   const backlinks = data.backlinks || [];
   rightPaneContent.innerHTML = '';
+  const head = lastContextTarget
+    ? contextHead(lastContextTarget, data.active, lastAgentSnap?.now ?? null) : null;
+  if (head) rightPaneContent.appendChild(buildContextHead(head, data.active?.url));
+  const shownId = data.active?.id ?? '';
   const linkedNode = linked.length > 0 ? renderContextSection('Links from this note', linked) : null;
   const backlinksNode = backlinks.length > 0 ? renderContextSection('Backlinks', backlinks) : null;
   if (!linkedNode && !backlinksNode) {
     const msg = (linked.length === 0 && backlinks.length === 0)
       ? 'No links from or to this note.'
       : 'Everything linked here is completed (toggle the eye icon to show).';
-    rightPaneContent.innerHTML = `<p class="meta">${msg}</p>`;
-    void fillChangeShapeCard(currentFrontmatterId() ?? '');
+    const p = document.createElement('p');
+    p.className = 'meta';
+    p.textContent = msg;
+    rightPaneContent.appendChild(p);
+    void fillChangeShapeCard(shownId);
     return;
   }
   if (linkedNode) rightPaneContent.appendChild(linkedNode);
@@ -14413,7 +14449,40 @@ function renderRightPane(data: ContextPayload): void {
   // The shape of what this note's commits touched (ISS-0096). Last, and
   // absent when git has nothing — it is context for a judgment, not a claim
   // the note makes about itself.
-  void fillChangeShapeCard(currentFrontmatterId() ?? '');
+  void fillChangeShapeCard(shownId);
+}
+
+/** The context's first line: whose note it is (FEAT-0166). The ID takes its
+ *  type's colour through the same `ov-typed` rule every other row uses. */
+function buildContextHead(head: CpHead, url?: string): HTMLElement {
+  const line = document.createElement('div');
+  line.className = 'ctx-who';
+  if (head.dot) {
+    const dot = document.createElement('span');
+    dot.className = 'ctx-who-dot';
+    dot.dataset.worker = head.dot;
+    dot.title = head.dot;
+    line.appendChild(dot);
+  }
+  const id = document.createElement('span');
+  id.className = 'nav-id mono ov-typed ctx-who-id';
+  if (head.type) id.dataset.type = head.type;
+  id.textContent = shortNoteId(head.id);
+  id.title = head.id;
+  const title = document.createElement('span');
+  title.className = 'ctx-who-title';
+  title.textContent = head.title;
+  title.title = head.title;
+  const label = document.createElement('span');
+  label.className = 'ctx-who-label';
+  label.textContent = head.label;
+  line.append(id, title, label);
+  // A worker's note is not the page you are on, so its line opens it.
+  if (head.label !== 'the open note' && url) {
+    line.classList.add('is-link');
+    line.addEventListener('click', () => void navigateTo(url));
+  }
+  return line;
 }
 
 function renderContextSection(heading: string, groups: ContextGroup[]): HTMLElement | null {
@@ -15625,8 +15694,10 @@ function scheduleSoftReload(): void {
         return;
       }
       void loadWsNav({ land: false });
-      if (currentRel && !currentRel.startsWith('~')) {
-        void loadRightPane(currentRel);
+      if (currentRel && currentRel.startsWith('~')) {
+        void loadContextPane(currentRel);
+      } else if (currentRel) {
+        // `navigateTo` redraws the right pane too.
         // Hold the reader's place. A file changing under an open document is
         // not a reason to move them to the top of it — true for a mark, and
         // equally true for an edit made in another editor.
@@ -16572,6 +16643,7 @@ async function refreshAgentSnapshot(): Promise<void> {
       noteRateLimits(lastAgentSnap.rate_limits, lastAgentSnap.rate_limits_at);
     }
     refreshSessionTouched();
+    refreshContextForWorker();
     // Fall back to the most-recent (ended) session so the strip — and
     // its files view — persists between runs instead of vanishing.
     showAgentStrip(
@@ -19745,17 +19817,13 @@ function renderScopedOverview(data: StatsPayload): void {
   refreshFooterPath();
 }
 
-// ----- Right pane: Now column + scope context ---------------------------
-
-
-// ----- Record column (TASK-0203) ----------------------------------------
-// The overview right pane had no job: pinned-or-nothing at project scope,
-// a raw link-graph dump at phase scope. It becomes the *record* column —
-// decisions, verification, library — because those are populated by
-// construction and never go stale, unlike the live state a "meanwhile"
-// column would have shown (which the FEAT-0040 states audit found empty
-// most of the time). It is also the only surface where ADRs and
-// acceptance tests are reachable without browsing the Library tree.
+// ----- Right pane cards ------------------------------------------------
+// The overview's record column (TASK-0203: decisions, verification, reviewed,
+// unreleased, acceptance debt, the corpus counters and the pins) was removed
+// by TASK-0702. DES-0017 gives the right pane one note's context on every
+// page instead; CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page
+// says where each of those facts is reached now. The card below survives
+// because the context's "Changed" card is drawn with it.
 
 function buildRecordCard(heading: string, right?: string): {
   card: HTMLElement; body: HTMLElement;
@@ -19778,96 +19846,6 @@ function buildRecordCard(heading: string, right?: string): {
   return { card, body };
 }
 
-function buildRecordRow(
-  id: string, title: string, rel?: string, type?: string,
-  status?: string,
-): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'ctx-kv';
-  if (id) {
-    const idEl = document.createElement('span');
-    idEl.className = 'mono ctx-kv-id ov-typed';
-    if (type) idEl.dataset.type = type;
-    idEl.textContent = id;
-    row.appendChild(idEl);
-  }
-  const titleEl = document.createElement('span');
-  titleEl.className = 'ctx-kv-title';
-  titleEl.textContent = title;
-  titleEl.title = title;
-  row.appendChild(titleEl);
-  appendIf(row, statusChip(status));
-  if (rel) {
-    row.style.cursor = 'pointer';
-    row.addEventListener('click', () => void navigateTo(rel));
-  }
-  return row;
-}
-
-interface RecordNote {
-  id: string; title: string; rel: string; status: string; type: string;
-}
-
-// Which decisions reach a scope is a link-graph question, so the sidecar
-// answers it (`scope-tests` returns `decisions` resolved through the same
-// frontmatter link fields the graph uses). An earlier cut matched ids
-// inside ADR titles here; it happened to work on this corpus and would
-// have silently missed any ADR whose title didn't name its subject.
-async function fetchScopeDecisions(noteId: string): Promise<RecordNote[]> {
-  if (!sidecarBaseUrl || !noteId) return [];
-  try {
-    const resp = await fetch(
-      `${sidecarBaseUrl}/api/cockpit/scope-tests?id=${encodeURIComponent(noteId)}`,
-    );
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as {
-      decisions?: Array<{ id: string; title: string; rel: string; status: string }>;
-    };
-    return (data.decisions ?? []).map((d) => ({ ...d, type: 'adr' }));
-  } catch { return []; }
-}
-
-// ADRs from the sidecar's own answer, not scraped out of a nav mode
-// (ISS-0065). `/api/cockpit/decisions` exists so that "what decisions
-// exist" has a source that does not change shape when a nav mode does.
-async function fetchDecisions(): Promise<RecordNote[]> {
-  if (!sidecarBaseUrl) return [];
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/decisions`);
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as {
-      decisions?: Array<{
-        id?: string; title?: string; rel?: string; status?: string; type?: string;
-      }>;
-    };
-    return (data.decisions ?? [])
-      .filter((d) => d.id && d.rel)
-      .map((d) => ({
-        id: String(d.id), title: d.title || String(d.id),
-        rel: `/docs/${d.rel}`, status: d.status || '',
-        type: (d.type || 'adr').toLowerCase(),
-      }));
-  } catch { return []; }
-}
-
-// The desk's test register in RecordNote shape. Split out from the fetch
-// so a caller that already holds the queue payload can use it without a
-// second identical GET (ISS-0065 re-review).
-function testsFromQueue(data: ReviewQueuePayload | null): RecordNote[] {
-  return (data?.registers?.tests ?? [])
-    .filter((t) => t.id && t.rel)
-    .map((t) => ({
-      id: t.id, title: t.title || t.id, rel: `/docs/${t.rel}`,
-      status: t.status || '', type: 'test',
-    }));
-}
-
-// The desk's test register, reused as the record column's source for the
-// same reason (ISS-0065): it answers "what do we verify" directly.
-async function fetchTestsRegister(): Promise<RecordNote[]> {
-  return testsFromQueue(await fetchReviewQueue());
-}
-
 // `fetchRecordNotes(mode)` lived here: walk any nav payload, keep every
 // item carrying an id, and let the caller filter by type. Deleted with
 // ISS-0065 — it had no callers left once the record column and the
@@ -19878,265 +19856,6 @@ async function fetchTestsRegister(): Promise<RecordNote[]> {
 // callers to depend on a nav mode's *contents*, which is a UI decision
 // and free to change. It did change, three consumers broke, and two of
 // them stayed broken through a full review of the phase that broke them.
-
-async function renderOverviewRightPane(
-  scopeRel: string | null, data?: StatsPayload,
-): Promise<void> {
-  // Agent state deliberately stays out of here (TASK-0178): the rail,
-  // strip, attention inbox, and ~agents screen already own it.
-  rightPaneContent.replaceChildren();
-  const scoped = Boolean(scopeRel);
-
-  // Transient cards first — in-flight and attention *here*. They are
-  // often empty (the states audit found `doing` clears within a session),
-  // which is why the durable record sits underneath rather than beside.
-  if (scoped && data) {
-    const transient = buildScopedTransientCards(data);
-    for (const card of transient) rightPaneContent.appendChild(card);
-  }
-  void fillRecordColumn(scoped, data);
-  if (scoped && sidecarBaseUrl) void fillScopedContext(scopeRel!);
-}
-
-// In-flight / attention for the scoped phase — the two questions a
-// reviewer asks on arrival, answered before the durable record.
-function buildScopedTransientCards(data: StatsPayload): HTMLElement[] {
-  const p = data.phases[0];
-  if (!p) return [];
-  const children: PhaseItem[] = [];
-  for (const feature of p.features) children.push(feature, ...feature.children);
-  children.push(...p.loose);
-
-  const out: HTMLElement[] = [];
-  const inFlight = children.filter((c) => isActiveStatus(c.status));
-  if (inFlight.length > 0) {
-    const { card, body } = buildRecordCard('In flight');
-    for (const item of inFlight.slice(0, 5)) {
-      body.appendChild(buildRecordRow(
-        item.id || '', item.title, item.rel, item.type, item.status,
-      ));
-    }
-    out.push(card);
-  }
-  const attention = children.filter((c) => {
-    const s = (c.status || '').toLowerCase();
-    return s === 'triage' || s === 'blocked' || s === 'failing'
-      || (c.type === 'issue' && s === 'open');
-  });
-  if (attention.length > 0) {
-    const { card, body } = buildRecordCard('Attention');
-    for (const item of attention.slice(0, 5)) {
-      body.appendChild(buildRecordRow(
-        item.id || '', item.title, item.rel, item.type, item.status,
-      ));
-    }
-    out.push(card);
-  }
-  return out;
-}
-
-async function fillRecordColumn(
-  scoped: boolean, data?: StatsPayload,
-): Promise<void> {
-  // Purpose payloads, not a nav-mode harvest (ISS-0065). This used to be
-  // `fetchRecordNotes('library')` for all three lists, which meant the
-  // record column's contents were whatever the Library *nav mode*
-  // happened to emit. PHASE-010 reduced that mode to the Docs tree, whose
-  // items carry no `id`, so the harvest went 149 → 0 and the Decisions
-  // and Verification cards stopped being built — silently, because every
-  // card sits behind a `length > 0` guard.
-  //
-  // Worse, the reduction was justified by this column: "Library's
-  // Decisions group duplicates the record column" was true only because
-  // the column *was* that group, reshaped. Asking the sidecar what
-  // decisions and tests exist cannot fail that way.
-  const [adrs, tests] = await Promise.all([
-    fetchDecisions(),
-    fetchTestsRegister(),
-  ]);
-  if (!currentRel || !currentRel.startsWith('~overview')) return;
-
-  // On a phase, narrow the record to what reaches *this* phase: ADRs the
-  // scope's items reference, and the phase's own acceptance tests. On the
-  // project scope everything is in scope by definition.
-  const scopeIds = new Set<string>();
-  if (scoped && data) {
-    const p = data.phases[0];
-    if (p) {
-      for (const f of p.features) {
-        if (f.id) scopeIds.add(f.id);
-        for (const c of f.children) if (c.id) scopeIds.add(c.id);
-      }
-      for (const l of p.loose) if (l.id) scopeIds.add(l.id);
-      if (data.scope?.id) scopeIds.add(data.scope.id);
-    }
-  }
-  // Tests reach a scope through their own link fields, which the sidecar
-  // resolves — they are never children of a feature in the phase payload,
-  // so filtering the library list against `scopeIds` produced an always
-  // empty card (independent review, 2026-07-26).
-  const scopedAdrs = scoped
-    ? await fetchScopeDecisions(data?.scope?.id || '')
-    : adrs;
-  const scopedTests = scoped
-    ? (await fetchScopeTests(data?.scope?.id || '')).map((t) => ({
-        id: t.id, title: t.title, rel: t.rel, status: t.status, type: 'test',
-      }))
-    : tests;
-
-  if (scopedAdrs.length > 0) {
-    const accepted = scopedAdrs.filter(
-      (a) => ['accepted', 'approved'].includes((a.status || '').toLowerCase()),
-    ).length;
-    const { card, body } = buildRecordCard(
-      'Decisions',
-      accepted === scopedAdrs.length ? `${scopedAdrs.length} · all accepted`
-        : `${accepted}/${scopedAdrs.length} accepted`,
-    );
-    const sorted = [...scopedAdrs].sort((a, b) => b.id.localeCompare(a.id));
-    for (const adr of sorted.slice(0, 4)) {
-      const proposed = (adr.status || '').toLowerCase() === 'proposed';
-      body.appendChild(buildRecordRow(
-        adr.id, adr.title, adr.rel, 'adr', proposed ? adr.status : undefined,
-      ));
-    }
-    if (sorted.length > 4) {
-      body.appendChild(buildRecordDisclosure(
-        `${sorted.length - 4} older`, sorted.slice(4), 'adr',
-      ));
-    }
-    rightPaneContent.appendChild(card);
-  }
-
-  if (scopedTests.length > 0) {
-    const passing = scopedTests.filter(
-      (t) => (t.status || '').toLowerCase() === 'passing',
-    ).length;
-    const { card, body } = buildRecordCard(
-      'Verification',
-      `${passing}/${scopedTests.length}`,
-    );
-    const mix: Record<string, number> = {};
-    const testBuckets: MixBuckets = { done: passing, backlog: 0, attention: 0 };
-    for (const t of scopedTests) {
-      const key = (t.status || 'unknown').toLowerCase();
-      mix[key] = (mix[key] || 0) + 1;
-      if (key === 'passing') continue;
-      if (key === 'failing') testBuckets.attention = (testBuckets.attention ?? 0) + 1;
-      else testBuckets.backlog = (testBuckets.backlog ?? 0) + 1;
-    }
-    body.appendChild(buildMixBar(testBuckets, mix));
-    // Only the tests that aren't passing are worth naming here; the
-    // rest are the denominator.
-    const attention = scopedTests.filter(
-      (t) => (t.status || '').toLowerCase() !== 'passing',
-    );
-    for (const t of attention.slice(0, 4)) {
-      body.appendChild(buildRecordRow(t.id, t.title, t.rel, 'test', t.status));
-    }
-    if (attention.length === 0) {
-      const p = document.createElement('p');
-      p.className = 'ctx-note';
-      p.textContent = 'Every recorded test is passing.';
-      body.appendChild(p);
-    }
-    // Waivers and validator state complete the verification picture: a
-    // green test count means little if the corpus is failing validation
-    // or the coverage was waived rather than earned (FEAT-0018's data).
-    const health = document.createElement('p');
-    health.className = 'ctx-note';
-    body.appendChild(health);
-    void fillVerificationHealth(health);
-  void fillRuntimeFreshness(health);
-    rightPaneContent.appendChild(card);
-  }
-
-  // Reviewed — the desk's register, re-homed (TASK-0377). 103 verdicts, and
-  // it belongs beside the ADRs and the tests for the reason ADR-0020 gives:
-  // a verdict is part of the RECORD, not a queue, and it was on the desk only
-  // because the desk was where registers went.
-  //
-  // Project scope only. A per-phase verdict list would need every note's
-  // verdict filtered against the scope's items, which the payload does not
-  // carry — and a card that silently showed the project's verdicts on a phase
-  // page would be worse than no card.
-  if (!scoped) void fillReviewedCard();
-
-  // Unreleased — done-but-unshipped (TASK-0315). Project scope only, for the
-  // reason the Reviewed card gives one comment up: the payload carries no
-  // per-phase slice, and a card silently showing the project's number on a
-  // phase page would be worse than no card.
-  if (!scoped) void fillUnreleasedCard();
-
-  // Acceptance debt (TASK-0295) — what is claimed against what is shown.
-  if (!scoped) void fillAcceptanceDebtCard();
-
-  // A third card, headed "Library", used to be built here from
-  // `library.filter(n => n.type === 'reference')`. It never rendered, and
-  // not because of PHASE-010: `fetchRecordNotes` keeps only items with an
-  // `id`, and reference notes inline in the Docs tree are emitted with
-  // `id: ""` by design (TASK-0036 — filename in the id slot, no project-os
-  // ID). Measured against the pre-PHASE-010 payload, the harvest carried
-  // design/change/adr/risk/test/workflow/plan items and **zero**
-  // references, so the filter was always empty.
-  //
-  // Removed rather than repaired: design inputs are reachable from the
-  // Design mode (FEAT-0043) and references browse in the Docs tree, so
-  // the card has no content of its own to show. Found while fixing
-  // ISS-0065 — it is the same defect class, aged, and worth recording
-  // because a `length > 0` guard hid it for as long as it existed.
-
-  if (data && !scoped) {
-    // Corpus size, in the ID vocabulary the notes themselves use.
-    const h = data.hero;
-    const counts = document.createElement('div');
-    counts.className = 'ctx-counters mono';
-    const parts = [
-      `FEAT ${h.features.total}`, `TASK ${h.tasks.total}`,
-      `ISS ${h.issues.total}`, `TST ${h.tests.total}`,
-    ];
-    if (h.requirements) parts.push(`REQ ${h.requirements.total}`);
-    parts.push(`RISK ${h.risks.total}`);
-    counts.textContent = parts.join(' · ');
-    counts.title = 'Notes of each type in this corpus';
-    rightPaneContent.appendChild(counts);
-  }
-
-  if (!scoped) {
-    const pins = activeId ? loadPinned(activeId) : [];
-    if (pins.length > 0) {
-      const { card, body } = buildRecordCard('Pinned');
-      for (const rel of pins) {
-        body.appendChild(buildRecordRow(
-          '', rel.split('/').pop() || rel, rel,
-        ));
-      }
-      rightPaneContent.appendChild(card);
-    }
-  }
-}
-
-/** The reviewed register, on the record surfaces (TASK-0377).
- *
- *  **Owed and settled are the server's answer, not this function's.** ISS-0121
- *  was ten rows headed *Changes requested* of which zero were genuinely owed,
- *  because the renderer read `review_verdict` alone and the field is sticky —
- *  a reviewer writes it, the work is done, the note reaches `fixed`, and
- *  nothing clears the stamp. `_verdict_is_owed` compares against the subject's
- *  current status, and moving the register was the moment to make sure the
- *  defect did not move with it.
- *
- *  The inverse case is deliberately preserved and is the one that would be
- *  missed: a verdict written AFTER its subject went terminal is a genuine
- *  re-review request. Filtering on "subject is terminal" alone would hide it,
- *  which is why the predicate lives in one server-side function with its
- *  limitation written down rather than as a renderer-side `filter`.
- */
-interface UnreleasedPayload {
-  count?: number;
-  since?: { id?: string; title?: string; rel?: string; date?: string } | null;
-  items?: Array<{ id?: string; title?: string; rel?: string }>;
-}
 
 interface DesignVariant { name?: string; html?: string; }
 
@@ -20196,407 +19915,6 @@ async function fillChangeShapeCard(noteId: string): Promise<void> {
     body.appendChild(more);
   }
   rightPaneContent.appendChild(card);
-}
-
-/** UNRELEASED · N — done features no shipped release names (TASK-0315).
- *
- *  "Done" and "shipped" are different facts and the cockpit knew only one.
- *  This card is the second, and it is deliberately a RECORD card rather than
- *  an obligation: nothing here is owed to anybody. Shipping is a person's
- *  deliberate act (FEAT-0055's line), so this reports a state and offers no
- *  verb — which is also why it carries no badge.
- */
-async function fillUnreleasedCard(): Promise<void> {
-  if (!sidecarBaseUrl) return;
-  let data: UnreleasedPayload;
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/unreleased`);
-    if (!resp.ok) return;
-    data = (await resp.json()) as UnreleasedPayload;
-  } catch { return; }
-  // The fetch is async, so the reader may have navigated away while it was in
-  // flight — the same guard `fillReviewedCard` carries, for the same reason.
-  if (!currentRel || !currentRel.startsWith('~overview')) return;
-
-  const items = data.items ?? [];
-  const count = data.count ?? items.length;
-  // Absent when zero, per the task: a card reading `UNRELEASED · 0` is a row
-  // of furniture asserting nothing. Silence already says everything shipped.
-  if (count <= 0) return;
-
-  const { card, body } = buildRecordCard('Unreleased', String(count));
-  for (const item of items.slice(0, 8)) {
-    body.appendChild(buildRecordRow(item.id ?? '', item.title ?? '', item.rel ?? ''));
-  }
-  const line = document.createElement('p');
-  line.className = 'ctx-note';
-  const since = data.since;
-  line.textContent = since && since.id
-    ? `${count} done since ${since.id}${since.date ? ` (${since.date})` : ''}`
-    // No shipped release at all is this project's actual state, and saying
-    // "since the last release" would name something that does not exist.
-    : `${count} features done, none in a shipped release yet`;
-  body.appendChild(line);
-  if (items.length > 8) {
-    const more = document.createElement('p');
-    more.className = 'ctx-note';
-    more.textContent = `Showing 8 of ${items.length}.`;
-    body.appendChild(more);
-  }
-
-  // `Draft release note` (TASK-0316). The one verb on this card, and it is
-  // deliberately the weakest one available: it allocates an id and writes a
-  // file with `status: draft`. It does not ship, tag, push or deploy —
-  // FEAT-0055's line, that a commit is local and reversible while publishing
-  // is a person's deliberate act, and REL-0001's own note that pushing a
-  // fleet repo can deploy a live website.
-  const draft = document.createElement('button');
-  draft.type = 'button';
-  draft.className = 'review-btn';
-  draft.textContent = 'Draft release note';
-  draft.title = `Scaffold a REL note listing these ${count} features, as a draft`;
-  draft.addEventListener('click', async () => {
-    const title = await askForText({
-      title: 'Title for the release note?',
-      detail: `${count} unshipped feature(s) will be listed. `
-        + 'This writes one file as a draft — it ships nothing.',
-      confirm: 'Draft it',
-    });
-    if (title === null) return;                     // cancelled, not confirmed
-    if (!title.trim()) { showStatus('A release needs a title', 'error'); return; }
-    draft.disabled = true;
-    void postJson('/api/notes/create', { type: 'release', title: title.trim() })
-      .then((res) => {
-        const created = (res as { result?: { id?: string; rel?: string } }).result;
-        if (!created?.rel) { showStatus('Drafted, but no path came back', 'error'); return; }
-        showStatus(`Drafted ${created.id}`);
-        scheduleHide(2500);
-        void navigateTo(created.rel);
-      })
-      .catch((err) => {
-        draft.disabled = false;
-        showStatus(`Could not draft: ${String(err)}`, 'error');
-      });
-  });
-  const foot = document.createElement('div');
-  foot.className = 'digest-foot';
-  foot.appendChild(draft);
-  body.appendChild(foot);
-
-  rightPaneContent.appendChild(card);
-}
-
-interface DebtRow { id?: string; title?: string; rel?: string; count?: number; open?: number; }
-interface DebtPayload {
-  unverified?: DebtRow[];
-  unresolved?: DebtRow[];
-  evidence_free?: DebtRow[];
-  counts?: Record<string, number>;
-  total?: number;
-}
-
-/** ACCEPTANCE DEBT — three numbers that existed nowhere (TASK-0295).
- *
- *  A record card rather than an obligation badge, deliberately: none of this
- *  is owed to a person on a deadline. It is the gap between what the record
- *  CLAIMS and what it SHOWS, and the point of surfacing it is that the gap
- *  was previously invisible — not that somebody must close it today.
- */
-async function fillAcceptanceDebtCard(): Promise<void> {
-  if (!sidecarBaseUrl) return;
-  let data: DebtPayload;
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/acceptance-debt`);
-    if (!resp.ok) return;
-    data = (await resp.json()) as DebtPayload;
-  } catch { return; }
-  if (!currentRel || !currentRel.startsWith('~overview')) return;
-  const total = data.total ?? 0;
-  if (total <= 0) return;                       // absent at zero, like the rest
-
-  const { card, body } = buildRecordCard('Acceptance debt', String(total));
-  const sections: Array<[string, DebtRow[], string]> = [
-    ['unverified', data.unverified ?? [], 'no test names them in `verifies:`'],
-    ['unresolved', data.unresolved ?? [], 'open criteria on live notes'],
-    ['evidence-free ticks', data.evidence_free ?? [], 'ticked with nothing behind it'],
-  ];
-  for (const [label, rows, why] of sections) {
-    if (!rows.length) continue;                 // an empty band says nothing
-    const head = document.createElement('p');
-    head.className = 'ctx-note';
-    head.textContent = `${rows.length} ${label} — ${why}`;
-    body.appendChild(head);
-    for (const row of rows.slice(0, 4)) {
-      body.appendChild(buildRecordRow(row.id ?? '', row.title ?? '', row.rel ?? ''));
-    }
-    if (rows.length > 4) {
-      const more = document.createElement('p');
-      more.className = 'ctx-note';
-      more.textContent = `…and ${rows.length - 4} more.`;
-      body.appendChild(more);
-    }
-  }
-  rightPaneContent.appendChild(card);
-}
-
-async function fillReviewedCard(): Promise<void> {
-  if (!sidecarBaseUrl) return;
-  let items: ReviewRegisterReviewed[] = [];
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/reviewed`);
-    if (!resp.ok) return;
-    items = ((await resp.json()) as { reviewed?: ReviewRegisterReviewed[] })
-      .reviewed ?? [];
-  } catch { return; }
-  if (!currentRel || !currentRel.startsWith('~overview')) return;
-  if (items.length === 0) return;
-
-  const owed = items.filter(isOwedVerdict);
-  const { card, body } = buildRecordCard(
-    'Reviewed', owed.length ? `${owed.length} owed` : `${items.length}`,
-  );
-  // Owed first and only — the settled 93 are the denominator, and the card
-  // says how many there are rather than listing them. The desk listed both
-  // halves because it was a queue; the record column is not.
-  for (const item of owed.slice(0, 8)) {
-    body.appendChild(buildRecordRow(
-      item.id ?? '', item.title ?? '', item.rel ?? '',
-    ));
-  }
-  const line = document.createElement('p');
-  line.className = 'ctx-note';
-  line.textContent = owed.length
-    ? `${items.length} verdicts recorded · ${owed.length} still owed`
-    : `${items.length} verdicts recorded, none owed`;
-  body.appendChild(line);
-
-  // The one door left to the desk (TASK-0378). Its button and mode are gone,
-  // but the review LEDGER is runtime state agents still write — proposals,
-  // questions, offered designs — and this repo has an open entry today.
-  // Retiring the route with a live request behind it would strand it, which
-  // is the trap RETIRED_NAV_MODES exists to prevent, one level up.
-  //
-  // Where those flows finally land is ISS-0126, which is Edwin's decision and
-  // deliberately not guessed at here. Until then the link appears only when
-  // there is something behind it, and never otherwise.
-  void (async () => {
-    const open = await openReviewRequestCount();
-    if (open <= 0) return;
-    if (!currentRel || !currentRel.startsWith('~overview')) return;
-    const link = document.createElement('button');
-    link.type = 'button';
-    link.className = 'ctx-note ctx-link';
-    link.textContent =
-      `${open} agent request${open === 1 ? '' : 's'} waiting — open the ledger`;
-    link.addEventListener('click', () => void navigateTo('~review'));
-    body.appendChild(link);
-  })();
-
-  rightPaneContent.appendChild(card);
-}
-
-/** Open entries in the review ledger — proposals, questions, offered designs.
- *
- *  Runtime state, not note state (ADR-0007), and untouched by the desk's
- *  retirement: agents still write it and the store still resolves it. */
-async function openReviewRequestCount(): Promise<number> {
-  if (!sidecarBaseUrl) return 0;
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/review-queue`);
-    if (!resp.ok) return 0;
-    const q = (await resp.json()) as ReviewQueuePayload;
-    return (q.groups ?? [])
-      .filter((g) => g.key === 'proposals' || g.key === 'questions')
-      .reduce((n, g) => n + (g.items?.length ?? 0), 0);
-  } catch { return 0; }
-}
-
-/** How many failing notes the card names before it folds.
- *
- *  Four, matching the failing-tests list directly above it: the card is a
- *  240px rail column, and the point is *which* notes, not all of them.
- *  Anything beyond is counted, never dropped silently. */
-const VALIDATOR_NAMED_LIMIT = 4;
-
-// Waiver count + validator state for the Verification card. Waivers come
-// from the corpus (`verification_waiver` frontmatter, surfaced by the
-// context payload's `waived` flag); validator state from FEAT-0018's
-// endpoint. Best-effort: an older sidecar simply leaves the line off.
-//
-// **The card names the notes, not just the count** (acceptance check
-// 1.11.1). It used to render `validator: 4 errors` and stop, which agrees
-// with a terminal run on the number and tells the reader nothing they can
-// act on — and the check asks for *same error count, same notes named*.
-// That gap was invisible for as long as the corpus was clean: zero errors
-// on both sides looks like agreement. It only showed up when the surface
-// was driven against a repo with real errors in it.
-//
-// The payload has carried `id`, `rel` and `url` per error since FEAT-0018;
-// nothing new is needed from the server, which is the other half of why
-// this sat unnoticed.
-/** One validator error, as FEAT-0018's endpoint has always sent it. */
-interface ValidatorError {
-  code?: string;
-  message?: string;
-  id?: string;
-  rel?: string;
-  url?: string;
-}
-
-async function fillVerificationHealth(target: HTMLElement): Promise<void> {
-  if (!sidecarBaseUrl) return;
-  let validator = '';
-  let errorRows: ValidatorError[] = [];
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/validation`);
-    if (resp.ok) {
-      const v = (await resp.json()) as {
-        state?: string; errors?: ValidatorError[]; warnings?: unknown[];
-      };
-      errorRows = Array.isArray(v.errors) ? v.errors : [];
-      const errors = errorRows.length;
-      validator = v.state === 'ok' ? 'validator clean'
-        : v.state === 'unavailable' ? 'validator unavailable'
-        : `validator: ${errors} error${errors === 1 ? '' : 's'}`;
-    }
-  } catch { /* best-effort */ }
-  if (!currentRel || !currentRel.startsWith('~overview')) return;
-  target.textContent = validator;
-  const failing = validator.startsWith('validator:');
-  target.classList.toggle('is-warn', failing);
-
-  // Rows go AFTER the line, as siblings, so the summary keeps its own
-  // shape and an older sidecar's payload simply produces none.
-  target.parentElement?.querySelectorAll('.ctx-validator-row')
-    .forEach((n) => n.remove());
-  if (!failing || !errorRows.length) return;
-
-  const named = errorRows.slice(0, VALIDATOR_NAMED_LIMIT);
-  for (const err of named) {
-    // The validator's message opens with the note's own id, which the id
-    // column is already showing. Saying it twice in a 240px rail spends the
-    // width that would otherwise carry what is actually wrong.
-    let msg = err.message || err.code || '';
-    if (err.id && msg.startsWith(err.id)) {
-      msg = msg.slice(err.id.length).replace(/^[\s:—-]+/, '') || msg;
-    }
-    const row = buildRecordRow(err.id || '', msg, err.rel, 'issue');
-    row.classList.add('ctx-validator-row');
-    if (err.code) row.title = `[${err.code}] ${err.message || ''}`.trim();
-    target.parentElement?.appendChild(row);
-  }
-  if (errorRows.length > named.length) {
-    const more = document.createElement('p');
-    more.className = 'ctx-note ctx-validator-row';
-    // Never a silent truncation: the reader is told the list is short.
-    more.textContent = `+${errorRows.length - named.length} more`;
-    target.parentElement?.appendChild(more);
-  }
-}
-
-/** Say so when the running code is older than the code on disk (ISS-0140).
- *
- *  Two long-running processes, the same trap. A sidecar never re-imports;
- *  a renderer bundle is read once at window creation. Neither notices a
- *  rebuild, and nothing on screen said so — which cost a false bug report
- *  on 2026-08-10 (a stale sidecar rendering the Tests view as Features)
- *  and a false observation on 2026-08-11 (a shell running 1 day 23 hours,
- *  showing agent chips for notes nobody had touched).
- *
- *  **Reports, never reloads.** Reloading a window under someone mid-session
- *  is worse than the staleness. This is an obligation the reader
- *  discharges, in the voice the surface already uses for `validator: N`.
- *
- *  The window's own age is `performance.timeOrigin` — when *this* document
- *  began, which is when the bundle was read. Comparing it to the newest
- *  asset mtime is the whole check.
- */
-async function fillRuntimeFreshness(target: HTMLElement): Promise<void> {
-  if (!sidecarBaseUrl) return;
-  let stale: string[] = [];
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/runtime`);
-    if (!resp.ok) return;                       // older sidecar: no line
-    const r = (await resp.json()) as {
-      sidecar_stale?: boolean; assets_newest?: number;
-    };
-    if (r.sidecar_stale) stale.push('sidecar');
-    const built = (r.assets_newest ?? 0) * 1000;
-    if (built && built > performance.timeOrigin) stale.push('window');
-  } catch { return; }
-  if (!currentRel || !currentRel.startsWith('~overview')) return;
-  target.parentElement?.querySelectorAll('.ctx-stale-row').forEach((n) => n.remove());
-  if (!stale.length) return;
-
-  const p = document.createElement('p');
-  p.className = 'ctx-note is-warn ctx-stale-row';
-  // Names WHICH one, because the two need different actions: a sidecar
-  // restarts itself on reopen, a window needs relaunching.
-  p.textContent = stale.length === 2
-    ? 'sidecar and window are older than the code — restart to trust this'
-    : `${stale[0]} is older than the code — restart to trust this`;
-  target.parentElement?.appendChild(p);
-}
-
-function buildRecordDisclosure(
-  label: string, notes: RecordNote[], type: string,
-): HTMLElement {
-  const wrap = document.createElement('div');
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'ctx-disclosure';
-  const chev = document.createElement('span');
-  chev.className = 'ov-chev';
-  const text = document.createElement('span');
-  text.textContent = label;
-  btn.append(chev, text);
-  const body = document.createElement('div');
-  body.hidden = true;
-  for (const note of notes) {
-    body.appendChild(buildRecordRow(note.id, note.title, note.rel, type));
-  }
-  btn.addEventListener('click', () => {
-    body.hidden = !body.hidden;
-    btn.classList.toggle('is-open', !body.hidden);
-  });
-  wrap.append(btn, body);
-  return wrap;
-}
-
-// Phase scope keeps its link graph, demoted to disclosures so it informs
-// without dominating (FEAT-0023's pane contract is preserved, not dropped).
-async function fillScopedContext(scopeRel: string): Promise<void> {
-  try {
-    const resp = await fetch(
-      `${sidecarBaseUrl}/api/cockpit/context?this=${encodeURIComponent(scopeRel)}`,
-    );
-    if (!resp.ok) return;
-    const data = (await resp.json()) as ContextPayload;
-    if (!currentRel || !currentRel.startsWith('~overview/')) return;
-    const wrap = document.createElement('div');
-    wrap.className = 'ctx-graph';
-    const linked = renderContextSection('Linked', data.linked || []);
-    const back = renderContextSection('Backlinks', data.backlinks || []);
-    for (const [label, node] of [['Linked', linked], ['Backlinks', back]] as const) {
-      if (!node) continue;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ctx-disclosure';
-      const chev = document.createElement('span');
-      chev.className = 'ov-chev';
-      const count = node.querySelectorAll('.ctx-row, li').length;
-      const text = document.createElement('span');
-      text.textContent = count ? `${label} · ${count}` : label;
-      btn.append(chev, text);
-      node.hidden = true;
-      btn.addEventListener('click', () => {
-        node.hidden = !node.hidden;
-        btn.classList.toggle('is-open', !node.hidden);
-      });
-      wrap.append(btn, node);
-    }
-    if (wrap.childElementCount > 0) rightPaneContent.appendChild(wrap);
-  } catch { /* context is best-effort */ }
 }
 
 // ----- Lifecycle: in-place refresh + live-duration tick (TASK-0130) -----
