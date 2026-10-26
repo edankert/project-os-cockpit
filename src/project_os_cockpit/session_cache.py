@@ -89,6 +89,8 @@ TTL_5M = 300
 WRITE_MULT_1H = 2.0
 WRITE_MULT_5M = 1.25
 READ_MULT = 0.1
+# Output over base input. The same for every family in the table below.
+OUTPUT_MULT = 5.0
 
 # Base input $/MTok by model family. Drifts — every figure derived from
 # it is an estimate and must be rendered as one.
@@ -107,6 +109,7 @@ CAUSE_MODEL_SWITCH = "model-switch"
 CAUSE_OTHER = "other"
 
 _HISTORY_CACHE: dict[str, tuple[float, int, "CacheHistory"]] = {}
+_SPEND_CACHE: dict[str, "_SpendScan"] = {}
 _LIVE_CACHE: dict[str, tuple[float, int, "LiveCacheState | None"]] = {}
 _CACHE_MAX = 64
 
@@ -142,6 +145,11 @@ class TurnUsage:
     write: int
     write_1h: int
     write_5m: int
+    #: Uncached input and output, for what a turn cost (TASK-0700). Not
+    #: part of the prefix weight: the next turn neither reads nor re-writes
+    #: this turn's output from cache until it is written there.
+    input: int = 0
+    output: int = 0
 
     @property
     def prefix_tokens(self) -> int:
@@ -171,6 +179,26 @@ class TurnUsage:
     def read_cost_usd(self) -> float:
         """What reading this prefix from a warm cache would cost."""
         return self.prefix_tokens / 1e6 * price_per_mtok(self.model) * READ_MULT
+
+    @property
+    def context_tokens(self) -> int:
+        """Everything this turn sent: the cached prefix and the uncached rest."""
+        return self.read + self.write + self.input
+
+    def cost_usd(self) -> float:
+        """What this turn cost, estimated: cache reads at 0.1x, each cache
+        write at its TTL's premium, uncached input at base, output at 5x."""
+        price = price_per_mtok(self.model)
+        split = self.write_1h + self.write_5m
+        unsplit = max(0, self.write - split)
+        return price / 1e6 * (
+            self.input
+            + self.read * READ_MULT
+            + self.write_1h * WRITE_MULT_1H
+            + self.write_5m * WRITE_MULT_5M
+            + unsplit * self.write_multiplier
+            + self.output * OUTPUT_MULT
+        )
 
 
 @dataclass
@@ -364,6 +392,8 @@ def _turn_from_entry(entry: dict[str, Any]) -> TurnUsage | None:
         write=_int(usage, "cache_creation_input_tokens"),
         write_1h=_int(creation, "ephemeral_1h_input_tokens"),
         write_5m=_int(creation, "ephemeral_5m_input_tokens"),
+        input=_int(usage, "input_tokens"),
+        output=_int(usage, "output_tokens"),
     )
 
 
@@ -644,3 +674,76 @@ def _classify(
         model=turn.model,
         prev_model=prev.model if prev is not None else None,
     )
+
+
+# ---- what a transcript has cost so far (TASK-0700) ----
+#
+# The Now band shows each agent's cost beside its tickets. An agent's
+# transcript grows by a turn every few seconds while it runs and the band
+# redraws on every hook event, so a full scan per redraw would re-read the
+# whole file each time. This reader keeps its place and reads only what was
+# appended since.
+
+
+@dataclass
+class _SpendScan:
+    offset: int = 0
+    #: Each turn's cost by `message.id`. The last entry of a turn wins,
+    #: since a turn split over several entries may grow its output count.
+    costs: dict[str, float] = field(default_factory=dict)
+    last: TurnUsage | None = None
+
+
+@dataclass
+class Spend:
+    """A transcript's cost so far and its newest turn."""
+
+    cost_usd: float
+    turns: int
+    last: TurnUsage | None
+
+
+def spend(transcript_path: str | None) -> Spend | None:
+    """The estimated cost of every turn in a transcript, and its last turn.
+
+    Reads from where the previous call stopped, complete lines only. A
+    file that shrank was rewritten, and is read again from the start.
+    None for a missing or unreadable file."""
+    stat = _stat(transcript_path)
+    if stat is None:
+        return None
+    assert transcript_path is not None
+    size = stat[1]
+    scan = _SPEND_CACHE.get(transcript_path)
+    if scan is None or size < scan.offset:
+        scan = _SpendScan()
+    if size > scan.offset:
+        try:
+            with open(transcript_path, "rb") as fh:
+                fh.seek(scan.offset)
+                blob = fh.read(size - scan.offset)
+        except OSError as exc:
+            log.debug("session_cache: spend read failed for %s: %s",
+                      transcript_path, exc)
+            return None
+        end = blob.rfind(b"\n")
+        if end >= 0:
+            scan.offset += end + 1
+            for raw in blob[:end].split(b"\n"):
+                try:
+                    entry = json.loads(raw)
+                except (ValueError, TypeError, UnicodeDecodeError):
+                    continue
+                if not isinstance(entry, dict):
+                    continue
+                msg = entry.get("message")
+                mid = msg.get("id") if isinstance(msg, dict) else None
+                turn = _turn_from_entry(entry) if isinstance(mid, str) else None
+                if turn is None:
+                    continue
+                scan.costs[mid] = turn.cost_usd()
+                scan.last = turn
+    _SPEND_CACHE.pop(transcript_path, None)
+    _SPEND_CACHE[transcript_path] = scan
+    _prune(_SPEND_CACHE)
+    return Spend(cost_usd=sum(scan.costs.values()), turns=len(scan.costs), last=scan.last)

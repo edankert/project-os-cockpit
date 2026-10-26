@@ -7,13 +7,14 @@ status: doing
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-10-25
-updated: 2026-10-25
+updated: 2026-10-26
 source:
   - "Edwin 2026-10-25, prompt 1: 'Don't really get enough info from the line above the terminal (also not all terminals seem to be fixed when I relaunch them they still have the actual line above the prompt instead?) can we fully redesign this and rework the two sections we now have above the terminal fully? Can you suggest options? Also I think we need to do some work about the overview page it is a little bit too much of a mess. Instead what do we need to show on the overview page: the current actual active phase and features/tasks/issues/requirements in the phase which we are working on or are going to work on. Then the other phases with active items (i.e. active phases) these need to be shown differently and then the planned but not active phases and then the hidden completed phases ... looking at the overview page at the top I see the Now section with the PHASE and the feature which is great (I would like to see exactly this above the actual terminal so I can see this on all pages) but this needs to change to something else if we are doing something else ... review and suggest approach.'"
   - "Edwin 2026-10-25, prompt 2: '1. yes, 2. A but I would like to discuss the actual content before it gets implemented and do not want to duplicate the content already on the screen. 3. no they should not drop to one line links and definitely not at the bottom, where we won't see them ... On the now section can we mark the needs you items for each phase, so we can hide away needs you items (decisions) which are not required for the actual current active phase? (review and suggest)'"
   - "Edwin 2026-10-25, prompt 3: 'I am wondering ... the goal was to show the underlying agents and what they were doing as well and this doesn't feel like it does. Although this depends, does or could a sub-agent work on other sub-tickets? In which case I would like to see exactly what the agent is actually working on.'"
   - "Edwin 2026-10-25, prompt 4: '1. yes (let's start with 4 for now) 2. the row needs to show the tickets it reads, writes and creates (as it happens) 3. not sure what this means, if this means that we duplicate information then no.'"
   - "Edwin 2026-10-25, prompt 5: '1. agree, meters in the panel 2. yes 3. your suggestion'"
+  - "Edwin 2026-10-26, after the restart: 'This is not working for me, I expected a row per agent where each agent shows the tickets they are working on. Also, each agent should keep track of the context size, cold/warm and the $value like previously. The CI/CD links can maybe be shown somewhere else ???'"
 goal: "A person working in the cockpit sees, above the embedded terminal on every page, which item the session is working on as a phase, feature and task trail, and one row for the main session and for each running agent naming the tickets that worker reads, writes and creates as it happens. Anything the window already shows elsewhere leaves the strip."
 requirements: []
 tasks:
@@ -21,6 +22,7 @@ tasks:
   - "[[TASK-0691-The-Sidecar-Names-The-Item-The-Session-Works-On-Now]]"
   - "[[TASK-0692-The-Strip-Is-Redrawn-As-A-Now-Trail-And-One-Row-Per-Worker]]"
   - "[[TASK-0693-The-Now-Bands-Promises-Are-Proved-And-The-Register-Updated]]"
+  - "[[TASK-0700-Each-Worker-Row-Shows-Its-Context-Cache-And-Cost-And-CI-Moves-To-The-Top-Bar]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches]]"
@@ -69,7 +71,11 @@ Edwin does not get enough from the two rows above the terminal today: FEAT-0162'
 >
 > "1. agree, meters in the panel 2. yes 3. your suggestion"
 >
-> Edwin, 2026-10-25, in project-os-cockpit. The full prompts are in `source:`.
+> Edwin, 2026-10-25, in project-os-cockpit.
+>
+> "This is not working for me, I expected a row per agent where each agent shows the tickets they are working on. Also, each agent should keep track of the context size, cold/warm and the $value like previously. The CI/CD links can maybe be shown somewhere else ???"
+>
+> Edwin, 2026-10-26, after the restart. The full prompts are in `source:`.
 
 ## Scope
 
@@ -80,10 +86,10 @@ Edwin does not get enough from the two rows above the terminal today: FEAT-0162'
 - **What a row shows.** The worker's kind (`main`, `planner`, `independent-reviewer`, …) and the tickets it reads, writes and creates, updated as each call happens. An agent row also shows the call it runs now, because the terminal folds an agent's calls into one line. The main row does not, because the terminal already shows the main loop's call.
 - **A finished agent** keeps its row for about a minute, marked done, then the row goes.
 - **Another phase or feature.** When an agent's tickets belong to a phase or feature other than the trail's, its row says so, for example `in PHASE-016`.
-- **Tests and CI stay**, as FEAT-0162 draws them: a test run's progress while it runs and its result for 10 minutes after; CI while it runs or after it failed.
+- **Tests and CI move to the top bar** (TASK-0700, Edwin 2026-10-26: "The CI/CD links can maybe be shown somewhere else"). They are drawn as FEAT-0162 draws them, at the right-hand end of the top bar: a test run's progress while it runs and its result for 10 minutes after; CI while it runs or after it failed.
 - **The state dot stays**, without the words beside it.
 - **Leaves the strip** (decision 3): the last prompt text, the session-state words, the wrong-model warning, the validator error count, the review-stale count, the needs-you counts for this project and for other projects, the uncommitted and unpushed counts, and the routing hint.
-- **Moves into the ▾ detail panel** (decision 3): the context %, weight, cache and cost meters.
+- **Each row's meters** (decision 7): every worker row ends with that worker's context size, cache state and cost. The main session's come from Claude Code's statusline reading and its transcript; each agent's from its own transcript. The weight meter goes: its token count is in the ctx and cache tooltips.
 
 **Out:**
 
@@ -97,7 +103,7 @@ Edwin does not get enough from the two rows above the terminal today: FEAT-0162'
 
 1. **Option A, a Now band** (Edwin, 2026-10-25, prompt 2: "2. A"). It replaces FEAT-0162's project row and FEAT-0020's session row with one band of a trail line and worker rows.
 2. **Which item the trail shows** (planner's proposal in the thread, which Edwin accepted with prompt 4). The Now item is the ticket the main session last edited during its current prompt that is not done. If there is none, it is the ticket the main session last edited. If there is none of those either, it is the snapshot's focus item. Edits made by agents do not move the trail; agents have their own rows.
-3. **What leaves the strip, and the meters** (Edwin, 2026-10-25: "1. agree, meters in the panel"). Everything in the Leaves list above goes, because the window already shows it: the last prompt is in the terminal; the session state is in the rail dot, the left pane's Needs you list and the terminal; the wrong-model warning is in project-os's warning row in the terminal; validator errors are on the rail badge and in the right pane; needs-you counts are on the top-bar badges and in the left pane; uncommitted and unpushed counts are in the left pane; the routing hint is meant for the model. The four meters move into the ▾ panel.
+3. **What leaves the strip, and the meters** (Edwin, 2026-10-25: "1. agree, meters in the panel"). *The meters part is reversed by decision 7.* Everything in the Leaves list above goes, because the window already shows it: the last prompt is in the terminal; the session state is in the rail dot, the left pane's Needs you list and the terminal; the wrong-model warning is in project-os's warning row in the terminal; validator errors are on the rail badge and in the right pane; needs-you counts are on the top-bar badges and in the left pane; uncommitted and unpushed counts are in the left pane; the routing hint is meant for the model. The four meters move into the ▾ panel.
 4. **At most 4 worker rows** (Edwin, prompt 4: "let's start with 4 for now").
 5. **A row shows the tickets it reads, writes and creates, as it happens** (Edwin, prompt 4). The main row shows no current call (Edwin, prompt 4: "if this means that we duplicate information then no").
 6. **Planner's defaults for strip items the decisions do not name.** Open to dispute; none changes the work much.
@@ -107,6 +113,8 @@ Edwin does not get enough from the two rows above the terminal today: FEAT-0162'
    - The in-flight boxes (FEAT-0038) are replaced by the main row's tickets. Both list the notes worked in the current prompt, so keeping both would repeat them.
    - The agent's name (`claude`, `codex`) stays on the main row beside `main`.
    - The agent chip `2 independent-reviewer` (TASK-0689) goes. The agent rows replace it.
+
+7. **Each row carries its own meters, and the test run and CI move to the top bar** (Edwin, 2026-10-26, quoted above). This reverses decision 3's "meters in the panel": the main row shows ctx, cache and cost again, and each agent row shows its own, read from the agent's transcript (`<session>/subagents/agent-<id>.jsonl`). The test run and CI go to the right-hand end of the top bar, still on every page. Line 1 is the trail alone. Built by [[TASK-0700-Each-Worker-Row-Shows-Its-Context-Cache-And-Cost-And-CI-Moves-To-The-Top-Bar|TASK-0700]].
 
 ## Acceptance Criteria
 
@@ -120,8 +128,8 @@ Edwin does not get enough from the two rows above the terminal today: FEAT-0162'
 8. No more than 4 worker rows are visible. A fifth worker shows `+N more`, and the ▾ panel lists every worker.
 9. A finished agent's row stays for about a minute, marked done, and then goes.
 10. An agent whose tickets belong to another phase or feature than the trail's says so on its row.
-11. A test run and CI appear as FEAT-0162 criteria 3 and 4 describe.
-12. The strip shows none of the items in decision 3's list. The context %, weight, cache and cost meters and the rate-limit pip are in the ▾ panel.
+11. A test run and CI appear as FEAT-0162 criteria 3 and 4 describe, at the right-hand end of the top bar and not on the band (decision 7).
+12. The strip shows none of the items in decision 3's list. Every worker row ends with that worker's context size, cache state and cost: the main row from the session, an agent row from the agent's transcript, as a percentage on the session's model and in tokens on another. The ▾ panel shows no meters (decision 7).
 13. `/api/cockpit/sessions` and `/api/cockpit/state` keep every field they serve today with the same meaning, so Deck reads them unchanged.
 
 ## Findings
@@ -170,8 +178,8 @@ Proved 2026-10-25 by tests and by screenshots of a separate Electron instance ag
 | 8 | B "at most four rows" (four, five and six workers); seen with six workers, `+3 more`, and the panel listing all six. | TST-0099 step 5. |
 | 9 | S `test_a_stopped_agent_is_served_for_a_minute_and_then_not`; B "a stopped agent stays a minute" (and when the band redraws); seen: a done row present, then gone a minute later. | TST-0099 step 6. |
 | 10 | N `test_an_agent_in_another_phase_is_named_and_one_on_the_trail_is_not` (an agent touching the trail is not named); B "an agent working in another phase says so"; seen (`in PHASE-016`, `in FEAT-0162`). | TST-0099 step 4. |
-| 11 | P "the row keeps only the test run and CI", "a finished run is red …", "the row is read more often …"; seen (`CI ✗ link-check`). | TST-0098 steps 2 to 5. |
-| 12 | B "the dropped items are gone" and "the meters are in the ▾ panel". **Except the rate-limit pip:** it left the strip in FEAT-0035 for the left pane's account budget block, so there was nothing to move. | TST-0099 step 5 and "Throughout". |
+| 11 | P "the row keeps only the test run and CI", "a finished run is red …", "the row is read more often …"; B "line 1 holds the trail alone; the test run and CI are at the right of the top bar" (TASK-0700); seen at the right of the top bar at 1400 px (`CI ✗ link-check 65c6de9`). | TST-0098 steps 2 to 5 and 11. |
+| 12 | B "the dropped items are gone", "the main row carries ctx, cache and cost, and the panel none of them", "an agent row's meters …", "each agent row carries that agent's meters …" (TASK-0700); `tests/test_agent_meters.py` (7: the transcript's path, context, a percentage only on the session's model, each turn priced once, the incremental read, no transcript, the state route); seen with three agents, one on another model (`ctx 190k`) and one stopped (`cold`). The rate-limit pip left the strip in FEAT-0035 for the left pane's account budget block. | TST-0099 steps 2, 4, 5 and 8. |
 | 13 | No field was removed or renamed: the sidecar diffs only add `tickets`, `agents_done` and `now` (and `title`/`status` on tickets in `/api/cockpit/state`). The full Python suite, including every earlier session-route test, passes: 2345 passed, 13 skipped. S `test_the_session_lists_keep_counting_an_agents_edits`. | Deck's adoption table: no change needed. |
 
 Change note: [[CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On]]. The register's `shell.agents.strip`, `shell.agents.project-row`, `api.read.agents` and `api.read.state` rows gained dated lines in the same commit.

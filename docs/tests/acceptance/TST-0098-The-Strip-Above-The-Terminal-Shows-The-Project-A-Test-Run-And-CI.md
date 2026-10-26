@@ -7,7 +7,7 @@ status: active
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-10-24
-updated: 2026-10-24
+updated: 2026-10-26
 source: ["[[FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands]]"]
 scope: feature
 level: acceptance
@@ -37,6 +37,8 @@ tags: [test, acceptance, agent-strip, test-runs, ci]
 Confirms what FEAT-0162 promises: the facts that used to sit on the line above the Claude prompt are in the agent strip above the cockpit's terminal, the strip shows a test run while it runs and CI while it runs, and a cockpit terminal no longer shows the project line. Edwin answered FEAT-0162's questions as recommended: the Open in cockpit button is gone and the two commands stay (step 8).
 
 **Narrowed on 2026-10-25 by [[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On|FEAT-0163]].** The project row became line 1 of the Now band, and FEAT-0162 criteria 1, 2, 10 and 11 are retired. Their parts below are marked **do not walk**; [[TST-0099-The-Strip-Shows-The-Now-Trail-And-What-Each-Worker-Touches|TST-0099]] checks what replaced them. Still walk the test run, CI, the missing project line, the two commands, the terminal's own warning row, the plain terminal, and the narrow window for the test run and CI.
+
+**Moved on 2026-10-26 by [[TASK-0700-Each-Worker-Row-Shows-Its-Context-Cache-And-Cost-And-CI-Moves-To-The-Top-Bar|TASK-0700]].** At Edwin's request the test run and CI left the band for the right-hand end of the top bar, just left of the right pane's toggle. Read "the row" in steps 2 to 5, 6 and 11 as that place. What they show and when has not changed.
 
 ## Setup
 
@@ -71,7 +73,7 @@ Confirms what FEAT-0162 promises: the facts that used to sit on the line above t
 - Step 8: each command opens a pane with its answer, and no Claude turn starts.
 - Step 9: the warning row appears above the Claude prompt. **Do not walk** the strip's `runs <model>; this repo pins <pin>`: FEAT-0163 removed it from the strip, because the terminal's row already says it.
 - Step 10: the plain terminal shows project-os's line as before, with the focus item, counts and route, and no cockpit segment.
-- Step 11: a test run and CI are never left out, and no fact is shown as 0. **Do not walk** the old drop order (routing hint, validator counts, needs-you counts, focus item): none of those is on the band now, and TST-0099 step 8 checks what line 1 leaves out first.
+- Step 11: a test run and CI are not left out while the top bar has room for its own controls, and no fact is shown as 0. In a centre pane narrower than about 300 px (a 760 px window with both side panes open), they are cut from their end and then hidden, never drawn over the right pane's toggle. **Do not walk** the old drop order (routing hint, validator counts, needs-you counts, focus item): none of those is on the band now, and TST-0099 step 8 checks what line 1 leaves out first.
 
 ## Not this check
 

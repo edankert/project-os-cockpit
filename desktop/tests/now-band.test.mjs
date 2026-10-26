@@ -6,7 +6,8 @@
 // trail's steps and its focus tag; each worker's tickets on its own row and
 // never on another; the main row naming no call; at most four rows, the last
 // turning into `+N more`; a done row leaving after a minute; the dropped
-// items gone; and the meters in the ▾ panel.
+// items gone; each row's own context, cache and cost (TASK-0700); and the
+// test run and CI in the top bar, not on line 1.
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ let renderer;
 before(async () => {
   const src = await fs.readFile(path.join(dist, 'now-band.js'), 'utf-8');   // fail loudly rather than skip
   const ctx = vm.createContext({});
-  vm.runInContext(`${src}\n;globalThis.__nb = { nowTrailParts, workerRows, nextDoneExpiry, runningText, ticketTitle, trailTitleWidths, nowBandSidecarTooOld };`, ctx);
+  vm.runInContext(`${src}\n;globalThis.__nb = { nowTrailParts, workerRows, nextDoneExpiry, runningText, ticketTitle, trailTitleWidths, nowBandSidecarTooOld, agentMeterTexts };`, ctx);
   const plain = (fn) => (...a) => JSON.parse(JSON.stringify(fn(...a)) ?? 'null');
   nb = Object.fromEntries(Object.entries(ctx.__nb).map(([k, fn]) => [k, plain(fn)]));
   html = await fs.readFile(path.join(dist, 'index.html'), 'utf-8');
@@ -162,11 +163,47 @@ test('the dropped items are gone from the band', () => {
   assert.ok(!renderer.includes('needs?.others'), 'the other projects’ count is still read');
 });
 
-test('the meters are in the ▾ panel, not on the band', () => {
-  const band = html.slice(html.indexOf('id="now-band"'), html.indexOf('id="agent-strip-detail"'));
+test('the main row carries ctx, cache and cost, and the panel none of them', () => {
+  const main = html.slice(html.indexOf('id="agent-strip"'), html.indexOf('id="now-workers"'));
   const panel = html.slice(html.indexOf('id="agent-strip-detail"'), html.indexOf('id="agent-strip-detail-body"'));
-  for (const id of ['agent-strip-ctx', 'agent-strip-weight', 'agent-strip-cache', 'agent-strip-cost']) {
-    assert.ok(!band.includes(`id="${id}"`), `${id} is on the band`);
-    assert.ok(panel.includes(`id="${id}"`), `${id} is not in the panel`);
+  for (const id of ['agent-strip-ctx', 'agent-strip-cache', 'agent-strip-cost']) {
+    assert.ok(main.includes(`id="${id}"`), `${id} is not on the main row`);
+    assert.ok(!panel.includes(`id="${id}"`), `${id} is still in the panel`);
   }
+  // The weight said what ctx says; its token count is in the ctx tooltip.
+  assert.ok(!html.includes('id="agent-strip-weight"'), 'the weight is still drawn');
+  assert.ok(renderer.includes('tokens the next turn reads or re-writes'), 'the ctx tooltip lost the weight');
+  // The panel lists the workers only when the band leaves some out.
+  assert.ok(renderer.includes('if (stripHidden > 0) {'), 'the panel repeats rows the band shows');
+});
+
+test("an agent row's meters: a percentage on the session's model, else tokens; the cost an estimate", () => {
+  assert.equal(nb.agentMeterTexts(null), null);
+  const same = nb.agentMeterTexts({ context_tokens: 227_099, context_pct: 23, cost_usd: 7.156, model: 'claude-opus-5-5' });
+  assert.equal(same.ctx, 'ctx 23%');
+  assert.equal(same.cost, '~$7.16');
+  assert.equal(same.hot, false);
+  assert.match(same.ctxTitle, /227,099 tokens of context on claude-opus-5-5/);
+  const other = nb.agentMeterTexts({ context_tokens: 1_250_000, cost_usd: 0.4, model: 'claude-haiku-5-5' });
+  assert.equal(other.ctx, 'ctx 1.3M');
+  assert.match(other.ctxTitle, /not known here/);
+  assert.equal(nb.agentMeterTexts({ context_tokens: 840, cost_usd: 0, context_pct: 85 }).hot, true);
+  assert.equal(nb.agentMeterTexts({ context_tokens: 840, cost_usd: 0 }).ctx, 'ctx 840');
+});
+
+test("each agent row carries that agent's meters, and the main row none of its own", () => {
+  const m = { context_tokens: 1000, cost_usd: 0.5 };
+  const session = { live: true, agent: 'claude', tickets: [],
+    agents: [agent('a1', [], { meters: m }), agent('a2')] };
+  const { rows } = nb.workerRows(session, null, 4, NOW_MS);
+  assert.deepEqual(rows.map((r) => r.meters), [null, m, null]);
+  assert.ok(renderer.includes('el.appendChild(buildAgentMeters(row.meters))'), 'an agent row does not draw its meters');
+});
+
+test('line 1 holds the trail alone; the test run and CI are at the right of the top bar', () => {
+  const line = html.slice(html.indexOf('id="now-line"'), html.indexOf('id="agent-strip"'));
+  assert.ok(!line.includes('id="project-row"'), 'the test run and CI are still on line 1');
+  const stage = html.slice(html.indexOf('class="top-bar-stage"'), html.indexOf('class="top-bar-right"'));
+  const end = stage.slice(stage.indexOf('top-bar-stage-end'));
+  assert.ok(end.includes('id="project-row"'), 'the test run and CI are not at the right of the top bar');
 });

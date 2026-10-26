@@ -7,6 +7,7 @@
 // wrote and created, as the sidecar records them (TASK-0690). An agent's row
 // also names the call it runs now, because the terminal folds an agent's
 // calls into one line. The main row does not: the terminal shows that call.
+// Every row ends with that worker's context, cache and cost (TASK-0700).
 //
 // **The band works nothing out on the network.** This file only decides what
 // each part says, which workers get a row, and in what order. `renderer.ts`
@@ -32,9 +33,20 @@ interface NbTicket {
   read?: NbMark; write?: NbMark; create?: NbMark;
 }
 interface NbCall { tool: string; words: string; started: string }
+/** An agent's context, cache and cost, read by the sidecar from the agent's
+ *  own transcript (TASK-0700). `cache` is the shape `cacheBadge` reads. */
+interface NbMeters {
+  context_tokens: number;
+  /** Only when the agent runs on the session's model, whose window is known. */
+  context_pct?: number;
+  cost_usd: number;
+  model?: string | null;
+  cache?: object | null;
+}
 interface NbAgent {
   id: string; type: string; description: string; started: string;
   running?: NbCall | null; tickets?: NbTicket[]; ended?: string;
+  meters?: NbMeters;
 }
 interface NbSession {
   live: boolean;
@@ -66,6 +78,9 @@ interface NbRow {
   elsewhere: string;
   /** What the agent was asked, when it has no ticket yet. */
   description: string;
+  /** An agent's context, cache and cost; null on the main row, whose
+   *  meters come from the session, and for an agent with no transcript yet. */
+  meters: NbMeters | null;
 }
 
 /** At most this many worker rows; a fifth worker turns the last into `+N more`. */
@@ -179,6 +194,34 @@ function agentRow(a: NbAgent, now: NbNow | null | undefined, done: boolean): NbR
     call: done ? '' : runningText(a.running),
     elsewhere: elsewhereText(now, a.id),
     description: a.description || '',
+    meters: a.meters ?? null,
+  };
+}
+
+/** A token count as the band writes it: `840`, `227k`, `1.2M`. */
+function tokensText(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n < 10_000_000 ? 1 : 0)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return String(n);
+}
+
+/** What an agent row's context and cost meters say. The context is a
+ *  percentage when the sidecar could give one, else a token count; the cost
+ *  is an estimate, so it carries a `~`. The cache state is `cacheBadge`'s. */
+function agentMeterTexts(m: NbMeters | null | undefined): {
+  ctx: string; ctxTitle: string; hot: boolean; cost: string; costTitle: string;
+} | null {
+  if (!m) return null;
+  const tokens = `${m.context_tokens.toLocaleString('en-US')} tokens of context`;
+  const model = m.model ? ` on ${m.model}` : '';
+  const pct = typeof m.context_pct === 'number' ? m.context_pct : null;
+  return {
+    ctx: pct != null ? `ctx ${pct}%` : `ctx ${tokensText(m.context_tokens)}`,
+    ctxTitle: pct != null ? `${tokens}${model}`
+      : `${tokens}${model}. This model's context window is not known here, so no percentage.`,
+    hot: pct != null && pct >= 80,
+    cost: `~$${m.cost_usd.toFixed(2)}`,
+    costTitle: "This agent's cost so far, estimated from its transcript's token counts and a price table that drifts.",
   };
 }
 
@@ -211,6 +254,7 @@ function workerRows(
   const all: NbRow[] = [{
     key: 'main', kind: session.agent || 'claude', main: true, done: false,
     groups: main.groups, more: main.more, call: '', elsewhere: '', description: '',
+    meters: null,
   }];
   for (const a of session.agents ?? []) all.push(agentRow(a, now, false));
   for (const a of recentlyDone(session, nowMs)) all.push(agentRow(a, now, true));

@@ -15733,12 +15733,13 @@ interface SessionAgent {
 }
 
 // ----------------------------------------------------------------------
-// The strip's project row (FEAT-0162 / TASK-0683)
+// The test run and CI (FEAT-0162 / TASK-0683)
 // ----------------------------------------------------------------------
 //
-// Where the project stands, in the strip above the terminal, whenever a
-// workspace is open: it replaces the project line above the Claude prompt in
-// cockpit terminals. `project-row.ts` decides the parts; the sidecar and the
+// The test run and CI, at the right of the top bar whenever a workspace is
+// open (TASK-0700 moved them there from the strip above the terminal). They
+// replace that part of the project line above the Claude prompt in cockpit
+// terminals. `project-row.ts` decides the parts; the sidecar and the
 // shell word them. Only this row is redrawn, on the sidecar's test-run and
 // validation events, on workspace switch, and on a tick: every few seconds
 // while a test run or a CI workflow is running, and every 30 seconds otherwise
@@ -15759,7 +15760,6 @@ function clearProjectRow(): void {
   if (projectRowSoon != null) { window.clearTimeout(projectRowSoon); projectRowSoon = null; }
   projectRowEl.hidden = true;
   projectRowEl.replaceChildren();
-  fitNowBand();
 }
 
 /** Read the row again shortly; several events in a burst make one read. */
@@ -15829,13 +15829,12 @@ function drawProjectRow(parts: PrPart[]): void {
   // The first part has no separator before it.
   const firstSep = projectRowEl.querySelector<HTMLElement>('.project-row-sep');
   if (firstSep) firstSep.hidden = true;
-  fitNowBand();
 }
 
 // ----- The Now band (FEAT-0163 / TASK-0692) -------------------------------
 //
-// Line 1: the Now trail, then the test run and CI (`#project-row` above),
-// then the ▾ caret. Below it, one row per worker while a session is live.
+// Line 1: the Now trail, then the ▾ caret. The test run and CI
+// (`#project-row` above) sit at the right of the top bar since TASK-0700. Below it, one row per worker while a session is live.
 // `now-band.ts` decides what each row says; this lays it out.
 
 const nowBand = $<HTMLDivElement>('#now-band');
@@ -15848,7 +15847,6 @@ const agentStripAgent = $<HTMLSpanElement>('#agent-strip-agent');
 const agentStripTickets = $<HTMLSpanElement>('#agent-strip-tickets');
 const agentStripUndoc = $<HTMLSpanElement>('#agent-strip-undoc');
 const agentStripCtx = $<HTMLSpanElement>('#agent-strip-ctx');
-const agentStripWeight = $<HTMLSpanElement>('#agent-strip-weight');
 const agentStripCache = $<HTMLSpanElement>('#agent-strip-cache');
 const agentStripCost = $<HTMLSpanElement>('#agent-strip-cost');
 const agentStripExpand = $<HTMLButtonElement>('#agent-strip-expand');
@@ -15859,6 +15857,9 @@ const attentionPanel = $<HTMLDivElement>('#ws-attention');
 let stripSession: AgentSessionSlim | null = null;
 /** The worker rows last drawn, for the ▾ panel's list of every worker. */
 let stripWorkers: NbRow[] = [];
+/** How many workers the band's rows leave out; the panel lists every worker
+ *  only then, since otherwise the band already shows each one. */
+let stripHidden = 0;
 let stripDoneTimer: number | null = null;
 
 // ----- Activity strip (TASK-0118) -------------------------------------
@@ -15902,8 +15903,10 @@ declare function cacheBadge(cache: AgentCacheState | null | undefined): {
 
 function renderAgentStripCache(cache: AgentCacheState | null | undefined, agent?: string | null): void {
   const badge = cacheBadge(cache);
+  agentStripCtx.title = cache?.prefix_tokens
+    ? `Context window used: ${cache.prefix_tokens.toLocaleString('en-US')} tokens the next turn reads or re-writes`
+    : 'Context window used';
   if (!badge) {
-    agentStripWeight.hidden = true;
     if (agent === 'codex') {
       agentStripCache.textContent = 'cache unknown';
       agentStripCache.title = 'Codex has not supplied a verified cache lifetime or prefix weight for this session.';
@@ -15914,8 +15917,6 @@ function renderAgentStripCache(cache: AgentCacheState | null | undefined, agent?
     }
     return;
   }
-  agentStripWeight.textContent = badge.weight;
-  agentStripWeight.hidden = false;
   agentStripCache.textContent = badge.label;
   agentStripCache.title = badge.title;
   agentStripCache.dataset.cache = badge.tone;
@@ -15946,7 +15947,7 @@ function renderAgentStripCost(cost: AgentCostSnapshot | null | undefined): void 
 /** Show line 1 when it has something to say, and the band when any of it
  *  does. The band belongs to the open workspace, so it is away without one. */
 function fitNowBand(): void {
-  const lineEmpty = nowTrail.childElementCount === 0 && projectRowEl.hidden && !stripSession;
+  const lineEmpty = nowTrail.childElementCount === 0 && !stripSession;
   nowLine.hidden = lineEmpty;
   nowBand.hidden = !activeId || (lineEmpty && agentStrip.hidden && nowWorkers.hidden);
   fitNowTrail();
@@ -16092,7 +16093,39 @@ function buildAgentRow(row: NbRow): HTMLElement {
   tail.textContent = row.done ? 'done' : row.call;
   tail.title = tail.textContent;
   el.appendChild(tail);
+  el.appendChild(buildAgentMeters(row.meters));
   return el;
+}
+
+/** An agent's `ctx 23% · warm · ~$1.20`, read from its own transcript
+ *  (TASK-0700). Empty for an agent with no turn on disk yet. */
+function buildAgentMeters(m: NbMeters | null): HTMLElement {
+  const wrap = document.createElement('span');
+  wrap.className = 'now-worker-meters';
+  const texts = agentMeterTexts(m);
+  if (!texts) return wrap;
+  const ctx = document.createElement('span');
+  ctx.className = 'agent-strip-meter';
+  ctx.classList.toggle('meter-hot', texts.hot);
+  ctx.textContent = texts.ctx;
+  ctx.title = texts.ctxTitle;
+  wrap.appendChild(ctx);
+  const badge = cacheBadge(m?.cache as AgentCacheState | null | undefined);
+  if (badge) {
+    const cache = document.createElement('span');
+    cache.className = 'agent-strip-meter agent-strip-cache';
+    cache.textContent = badge.label;
+    cache.title = badge.title;
+    cache.dataset.cache = badge.tone;
+    cache.toggleAttribute('data-switch', badge.switch);
+    wrap.appendChild(cache);
+  }
+  const cost = document.createElement('span');
+  cost.className = 'agent-strip-meter';
+  cost.textContent = texts.cost;
+  cost.title = texts.costTitle;
+  wrap.appendChild(cost);
+  return wrap;
 }
 
 /** `+N more`: the workers past the band's four rows, opening the ▾ panel. */
@@ -16128,6 +16161,7 @@ function showAgentStrip(activity: AgentActivity | null, session: AgentSessionSli
   const live = !!session?.live;
   const { rows, hidden, all } = workerRows(session as NbSession | null, lastAgentSnap?.now);
   stripWorkers = all;
+  stripHidden = hidden;
   scheduleDoneExpiry(session as NbSession | null);
   // Keep the main row up while dispatches are queued: the chip is the only
   // visible handle on the queue (FEAT-0024 / TASK-0133).
@@ -16376,8 +16410,8 @@ function renderAgentStripDetail(): void {
   head.textContent = `session ${stripSession.session_id.slice(0, 8)} · ${stripSession.prompt_count} prompt${stripSession.prompt_count === 1 ? '' : 's'}`;
   panel.appendChild(head);
 
-  // Every worker, including the ones the band's four rows leave out.
-  if (stripWorkers.length > 1) {
+  // Every worker, when the band's four rows leave some out.
+  if (stripHidden > 0) {
     const list = document.createElement('div');
     list.className = 'agent-detail-workers';
     for (const row of stripWorkers) {

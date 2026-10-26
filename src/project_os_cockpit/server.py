@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import decisions
+from . import agent_meters
 from . import now_trail
 from . import (
     acceptance, agents, cockpit, criteria, note_writes, renderer, templates,
@@ -4030,6 +4031,12 @@ def _make_handler(
             except Exception:  # noqa: BLE001 - the strip reads the rest
                 log.exception("now trail failed")
                 snap["now"] = None
+            # Each agent's context, cache and cost, from its own transcript
+            # (FEAT-0163 / TASK-0700). A failure leaves the meters out.
+            try:
+                agent_meters.enrich_agents(sess)
+            except Exception:  # noqa: BLE001 - the strip reads the rest
+                log.exception("agent meters failed")
             self._respond_json(snap)
 
         def _serve_cockpit_validation(self) -> None:

@@ -69,6 +69,9 @@
            search button looks like an input but is just a button —
            clicking opens the existing Cmd+P quick-switch palette. -->
       <div class="top-bar-stage">
+        <!-- Two equal side cells keep the controls centred; the right one
+             holds the test run and CI (FEAT-0162, moved by TASK-0700). -->
+        <span class="top-bar-stage-side" aria-hidden="true"></span>
         <button id="top-bar-back" type="button" class="top-bar-btn top-bar-nav-btn"
                 title="Back (⌘[)" aria-label="Back" disabled>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none"
@@ -99,6 +102,9 @@
         <button id="top-bar-star" type="button" class="top-bar-btn top-bar-star"
                 title="Pin to Library" aria-label="Pin to Library"
                 aria-pressed="false" disabled></button>
+        <div class="top-bar-stage-side top-bar-stage-end">
+          <div id="project-row" class="project-row" hidden aria-label="The test run and CI"></div>
+        </div>
       </div>
       <!-- Right zone mirrors the right-pane column. Collapse button
            sits flush against the left edge (adjacent to splitter-right). -->
@@ -230,7 +236,6 @@
       <div id="now-band" class="now-band" hidden>
         <div id="now-line" class="now-line">
           <span id="now-trail" class="now-trail" aria-label="What the session works on now"></span>
-          <div id="project-row" class="project-row" hidden aria-label="The test run and CI"></div>
           <button id="agent-strip-expand" type="button" class="agent-strip-expand"
                   title="Session details" aria-expanded="false" aria-label="Session details">
             <svg class="agent-strip-caret" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
@@ -248,6 +253,13 @@
           <span id="agent-strip-undoc" class="agent-strip-undoc" hidden
                 title="Source files edited this session without touching a TASK/ISS/CHG note">undocumented</span>
           <span class="now-line-spacer"></span>
+          <!-- The session's context, cache and cost, on its own row like each
+               agent's (TASK-0700). -->
+          <span class="now-worker-meters">
+            <span id="agent-strip-ctx" class="agent-strip-meter" hidden title="Context window used"></span>
+            <span id="agent-strip-cache" class="agent-strip-meter agent-strip-cache" hidden></span>
+            <span id="agent-strip-cost" class="agent-strip-meter" hidden title="Session cost"></span>
+          </span>
           <button id="agent-strip-queue" type="button" class="agent-strip-queue" hidden
                   title="Queued dispatches (click to manage)"></button>
         </div>
@@ -255,17 +267,10 @@
              in the last minute; at most three, then `+N more`. -->
         <div id="now-workers" class="now-workers" hidden></div>
       </div>
-      <!-- The ▾ panel: the session's meters, then its work and files. -->
+      <!-- The ▾ panel: the session's work and files. The ctx, cache and cost
+           meters are on the rows (TASK-0700); the prefix weight is in the
+           ctx and cache tooltips. -->
       <div id="agent-strip-detail" class="agent-strip-detail" hidden>
-        <div id="agent-strip-meters" class="agent-strip-meters">
-          <span id="agent-strip-ctx" class="agent-strip-meter" hidden title="Context window used"></span>
-          <!-- Prefix weight and cache standing (FEAT-0081 / TASK-0344).
-               `ctx %` is fill against the window; these are what the next
-               turn actually costs. -->
-          <span id="agent-strip-weight" class="agent-strip-meter" hidden title="Conversation weight — tokens the next turn reads or re-writes"></span>
-          <span id="agent-strip-cache" class="agent-strip-meter agent-strip-cache" hidden></span>
-          <span id="agent-strip-cost" class="agent-strip-meter" hidden title="Session cost"></span>
-        </div>
         <div id="agent-strip-detail-body"></div>
       </div>
       <div id="terminal-pane" class="terminal-pane" hidden>
