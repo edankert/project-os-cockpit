@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0728-The-Project-Cards-Lose-The-Left-Bar-And-Get-The-Dot-Back]]"]
-commit: ""
+commit: "e9eb409"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/project-health.ts"]
 platforms: []
