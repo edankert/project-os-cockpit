@@ -1007,7 +1007,6 @@ async function openWorkspace(id: string): Promise<void> {
   docView.hidden = true;
   sidecarBaseUrl = null;
   clearValidation();  // the report belongs to a repo no longer on screen
-  clearProjectRow();
   // Same reason as the agent strip below: the tray is per-workspace, and
   // leaving the old project's items up while the new sidecar starts would
   // invite triaging a file into the wrong repo.
@@ -1146,7 +1145,6 @@ cockpitApi.sidecar.onEvent((ev) => {
       docView.hidden = true;
       sidecarBaseUrl = null;
       clearValidation();  // the report belongs to a repo no longer on screen
-  clearProjectRow();
       currentRel = null;
       activeId = null;
       refreshFooterPath();
@@ -1164,7 +1162,6 @@ cockpitApi.sidecar.onEvent((ev) => {
       docView.hidden = true;
       sidecarBaseUrl = null;
       clearValidation();  // the report belongs to a repo no longer on screen
-  clearProjectRow();
       currentRel = null;
       activeId = null;
       refreshFooterPath();
@@ -15489,13 +15486,11 @@ function attachSidecarEventStream(baseUrl: string): void {
     try {
       applyValidationReport(JSON.parse((e as MessageEvent).data) as ValidationReport);
     } catch { /* malformed frame — keep the last good report */ }
-    scheduleProjectRow();
   });
   // The latest test run or CI result changed on disk (FEAT-0161). Only the
   // Tests page's panel listens; on any other page this is a no-op.
   es.addEventListener('cockpit:test-run', () => {
     void refreshTestRunPanel();
-    scheduleProjectRow();
   });
   // `cockpit:focus` stays on the main process's agent-focus bridge.
   es.onerror = () => {
@@ -15504,7 +15499,6 @@ function attachSidecarEventStream(baseUrl: string): void {
   };
   activeEventSource = es;
   void primeValidation(baseUrl);
-  scheduleProjectRow();
 }
 
 /** **The soft-reload suppression is gone** (ISS-0192).
@@ -15644,105 +15638,6 @@ interface RunningCall { tool: string; words: string; started: string; }
 interface SessionAgent {
   id: string; type: string; description: string; started: string;
   running: RunningCall | null;
-}
-
-// ----------------------------------------------------------------------
-// The test run and CI (FEAT-0162 / TASK-0683)
-// ----------------------------------------------------------------------
-//
-// The test run and CI, at the right of the top bar whenever a workspace is
-// open (TASK-0700 moved them there from the strip above the terminal). They
-// replace that part of the project line above the Claude prompt in cockpit
-// terminals. `project-row.ts` decides the parts; the sidecar and the
-// shell word them. Only this row is redrawn, on the sidecar's test-run and
-// validation events, on workspace switch, and on a tick: every few seconds
-// while a test run or a CI workflow is running, and every 30 seconds otherwise
-// so the other projects' count and the elapsed times keep up.
-
-const projectRowEl = $<HTMLDivElement>('#project-row');
-const PROJECT_ROW_LIVE_MS = 5_000;
-const PROJECT_ROW_IDLE_MS = 30_000;
-let projectRowTimer: number | null = null;
-let projectRowSoon: number | null = null;
-/** Bumped on every read and every clear, so a slow answer for a workspace
- *  no longer on screen is dropped instead of drawn. */
-let projectRowRead = 0;
-
-function clearProjectRow(): void {
-  projectRowRead++;
-  if (projectRowTimer != null) { window.clearTimeout(projectRowTimer); projectRowTimer = null; }
-  if (projectRowSoon != null) { window.clearTimeout(projectRowSoon); projectRowSoon = null; }
-  projectRowEl.hidden = true;
-  projectRowEl.replaceChildren();
-}
-
-/** Read the row again shortly; several events in a burst make one read. */
-function scheduleProjectRow(): void {
-  if (projectRowSoon != null) return;
-  projectRowSoon = window.setTimeout(() => {
-    projectRowSoon = null;
-    void refreshProjectRow();
-  }, 250);
-}
-
-async function refreshProjectRow(): Promise<void> {
-  if (projectRowTimer != null) { window.clearTimeout(projectRowTimer); projectRowTimer = null; }
-  const base = sidecarBaseUrl;
-  const wsId = activeId;
-  if (!base || !wsId) { clearProjectRow(); return; }
-  const read = ++projectRowRead;
-  const row = await fetch(`${base}/api/cockpit/project-row`)
-    .then((r) => (r.ok ? r.json() as Promise<PrPayload> : null))
-    .catch(() => null);
-  if (read !== projectRowRead || base !== sidecarBaseUrl || wsId !== activeId) return;
-  // A sidecar older than this route answers 404: the row stays away rather
-  // than showing a stale or partial reading as current.
-  drawProjectRow(projectRowParts(row));
-  projectRowTimer = window.setTimeout(
-    () => { void refreshProjectRow(); },
-    projectRowIsLive(row) ? PROJECT_ROW_LIVE_MS : PROJECT_ROW_IDLE_MS,
-  );
-}
-
-function openProjectRowPart(open: PrOpen): void {
-  if (open.page === 'tests') void navigateTo('~tests');
-}
-
-function drawProjectRow(parts: PrPart[]): void {
-  projectRowEl.replaceChildren();
-  projectRowEl.hidden = parts.length === 0;
-  for (const part of parts) {
-    // Each fact carries the separator before it.
-    const item = document.createElement('span');
-    item.className = 'project-row-item';
-    item.dataset.key = part.key;
-    const sep = document.createElement('span');
-    sep.className = 'project-row-sep';
-    sep.textContent = '·';
-    sep.setAttribute('aria-hidden', 'true');
-    item.appendChild(sep);
-    const open = part.open;
-    const el = document.createElement(open ? 'button' : 'span');
-    el.className = `project-row-part project-row-${part.key}`;
-    if (part.tone) el.dataset.tone = part.tone;
-    el.title = part.title;
-    if (part.tone === 'running') {
-      const mark = document.createElement('span');
-      mark.className = 'project-row-running';
-      mark.setAttribute('aria-hidden', 'true');
-      el.appendChild(mark);
-    }
-    el.appendChild(document.createTextNode(part.text));
-    if (open) {
-      (el as HTMLButtonElement).type = 'button';
-      el.addEventListener('click', () => openProjectRowPart(open));
-    }
-    item.appendChild(el);
-    projectRowEl.appendChild(item);
-  }
-  // The first part has no separator before it.
-  const firstSep = projectRowEl.querySelector<HTMLElement>('.project-row-sep');
-  if (firstSep) firstSep.hidden = true;
 }
 
 // ----- The worker cards (FEAT-0167 / TASK-0703) ---------------------------

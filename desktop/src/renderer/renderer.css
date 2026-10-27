@@ -355,16 +355,10 @@ body {
   gap: 4px;
   padding: 0 12px;
 }
-/* The stage's two side cells share what the controls leave. The right one
-   holds the test run and CI (FEAT-0162, moved here by TASK-0700) and starts
-   at their width, so the search box shrinks before they are cut; the
-   controls then sit left of centre by half that width. In a stage too
-   narrow for both, the test run and CI are clipped, never drawn over the
-   right pane's toggle. */
+/* The stage's two side cells share what the controls leave, equally, so the
+   controls sit centred. The right one held the test run and CI until they
+   moved to the project cards (TASK-0716). */
 .top-bar-stage-side { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
-.top-bar-stage-end { flex: 1 1 auto; overflow: hidden; padding-left: 8px; }
-/* Right-aligned by its margin, so a clipped row keeps its start: `CI ✗ li`. */
-.top-bar-stage-end .project-row { margin-left: auto; font-size: 12px; -webkit-app-region: no-drag; }
 .top-bar-nav-btn { padding: 0; }
 .top-bar-nav-btn[disabled] {
   opacity: 0.35;
@@ -3177,48 +3171,6 @@ a.ov-phase-title:hover {
   .ws-square .ws-dot,
   .agents-row-dot { animation: none !important; }
 }
-/* The test run and CI, at the right of the top bar (FEAT-0162 / TASK-0683,
-   moved by TASK-0700). */
-.project-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  white-space: nowrap;
-}
-.project-row[hidden] { display: none !important; }
-.project-row-item { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.project-row-item[hidden], .project-row-sep[hidden] { display: none; }
-.project-row-sep { color: var(--text-faint); flex: none; }
-.project-row-part {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  white-space: nowrap;
-}
-button.project-row-part { cursor: pointer; }
-button.project-row-part:hover { color: var(--text); text-decoration: underline; }
-.project-row-part[data-tone="dim"] { color: var(--text-faint); }
-.project-row-part[data-tone="error"] { color: var(--severity-critical); font-weight: 600; }
-.project-row-part[data-tone="ok"] { color: var(--text); }
-.project-row-part[data-tone="running"] { color: var(--accent-link); }
-.project-row-running {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: ws-needs-input-pulse 1.4s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .project-row-running { animation: none; }
-}
-
 /* ----- The session's flags under the worker cards (TASK-0118, moved by
    TASK-0703 from the band's main row) ----- */
 

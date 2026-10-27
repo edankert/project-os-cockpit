@@ -69,8 +69,8 @@
            search button looks like an input but is just a button —
            clicking opens the existing Cmd+P quick-switch palette. -->
       <div class="top-bar-stage">
-        <!-- Two equal side cells keep the controls centred; the right one
-             holds the test run and CI (FEAT-0162, moved by TASK-0700). -->
+        <!-- Two equal side cells keep the controls centred. The test run and
+             CI left the right one for the project cards (TASK-0716). -->
         <span class="top-bar-stage-side" aria-hidden="true"></span>
         <button id="top-bar-back" type="button" class="top-bar-btn top-bar-nav-btn"
                 title="Back (⌘[)" aria-label="Back" disabled>
@@ -102,9 +102,7 @@
         <button id="top-bar-star" type="button" class="top-bar-btn top-bar-star"
                 title="Pin to Library" aria-label="Pin to Library"
                 aria-pressed="false" disabled></button>
-        <div class="top-bar-stage-side top-bar-stage-end">
-          <div id="project-row" class="project-row" hidden aria-label="The test run and CI"></div>
-        </div>
+        <span class="top-bar-stage-side" aria-hidden="true"></span>
       </div>
       <!-- Right zone mirrors the right-pane column. Collapse button
            sits flush against the left edge (adjacent to splitter-right). -->
@@ -334,7 +332,6 @@
   <!-- The latest test run and CI on the Tests page (FEAT-0161). -->
   <script src="./test-run.js"></script>
   <!-- The strip's project row (FEAT-0162). -->
-  <script src="./project-row.js"></script>
   <script src="./worker-cards.js"></script>
   <!-- The overview's phase list in the left pane (FEAT-0168). -->
   <script src="./phase-list.js"></script>
