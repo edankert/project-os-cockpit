@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0697-The-Sidecar-Gives-Each-Owed-Decision-Its-Phase-And-Rests-A-Planned-Phases]]", "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]", "[[ADR-0044-A-Decision-For-A-Planned-Phase-Waits]]", "[[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You]]"]
-commit: ""
+commit: "0328283"
 pr: ""
 impacts: ["src/project_os_cockpit/obligations.py", "src/project_os_cockpit/cockpit.py"]
 platforms: []
