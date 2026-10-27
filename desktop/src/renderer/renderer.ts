@@ -4947,8 +4947,8 @@ function renderProjectOverview(_data: StatsPayload): void {
   // the History tile's long commit lines left with TASK-0710; the History
   // page (`~history`) keeps the commits and the Push button until "Since the
   // last push" (TASK-0713) brings them back here. Where the workers are
-  // (TASK-0711) and Since the last push follow this section.
-  docView.replaceChildren(buildNowDetail());
+  // (TASK-0711) follows Now, in detail.
+  docView.replaceChildren(buildNowDetail(), buildWhereWorkers());
   docView.hidden = false;
   placeholder.hidden = true;
   refreshFooterPath();
@@ -5065,12 +5065,97 @@ function buildNowDetailCard(card: NdCard, worker: WkCard): HTMLElement {
   return el;
 }
 
-/** Redraw Now, in detail when the worker cards would draw it differently. */
+/** Redraw Now, in detail and Where the workers are when the worker cards
+ *  would draw them differently. */
 function refreshNowDetail(cards: WkCard[]): void {
   nowDetailWorkerCards = cards;
-  if (nowDetailKey(nowDetailCards(cards)) === nowDetailDrawnKey) return;
-  const at = docView.querySelector('.nd-section');
-  if (at) at.replaceWith(buildNowDetail());
+  if (nowDetailKey(nowDetailCards(cards)) !== nowDetailDrawnKey) {
+    docView.querySelector('.nd-section')?.replaceWith(buildNowDetail());
+  }
+  if (whereKey(whereRows(scopePhaseList, whereWorkers(), whereShownPhases)) !== whereDrawnKey) {
+    docView.querySelector('.ww-section')?.replaceWith(buildWhereWorkers());
+  }
+}
+
+/** The phases clicked in the left pane, whose rows Where the workers are
+ *  shows beside the workers' own (TASK-0711), and the key it last drew. */
+let whereShownPhases: Set<string> = new Set();
+let whereDrawnKey = '';
+
+function whereWorkers(): WwWorker[] {
+  return nowDetailWorkerCards.map((c) => ({
+    name: c.name, colour: c.colour, done: c.done, phase: c.phase, on: c.on, squares: c.squares,
+  }));
+}
+
+/** A click on a phase in the left pane: add its row, or take it away unless
+ *  a worker is on it. */
+function togglePhaseRow(id: string): void {
+  const onIt = whereWorkers().some((w) => !w.done && w.on && w.phase === id);
+  whereShownPhases = toggleShownPhase(whereShownPhases, id, onIt);
+  docView.querySelector('.ww-section')?.replaceWith(buildWhereWorkers());
+  renderOverviewScopePane();
+}
+
+/** Where the workers are (FEAT-0168 / TASK-0711, DES-0017 plate 1). */
+function buildWhereWorkers(): HTMLElement {
+  const rows = whereRows(scopePhaseList, whereWorkers(), whereShownPhases);
+  whereDrawnKey = whereKey(rows);
+  const wrap = document.createElement('section');
+  wrap.className = 'ov-section ww-section';
+  const h = document.createElement('h3');
+  h.className = 'nd-heading ww-heading';
+  const label = document.createElement('span');
+  label.textContent = 'Where the workers are';
+  const hint = document.createElement('span');
+  hint.className = 'ww-hint';
+  hint.textContent = 'the phases a worker is on · click a phase on the left to add it';
+  h.append(label, hint);
+  wrap.appendChild(h);
+  if (rows.length === 0) {
+    const none = document.createElement('p');
+    none.className = 'meta ww-none';
+    none.textContent = 'No worker is on a phase.';
+    wrap.appendChild(none);
+    return wrap;
+  }
+  for (const row of rows) wrap.appendChild(buildWhereRow(row));
+  return wrap;
+}
+
+function buildWhereRow(row: WwRow): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'ww-row' + (row.id ? '' : ' is-unphased');
+  if (row.id) {
+    const id = document.createElement('span');
+    id.className = 'nav-id mono ov-typed ww-id';
+    id.dataset.type = 'phase';
+    id.textContent = shortNoteId(row.id);
+    id.title = `Open ${row.id}`;
+    const target = `~overview/${row.id}`;
+    id.addEventListener('click', () => { void navigateTo(target); });
+    const title = document.createElement('span');
+    title.className = 'ww-title';
+    title.textContent = row.title;
+    title.title = row.title;
+    el.append(id, title);
+  }
+  const squares = document.createElement('span');
+  squares.className = 'ww-squares';
+  for (const s of row.squares) {
+    const sq = makePhaseSquare(s.item as PhaseItem, s.feature);
+    if (s.rings.length) {
+      sq.classList.add('wk-own');
+      sq.dataset.colour = s.rings[0].colour;
+      sq.title += `\n${whereRingTitle(s.rings)}`;
+    }
+    squares.appendChild(sq);
+  }
+  const count = document.createElement('span');
+  count.className = 'ww-count';
+  count.textContent = `${row.done}/${row.total}`;
+  el.append(squares, count);
+  return el;
 }
 
 // ----- FEAT-0098's band is retired (TASK-0418) --------------------------
@@ -18749,7 +18834,8 @@ function buildFleetRow(r: FleetRow): HTMLElement {
 function buildPhaseListRow(row: PlRow, kind: 'active' | 'planned' | 'completed'): HTMLElement {
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = `pl-phase is-${kind}` + (overviewScope === row.id ? ' current' : '');
+  el.className = `pl-phase is-${kind}` + (overviewScope === row.id ? ' current' : '')
+    + (whereShownPhases.has(row.id) ? ' is-shown' : '');
   el.title = `${row.id} ${row.title}`;
   const line1 = document.createElement('span');
   line1.className = 'pl-line';
@@ -18802,10 +18888,15 @@ function buildPhaseListRow(row: PlRow, kind: 'active' | 'planned' | 'completed')
     }
   }
   el.addEventListener('click', () => {
-    // The event is the centre's to use: TASK-0711 adds the phase's row to
-    // "Where the workers are". Until then the click also opens the phase's
-    // overview, as the scope pane's rows did.
     document.dispatchEvent(new CustomEvent('cockpit:phase-click', { detail: { id: row.id } }));
+    // On the project overview the click adds the phase's row to "Where the
+    // workers are", or takes it away (TASK-0711); its ID there opens the
+    // phase's page. Anywhere else it opens the phase's page, as the scope
+    // pane's rows did.
+    if (currentRel === '~overview') {
+      togglePhaseRow(row.id);
+      return;
+    }
     const target = `~overview/${row.id}`;
     if (currentRel !== target) void navigateTo(target);
   });

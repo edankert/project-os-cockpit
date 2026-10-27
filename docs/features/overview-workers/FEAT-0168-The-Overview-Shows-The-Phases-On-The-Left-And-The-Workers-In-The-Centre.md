@@ -128,6 +128,8 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 
 [[TASK-0710]] (2026-10-27, [[CHG-20261027-The-Overviews-Centre-Opens-On-Now-In-Detail]]) built criterion 4, the first of criterion 3's sections: one card per worker on a note, its feature's tasks as a checklist, its own item ringed and a held prompt in red. Criterion 7 is met: the counters, the focus card, the phase section and the History tile's long commit lines are gone. The Since you looked digest stays until open question 1 is answered. Proved by `desktop/tests/now-detail.test.mjs`.
 
+[[TASK-0711]] (2026-10-27, [[CHG-20261027-The-Overview-Shows-Where-The-Workers-Are]]) built criterion 5 and the second of criterion 3's sections, and criterion 10's no-phase case: one row of squares per phase a worker is on, each worker's ring on its note; a click on a phase in the left pane adds its row. Proved by `desktop/tests/where-workers.test.mjs`.
+
 ## Links
 
 - Design: [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], plate 1

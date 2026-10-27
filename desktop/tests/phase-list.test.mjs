@@ -78,10 +78,11 @@ before(async () => {
     + 'var currentNavMode = "overview"; var overviewScope = null; var currentRel = "~overview";\n'
     + 'var scopePhaseList = null; var phaseListWorkers = []; var scopePlannedOpen = false; var scopeCompletedOpen = false;\n'
     + 'var phaseListItems = []; var phaseListTotal = 0;\n'
+    + 'var whereShownPhases = new Set(); var toggled = []; function togglePhaseRow(id) { toggled.push(id); }\n'
     + 'var wsNavPlaceholder = { hidden: false }; var wsNavContent = document.createElement("div");\n'
     + 'var COMPLETED_STATUSES = new Set(["done", "superseded", "cancelled"]);\n'
     + ['isCompletedStatus', 'renderOverviewScopePane', 'buildPhaseListRow', 'buildPhaseListFold', 'buildPhaseWaitRow'].map(fn).join('\n')
-    + '\nglobalThis.__t = { renderOverviewScopePane, set: (k, v) => { eval(k + " = v"); }, pane: () => wsNavContent };', ctx);
+    + '\nglobalThis.__t = { renderOverviewScopePane, set: (k, v) => { eval(k + " = v"); }, pane: () => wsNavContent, toggled: () => toggled };', ctx);
 });
 
 const phase = (key, status, done, inProgress, backlog, title = `${key} title`) =>
@@ -199,11 +200,35 @@ test('Planned and Completed are folded lines with a count, listing their phases 
 test('a click on a phase raises cockpit:phase-click with its ID', () => {
   const wrap = draw();
   const second = wrap.children.filter((c) => c.className.includes('pl-phase'))[1];
+  ctx.events.length = 0; ctx.navigated.length = 0;
   second.listeners.click[0]();
   assert.equal(ctx.events.length, 1);
   assert.equal(ctx.events[0].type, 'cockpit:phase-click');
   assert.equal(ctx.events[0].detail.id, 'PHASE-016');
-  assert.deepEqual(ctx.navigated, ['~overview/PHASE-016']);
+  // On the project overview the click adds the phase's row to Where the
+  // workers are (TASK-0711) and stays on the page.
+  assert.deepEqual([...ctx.__t.toggled()], ['PHASE-016']);
+  assert.deepEqual(ctx.navigated, []);
+});
+
+test('off the overview a click opens the phase, and a shown phase is marked', () => {
+  ctx.__t.set('currentRel', '~overview/PHASE-046');
+  ctx.__t.set('whereShownPhases', new Set(['PHASE-037']));
+  try {
+    const wrap = draw();
+    const rows = wrap.children.filter((c) => c.className.includes('pl-phase'));
+    const shown = rows.find((r) => r.title.startsWith('PHASE-037'));
+    assert.match(shown.className, /\bis-shown\b/);
+    assert.ok(!rows.find((r) => r.title.startsWith('PHASE-016')).className.includes('is-shown'));
+    const before = ctx.__t.toggled().length;
+    ctx.navigated.length = 0;
+    rows.find((r) => r.title.startsWith('PHASE-016')).listeners.click[0]();
+    assert.deepEqual(ctx.navigated, ['~overview/PHASE-016']);
+    assert.equal(ctx.__t.toggled().length, before, 'a click off the overview toggled a row');
+  } finally {
+    ctx.__t.set('currentRel', '~overview');
+    ctx.__t.set('whereShownPhases', new Set());
+  }
 });
 
 test('a project with no phases draws no headings, and no other page is touched', () => {

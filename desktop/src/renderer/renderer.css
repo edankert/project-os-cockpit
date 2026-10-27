@@ -1873,13 +1873,15 @@ body {
 }
 /* Room for the ring, so it does not cover the squares beside it. */
 .wk-card-todo .ov-phase-sq.wk-own,
-.nd-row .ov-phase-sq.wk-own { margin: 0 3px; }
+.nd-row .ov-phase-sq.wk-own,
+.ww-squares .ov-phase-sq.wk-own { margin: 0 3px; }
 .wk-card-todo[hidden] { display: none; }
 /* The note the worker is on: a round ring in the worker's colour, set wider
    than the square outline that marks `doing` under reduced motion, so the
    two cannot be read as one another. `::after` is the corner dot. */
 .wk-card-todo .ov-phase-sq.wk-own::before,
-.nd-row .ov-phase-sq.wk-own::before {
+.nd-row .ov-phase-sq.wk-own::before,
+.ww-squares .ov-phase-sq.wk-own::before {
   content: '';
   position: absolute;
   inset: -4px;
@@ -2117,6 +2119,22 @@ body {
 .nd-row.is-own .nd-row-title { color: var(--text); font-weight: 600; }
 .nd-held { color: var(--severity-critical); font-weight: 600; }
 .nd-row.is-held .nd-row-title { color: var(--severity-critical); white-space: normal; }
+/* Where the workers are (FEAT-0168 / TASK-0711): one row of squares per
+   phase a worker is on, each worker's ring on its note. */
+.ww-section { margin-top: 18px; }
+.ww-heading { display: flex; align-items: baseline; gap: 10px; }
+.ww-hint { font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text-faint); }
+/* A grid with fixed columns, so every row's squares start at the same x. */
+.ww-row { display: grid; grid-template-columns: 76px 180px minmax(0, 1fr) 44px; align-items: start; column-gap: 8px; padding: 4px 0; }
+.ww-row.is-unphased { grid-template-columns: minmax(0, 1fr) 44px; }
+.ww-id { cursor: pointer; line-height: 16px; }
+.ww-id:hover { text-decoration: underline; }
+.ww-title { min-width: 0; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+.ww-squares { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; padding-top: 2px; }
+.ww-squares .ov-phase-sq { position: relative; }
+.ww-count { text-align: right; line-height: 16px; font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+/* A phase whose row was added by a click in the left pane. */
+.pl-phase.is-shown { background: var(--bg-hover, rgba(125, 166, 255, 0.08)); }
 /* A status composition bar (TASK-0200): the counts' segments inline. */
 .ov-mixbar {
   display: flex;

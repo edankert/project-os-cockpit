@@ -162,7 +162,7 @@ test('the counters, the focus card, the phase section, the Now board and the His
   }
   const start = renderer.indexOf('function renderProjectOverview(');
   const body = renderer.slice(start, renderer.indexOf('\n}\n', start));
-  assert.match(body, /docView\.replaceChildren\(buildNowDetail\(\)\);/);
+  assert.match(body, /docView\.replaceChildren\(buildNowDetail\(\), buildWhereWorkers\(\)\);/);
   for (const style of ['.ov-stat', '.ov-focus', '.now-board', '.now-card-item']) {
     assert.ok(!css.includes(style), `${style} is still styled`);
   }
@@ -177,7 +177,7 @@ test('the cards sit side by side when two fit and stack at a narrow centre', () 
   const [min, gap] = [Number(m[1]), Number(m[2])];
   assert.ok(2 * min + gap > 430, 'two cards fit in a 430px centre, so they never stack');
   assert.ok(2 * min + gap <= 760, 'two cards do not fit in a 760px centre');
-  assert.match(css, /\.nd-row \.ov-phase-sq\.wk-own::before \{[^}]*border: 1\.5px solid var\(--wc\)/);
+  assert.match(css, /\.nd-row \.ov-phase-sq\.wk-own::before(?:,\n[^{]*)? \{[^}]*border: 1\.5px solid var\(--wc\)/);
   assert.match(css, /\.nd-held \{[^}]*color: var\(--severity-critical\)/);
 });
 
