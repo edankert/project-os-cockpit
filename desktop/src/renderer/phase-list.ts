@@ -19,6 +19,10 @@
 // says how many: "3 waiting, not counted". An item ADR-0028 rests is not
 // drawn here; each page's Quiet group lists it.
 //
+// The review ledger's open entries, the proposals and questions agents leave
+// for a person, are one row on the No phase line: "Review · 2 agent requests",
+// which opens the review page (TASK-0719).
+//
 // A worker is on a phase when the note it works on now belongs to it
 // (FEAT-0168, decision 2). The sidecar names that phase as `on.phase`, and
 // `workerCards` carries it on each card as `phase`, with the worker's colour.
@@ -79,6 +83,17 @@ function phaseHint(left: number, total: number): string {
 
 /** The reason the sidecar gives an item resting for its phase (ADR-0044). */
 const PHASE_REST_REASON = 'waiting for a later phase';
+/** The kind of an open review-ledger entry (TASK-0719). The sidecar serves
+ *  one row per entry, so the badge counts each; the list draws them as one. */
+const AGENT_REQUEST_KIND = 'agent request';
+
+/** The one row for the open agent requests: "Review · 2 agent requests". */
+function agentRequestsRow(n: number): PlWait {
+  return {
+    id: '', title: `${n} agent request${n === 1 ? '' : 's'}`, type: AGENT_REQUEST_KIND,
+    verb: 'Review', target: '~review', resting: false,
+  };
+}
 
 function waitRow(it: PlItem, resting: boolean): PlWait {
   return {
@@ -123,8 +138,11 @@ function phaseListModel(
   }
   const active = new Map(out.active.map((r) => [r.id, r]));
   const planned = new Map(out.planned.map((r) => [r.id, r]));
+  let requests = 0;
   for (const it of items ?? []) {
-    if (it.counted) {
+    if (it.counted && it.type === AGENT_REQUEST_KIND) {
+      requests += 1;
+    } else if (it.counted) {
       // A counted item's group is an active phase or `none`; one whose
       // phase this list does not show still counts, so it goes to No phase.
       const home = active.get(it.group ?? '');
@@ -135,6 +153,8 @@ function phaseListModel(
       if (home) { home.waiting.push(waitRow(it, true)); out.plannedWaiting += 1; }
     }
   }
+  // Agents' requests have no phase: one row, last on the No phase line.
+  if (requests > 0) out.noPhase.push(agentRequestsRow(requests));
   return out;
 }
 

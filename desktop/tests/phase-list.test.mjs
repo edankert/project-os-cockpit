@@ -330,3 +330,31 @@ test('the heading shows the badges\' total, and the list redraws only when the r
   assert.match(body, /phaseListTotal = payload\.total \?\? 0;/);
   assert.match(body, /if \(scopePhaseList\)\s+renderOverviewScopePane\(\);/);
 });
+
+// The review ledger's open entries (TASK-0719): the sidecar serves one row
+// each, and the list draws them as one row under No phase.
+const request = (id) => ({ id, title: `request ${id}`, url: '~review', rel: '', type: 'agent request', verb: 'Review', group: 'none', counted: true, resting: false, view: 'overview' });
+
+test('the open agent requests are one row under No phase that opens the review page', () => {
+  const items = [...ITEMS.slice(0, 2), request('aa11'), request('bb22')];
+  const m = pl.phaseListModel(PHASES, WORKERS, isClosed, items);
+  assert.deepEqual(m.noPhase.map((w) => [w.verb, w.id, w.title, w.target]), [['Review', '', '2 agent requests', '~review']]);
+  const kids = draw(PHASES, WORKERS, items, 4).children;
+  const line = kids.findIndex((c) => c.className === 'pl-nophase');
+  const row = kids[line + 1];
+  assert.deepEqual(rowText(row), ['Review', '2 agent requests'], 'the row names a note ID');
+  assert.equal(row.children[0].className, 'pl-verb');
+  row.listeners.click[0]();
+  assert.deepEqual(ctx.navigated, ['~review']);
+  // It comes after the other rows on the line, and one request is singular.
+  const mixed = pl.phaseListModel(PHASES, WORKERS, isClosed, [request('aa11'), ...ITEMS]);
+  assert.deepEqual(mixed.noPhase.map((w) => w.title), ['ADR-0026 title', 'ISS-0300 title', '1 agent request']);
+  // None open: no row, and no No phase line either.
+  assert.equal(pl.phaseListModel(PHASES, WORKERS, isClosed, ITEMS.slice(0, 2)).noPhase.length, 0);
+});
+
+test('a change in the review ledger refreshes the badges and the list', () => {
+  const at = renderer.indexOf("es.addEventListener('cockpit:review-request'");
+  assert.ok(at > 0, 'nothing listens for a ledger change');
+  assert.match(renderer.slice(at, renderer.indexOf('});', at)), /refreshObligationBadges\(\)/);
+});

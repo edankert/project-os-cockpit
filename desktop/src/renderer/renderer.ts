@@ -15708,6 +15708,12 @@ function attachSidecarEventStream(baseUrl: string): void {
   // EventSource is the browser-standard SSE consumer. Available in
   // Electron renderers without any extra polyfill.
   const es = new EventSource(`${baseUrl}/_events`);
+  // The review ledger changed: an agent left a proposal or a question, or one
+  // was resolved. Its open entries count on the overview's badge and are a
+  // row in the phase list (TASK-0719), and no note changes to say so.
+  es.addEventListener('cockpit:review-request', () => {
+    void refreshObligationBadges();
+  });
   es.addEventListener('file-changed', () => {
     scheduleSoftReload();
     // A worker card's squares are its feature's notes (TASK-0705), so a note
@@ -19290,14 +19296,19 @@ function buildPhaseWaitRow(w: PlWait): HTMLElement {
   const verb = document.createElement('span');
   verb.className = 'pl-verb';
   verb.textContent = w.verb;
-  const idEl = document.createElement('span');
-  idEl.className = 'nav-id mono ov-typed';
-  idEl.dataset.type = w.type;
-  idEl.textContent = shortNoteId(w.id);
+  el.appendChild(verb);
+  // The agent requests' row names no note, so it has no ID (TASK-0719).
+  if (w.id) {
+    const idEl = document.createElement('span');
+    idEl.className = 'nav-id mono ov-typed';
+    idEl.dataset.type = w.type;
+    idEl.textContent = shortNoteId(w.id);
+    el.appendChild(idEl);
+  }
   const name = document.createElement('span');
   name.className = 'scope-name';
   name.textContent = w.title;
-  el.append(verb, idEl, name);
+  el.appendChild(name);
   el.addEventListener('click', () => {
     if (w.target && currentRel !== w.target) void navigateTo(w.target);
   });

@@ -123,6 +123,8 @@ No trigger applies: no dependency, environment variable, path, long-running step
 
 [[TASK-0698]] (2026-10-27, [[CHG-20261027-What-Waits-On-You-Sits-Under-Its-Phase]]) drew it. On the overview each active phase lists its waiting rows, a "No phase" line follows, and the folded Planned line says "N waiting, not counted" and lists each planned phase's rows in grey. The heading shows the badges' total. On the features page each waiting row sits at the top of its phase's group (criterion 9); every other page keeps its leading Needs you group, the default for open question 2. Criteria 1 to 4 and 9 are met there. Criterion 6 needs no drawing of its own: the rows are redrawn when the obligations change. Proved by `desktop/tests/phase-list.test.mjs`, `desktop/tests/needs-you-by-phase.test.mjs` and `tests/test_needs_you_by_phase.py`.
 
+[[TASK-0719]] (2026-10-27, [[CHG-20261027-The-Open-Agent-Requests-Wait-On-You-Under-No-Phase]]) added the review ledger's open entries: one counted row each on the overview, drawn as one "Review · N agent requests" row under No phase. With them this repo's total is 7, the number criterion 8 names, though made up differently: Intent 2, Issues 3 and the overview's 2 agent requests, where DES-0017 counted Tests 2.
+
 The total on this repo is 5, not the 7 criterion 8 names: Intent 2, Issues 3. DES-0017's two Tests rows are not owed on the 2026-10-26 notes under the old code either; the change note has the measurement.
 
 ## Links

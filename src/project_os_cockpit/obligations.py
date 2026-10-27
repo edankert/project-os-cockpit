@@ -308,6 +308,9 @@ STANDING_OBLIGATION_KIND = "standing document"
 #: number — `Push` is offered, `Deploy` is named and refused.
 PUSH_OBLIGATION_KIND = "unpushed commit"
 DEPLOY_OBLIGATION_KIND = "undeployed commit"
+#: An open entry in the review ledger: a proposal or a question an agent left
+#: for a person (FEAT-0165 / TASK-0719).
+REVIEW_REQUEST_KIND = "agent request"
 
 #: Every obligation whose subject is not a note. A source here with no rows
 #: function, or a kind with no noun, fails a test — the same completeness
@@ -342,6 +345,7 @@ KIND_NOUNS: dict[str, tuple[str, str]] = {
     # fails the completeness test and silence here would be an omission
     # wearing the shape of a decision.
     "release gate": ("release gate", "release gates"),
+    REVIEW_REQUEST_KIND: ("agent request", "agent requests"),
 }
 
 #: Finding kinds from `standing.check` that the badge counts.
@@ -605,6 +609,54 @@ NOTE_LESS[GATE_OBLIGATION_KIND] = NoteLessObligation(
     rows=_gate_rows,
     predicate="a release at `draft` whose acceptance tests still have unchecked "
               "Tier 1/2 items — ONE row for the campaign, never one per check",
+)
+
+
+def _review_request_rows(index: Any) -> list[dict[str, Any]]:
+    """The review ledger's open entries, one row each (TASK-0719).
+
+    The ledger is where agents leave proposals and questions for a person
+    (`review.ReviewStore`, `.cockpit/review-requests.json`). Until TASK-0702 a
+    link under the overview's Reviewed card named how many were open; that card
+    went, and nothing else in the shell pointed at them. One row per entry, so
+    the badge counts each one; the overview's phase list draws them as a single
+    "Review · N agent requests" row under No phase.
+
+    Read from the file at each walk rather than from the server's store, so
+    the rows need nothing but the index. The server writes the file on every
+    change, and publishes `cockpit:review-request`, which refreshes the badges.
+    Draft requirements and plans also sit in the review page's Proposals, but
+    they are not ledger entries and already count as their own Approve rows.
+    """
+    from .review import ReviewStore
+
+    root = Path(str(index.docs_root)).parent
+    out: list[dict[str, Any]] = []
+    for request in ReviewStore(root).open_requests():
+        kind = "question" if request.get("kind") == "question" else "proposal"
+        out.append({
+            "id": str(request.get("request_id") or ""),
+            "title": str(request.get("title") or f"An agent's {kind}"),
+            "url": "~review",
+            "rel": "",
+            "type": REVIEW_REQUEST_KIND,
+            "status": "open",
+            "detail": kind,
+            "verb": "Review",
+            "action": "~review",
+        })
+    return out
+
+
+NOTE_LESS[REVIEW_REQUEST_KIND] = NoteLessObligation(
+    kind=REVIEW_REQUEST_KIND,
+    # The overview is where the Reviewed card's link lived, and its badge is
+    # the one DES-0017 leaves for what has no other page.
+    view=VIEW_OVERVIEW,
+    verb="Review",
+    rows=_review_request_rows,
+    predicate="an entry in the review ledger at `open`: a proposal or a "
+              "question an agent left for a person",
 )
 
 
