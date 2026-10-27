@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0725-The-Overview-Icon-Opens-The-Project-Overview-From-A-Phase-Page]]"]
-commit: ""
+commit: "60ce940"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts"]
 platforms: []
