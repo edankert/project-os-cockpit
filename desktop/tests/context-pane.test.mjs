@@ -108,8 +108,11 @@ test('the record column is gone from the overview\'s right pane', () => {
     'fillVerificationHealth', 'fillRuntimeFreshness']) {
     assert.ok(!renderer.includes(`function ${gone}(`), `${gone} is still in renderer.js`);
   }
-  assert.ok(!renderer.includes("'Acceptance debt'") && !renderer.includes("buildRecordCard('Unreleased'"),
+  // Acceptance debt is a section of the Tests page since TASK-0718, so the
+  // heading may exist; the record card may not.
+  assert.ok(!renderer.includes("buildRecordCard('Acceptance debt'") && !renderer.includes("buildRecordCard('Unreleased'"),
     'a record card heading survived');
+  assert.ok(!fnBody('renderOverviewPage').includes('AcceptanceDebt'), 'the overview draws acceptance debt again');
   const overview = fnBody('renderOverviewPage');
   assert.match(overview, /loadContextPane\(scope \? `~overview\/\$\{scope\}` : '~overview'\)/);
 });

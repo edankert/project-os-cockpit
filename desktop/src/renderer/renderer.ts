@@ -6512,6 +6512,8 @@ interface LandingRowSpec {
   //: the one thing its old meta line carried that the shared row did not, and
   //: dropping it would have made converging a net loss.
   note?: string;
+  /** The note's type, for the ID's colour (`.ov-typed`, TASK-0718). */
+  type?: string;
   open: () => void;
 }
 
@@ -6521,7 +6523,8 @@ function buildLandingRow(spec: LandingRowSpec): HTMLLIElement {
   row.type = 'button';
   row.className = 'view-landing-row';
   const id = document.createElement('span');
-  id.className = 'view-landing-id mono';
+  id.className = spec.type ? 'view-landing-id mono ov-typed' : 'view-landing-id mono';
+  if (spec.type) id.dataset.type = spec.type;
   id.textContent = shortNoteId(spec.id);
   id.title = spec.id;
   row.appendChild(id);
@@ -6658,12 +6661,87 @@ async function renderViewLanding(view: string): Promise<boolean> {
   //: the reader came for. Filled after the page is placed, so a slow or
   //: missing route never holds up what the view owes.
   if (view === 'tests') page.appendChild(buildTestRunPanel());
+  //: Then its acceptance debt ([[TASK-0718]]), filled the same way.
+  if (view === 'tests') page.appendChild(buildAcceptanceDebt());
   for (const el of buildLandingLead(view, data.total)) page.appendChild(el);
   for (const el of buildLandingObligations(data)) page.appendChild(el);
 
   docView.appendChild(page);
   if (view === 'tests') void refreshTestRunPanel();
+  if (view === 'tests') void fillAcceptanceDebt();
   return true;
+}
+
+// ---- Acceptance debt on the Tests page (FEAT-0166 / TASK-0718) ----------
+//
+// `acceptance-debt.ts` decides the groups from `/api/cockpit/acceptance-debt`;
+// this places the section, fills it after the page is drawn, and opens a
+// group's folded rows in place. It adds nothing to any badge.
+
+const ACCEPTANCE_DEBT_ID = 'acceptance-debt';
+
+function buildAcceptanceDebt(): HTMLElement {
+  const section = document.createElement('section');
+  section.id = ACCEPTANCE_DEBT_ID;
+  section.className = 'acceptance-debt';
+  section.hidden = true;
+  return section;
+}
+
+async function fillAcceptanceDebt(): Promise<void> {
+  const base = sidecarBaseUrl;
+  if (!base || !document.getElementById(ACCEPTANCE_DEBT_ID)) return;
+  let data: AdPayload | null = null;
+  try {
+    const resp = await fetch(`${base}/api/cockpit/acceptance-debt`);
+    data = resp.ok ? (await resp.json()) as AdPayload : null;
+  } catch { data = null; }
+  //: Looked up again after the fetch: the reader may have left the page,
+  //: or switched project, while it was in flight.
+  const section = document.getElementById(ACCEPTANCE_DEBT_ID);
+  if (!section || base !== sidecarBaseUrl) return;
+  const model = acceptanceDebtModel(data);
+  if (!model) { section.replaceChildren(); section.hidden = true; return; }
+  const head = document.createElement('h2');
+  head.className = 'acceptance-debt-head';
+  head.textContent = 'Acceptance debt';
+  const total = document.createElement('span');
+  total.className = 'acceptance-debt-total';
+  total.textContent = String(model.total);
+  head.appendChild(total);
+  section.replaceChildren(head);
+  for (const g of model.groups) {
+    const group = document.createElement('div');
+    group.className = 'view-landing-group acceptance-debt-group';
+    group.dataset.key = g.key;
+    const gh = document.createElement('div');
+    gh.className = 'view-landing-group-head';
+    gh.textContent = g.head;
+    const list = buildLandingList();
+    for (const row of g.shown) list.appendChild(buildAcceptanceDebtRow(row));
+    group.append(gh, list);
+    if (g.rest.length) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'acceptance-debt-more';
+      more.textContent = `…and ${g.rest.length} more`;
+      more.addEventListener('click', () => {
+        for (const row of g.rest) list.appendChild(buildAcceptanceDebtRow(row));
+        more.hidden = true;
+      });
+      group.appendChild(more);
+    }
+    section.appendChild(group);
+  }
+  section.hidden = false;
+}
+
+function buildAcceptanceDebtRow(row: AdRow): HTMLLIElement {
+  const rel = row.rel ?? '';
+  return buildLandingRow({
+    id: row.id ?? '', title: row.title ?? '', status: row.status ?? '', type: 'requirement',
+    open: () => { if (rel) void navigateTo(rel); },
+  });
 }
 
 // ---- The latest test run and CI on the Tests page (FEAT-0161) ------------
