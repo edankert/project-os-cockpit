@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0714-The-Shell-Reads-Each-Projects-Health-Line]]", "[[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "9487dbe"
 pr: ""
 impacts: ["src/project_os_cockpit/project_row.py", "desktop/src/ipc/project-facts.ts", "desktop/src/ipc/fleet-health.ts", "desktop/src/renderer/project-health.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/index.html"]
 platforms: []
