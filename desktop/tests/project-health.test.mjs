@@ -32,7 +32,7 @@ before(async () => {
   const dist = path.join(here, '..', 'dist', 'renderer');
   const workers = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');
   const health = await fs.readFile(path.join(dist, 'project-health.js'), 'utf-8');
-  ph = new Function(`${workers}\n${health}\nreturn { projectHealth };`)();
+  ph = new Function(`${workers}\n${health}\nreturn { projectHealth, projectChangeKey, stampProjectChange };`)();
 });
 
 const NOW = Date.parse('2026-10-27T12:00:00Z');
@@ -218,4 +218,36 @@ test('the cold pass carries CI and tests to the shell, and the saved facts load 
   assert.ok(start.indexOf('void loadFacts();') >= 0 && start.indexOf('void loadFacts();') < start.indexOf('setTimeout(() => {'),
     'the saved facts are not loaded before the first pass');
   assert.ok(!/spawnSidecar|sidecar:start/.test(src), 'fleet health starts sidecars');
+});
+
+// ---- What moves a project in the Projects panel (TASK-0735) -------------
+
+test('only a change in the project itself is a change, never a fact arriving or a clock moving', () => {
+  const row = (over = {}) => ({ dirty: 0, ahead: 2, facts: { ...live(), ...over } });
+  const key = (r, state = 'busy') => ph.projectChangeKey(r, state);
+  const first = ph.stampProjectChange(undefined, key(row()), NOW, 123);
+  assert.equal(first.at, 123, 'first sight is when its session last did something');
+  const same = (r, state) => ph.stampProjectChange(first, key(r, state), NOW + 60_000, 0).at;
+  assert.equal(same(row()), 123);
+  // Texts that move on their own are not changes.
+  assert.equal(same(row({ ci: { ...CI_RED, text: 'CI link-check · 3 d' } })), 123, "the CI run's age moved it");
+  assert.equal(same(row({ tests: { ...TESTS_OK, text: 'tests 3/3' } })), 123);
+  // Each change is one.
+  for (const [what, r, state] of [
+    ['the state', row(), 'waiting'],
+    ['a commit', { ...row(), ahead: 3 }, 'busy'],
+    ['an edit', { ...row(), dirty: 1 }, 'busy'],
+    ['a new CI run', row({ ci: { ...CI_RED, url: 'https://ci/2' } }), 'busy'],
+    ['a CI result', row({ ci: { ...CI_RED, state: 'passed', glyph: '✓' } }), 'busy'],
+    ['a test result', row({ tests: { ...TESTS_OK, state: 'failing', glyph: '✕' } }), 'busy'],
+  ]) assert.equal(same(r, state), NOW + 60_000, what);
+  // A fact arriving for the first time is not a change, and it is kept.
+  const bare = ph.stampProjectChange(undefined, ph.projectChangeKey(undefined, undefined), NOW, 0);
+  const filled = ph.stampProjectChange(bare, key(row()), NOW + 1, 0);
+  assert.deepEqual([filled.at, filled.key.ahead, filled.key.state], [0, 2, 'busy']);
+  // A fact that goes unknown again is not a change either.
+  const gone = ph.stampProjectChange(filled, ph.projectChangeKey(undefined, undefined), NOW + 2, 0);
+  assert.equal(gone.at, 0);
+  // ...and when it comes back different, that is a change: what was known is kept.
+  assert.equal(ph.stampProjectChange(gone, key({ ...row(), ahead: 5 }), NOW + 3, 0).at, NOW + 3);
 });

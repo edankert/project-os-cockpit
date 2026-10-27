@@ -993,9 +993,7 @@ async function openWorkspace(id: string): Promise<void> {
   // can suppress notifications about the one the user is on (TASK-0087).
   cockpitApi.workspaces.notifyActiveChanged(id);
   const ws = workspaces.find((w) => w.id === id);
-  //: Main records the opening too (`markOpened`); this copy is what the
-  //: Projects panel sorts by, so it moves the project up at once (TASK-0724).
-  if (ws) ws.lastOpened = new Date().toISOString();
+  // Opening a project does not move it in the Projects panel (TASK-0735).
   if (ws) setProjectHeader(ws);
   // If the terminal pane is open, swap the xterm to the new
   // workspace's PTY (FEAT-0015 / TASK-0104).
@@ -1004,9 +1002,8 @@ async function openWorkspace(id: string): Promise<void> {
   // never focused, so the running agent looked frozen.
   if (!terminalPane.hidden) void attachAndFocusTerminal(id);
   renderWorkspaceRail();
-  // The Projects panel too, now: the card's outline and its place at the top
-  // follow `activeId` and `lastOpened`, and nothing else redraws it until the
-  // 30-second check (TASK-0730).
+  // The Projects panel too, now: the card's outline follows `activeId`, and
+  // nothing else redraws it until the 30-second check (TASK-0730).
   paintAttention(attentionEntries());
   refreshFollowButton();  // reflect the new workspace's follow mode
   scheduleAck();  // looking at this workspace may acknowledge its alert
@@ -17189,16 +17186,53 @@ function attentionEntries(): AttentionEntry[] {
   pruneDismissedAlerts(live);
   const kept = out.filter((e) => !isAlertDismissed(e.workspaceId, e.dismissKey as string));
 
-  // The last active project first (TASK-0724, Edwin: "can we move the last
-  // active project to the top?"), then the old order by kind: act now, then
-  // review, then publish, then read. A waiting project elsewhere no longer
-  // jumps the queue; its card still says it waits, in red.
+  // The project that changed last comes first (TASK-0735, Edwin: "have the
+  // last changed project at the top"), then the old order by kind: act now,
+  // then review, then publish, then read. Opening a project does not move it.
+  noteProjectChanges();
   const rank = (k: string) => (
     k === 'needs-input' ? 0 : k === 'waiting' ? 1 : k === 'publish' ? 2 : 3);
-  const activeAt = (e: AttentionEntry) =>
-    projectActiveMs(workspaces.find((w) => w.id === e.workspaceId)?.lastOpened, e.kind, e.ts);
-  kept.sort((a, b) => activeAt(b) - activeAt(a) || rank(a.kind) - rank(b.kind) || (a.ts < b.ts ? 1 : -1));
+  const changedAt = (e: AttentionEntry) => projectChanges.get(e.workspaceId)?.at ?? 0;
+  kept.sort((a, b) => changedAt(b) - changedAt(a) || rank(a.kind) - rank(b.kind) || (a.ts < b.ts ? 1 : -1));
   return kept;
+}
+
+// ----- When each project last changed (TASK-0735) -------------------------
+
+const PROJECT_CHANGES_KEY = 'cockpit.projectChanges';
+/** workspaceId → its change facts and when one last changed. Kept in this
+ *  window's storage so the order survives a restart; a convenience, so a
+ *  storage that fails only costs the order after the next restart. */
+const projectChanges = loadProjectChanges();
+
+function loadProjectChanges(): Map<string, ProjectChangeStamp> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROJECT_CHANGES_KEY) || '{}') as Record<string, ProjectChangeStamp>;
+    return new Map(Object.entries(raw).filter(([, v]) => v && typeof v.at === 'number' && v.key && typeof v.key === 'object'));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveProjectChanges(): void {
+  try { localStorage.setItem(PROJECT_CHANGES_KEY, JSON.stringify(Object.fromEntries(projectChanges))); } catch { /* order only */ }
+}
+
+/** Take each project's change facts as they are now, and stamp a change. */
+function noteProjectChanges(): void {
+  const now = Date.now();
+  let dirty = false;
+  for (const ws of workspaces) {
+    const state = agentStates.get(ws.id);
+    const prev = projectChanges.get(ws.id);
+    const next = stampProjectChange(prev, projectChangeKey(fleetHealth.get(ws.id), state?.state),
+      now, Date.parse(state?.ts || '') || 0);
+    if (!prev || next.at !== prev.at || JSON.stringify(next.key) !== JSON.stringify(prev.key)) {
+      projectChanges.set(ws.id, next);
+      dirty = true;
+    }
+  }
+  if (dirty) saveProjectChanges();
 }
 
 /** The fleet row a project card reads (TASK-0715). The open project's

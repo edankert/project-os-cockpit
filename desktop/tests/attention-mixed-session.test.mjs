@@ -47,6 +47,8 @@ async function entriesFor(state, digest, approvals = []) {
     approvalsByWs: approvals.length ? new Map([['ws', approvals]]) : new Map(),
     projectEarnsCard: () => false,
     cardHealth: () => null,
+    noteProjectChanges: () => {},   // the order's stamps (TASK-0735)
+    projectChanges: new Map(),
   };
   const names = Object.keys(deps);
   const run = new Function(...names, `${label}\n${line}\n${copy}\n${entries}\nreturn attentionEntries();`);

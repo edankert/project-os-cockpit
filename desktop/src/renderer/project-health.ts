@@ -206,15 +206,47 @@ function waitedText(ts: string | undefined, nowMs: number): string {
   return `${Math.floor(s / 3600)} h`;
 }
 
-/** When a project was last active, in ms, for the Projects panel's order
- *  (TASK-0724): the later of when it was last opened and, for a card about a
- *  session waiting on a reply, when that session last did something. Other
- *  cards' times are not activity (a record card's is when its digest was
- *  computed), so they count only the opening. 0 when neither is known. */
-function projectActiveMs(lastOpened: string | null | undefined, kind: string, ts: string | null | undefined): number {
-  const opened = Date.parse(lastOpened || '') || 0;
-  const acted = kind === 'needs-input' || kind === 'waiting' ? Date.parse(ts || '') || 0 : 0;
-  return Math.max(opened, acted);
+/** What the Projects panel's order follows (TASK-0735, Edwin: "only change
+ *  order when actually something changes in the project themselves"). Only
+ *  facts that selecting a project cannot change: the session's state (not
+ *  each hook event, or two busy projects would keep swapping), git's counts,
+ *  CI's run and result, and the test run's result. `undefined` is not known
+ *  yet. Opening a project, "since you looked" and the card's workers, which
+ *  switch to the open project's own reading, are left out on purpose. */
+interface ProjectChange {
+  state?: string;
+  dirty?: number;
+  ahead?: number | null;
+  ci?: string;
+  tests?: string;
+}
+/** A project's change facts as last seen, and when one last changed (ms). */
+interface ProjectChangeStamp { key: ProjectChange; at: number }
+
+function projectChangeKey(row: PhRow | null | undefined, agentState: string | undefined): ProjectChange {
+  const key: ProjectChange = {};
+  if (agentState) key.state = agentState;
+  if (typeof row?.dirty === 'number') key.dirty = row.dirty;
+  if (row && row.ahead !== undefined) key.ahead = row.ahead;
+  // The run's link names the run; its text carries an age that moves alone.
+  const ci = row?.facts?.ci;
+  if (ci) key.ci = `${ci.state}|${ci.url ?? ''}`;
+  const tests = row?.facts?.tests;
+  if (tests) key.tests = `${tests.state}|${tests.glyph}`;
+  return key;
+}
+
+/** The stamp after a new reading. A fact known before and now, and
+ *  different, is a change at `now`; a fact arriving for the first time is
+ *  not. A project seen for the first time takes `firstAt`, when its session
+ *  last did something. */
+function stampProjectChange(
+  prev: ProjectChangeStamp | undefined, key: ProjectChange, now: number, firstAt: number,
+): ProjectChangeStamp {
+  if (!prev) return { key, at: firstAt };
+  const fields = Object.keys(key) as Array<keyof ProjectChange>;
+  const changed = fields.some((f) => f in prev.key && prev.key[f] !== key[f]);
+  return { key: { ...prev.key, ...key }, at: changed ? now : prev.at };
 }
 
 /** "last seen just now", "last seen 25 min ago", "last seen 3 h ago". */

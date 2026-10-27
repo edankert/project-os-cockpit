@@ -106,16 +106,17 @@ before(async () => {
     + 'var activeId = "ws1"; var stripSession = null; var stripActivity = null;\n'
     + 'var workspaces = [{ id: "ws1", name: "project-os-cockpit" }, { id: "ws2", name: "your-trainer" }];\n'
     + 'var agentStates = new Map(); var fleetHealth = new Map(); var approvalsByWs = new Map();\n'
+    + 'var projectChanges = new Map(); var saved = 0; function saveProjectChanges() { saved += 1; }\n'
     + 'var attentionPanel = document.createElement("div");\n'
     + ['sessionForCards', 'cardRow', 'cardHealth', 'buildAttentionRow', 'approvalCardText', 'buildApprovalRow',
-      'liveApprovalRows', 'paintAttention', 'attentionFingerprint', 'attentionEntries'].map(fn).join('\n')
+      'liveApprovalRows', 'paintAttention', 'attentionFingerprint', 'attentionEntries', 'noteProjectChanges'].map(fn).join('\n')
     + '\nglobalThis.__t = { buildAttentionRow, buildApprovalRow, paintAttention, attentionFingerprint, cardRow, attentionEntries };', ctx);
 });
 
 function reset() {
   ctx.log.length = 0;
   ctx.finished = 0;
-  vm.runInContext('activeId = "ws1"; stripSession = null; fleetHealth.clear(); approvalsByWs.clear(); agentStates.clear();', ctx);
+  vm.runInContext('activeId = "ws1"; stripSession = null; fleetHealth.clear(); approvalsByWs.clear(); agentStates.clear(); projectChanges.clear();', ctx);
 }
 const card = (over = {}) => ({ workspaceId: 'ws2', name: 'your-trainer', kind: 'project', message: 'Codex · turn finished — review · 6m', ts: '', ...over });
 
@@ -252,36 +253,56 @@ test('a worker at work or a failed CI run earns a project a card, and nothing el
   assert.deepEqual(ids(), [['ws2', 'publish']]);
 });
 
-test('the last active project comes first, whatever its kind (TASK-0724)', () => {
+test('the project that changed last comes first, and opening one does not move it (TASK-0735)', () => {
   reset();
   const saved = { workspaces: ctx.workspaces, attentionIds: ctx.attentionIds, attentionAgentCopy: ctx.attentionAgentCopy };
+  // The sandbox has its own Date: its clock is set there, or the code reads
+  // the real one and two stamps in one millisecond tie.
+  let clock = Date.parse('2026-10-27T15:00:00Z');
+  ctx.__clock = () => clock;
+  vm.runInContext('var __realNow = Date.now; Date.now = () => __clock();', ctx);
   try {
     vm.runInContext('workspaces = ['
-      + '{ id: "ws1", name: "project-os-cockpit", lastOpened: "2026-10-27T12:00:00Z" },'
-      + '{ id: "ws2", name: "your-trainer", lastOpened: null },'
-      + '{ id: "ws3", name: "your-health", lastOpened: "2026-10-27T13:00:00Z" }];', ctx);
+      + '{ id: "ws1", name: "project-os-cockpit" }, { id: "ws2", name: "your-trainer" }, { id: "ws3", name: "your-health" }];', ctx);
     ctx.attentionIds = () => ['ws2'];
     ctx.attentionAgentCopy = () => ({ message: 'waiting', pendingMessage: '' });
     ctx.fleetHealth.set('ws1', { workspaceId: 'ws1', ahead: 2, dirty: 0, remoteKind: 'backup', facts: facts() });
     ctx.fleetHealth.set('ws3', { workspaceId: 'ws3', ahead: 0, dirty: 0, remoteKind: 'backup', facts: facts({ session: SESSION }) });
-    // ws2 was never opened here, but its session waited on a reply at 11:00.
     ctx.agentStates.set('ws2', { state: 'waiting', ts: '2026-10-27T11:00:00Z' });
+    ctx.agentStates.set('ws3', { state: 'busy', ts: '2026-10-27T12:00:00Z' });
     const order = () => [...ctx.__t.attentionEntries()].map((e) => `${e.workspaceId} ${e.kind}`);
-    // By kind alone this was ws2 waiting, ws1 publish, ws3 project.
-    assert.deepEqual(order(), ['ws3 project', 'ws1 publish', 'ws2 waiting']);
-    // A session's later turn moves its project up.
-    ctx.agentStates.set('ws2', { state: 'waiting', ts: '2026-10-27T14:00:00Z' });
-    assert.deepEqual(order(), ['ws2 waiting', 'ws3 project', 'ws1 publish']);
+    // First sight: each project at its session's last action, ws1 has none.
+    assert.deepEqual(order(), ['ws3 project', 'ws2 waiting', 'ws1 publish']);
+    // Opening ws1 changes nothing it is ordered by.
+    vm.runInContext('activeId = "ws2";', ctx);
+    clock += 60_000;
+    assert.deepEqual(order(), ['ws3 project', 'ws2 waiting', 'ws1 publish'], 'opening a project moved it');
+    // A commit in ws1 moves it to the top.
+    clock += 60_000;
+    ctx.fleetHealth.set('ws1', { workspaceId: 'ws1', ahead: 3, dirty: 0, remoteKind: 'backup', facts: facts() });
+    assert.deepEqual(order(), ['ws1 publish', 'ws3 project', 'ws2 waiting']);
+    // More events from a busy session, same state: no move.
+    clock += 60_000;
+    ctx.agentStates.set('ws3', { state: 'busy', ts: '2026-10-27T15:03:00Z' });
+    assert.deepEqual(order(), ['ws1 publish', 'ws3 project', 'ws2 waiting'], 'a hook event with no change moved it');
+    // ws2's session starts working: a change.
+    clock += 60_000;
+    ctx.agentStates.set('ws2', { state: 'busy', ts: '2026-10-27T15:04:00Z' });
+    ctx.attentionIds = () => [];
+    ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', ahead: 0, dirty: 1, remoteKind: 'backup', facts: facts({ session: SESSION }) });
+    assert.equal(order()[0], 'ws2 publish');
+    assert.ok(vm.runInContext('saved', ctx) > 0, 'the stamps were never saved');
   } finally {
+    vm.runInContext('Date.now = __realNow;', ctx);
     ctx.workspaces = saved.workspaces; ctx.attentionIds = saved.attentionIds; ctx.attentionAgentCopy = saved.attentionAgentCopy;
     reset();
   }
 });
 
-test('opening a project marks it active at once, and no rule draws a left edge (TASK-0724, TASK-0728)', async () => {
+test('opening a project leaves its place alone, and no rule draws a left edge (TASK-0735, TASK-0728)', async () => {
   const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
   const open = renderer.slice(renderer.indexOf('async function openWorkspace('), renderer.indexOf('\n}\n', renderer.indexOf('async function openWorkspace(')));
-  assert.match(open, /ws\.lastOpened = new Date\(\)\.toISOString\(\)/);
+  assert.ok(!/lastOpened/.test(open), 'opening a project stamps it again');
   const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
   assert.ok(!/\.ws-attention-row\.(ci-failed|status-)/.test(css), 'a left-edge rule is back');
   assert.ok(!/\.ws-attention-row[^{]*\{[^}]*inset 3px/.test(css), 'a card draws an inset edge');
@@ -293,8 +314,7 @@ test('opening a project redraws the Projects panel at once, and again when the o
   const open = renderer.slice(start, renderer.indexOf('\n}\n', start));
   const paint = 'paintAttention(attentionEntries());';
   const first = open.indexOf(paint);
-  assert.ok(first > open.indexOf('activeId = id;') && first > open.indexOf('ws.lastOpened = new Date()'),
-    'the panel is not redrawn after the project is marked open');
+  assert.ok(first > open.indexOf('activeId = id;'), 'the panel is not redrawn after the project is marked open');
   assert.ok(first < open.indexOf('await cockpitApi.workspaces.open(id)'), 'the redraw waits for the sidecar');
   const failed = open.slice(open.indexOf('activeId = null;'));
   assert.ok(failed.includes(paint), 'a project that failed to open keeps its outline');
@@ -329,4 +349,25 @@ test('a redraw during a press is held and runs once, after the release', async (
   // Both redraws ask first.
   assert.match(renderer, /function drawWorkerCards\(\) \{\s*if \(holdWorkerCards\(drawWorkerCards\)\)\s*return;/);
   assert.match(renderer, /function paintAttention\(entries\) \{[^]*?if \(holdAttention\(\(\) => paintAttention\(attentionEntries\(\)\)\)\)\s*return;\s*const finished/);
+});
+
+test('the order\'s stamps survive storage that fails or holds rubbish (TASK-0735)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const body = (name) => { const s = renderer.indexOf(`function ${name}(`); return renderer.slice(s, renderer.indexOf('\n}\n', s) + 3); };
+  const load = (storage) => {
+    const box = vm.createContext({ localStorage: storage, PROJECT_CHANGES_KEY: 'k' });
+    vm.runInContext(`${body('loadProjectChanges')}\n${body('saveProjectChanges')}\nglobalThis.__m = loadProjectChanges(); globalThis.__save = () => { projectChanges = __m; saveProjectChanges(); }; var projectChanges;`, box);
+    return box;
+  };
+  const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  const b = load(broken);
+  assert.equal(b.__m.size, 0);
+  b.__save();   // does not throw
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  kept.k = JSON.stringify({ ws1: { key: { ahead: 2 }, at: 5 }, ws2: { at: 'x' }, ws3: null });
+  const ok = load(store);
+  assert.deepEqual([...ok.__m.keys()], ['ws1'], 'a damaged entry was loaded');
+  kept.k = '{not json';
+  assert.equal(load(store).__m.size, 0);
 });
