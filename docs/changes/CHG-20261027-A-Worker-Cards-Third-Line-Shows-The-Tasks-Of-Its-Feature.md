@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0705-A-Worker-Cards-Third-Line-Draws-Its-To-Do-List-As-Squares]]", "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "32233a5"
 pr: ""
 impacts: ["src/project_os_cockpit/cockpit.py", "src/project_os_cockpit/now_trail.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/worker-cards.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
