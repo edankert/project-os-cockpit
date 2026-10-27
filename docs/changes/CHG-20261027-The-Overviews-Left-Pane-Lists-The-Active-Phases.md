@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0709-The-Overviews-Left-Pane-Lists-The-Active-Phases]]", "[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "fc2a564"
 pr: ""
 impacts: ["desktop/src/renderer/phase-list.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/worker-cards.ts", "desktop/src/renderer/index.html", "src/project_os_cockpit/now_trail.py"]
 platforms: []
