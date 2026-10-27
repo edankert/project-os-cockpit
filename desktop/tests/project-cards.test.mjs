@@ -285,3 +285,16 @@ test('opening a project marks it active at once, and no rule draws a left edge (
   assert.ok(!/\.ws-attention-row\.(ci-failed|status-)/.test(css), 'a left-edge rule is back');
   assert.ok(!/\.ws-attention-row[^{]*\{[^}]*inset 3px/.test(css), 'a card draws an inset edge');
 });
+
+test('opening a project redraws the Projects panel at once, and again when the open fails (TASK-0730)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const start = renderer.indexOf('async function openWorkspace(');
+  const open = renderer.slice(start, renderer.indexOf('\n}\n', start));
+  const paint = 'paintAttention(attentionEntries());';
+  const first = open.indexOf(paint);
+  assert.ok(first > open.indexOf('activeId = id;') && first > open.indexOf('ws.lastOpened = new Date()'),
+    'the panel is not redrawn after the project is marked open');
+  assert.ok(first < open.indexOf('await cockpitApi.workspaces.open(id)'), 'the redraw waits for the sidecar');
+  const failed = open.slice(open.indexOf('activeId = null;'));
+  assert.ok(failed.includes(paint), 'a project that failed to open keeps its outline');
+});

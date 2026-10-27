@@ -1004,6 +1004,10 @@ async function openWorkspace(id: string): Promise<void> {
   // never focused, so the running agent looked frozen.
   if (!terminalPane.hidden) void attachAndFocusTerminal(id);
   renderWorkspaceRail();
+  // The Projects panel too, now: the card's outline and its place at the top
+  // follow `activeId` and `lastOpened`, and nothing else redraws it until the
+  // 30-second check (TASK-0730).
+  paintAttention(attentionEntries());
   refreshFollowButton();  // reflect the new workspace's follow mode
   scheduleAck();  // looking at this workspace may acknowledge its alert
   placeholder.hidden = true;
@@ -1064,6 +1068,7 @@ async function openWorkspace(id: string): Promise<void> {
     placeholder.hidden = false;
     activeId = null;
     renderWorkspaceRail();
+    paintAttention(attentionEntries());
   }
   // The sidecar:ready event handler below loads the URL into the iframe.
 }
