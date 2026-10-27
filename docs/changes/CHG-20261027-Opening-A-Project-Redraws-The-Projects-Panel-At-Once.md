@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0730-Opening-A-Project-Redraws-The-Projects-Panel-At-Once]]"]
-commit: ""
+commit: "1603b79"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts"]
 platforms: []
