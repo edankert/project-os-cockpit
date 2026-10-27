@@ -1,0 +1,343 @@
+// One card per worker in the right pane, below the context (FEAT-0167 /
+// TASK-0703). It replaces the band above the terminal (FEAT-0163), and keeps
+// what the band's rows read: the tickets each worker read, wrote and created
+// (TASK-0690), the call it runs now (TASK-0689) and its meters (TASK-0700).
+//
+// A card has four lines (DES-0017, plate 3):
+//
+// 1. a ring for how full the worker's context window is, its name, its model
+//    and its cost so far;
+// 2. what it is doing now and for how long, or "Waiting for your permission"
+//    when a permission prompt is held for it;
+// 3. its to-do list as squares, which TASK-0705 draws; empty until then;
+// 4. the two or three notes it touched last.
+//
+// Each worker has one colour, by its kind: main blue, planner orange, Explore
+// purple, the independent reviewer teal, and any other kind the next of four
+// further colours in the order it started. The colour is a slot name here;
+// `renderer.css` maps each slot to its `--worker-*` token.
+//
+// **This file works nothing out on the network.** It decides what each card
+// says and in what order; `renderer.ts` fetches and lays out.
+//
+// Declares no imports and no exports: `renderer.ts` is loaded as a plain
+// <script>, so this is loaded the same way, before it, and these are globals.
+
+interface WkItem { id: string; title: string; status: string; type: string; rel: string | null }
+interface WkNow {
+  source: string;
+  item: WkItem | null;
+  parent: WkItem | null;
+  phase: WkItem | null;
+  is_focus: boolean;
+  focus: WkItem | null;
+}
+interface WkMark { first: string; last: string; count: number }
+interface WkTicket {
+  id: string; rel: string | null; first: string; last: string;
+  title?: string; status?: string;
+  read?: WkMark; write?: WkMark; create?: WkMark;
+}
+interface WkCall { tool: string; words: string; started: string }
+/** An agent's context, cache and cost, read by the sidecar from the agent's
+ *  own transcript (TASK-0700). `cache` is the shape `cacheBadge` reads. */
+interface WkMeters {
+  context_tokens: number;
+  /** Only when the agent runs on the session's model, whose window is known. */
+  context_pct?: number;
+  cost_usd: number;
+  model?: string | null;
+  cache?: object | null;
+}
+interface WkAgent {
+  id: string; type: string; description: string; started: string;
+  running?: WkCall | null; tickets?: WkTicket[]; ended?: string;
+  meters?: WkMeters;
+}
+/** The session's own cost reading, from the statusline (`AgentCostSnapshot`). */
+interface WkSessionCost { used_percentage?: number; total_cost_usd?: number; context_window_size?: number }
+interface WkSession {
+  session_id?: string;
+  live: boolean;
+  agent: string | null;
+  state?: string | null;
+  model?: string | null;
+  running?: WkCall | null;
+  cost?: WkSessionCost | null;
+  tickets?: WkTicket[];
+  agents?: WkAgent[];
+  agents_done?: WkAgent[];
+}
+/** A permission prompt held for a worker (FEAT-0159). No `agent_id` is main's. */
+interface WkHeld { session_id?: string; agent_id?: string; tool: string }
+
+/** The most that happened to a ticket: a create outranks a write, a write a read. */
+type WkHow = 'created' | 'wrote' | 'read';
+
+interface WkNoteRow { id: string; title: string; rel: string | null; how: WkHow; last: string; tip: string }
+
+interface WkCard {
+  /** `main`, or the agent's id. */
+  key: string;
+  /** What the card calls the worker: `main`, or the agent's kind. */
+  name: string;
+  /** The colour slot: main, planner, explore, reviewer, or other-1 to other-4. */
+  colour: string;
+  main: boolean;
+  done: boolean;
+  /** The model as a person writes it, `Opus 5.5`; '' when unknown. */
+  model: string;
+  /** How full the context window is, 0 to 100, or null when not known. */
+  pct: number | null;
+  ringTitle: string;
+  /** `$44.10` for main, from the statusline; `~$3.10` for an agent, an estimate. */
+  cost: string;
+  costTitle: string;
+  /** The cache reading `cacheBadge` reads, for the session or the agent. */
+  cache: object | null;
+  /** Line 2. `held` paints it red and outlines the card. */
+  doing: string;
+  doingTitle: string;
+  held: boolean;
+  /** Line 4: the notes touched last, newest first. */
+  notes: WkNoteRow[];
+  /** The note the context shows when this card is selected: the newest
+   *  ticket, or null for main, whose note is the Now item. */
+  note: { id: string; rel: string | null } | null;
+}
+
+/** At most this many notes on a card's line 4. */
+const WORKER_CARD_NOTES = 3;
+/** How long a stopped agent's card stays, marked done. The sidecar keeps it
+ *  as long (`AGENT_DONE_SECONDS`); the cards also drop it on their own clock,
+ *  because no event may arrive to redraw them. TASK-0707 keeps it until the
+ *  next prompt instead. */
+const WORKER_DONE_MS = 60_000;
+/** The kinds with a colour of their own; every other kind takes the next
+ *  `other-N` in the order it started. */
+const WORKER_COLOUR_BY_KIND: Record<string, string> = {
+  main: 'main', planner: 'planner', explore: 'explore',
+  'independent-reviewer': 'reviewer', reviewer: 'reviewer',
+};
+const WORKER_OTHER_COLOURS = 4;
+
+/** A note ID at the start of a file name: `TASK-0703-…` or `CHG-20261026-…`. */
+const WK_NOTE_FILE = /^(CHG-\d{8}|[A-Z]+-\d+)(?:-|\.md$)/;
+
+function ticketHow(t: WkTicket): WkHow {
+  if (t.create) return 'created';
+  if (t.write) return 'wrote';
+  return 'read';
+}
+
+/** A ticket's tooltip: its title, and every read, write and create with counts. */
+function ticketTitle(t: WkTicket): string {
+  const done: string[] = [];
+  if (t.create) done.push('created');
+  if (t.write) done.push(`written ${t.write.count}×`);
+  if (t.read) done.push(`read ${t.read.count}×`);
+  const head = t.title ? `${t.id} ${t.title}` : t.id;
+  return `${head}${t.status ? ` (${t.status})` : ''} — ${done.join(', ')}`;
+}
+
+/** The notes a worker touched, newest first. */
+function newestTickets(tickets: WkTicket[] | undefined): WkTicket[] {
+  return [...(tickets ?? [])].sort((a, b) => Date.parse(b.last) - Date.parse(a.last));
+}
+
+function noteRows(tickets: WkTicket[] | undefined, max: number = WORKER_CARD_NOTES): WkNoteRow[] {
+  return newestTickets(tickets).slice(0, max).map((t) => ({
+    id: t.id, title: t.title || '', rel: t.rel, how: ticketHow(t), last: t.last, tip: ticketTitle(t),
+  }));
+}
+
+/** The colour slot for each kind, in the order the workers started. */
+function workerColours(kinds: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  let other = 0;
+  for (const raw of kinds) {
+    const kind = raw.toLowerCase();
+    if (out.has(kind)) continue;
+    const own = WORKER_COLOUR_BY_KIND[kind];
+    out.set(kind, own ?? `other-${(other++ % WORKER_OTHER_COLOURS) + 1}`);
+  }
+  return out;
+}
+
+/** `claude-opus-5-5` reads `Opus 5.5`, `claude-fable-5` `Fable 5`; anything
+ *  else, a Codex model among them, is shown as the sidecar names it. */
+function modelName(id: string | null | undefined): string {
+  if (!id) return '';
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:\[[^\]]*\])?$/.exec(id);
+  if (!m) return id;
+  const family = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+  return `${family} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
+}
+
+/** A token count as a card writes it: `840`, `227k`, `1.2M`. */
+function tokensText(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n < 10_000_000 ? 1 : 0)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return String(n);
+}
+
+/** How long, as line 2 ends: `40 s`, `7 min`, `2 h 5 min`. */
+function durationText(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const min = Math.floor(s / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+}
+
+/** What a file call is about: the note's ID when the file is a note, else the
+ *  file's name. A whole absolute path would fill the line before it said anything. */
+function callSubject(words: string): string {
+  const w = words.replace(/…$/, '').trim();
+  if (!w || /\s/.test(w) || !w.includes('/')) return w;
+  const base = w.split('/').pop() || w;
+  const id = WK_NOTE_FILE.exec(base);
+  return id ? id[1] : base;
+}
+
+/** A running call as line 2 says it: `Editing TASK-0703`, `Running pytest -q`.
+ *  A command's leading `cd <dir> &&` is dropped: it says where, not what. */
+function callText(call: WkCall): string {
+  const what = call.tool === 'Bash'
+    ? call.words.replace(/^cd\s+\S+\s*&&\s*/, '')
+    : callSubject(call.words);
+  const verb: Record<string, string> = {
+    Edit: 'Editing', MultiEdit: 'Editing', NotebookEdit: 'Editing', Write: 'Writing',
+    Read: 'Reading', Bash: 'Running', Grep: 'Searching for', Glob: 'Finding',
+    WebFetch: 'Fetching', WebSearch: 'Searching the web for', Skill: 'Using',
+  };
+  if (call.tool === 'Task' || call.tool === 'Agent') return what ? `Starting an agent: ${what}` : 'Starting an agent';
+  if (/^(TodoWrite|Task(Create|Update|List|Get))$/.test(call.tool)) return 'Updating its to-do list';
+  const v = verb[call.tool];
+  if (v) return what ? `${v} ${what}` : v.replace(/ (for|the web for)$/, '');
+  return what ? `${call.tool}: ${what}` : call.tool;
+}
+
+/** Line 2 for any worker. */
+function doingLine(
+  opts: {
+    held: WkHeld | null; done: boolean; ended?: string; running?: WkCall | null;
+    state?: string | null; main: boolean; description?: string;
+  },
+  nowMs: number,
+): { text: string; title: string; held: boolean } {
+  if (opts.held) {
+    const text = `Waiting for your permission · ${opts.held.tool}`;
+    return { text, title: `${text}. Answer it in the projects panel or the terminal.`, held: true };
+  }
+  if (opts.done) {
+    const ago = opts.ended ? nowMs - Date.parse(opts.ended) : 0;
+    const text = ago < 60_000 ? 'Done just now' : `Done ${durationText(ago)} ago`;
+    return { text, title: text, held: false };
+  }
+  if (opts.running) {
+    const words = callText(opts.running);
+    const text = `${words} · ${durationText(nowMs - Date.parse(opts.running.started))}`;
+    return { text, title: `${opts.running.tool}: ${opts.running.words}`, held: false };
+  }
+  if (opts.main) {
+    if (opts.state === 'idle') return { text: 'Waiting for your next prompt', title: 'The turn is over.', held: false };
+    if (opts.state === 'needs-input' || opts.state === 'waiting') {
+      return { text: 'Waiting for you', title: 'The session asked you something in the terminal.', held: false };
+    }
+    return { text: 'Thinking', title: 'Between calls.', held: false };
+  }
+  const asked = opts.description || '';
+  return { text: asked || 'Thinking', title: asked ? `Asked: ${asked}` : 'Between calls.', held: false };
+}
+
+/** The agents that stopped less than a minute ago, newest first. */
+function recentlyDone(session: WkSession | null | undefined, nowMs: number): WkAgent[] {
+  return (session?.agents_done ?? [])
+    .filter((a) => a.ended && nowMs - Date.parse(a.ended) < WORKER_DONE_MS)
+    .sort((a, b) => Date.parse(b.ended!) - Date.parse(a.ended!));
+}
+
+/** Milliseconds until the next done card's minute is up, or null for none. */
+function nextDoneExpiry(session: WkSession | null | undefined, nowMs: number): number | null {
+  if (!session?.live) return null;
+  const left = recentlyDone(session, nowMs)
+    .map((a) => Date.parse(a.ended!) + WORKER_DONE_MS - nowMs);
+  return left.length ? Math.max(0, Math.min(...left)) : null;
+}
+
+/** True when the sidecar answered but predates the tickets: its state carries
+ *  no `now` at all (a current one sends `null` when there is nothing to
+ *  name). The cards then say so instead of drawing workers with no notes. */
+function workerCardsSidecarTooOld(snap: object | null | undefined): boolean {
+  return !!snap && !('now' in snap);
+}
+
+function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | null, nowMs: number): WkCard {
+  const m = a.meters ?? null;
+  const pct = m && typeof m.context_pct === 'number' ? m.context_pct : null;
+  const model = modelName(m?.model);
+  const tokens = m ? `${m.context_tokens.toLocaleString('en-US')} tokens of context${model ? ` on ${model}` : ''}` : '';
+  const doing = doingLine({ held, done, ended: a.ended, running: a.running, main: false, description: a.description }, nowMs);
+  const newest = newestTickets(a.tickets)[0];
+  return {
+    key: a.id, name: a.type || 'agent', colour, main: false, done,
+    model,
+    pct,
+    ringTitle: !m ? 'No turn on disk yet, so no context reading.'
+      : pct != null ? `${pct}% of the context window · ${tokens}`
+        : `${tokens}. This model's context window is not known here, so no percentage.`,
+    cost: m ? `~$${m.cost_usd.toFixed(2)}` : '',
+    costTitle: "This agent's cost so far, estimated from its transcript's token counts and a price table that drifts.",
+    cache: m?.cache ?? null,
+    doing: doing.text, doingTitle: doing.title, held: doing.held,
+    notes: noteRows(a.tickets),
+    note: newest ? { id: newest.id, rel: newest.rel } : null,
+  };
+}
+
+/** Every worker of a live session, one card each: main first, then each
+ *  running agent in the order it started, then each agent that stopped in
+ *  the last minute, newest first. A session that is not live has none.
+ *  `held` lists the permission prompts open in this workspace; `cache` is
+ *  the session's own cache reading. */
+function workerCards(
+  session: WkSession | null | undefined,
+  held: WkHeld[] = [],
+  cache: object | null = null,
+  nowMs: number = Date.now(),
+): WkCard[] {
+  if (!session || !session.live) return [];
+  const running = [...(session.agents ?? [])].sort((a, b) => Date.parse(a.started) - Date.parse(b.started));
+  const done = recentlyDone(session, nowMs);
+  const colours = workerColours(['main', ...running.map((a) => a.type || 'agent'), ...done.map((a) => a.type || 'agent')]);
+  const mine = held.filter((h) => !h.session_id || !session.session_id || h.session_id === session.session_id);
+  const heldFor = (agentId: string | null): WkHeld | null =>
+    mine.find((h) => (agentId ? h.agent_id === agentId : !h.agent_id)) ?? null;
+
+  const cost = session.cost ?? null;
+  const pct = typeof cost?.used_percentage === 'number' ? Math.round(cost.used_percentage) : null;
+  const model = modelName(session.model);
+  const doing = doingLine({ held: heldFor(null), done: false, running: session.running, state: session.state, main: true }, nowMs);
+  const main: WkCard = {
+    key: 'main', name: 'main', colour: 'main', main: true, done: false,
+    model,
+    pct,
+    ringTitle: pct != null
+      ? `${pct}% of the context window${cost?.context_window_size ? ` of ${tokensText(cost.context_window_size)} tokens` : ''}${model ? ` on ${model}` : ''}`
+      : 'No context reading from the statusline yet.',
+    cost: typeof cost?.total_cost_usd === 'number' ? `$${cost.total_cost_usd.toFixed(2)}` : '',
+    costTitle: "The session's cost so far, as Claude Code's statusline reports it.",
+    cache,
+    doing: doing.text, doingTitle: doing.title, held: doing.held,
+    notes: noteRows(session.tickets),
+    note: null,
+  };
+  const colourOf = (a: WkAgent): string => colours.get((a.type || 'agent').toLowerCase()) ?? 'other-1';
+  return [
+    main,
+    ...running.map((a) => agentCard(a, colourOf(a), false, heldFor(a.id), nowMs)),
+    ...done.map((a) => agentCard(a, colourOf(a), true, null, nowMs)),
+  ];
+}

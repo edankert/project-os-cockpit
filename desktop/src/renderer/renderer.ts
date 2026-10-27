@@ -1016,7 +1016,7 @@ async function openWorkspace(id: string): Promise<void> {
   // rendering the previous workspace's session if the new sidecar
   // fails to spawn (review finding F3).
   lastAgentSnap = null;
-  showAgentStrip(null, null);
+  showWorkerCards(null, null);
   // `workTransitions` is sticky *within* a workspace (the ▾ panel keeps
   // showing the touched notes between runs), but must not survive a switch,
   // or a project shows the previous workspace's work (ISS-0015).
@@ -14371,15 +14371,21 @@ attachSplitter($<HTMLDivElement>('#splitter-right'), 'right');
 // The right pane shows one note's context on every page (FEAT-0166 /
 // TASK-0702). `context-pane.ts` decides which note: the open one, or the
 // selected worker's when no note is open. Main is selected until a worker
-// card is clicked: TASK-0703 sets `contextSelection` and calls
-// `loadContextPane(currentRel)`.
+// card is clicked (`selectWorkerCard`, TASK-0703).
 let contextSelection: CpSelection = { worker: 'main', note: null };
 let lastContextTarget: CpTarget | null = null;
 let contextLoadSeq = 0;
+/** The route the context was last asked for: a worker card selects only
+ *  where it names no note. */
+let contextRoute = '';
 
 async function loadContextPane(route: string): Promise<void> {
   if (!sidecarBaseUrl) return;
   const seq = ++contextLoadSeq;
+  if (route !== contextRoute) {
+    contextRoute = route;
+    drawWorkerCards();
+  }
   const target = contextTarget(route, contextSelection, lastAgentSnap?.now ?? null);
   if (!target) {
     lastContextTarget = null;
@@ -14460,7 +14466,7 @@ function buildContextHead(head: CpHead, url?: string): HTMLElement {
   if (head.dot) {
     const dot = document.createElement('span');
     dot.className = 'ctx-who-dot';
-    dot.dataset.worker = head.dot;
+    dot.dataset.colour = workerColourFor(head.dot);
     dot.title = head.dot;
     line.appendChild(dot);
   }
@@ -15787,14 +15793,16 @@ interface AgentSessionSlim {
   prompts?: { ts: string; text: string }[];
   /** A live Claude session on a model the repo does not pin (TASK-0687). */
   model_warning?: { model: string; pin: string; text: string } | null;
+  /** The model the session runs on, for its worker card (TASK-0703). */
+  model?: string | null;
   /** The agents a live session runs, and the call its main loop runs now
    *  (ISS-0327 / TASK-0689). Empty and null once it is not live. */
   agents?: SessionAgent[];
   running?: RunningCall | null;
   /** The tickets the main session read, wrote and created, and the agents
    *  that stopped in the last minute (TASK-0690). */
-  tickets?: NbTicket[];
-  agents_done?: NbAgent[];
+  tickets?: WkTicket[];
+  agents_done?: WkAgent[];
 }
 
 interface RunningCall { tool: string; words: string; started: string; }
@@ -15902,36 +15910,31 @@ function drawProjectRow(parts: PrPart[]): void {
   if (firstSep) firstSep.hidden = true;
 }
 
-// ----- The Now band (FEAT-0163 / TASK-0692) -------------------------------
+// ----- The worker cards (FEAT-0167 / TASK-0703) ---------------------------
 //
-// Line 1: the Now trail, then the ▾ caret. The test run and CI
-// (`#project-row` above) sit at the right of the top bar since TASK-0700. Below it, one row per worker while a session is live.
-// `now-band.ts` decides what each row says; this lays it out.
+// One card per worker in the right pane, below the context, on every page.
+// They replace the band above the terminal that FEAT-0163 built: the band's
+// trail is the context's first line now (TASK-0702), and its rows are these
+// cards. `worker-cards.ts` decides what each card says; this lays it out.
+// Under the cards sit the session's own flags, which the band's main row
+// carried: "undocumented", the queue chip and the ▾ session details.
 
-const nowBand = $<HTMLDivElement>('#now-band');
-const nowLine = $<HTMLDivElement>('#now-line');
-const nowTrail = $<HTMLSpanElement>('#now-trail');
-const nowWorkers = $<HTMLDivElement>('#now-workers');
-const agentStrip = $<HTMLDivElement>('#agent-strip');
-const agentStripDot = $<HTMLSpanElement>('#agent-strip-dot');
-const agentStripAgent = $<HTMLSpanElement>('#agent-strip-agent');
-const agentStripTickets = $<HTMLSpanElement>('#agent-strip-tickets');
+const workerCardsEl = $<HTMLElement>('#worker-cards');
+const workerCardsList = $<HTMLDivElement>('#worker-cards-list');
 const agentStripUndoc = $<HTMLSpanElement>('#agent-strip-undoc');
-const agentStripCtx = $<HTMLSpanElement>('#agent-strip-ctx');
-const agentStripCache = $<HTMLSpanElement>('#agent-strip-cache');
-const agentStripCost = $<HTMLSpanElement>('#agent-strip-cost');
 const agentStripExpand = $<HTMLButtonElement>('#agent-strip-expand');
 const agentStripDetail = $<HTMLDivElement>('#agent-strip-detail');
 const agentStripDetailBody = $<HTMLDivElement>('#agent-strip-detail-body');
 const attentionPanel = $<HTMLDivElement>('#ws-attention');
 
 let stripSession: AgentSessionSlim | null = null;
-/** The worker rows last drawn, for the ▾ panel's list of every worker. */
-let stripWorkers: NbRow[] = [];
-/** How many workers the band's rows leave out; the panel lists every worker
- *  only then, since otherwise the band already shows each one. */
-let stripHidden = 0;
+let stripActivity: AgentActivity | null = null;
 let stripDoneTimer: number | null = null;
+/** Line 2 ends in how long, "· 7 min", which no event refreshes. */
+let workerClockTimer: number | null = null;
+const WORKER_CLOCK_MS = 30_000;
+/** The colour slot of each worker drawn last, by name, for the context's dot. */
+let workerColourByName = new Map<string, string>([['main', 'main']]);
 
 // ----- Activity strip (TASK-0118) -------------------------------------
 
@@ -15964,308 +15967,258 @@ interface AgentCacheState {
   };
 }
 
-
-
 // Declared by cache-temperature.js. The judgment lives there so the node
 // suite can reach it (ISS-0110); this is the adapter that paints it.
 declare function cacheBadge(cache: AgentCacheState | null | undefined): {
   weight: string; label: string; title: string; tone: string; switch: boolean;
 } | null;
 
-function renderAgentStripCache(cache: AgentCacheState | null | undefined, agent?: string | null): void {
-  const badge = cacheBadge(cache);
-  agentStripCtx.title = cache?.prefix_tokens
-    ? `Context window used: ${cache.prefix_tokens.toLocaleString('en-US')} tokens the next turn reads or re-writes`
-    : 'Context window used';
-  if (!badge) {
-    if (agent === 'codex') {
-      agentStripCache.textContent = 'cache unknown';
-      agentStripCache.title = 'Codex has not supplied a verified cache lifetime or prefix weight for this session.';
-      agentStripCache.dataset.cache = 'unknown';
-      agentStripCache.hidden = false;
-    } else {
-      agentStripCache.hidden = true;
-    }
-    return;
-  }
-  agentStripCache.textContent = badge.label;
-  agentStripCache.title = badge.title;
-  agentStripCache.dataset.cache = badge.tone;
-  agentStripCache.toggleAttribute('data-switch', badge.switch);
-  agentStripCache.hidden = false;
+/** The colour slot for a worker named on the context's first line. */
+function workerColourFor(name: string): string {
+  return workerColourByName.get(name) ?? (name === 'main' ? 'main' : 'other-1');
 }
 
-function renderAgentStripCost(cost: AgentCostSnapshot | null | undefined): void {
-  if (cost && typeof cost.used_percentage === 'number') {
-    agentStripCtx.textContent = `ctx ${Math.round(cost.used_percentage)}%`;
-    agentStripCtx.hidden = false;
-    agentStripCtx.classList.toggle('meter-hot', cost.used_percentage >= 80);
-  } else {
-    agentStripCtx.hidden = true;
-  }
-  // Rate-limit budgets moved out of the session strip to the account
-  // budget block in the left pane (FEAT-0035/TASK-0160) — the strip is
-  // session-scoped only. Capture the freshest sample for that block.
-  if (cost?.rate_limits) noteRateLimits(cost.rate_limits, cost.captured_at);
-  if (cost && typeof cost.total_cost_usd === 'number') {
-    agentStripCost.textContent = `$${cost.total_cost_usd.toFixed(2)}`;
-    agentStripCost.hidden = false;
-  } else {
-    agentStripCost.hidden = true;
-  }
+/** The session as the cards read it: its state, and its cost, falling back
+ *  to the activity's when the session has none yet, as the band did. */
+function sessionForCards(session: AgentSessionSlim | null, activity: AgentActivity | null): WkSession | null {
+  if (!session) return null;
+  const own = activity?.session_id === session.session_id ? activity : null;
+  const projectState = agentStates.get(activeId || '');
+  const state = session.state || own?.state
+    || (projectState?.session_id === session.session_id ? projectState.state : null) || 'busy';
+  const cost = session.cost || (session.live ? own?.cost : undefined) || null;
+  return { ...session, state, cost } as WkSession;
 }
 
-/** Show line 1 when it has something to say, and the band when any of it
- *  does. The band belongs to the open workspace, so it is away without one. */
-function fitNowBand(): void {
-  const lineEmpty = nowTrail.childElementCount === 0 && !stripSession;
-  nowLine.hidden = lineEmpty;
-  nowBand.hidden = !activeId || (lineEmpty && agentStrip.hidden && nowWorkers.hidden);
-  fitNowTrail();
-}
-
-/** Line 1's trail: phase ▸ feature ▸ item, each opening its note, and the
- *  dim `focus is <ID> ↗` tag when the session works off the focus item. */
-function drawNowTrail(now: NbNow | null | undefined): void {
-  nowTrail.replaceChildren();
-  if (nowBandSidecarTooOld(lastAgentSnap)) {
-    const old = document.createElement('span');
-    old.className = 'now-trail-stale';
-    old.textContent = 'This project\'s sidecar is older than the band: restart the cockpit to see the trail and each worker\'s tickets';
-    old.title = 'The sidecar was started before the Now band was built, so it does not serve `now` or `tickets`.';
-    nowTrail.appendChild(old);
-    return;
-  }
-  const { crumbs, focus } = nowTrailParts(now);
-  crumbs.forEach((crumb, i) => {
-    if (i > 0) {
-      const sep = document.createElement('span');
-      sep.className = 'ov-focus-sep';
-      sep.textContent = '▸';
-      nowTrail.appendChild(sep);
-    }
-    const chip = buildFocusChip({ ...crumb, rel: crumb.rel ?? undefined });
-    if (i === crumbs.length - 1) chip.classList.add('is-item');
-    chip.title = `${crumb.id} ${crumb.title}${crumb.status ? ` (${crumb.status})` : ''}`;
-    nowTrail.appendChild(chip);
-  });
-  if (focus) {
-    const tag = document.createElement('button');
-    tag.type = 'button';
-    tag.className = 'now-trail-focus';
-    tag.textContent = `focus is ${shortNoteId(focus.id)} ↗`;
-    tag.title = `The snapshot's focus item: ${focus.id} ${focus.title}`;
-    if (focus.rel) tag.addEventListener('click', () => void navigateTo(focus.rel!));
-    else tag.disabled = true;
-    nowTrail.appendChild(tag);
-  }
-}
-
-/** Below this much room for the titles, the focus tag gives way to them. */
-const NOW_TRAIL_TAG_ROOM = 160;
-
-/** Give each trail title its share of line 1's room, the item's title
- *  twice the others'. Too narrow, the titles go first, then the focus tag;
- *  the IDs and statuses stay until the trail itself is clipped. */
-function fitNowTrail(): void {
-  if (nowLine.hidden || nowBand.hidden) return;
-  const chips = Array.from(nowTrail.querySelectorAll<HTMLElement>('.ov-focus-chip'));
-  const titles = chips.map((c) => c.querySelector<HTMLElement>('.ov-focus-title'));
-  const tag = nowTrail.querySelector<HTMLElement>('.now-trail-focus');
-  for (const t of titles) if (t) t.style.maxWidth = '0px';
-  if (tag) tag.hidden = false;
-  // With every title at zero, what is left over is the titles' room.
-  // (`scrollWidth` never reads below `clientWidth`, so measure the content.)
-  const spare = (): number => {
-    const last = nowTrail.lastElementChild as HTMLElement | null;
-    if (!last) return 0;
-    const box = nowTrail.getBoundingClientRect();
-    const visible = last.hidden && last.previousElementSibling ? last.previousElementSibling : last;
-    return box.right - visible.getBoundingClientRect().right;
-  };
-  let room = spare();
-  if (room < NOW_TRAIL_TAG_ROOM && tag) { tag.hidden = true; room = spare(); }
-  const wants = titles.map((t) => (t ? t.scrollWidth : 0));
-  const weights = chips.map((c) => (c.classList.contains('is-item') ? 2 : 1));
-  const widths = trailTitleWidths(room, wants, weights);
-  titles.forEach((t, i) => { if (t) t.style.maxWidth = `${widths[i]}px`; });
-}
-new ResizeObserver(() => fitNowTrail()).observe(nowLine);
-
-/** A row's tickets: `wrote TASK-0691 · read FEAT-0163 ADR-0044`, each ID
- *  opening its note, its tooltip naming every read, write and create. */
-function fillWorkerTickets(el: HTMLElement, row: NbRow): void {
-  el.replaceChildren();
-  row.groups.forEach((group, i) => {
-    if (i > 0) {
-      const sep = document.createElement('span');
-      sep.className = 'now-worker-sep';
-      sep.textContent = '·';
-      el.appendChild(sep);
-    }
-    const verb = document.createElement('span');
-    verb.className = 'now-worker-verb';
-    verb.dataset.how = group.how;
-    verb.textContent = group.how;
-    el.appendChild(verb);
-    for (const ticket of group.tickets) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'now-ticket mono ov-typed';
-      b.dataset.type = typeForId(ticket.id);
-      b.dataset.how = group.how;
-      b.textContent = shortNoteId(ticket.id);
-      b.title = ticketTitle(ticket);
-      if (ticket.rel) b.addEventListener('click', () => void navigateTo(ticket.rel!));
-      else b.disabled = true;
-      el.appendChild(b);
-    }
-  });
-  if (row.more > 0) {
-    const more = document.createElement('span');
-    more.className = 'now-worker-more';
-    more.textContent = `+${row.more}`;
-    el.appendChild(more);
-  }
-  if (row.groups.length === 0 && row.description) {
-    const asked = document.createElement('span');
-    asked.className = 'now-worker-asked';
-    asked.textContent = row.description;
-    el.appendChild(asked);
-  }
-}
-
-/** One agent's row: its kind, its tickets, where they are when that is off
- *  the trail, and the call it runs now, or `done`. */
-function buildAgentRow(row: NbRow): HTMLElement {
-  const el = document.createElement('div');
-  el.className = 'now-worker now-worker-agent';
-  el.dataset.key = row.key;
-  el.classList.toggle('is-done', row.done);
-  const kind = document.createElement('span');
-  kind.className = 'now-worker-kind';
-  kind.textContent = row.kind;
-  if (row.description) kind.title = row.description;
-  const tickets = document.createElement('span');
-  tickets.className = 'now-worker-tickets';
-  fillWorkerTickets(tickets, row);
-  el.append(kind, tickets);
-  if (row.elsewhere) {
-    const where = document.createElement('span');
-    where.className = 'now-worker-where';
-    where.textContent = row.elsewhere;
-    el.appendChild(where);
-  }
-  const spacer = document.createElement('span');
-  spacer.className = 'now-line-spacer';
-  el.appendChild(spacer);
-  const tail = document.createElement('span');
-  tail.className = row.done ? 'now-worker-done' : 'now-worker-call';
-  tail.textContent = row.done ? 'done' : row.call;
-  tail.title = tail.textContent;
-  el.appendChild(tail);
-  el.appendChild(buildAgentMeters(row.meters));
-  return el;
-}
-
-/** An agent's `ctx 23% · warm · ~$1.20`, read from its own transcript
- *  (TASK-0700). Empty for an agent with no turn on disk yet. */
-function buildAgentMeters(m: NbMeters | null): HTMLElement {
-  const wrap = document.createElement('span');
-  wrap.className = 'now-worker-meters';
-  const texts = agentMeterTexts(m);
-  if (!texts) return wrap;
-  const ctx = document.createElement('span');
-  ctx.className = 'agent-strip-meter';
-  ctx.classList.toggle('meter-hot', texts.hot);
-  ctx.textContent = texts.ctx;
-  ctx.title = texts.ctxTitle;
-  wrap.appendChild(ctx);
-  const badge = cacheBadge(m?.cache as AgentCacheState | null | undefined);
-  if (badge) {
-    const cache = document.createElement('span');
-    cache.className = 'agent-strip-meter agent-strip-cache';
-    cache.textContent = badge.label;
-    cache.title = badge.title;
-    cache.dataset.cache = badge.tone;
-    cache.toggleAttribute('data-switch', badge.switch);
-    wrap.appendChild(cache);
-  }
-  const cost = document.createElement('span');
-  cost.className = 'agent-strip-meter';
-  cost.textContent = texts.cost;
-  cost.title = texts.costTitle;
-  wrap.appendChild(cost);
-  return wrap;
-}
-
-/** `+N more`: the workers past the band's four rows, opening the ▾ panel. */
-function buildMoreRow(hidden: number): HTMLElement {
-  const el = document.createElement('button');
-  el.type = 'button';
-  el.className = 'now-worker now-worker-more-row';
-  el.textContent = `+${hidden} more`;
-  el.title = 'Every worker, in the session details';
-  el.addEventListener('click', () => {
-    renderAgentStripDetail();
-    agentStripExpand.setAttribute('aria-expanded', 'true');
-  });
-  return el;
-}
-
-/** Redraw when the oldest `done` row's minute is up, since no event may come. */
-function scheduleDoneExpiry(session: NbSession | null): void {
-  if (stripDoneTimer != null) { window.clearTimeout(stripDoneTimer); stripDoneTimer = null; }
-  const wait = nextDoneExpiry(session, Date.now());
-  if (wait == null) return;
-  stripDoneTimer = window.setTimeout(() => {
-    stripDoneTimer = null;
-    showAgentStrip(lastAgentSnap?.activity ?? null, stripSession);
-  }, wait + 50);
-}
-
-function showAgentStrip(activity: AgentActivity | null, session: AgentSessionSlim | null): void {
+function showWorkerCards(activity: AgentActivity | null, session: AgentSessionSlim | null): void {
   stripSession = session;
-  drawNowTrail(lastAgentSnap?.now);
-  // `session` may be live or the most recent ended one, which the ▾ panel
-  // still shows. The worker rows are for a live session only.
-  const live = !!session?.live;
-  const { rows, hidden, all } = workerRows(session as NbSession | null, lastAgentSnap?.now);
-  stripWorkers = all;
-  stripHidden = hidden;
-  scheduleDoneExpiry(session as NbSession | null);
-  // Keep the main row up while dispatches are queued: the chip is the only
-  // visible handle on the queue (FEAT-0024 / TASK-0133).
-  agentStrip.hidden = !live && activeQueueItems.length === 0;
-  const main = rows.find((r) => r.main);
-  if (session && live && main) {
-    const sessionActivity = activity?.session_id === session.session_id ? activity : null;
-    const projectState = agentStates.get(activeId || '');
-    agentStripDot.dataset.state = session.state || sessionActivity?.state
-      || (projectState?.session_id === session.session_id ? projectState.state : null)
-      || 'busy';
-    agentStripDot.title = agentStateLabel(agentStripDot.dataset.state);
-    agentStripAgent.textContent = `main · ${session.agent || sessionActivity?.agent || 'agent'}`;
-    fillWorkerTickets(agentStripTickets, main);
-    agentStripUndoc.hidden = !(sessionActivity?.undocumented || session.undocumented);
-  } else {
-    agentStripDot.dataset.state = 'idle';
-    agentStripAgent.textContent = '';
-    agentStripTickets.replaceChildren();
-    agentStripUndoc.hidden = true;
-  }
-  nowWorkers.replaceChildren();
-  for (const row of rows) if (!row.main) nowWorkers.appendChild(buildAgentRow(row));
-  if (hidden > 0) nowWorkers.appendChild(buildMoreRow(hidden));
-  nowWorkers.hidden = nowWorkers.childElementCount === 0;
+  stripActivity = activity;
+  // Rate-limit budgets are account-wide and drawn in the left pane
+  // (FEAT-0035 / TASK-0160); the session's reading is one sample of them.
+  const cost = sessionForCards(session, activity)?.cost as AgentCostSnapshot | null | undefined;
+  if (cost?.rate_limits) noteRateLimits(cost.rate_limits, cost.captured_at);
   if (!session) {
     agentStripDetail.hidden = true;
     agentStripExpand.setAttribute('aria-expanded', 'false');
   }
   agentStripExpand.hidden = !session;
-  renderAgentStripCost(session?.cost || (live ? activity?.cost : undefined));
-  renderAgentStripCache(session ? lastAgentSnap?.cache : null, session?.agent);
-  fitNowBand();
+  drawWorkerCards();
+}
+
+function drawWorkerCards(): void {
+  const session = stripSession;
+  const live = !!session?.live;
+  const held = (activeId ? approvalsByWs.get(activeId) : undefined) ?? [];
+  const cards = workerCards(sessionForCards(session, stripActivity), held, lastAgentSnap?.cache ?? null);
+  workerColourByName = new Map([['main', 'main'], ...cards.map((c): [string, string] => [c.name, c.colour])]);
+
+  // The selected worker's note follows the worker; a worker that left hands
+  // the context back to main.
+  const sel = contextSelection;
+  if (sel.key) {
+    const still = cards.find((c) => c.key === sel.key);
+    contextSelection = still && still.note
+      ? { worker: still.name, note: still.note, key: still.key }
+      : { worker: 'main', note: null };
+  }
+  const selectedKey = contextSelection.key ?? 'main';
+  const selectable = !contextNoteForRoute(contextRoute || currentRel);
+
+  workerCardsList.replaceChildren();
+  if (workerCardsSidecarTooOld(lastAgentSnap)) {
+    const old = document.createElement('p');
+    old.className = 'meta worker-cards-stale';
+    old.textContent = 'This project\'s sidecar is older than the worker cards: restart the cockpit to see each worker\'s notes.';
+    workerCardsList.appendChild(old);
+  } else if (cards.length === 0) {
+    const none = document.createElement('p');
+    none.className = 'meta';
+    none.textContent = 'No session is running in this project.';
+    workerCardsList.appendChild(none);
+  }
+  for (const card of cards) {
+    workerCardsList.appendChild(buildWorkerCard(card, selectable, card.key === selectedKey));
+  }
+  const own = stripActivity?.session_id === session?.session_id ? stripActivity : null;
+  agentStripUndoc.hidden = !(live && (own?.undocumented || session?.undocumented));
+  workerCardsEl.hidden = !activeId;
+  scheduleDoneExpiry(session as WkSession | null);
+  if (live && workerClockTimer == null) {
+    workerClockTimer = window.setInterval(() => drawWorkerCards(), WORKER_CLOCK_MS);
+  } else if (!live && workerClockTimer != null) {
+    window.clearInterval(workerClockTimer);
+    workerClockTimer = null;
+  }
+}
+
+/** Select a worker: where no note is open, the context shows its note. */
+function selectWorkerCard(card: WkCard): void {
+  contextSelection = card.main || !card.note
+    ? { worker: 'main', note: null }
+    : { worker: card.name, note: card.note, key: card.key };
+  drawWorkerCards();
+  void loadContextPane(contextRoute || currentRel || '');
+}
+
+/** Line 1's ring: how full the worker's context window is, in its colour. */
+function buildContextRing(pct: number | null, title: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'wk-ring');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  const tip = document.createElementNS(SVG_NS, 'title');
+  tip.textContent = title;
+  svg.appendChild(tip);
+  const r = 6;
+  const around = 2 * Math.PI * r;
+  for (const part of ['track', 'fill'] as const) {
+    const c = document.createElementNS(SVG_NS, 'circle');
+    c.setAttribute('class', `wk-ring-${part}`);
+    c.setAttribute('cx', '8');
+    c.setAttribute('cy', '8');
+    c.setAttribute('r', String(r));
+    c.setAttribute('fill', 'none');
+    c.setAttribute('stroke-width', '2.5');
+    if (part === 'fill') {
+      const share = Math.max(0, Math.min(100, pct ?? 0)) / 100;
+      c.setAttribute('stroke-dasharray', `${(share * around).toFixed(2)} ${around.toFixed(2)}`);
+      c.setAttribute('transform', 'rotate(-90 8 8)');
+    }
+    svg.appendChild(c);
+  }
+  return svg;
+}
+
+/** Line 4's icon: an eye for a read, a pencil for a write, a plus for a new note. */
+const WK_HOW_ICON: Record<WkHow, string> = {
+  read: 'M1 5c1.2-2 2.5-3 4-3s2.8 1 4 3c-1.2 2-2.5 3-4 3S2.2 7 1 5z M5 4a1 1 0 1 1 0 2a1 1 0 1 1 0-2z',
+  wrote: 'M2 8l.6-2.2L7 1.4 8.6 3 4.2 7.4z',
+  created: 'M5 1.5v7 M1.5 5h7',
+};
+const WK_HOW_WORD: Record<WkHow, string> = { read: 'read', wrote: 'edited', created: 'created' };
+
+function buildWorkerNoteRow(row: WkNoteRow): HTMLElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'wk-note';
+  b.dataset.how = row.how;
+  b.title = row.tip;
+  const icon = document.createElementNS(SVG_NS, 'svg');
+  icon.setAttribute('class', 'wk-note-icon');
+  icon.setAttribute('width', '10');
+  icon.setAttribute('height', '10');
+  icon.setAttribute('viewBox', '0 0 10 10');
+  icon.setAttribute('aria-label', WK_HOW_WORD[row.how]);
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', WK_HOW_ICON[row.how]);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.3');
+  path.setAttribute('stroke-linejoin', 'round');
+  icon.appendChild(path);
+  const id = document.createElement('span');
+  id.className = 'nav-id mono ov-typed wk-note-id';
+  id.dataset.type = contextTypeForId(row.id);
+  id.textContent = shortNoteId(row.id);
+  const title = document.createElement('span');
+  title.className = 'wk-note-title';
+  title.textContent = row.title;
+  const age = document.createElement('span');
+  age.className = 'wk-note-age';
+  age.textContent = relTime(row.last);
+  b.append(icon, id, title, age);
+  if (row.rel) {
+    const rel = row.rel;
+    b.addEventListener('click', (e) => { e.stopPropagation(); void navigateTo(rel); });
+  } else {
+    b.disabled = true;
+  }
+  return b;
+}
+
+/** One worker's card (DES-0017, plate 3). */
+function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'wk-card';
+  el.dataset.key = card.key;
+  el.dataset.colour = card.colour;
+  el.classList.toggle('is-done', card.done);
+  el.classList.toggle('is-held', card.held);
+  el.classList.toggle('is-selected', selectable && selected);
+
+  // Line 1: the ring, the name, the model, then the cost at the right. The
+  // cache earns a word only when it is cooling, cold or just switched:
+  // warm is the expected case (FEAT-0081).
+  const head = document.createElement('div');
+  head.className = 'wk-card-head';
+  const name = document.createElement('span');
+  name.className = 'wk-card-name';
+  name.textContent = card.name;
+  head.append(buildContextRing(card.pct, card.ringTitle), name);
+  if (card.model) {
+    const model = document.createElement('span');
+    model.className = 'wk-card-model';
+    model.textContent = card.model;
+    head.appendChild(model);
+  }
+  const badge = cacheBadge(card.cache as AgentCacheState | null);
+  if (badge && (badge.tone !== 'warm' || badge.switch)) {
+    const cache = document.createElement('span');
+    cache.className = 'agent-strip-meter agent-strip-cache wk-card-cache';
+    cache.textContent = badge.label;
+    cache.title = badge.title;
+    cache.dataset.cache = badge.tone;
+    cache.toggleAttribute('data-switch', badge.switch);
+    head.appendChild(cache);
+  }
+  if (card.cost) {
+    const cost = document.createElement('span');
+    cost.className = 'wk-card-cost';
+    cost.textContent = card.cost;
+    cost.title = card.costTitle;
+    head.appendChild(cost);
+  }
+
+  // Line 2: what it does now and for how long, red while a prompt is held.
+  const doing = document.createElement('div');
+  doing.className = 'wk-card-doing';
+  doing.textContent = card.doing;
+  doing.title = card.doingTitle;
+
+  // Line 3: the to-do list as squares, which TASK-0705 draws.
+  const todo = document.createElement('div');
+  todo.className = 'wk-card-todo';
+  todo.hidden = true;
+
+  // Line 4: the notes touched last.
+  const notes = document.createElement('div');
+  notes.className = 'wk-card-notes';
+  for (const row of card.notes) notes.appendChild(buildWorkerNoteRow(row));
+
+  el.append(head, doing, todo, notes);
+  if (selectable) {
+    el.classList.add('is-selectable');
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.title = card.main ? 'Show main\'s note in the context above' : `Show ${card.name}'s note in the context above`;
+    el.addEventListener('click', () => selectWorkerCard(card));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectWorkerCard(card); }
+    });
+  }
+  return el;
+}
+
+/** Redraw when the oldest done card's minute is up, since no event may come. */
+function scheduleDoneExpiry(session: WkSession | null): void {
+  if (stripDoneTimer != null) { window.clearTimeout(stripDoneTimer); stripDoneTimer = null; }
+  const wait = nextDoneExpiry(session, Date.now());
+  if (wait == null) return;
+  stripDoneTimer = window.setTimeout(() => {
+    stripDoneTimer = null;
+    drawWorkerCards();
+  }, wait + 50);
 }
 
 // Session progress views (FEAT-0036 / FEAT-0038): the block notation per
@@ -16481,26 +16434,6 @@ function renderAgentStripDetail(): void {
   head.textContent = `session ${stripSession.session_id.slice(0, 8)} · ${stripSession.prompt_count} prompt${stripSession.prompt_count === 1 ? '' : 's'}`;
   panel.appendChild(head);
 
-  // Every worker, when the band's four rows leave some out.
-  if (stripHidden > 0) {
-    const list = document.createElement('div');
-    list.className = 'agent-detail-workers';
-    for (const row of stripWorkers) {
-      if (!row.main) { list.appendChild(buildAgentRow(row)); continue; }
-      const el = document.createElement('div');
-      el.className = 'now-worker';
-      const kind = document.createElement('span');
-      kind.className = 'now-worker-kind';
-      kind.textContent = `main · ${row.kind}`;
-      const tickets = document.createElement('span');
-      tickets.className = 'now-worker-tickets';
-      fillWorkerTickets(tickets, row);
-      el.append(kind, tickets);
-      list.appendChild(el);
-    }
-    panel.appendChild(list);
-  }
-
   // Validator errors, above the tabs and above the work rows
   // (FEAT-0051 / TASK-0253). Deliberately outside the tab bar: this is
   // not a third view of the session, it is a condition of the repo that
@@ -16624,7 +16557,7 @@ interface AgentSnap {
   // Prompt-cache standing of the shown session (FEAT-0081 / TASK-0344).
   cache?: AgentCacheState | null;
   // The item the main session works on now, as a trail (TASK-0691).
-  now?: NbNow | null;
+  now?: WkNow | null;
 }
 let lastAgentSnap: AgentSnap | null = null;
 let agentSnapTimer: number | null = null;
@@ -16646,7 +16579,7 @@ async function refreshAgentSnapshot(): Promise<void> {
     refreshContextForWorker();
     // Fall back to the most-recent (ended) session so the strip — and
     // its files view — persists between runs instead of vanishing.
-    showAgentStrip(
+    showWorkerCards(
       lastAgentSnap.activity ?? null,
       lastAgentSnap.session ?? lastAgentSnap.last_session ?? null,
     );
@@ -17869,6 +17802,8 @@ function buildApprovalRow(wsId: string, a: ApprovalView): HTMLElement {
 function setApprovals(wsId: string, list: ApprovalView[]): void {
   if (list.length) approvalsByWs.set(wsId, list); else approvalsByWs.delete(wsId);
   refreshAttention();
+  // A held prompt turns its worker's card red (TASK-0703).
+  if (wsId === activeId) drawWorkerCards();
 }
 
 cockpitApi.approvals.onChanged((ev) => setApprovals(ev.workspaceId, ev.approvals));
@@ -18166,8 +18101,6 @@ function updateQueueChip(): void {
     ...activeQueueItems.map((d) => `${d.verb ?? 'default'} ${d.id}`),
     ...open.map((d) => `${d.verb ?? 'default'} ${d.id}: ${deliveryRowText(d)}`),
   ].join('\n') + '\n(click to manage)';
-  if (total > 0) agentStrip.hidden = false;
-  fitNowBand();
   if (!queuePopover.hidden) renderQueuePopover();
 }
 

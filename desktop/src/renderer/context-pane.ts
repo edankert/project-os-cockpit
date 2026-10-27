@@ -19,8 +19,12 @@
 
 interface CpNote { id: string; title?: string; type?: string; rel?: string | null }
 /** Which worker's note the pane shows when no note is open. `note` is set by
- *  a click on a worker card (TASK-0703); null means the worker's own Now item. */
-interface CpSelection { worker: string; note: CpNote | null }
+ *  a click on a worker card (TASK-0703); null means main's own Now item. */
+interface CpSelection {
+  worker: string; note: CpNote | null;
+  /** The selected card, an agent's id; absent for main. */
+  key?: string;
+}
 interface CpTarget {
   /** What `/api/cockpit/context?this=` is asked for: a rel path or a note ID. */
   ask: string;

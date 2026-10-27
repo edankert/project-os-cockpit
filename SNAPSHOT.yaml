@@ -121,10 +121,10 @@ focus:
   # TASK-0630 is also adding build identity and an optional PNG attachment at authored evidence prompts. The existing note attachment endpoint stores the PNG under the affected check.
   # 2026-10-14, late: focus moves to FEAT-0157 (Edwin: "Can we first implement the rest of the features in this phase and then test!"). FEAT-0159 stays doing, waiting on TST-0096 step 9 and its review. FEAT-0157 waits on project-os-dev FEAT-0041 TASK-0198 for its line segment; TASK-0671, TASK-0672 and TASK-0675 can be built before that.
   # 2026-10-24: Edwin does not want the project facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, made taller to show a test run in progress and CI. FEAT-0162 plans the move; Edwin answered question 1 ('hide the whole line in cockpit terminals'); the tasks wait on questions 2 and 3 (FEAT-0162, Open questions). FEAT-0157 is narrowed by it.
-  feature: "FEAT-0166"
+  feature: "FEAT-0167"
   phase: "PHASE-045"
   issue: ""
-  note: "2026-10-26, latest: TASK-0702 is done (CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page): the right pane shows one note's context on every page, main's note where no note is open, and the overview's record column is gone. ADR-0045 amends ADR-0044 so pushes stop counting, and TST-0098/0099 are retired. Next in DES-0017's build: TASK-0703. Put to Edwin: acceptance debt and the open review requests have no place in the shell now. Earlier, 2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
+  note: "2026-10-27, latest: TASK-0703 is done (CHG-20261027-Each-Worker-Has-A-Card-In-The-Right-Pane-And-The-Band-Above-The-Terminal-Is-Gone): each worker has a card in the right pane below the context, and the band above the terminal is gone; the queue chip, undocumented and the session details moved under the cards. Edwin agreed both homes for the record column's lost facts: TASK-0718 (acceptance debt on the Tests page) and TASK-0719 (a Review row under No phase). Next in DES-0017's build: TASK-0704 (the sidecar keeps each worker's to-do list). Earlier, 2026-10-26: TASK-0702 is done (CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page): the right pane shows one note's context on every page, main's note where no note is open, and the overview's record column is gone. ADR-0045 amends ADR-0044 so pushes stop counting, and TST-0098/0099 are retired. Next in DES-0017's build: TASK-0703. Put to Edwin: acceptance debt and the open review requests have no place in the shell now. Earlier, 2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
 
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
@@ -148,7 +148,7 @@ items:
     FEAT-0167:
       file: "docs/features/worker-cards/FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane.md"
       title: "Each worker has a card in the right pane on every page, showing what it is doing, its to-do list as squares and the notes it touched last, in place of the band above the terminal"
-      status: planned
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
       tasks: [TASK-0703, TASK-0704, TASK-0705, TASK-0706, TASK-0707]
@@ -1047,7 +1047,7 @@ items:
       phase: "[[PHASE-045]]"
     TASK-0703:
       file: "docs/features/worker-cards/plan/tasks/TASK-0703-Each-Worker-Gets-A-Card-Under-The-Context-And-The-Band-Above-The-Terminal-Goes.md"
-      status: backlog
+      status: done
       parent: FEAT-0167
       phase: "[[PHASE-045]]"
     TASK-0704:
@@ -4028,7 +4028,7 @@ metrics:
     features_total: 168
     features_done: 136
     tasks_total: 713
-    tasks_done: 651
+    tasks_done: 652
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

@@ -228,48 +228,9 @@
         <article id="doc-view" class="doc-view cockpit-centre" hidden aria-label="Note"></article>
         <div id="status-bar" class="status-bar" hidden></div>
       </div>
-      <!-- The Now band above the terminal (FEAT-0163 / TASK-0692). Line 1 is
-           the trail of the item the main session works on now, then the test
-           run and CI. Below it, one row per worker while a session is live:
-           the main session, then each agent it runs, with the tickets each
-           read, wrote and created. -->
-      <div id="now-band" class="now-band" hidden>
-        <div id="now-line" class="now-line">
-          <span id="now-trail" class="now-trail" aria-label="What the session works on now"></span>
-          <button id="agent-strip-expand" type="button" class="agent-strip-expand"
-                  title="Session details" aria-expanded="false" aria-label="Session details">
-            <svg class="agent-strip-caret" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M2 3.5 L8 3.5 L5 7.5 Z" fill="currentColor"></path>
-            </svg>
-          </button>
-        </div>
-        <!-- The main session's row (FEAT-0020 / TASK-0118, redrawn by
-             TASK-0692). Shown while a session is live, or while dispatches
-             are queued, since the queue chip is the queue's only handle. -->
-        <div id="agent-strip" class="agent-strip now-worker" hidden>
-          <span id="agent-strip-dot" class="agent-strip-dot" data-state="idle" aria-hidden="true"></span>
-          <span id="agent-strip-agent" class="now-worker-kind"></span>
-          <span id="agent-strip-tickets" class="now-worker-tickets"></span>
-          <span id="agent-strip-undoc" class="agent-strip-undoc" hidden
-                title="Source files edited this session without touching a TASK/ISS/CHG note">undocumented</span>
-          <span class="now-line-spacer"></span>
-          <!-- The session's context, cache and cost, on its own row like each
-               agent's (TASK-0700). -->
-          <span class="now-worker-meters">
-            <span id="agent-strip-ctx" class="agent-strip-meter" hidden title="Context window used"></span>
-            <span id="agent-strip-cache" class="agent-strip-meter agent-strip-cache" hidden></span>
-            <span id="agent-strip-cost" class="agent-strip-meter" hidden title="Session cost"></span>
-          </span>
-          <button id="agent-strip-queue" type="button" class="agent-strip-queue" hidden
-                  title="Queued dispatches (click to manage)"></button>
-        </div>
-        <!-- One row per agent the session runs, and per agent that stopped
-             in the last minute; at most three, then `+N more`. -->
-        <div id="now-workers" class="now-workers" hidden></div>
-      </div>
-      <!-- The ▾ panel: the session's work and files. The ctx, cache and cost
-           meters are on the rows (TASK-0700); the prefix weight is in the
-           ctx and cache tooltips. -->
+      <!-- The ▾ panel: the session's validator errors, work and files. Opened
+           from "Session details" under the worker cards in the right pane
+           (TASK-0703, which removed the band that held its button). -->
       <div id="agent-strip-detail" class="agent-strip-detail" hidden>
         <div id="agent-strip-detail-body"></div>
       </div>
@@ -316,6 +277,28 @@
       <div id="right-pane-content" class="right-pane-content cockpit-pane">
         <p class="meta">No note selected yet.</p>
       </div>
+      <!-- One card per worker, below the context, on every page (FEAT-0167 /
+           TASK-0703). Under them, the session's own flags: source edited with
+           no note touched, the queued dispatches (FEAT-0024, whose only
+           handle this chip is) and the ▾ session details. -->
+      <section id="worker-cards" class="worker-cards" aria-label="Workers" hidden>
+        <h2 class="worker-cards-head">Workers</h2>
+        <div id="worker-cards-list" class="worker-cards-list"></div>
+        <div id="worker-cards-flags" class="worker-cards-flags">
+          <span id="agent-strip-undoc" class="agent-strip-undoc" hidden
+                title="Source files edited this session without touching a TASK/ISS/CHG note">undocumented</span>
+          <button id="agent-strip-queue" type="button" class="agent-strip-queue" hidden
+                  title="Queued dispatches (click to manage)"></button>
+          <span class="worker-cards-spacer"></span>
+          <button id="agent-strip-expand" type="button" class="agent-strip-expand worker-cards-details"
+                  title="The session's validator errors, the notes it worked on and the files it touched"
+                  aria-expanded="false" hidden>Session details
+            <svg class="agent-strip-caret" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M2 3.5 L8 3.5 L5 7.5 Z" fill="currentColor"></path>
+            </svg>
+          </button>
+        </div>
+      </section>
     </aside>
 
     <footer id="status-footer" class="status-footer" aria-label="Status">
@@ -352,7 +335,7 @@
   <script src="./test-run.js"></script>
   <!-- The strip's project row (FEAT-0162). -->
   <script src="./project-row.js"></script>
-  <script src="./now-band.js"></script>
+  <script src="./worker-cards.js"></script>
   <!-- The right pane's context on every page (FEAT-0166). -->
   <script src="./context-pane.js"></script>
   <script src="./renderer.js"></script>

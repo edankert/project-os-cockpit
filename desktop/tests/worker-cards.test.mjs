@@ -1,0 +1,208 @@
+// One card per worker in the right pane, below the context (FEAT-0167 /
+// TASK-0703).
+//
+// Runs the built worker-cards.js the way the renderer loads it, a plain
+// script defining globals, and reads the built renderer.js, renderer.css and
+// index.html for how the cards are drawn and that the band is gone. Each test
+// fails when one promise breaks: the order of the cards; what each of their
+// lines says; a held permission prompt turning a card red; a click switching
+// the context; one colour per worker; and no band above the terminal.
+
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import * as vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist', 'renderer');
+
+let wk;
+let cp;
+let html;
+let renderer;
+let css;
+before(async () => {
+  const src = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');   // fail loudly rather than skip
+  const cpSrc = await fs.readFile(path.join(dist, 'context-pane.js'), 'utf-8');
+  const ctx = vm.createContext({});
+  vm.runInContext(`${src}\n${cpSrc}\n;globalThis.__wk = { workerCards, workerColours, modelName, callText, durationText, nextDoneExpiry, workerCardsSidecarTooOld, contextTarget };`, ctx);
+  const plain = (fn) => (...a) => JSON.parse(JSON.stringify(fn(...a)) ?? 'null');
+  const all = Object.fromEntries(Object.entries(ctx.__wk).map(([k, fn]) => [k, k === 'workerColours'
+    ? (...a) => Object.fromEntries(fn(...a)) : plain(fn)]));
+  wk = all;
+  cp = { contextTarget: all.contextTarget };
+  html = await fs.readFile(path.join(dist, 'index.html'), 'utf-8');
+  renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
+});
+
+const NOW = Date.parse('2026-10-27T10:00:00Z');
+const ago = (s) => new Date(NOW - s * 1000).toISOString();
+const ticket = (id, how, s, title = `${id} title`) => ({
+  id, rel: `x/${id}.md`, first: ago(s + 60), last: ago(s), title, status: 'doing',
+  [how]: { first: ago(s), last: ago(s), count: 1 },
+});
+const agent = (id, type, startedS, extra = {}) => ({
+  id, type, description: `${type} asked to do a thing`, started: ago(startedS), tickets: [], ...extra,
+});
+const session = (extra = {}) => ({
+  session_id: 's1', live: true, agent: 'claude', state: 'busy', model: 'claude-opus-5-5',
+  cost: { used_percentage: 23.4, total_cost_usd: 44.1, context_window_size: 1000000 },
+  running: { tool: 'Edit', words: '/Users/x/repo/docs/features/f/FEAT-0163-The-Strip.md', started: ago(120) },
+  tickets: [ticket('FEAT-0163', 'write', 10), ticket('TASK-0701', 'write', 180), ticket('CHG-20261026-A-Note', 'create', 360), ticket('ADR-0044', 'read', 600)],
+  agents: [], agents_done: [], ...extra,
+});
+/** The body of one top-level function in the built renderer. */
+const fnBody = (name) => {
+  const start = renderer.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `${name} is not in renderer.js`);
+  const end = renderer.indexOf('\n}\n', start);
+  return renderer.slice(start, end);
+};
+
+test('main comes first, then the running agents in the order they started, then the ones that just finished', () => {
+  const s = session({
+    agents: [agent('a2', 'Explore', 30), agent('a1', 'planner', 300)],
+    agents_done: [agent('a0', 'independent-reviewer', 900, { ended: ago(20) })],
+  });
+  const cards = wk.workerCards(s, [], null, NOW);
+  assert.deepEqual(cards.map((c) => c.key), ['main', 'a1', 'a2', 'a0']);
+  assert.deepEqual(cards.map((c) => c.done), [false, false, false, true]);
+  assert.deepEqual(wk.workerCards({ ...s, live: false }, [], null, NOW), [], 'a session that is not live has no cards');
+  assert.deepEqual(wk.workerCards(null, [], null, NOW), []);
+});
+
+test('line 1: the ring for the context, the name, the model and the cost', () => {
+  const s = session({
+    agents: [agent('a1', 'planner', 300, { meters: { context_tokens: 41000, context_pct: 31, cost_usd: 3.1, model: 'claude-fable-5' } }),
+      agent('a2', 'Explore', 30, { meters: { context_tokens: 12000, cost_usd: 0.05, model: 'claude-haiku-5-5' } })],
+  });
+  const [main, planner, explore] = wk.workerCards(s, [], null, NOW);
+  assert.equal(main.name, 'main');
+  assert.equal(main.model, 'Opus 5.5');
+  assert.equal(main.pct, 23);
+  assert.equal(main.cost, '$44.10', "main's cost is the statusline's, not an estimate");
+  assert.equal(planner.name, 'planner');
+  assert.equal(planner.model, 'Fable 5');
+  assert.equal(planner.pct, 31);
+  assert.equal(planner.cost, '~$3.10', "an agent's cost is an estimate");
+  assert.equal(explore.pct, null, 'no percentage off the session model');
+  assert.match(explore.ringTitle, /12,000 tokens of context on Haiku 5\.5.*not known/);
+  assert.equal(wk.modelName('claude-sonnet-4-5-20250929'), 'Sonnet 4.5');
+  assert.equal(wk.modelName('gpt-5-codex'), 'gpt-5-codex');
+});
+
+test('line 2: what the worker does now and for how long', () => {
+  const [main] = wk.workerCards(session(), [], null, NOW);
+  assert.equal(main.doing, 'Editing FEAT-0163 · 2 min', "a note's file reads as its ID");
+  assert.equal(wk.callText({ tool: 'Bash', words: 'pytest -q', started: ago(1) }), 'Running pytest -q');
+  assert.equal(wk.callText({ tool: 'Bash', words: 'cd /Users/x/repo && npm run build', started: ago(1) }), 'Running npm run build');
+  assert.equal(wk.callText({ tool: 'Write', words: '/r/docs/changes/CHG-20261027-Thing.md', started: ago(1) }), 'Writing CHG-20261027');
+  assert.equal(wk.callText({ tool: 'Read', words: '/r/desktop/src/renderer/renderer.ts', started: ago(1) }), 'Reading renderer.ts');
+  assert.equal(wk.callText({ tool: 'Grep', words: '', started: ago(1) }), 'Searching');
+  assert.equal(wk.durationText(40_000), '40 s');
+  assert.equal(wk.durationText(125 * 60_000), '2 h 5 min');
+  const idle = wk.workerCards(session({ running: null, state: 'idle' }), [], null, NOW)[0];
+  assert.equal(idle.doing, 'Waiting for your next prompt');
+  const done = wk.workerCards(session({ agents_done: [agent('a0', 'Explore', 900, { ended: ago(30) })] }), [], null, NOW)[1];
+  assert.equal(done.doing, 'Done just now');
+});
+
+test('a held permission prompt makes line 2 red and outlines the card', () => {
+  const s = session({ agents: [agent('a1', 'planner', 300, { running: { tool: 'Bash', words: 'ls', started: ago(5) } })] });
+  const cards = wk.workerCards(s, [{ session_id: 's1', agent_id: 'a1', tool: 'Bash' }], null, NOW);
+  assert.equal(cards[0].held, false, 'a prompt held for an agent is not main\'s');
+  assert.equal(cards[1].held, true);
+  assert.equal(cards[1].doing, 'Waiting for your permission · Bash');
+  const mains = wk.workerCards(s, [{ session_id: 's1', tool: 'Edit' }], null, NOW);
+  assert.equal(mains[0].doing, 'Waiting for your permission · Edit');
+  assert.equal(wk.workerCards(s, [{ session_id: 'other', tool: 'Edit' }], null, NOW)[0].held, false,
+    "another session's prompt is not this one's");
+  assert.match(fnBody('buildWorkerCard'), /classList\.toggle\('is-held', card\.held\)/);
+  assert.match(css, /\.wk-card\.is-held \{[^}]*border-color: var\(--severity-critical\)/);
+  assert.match(css, /\.wk-card\.is-held \.wk-card-doing \{[^}]*color: var\(--severity-critical\)/);
+  // A change to the held prompts redraws the cards.
+  assert.match(fnBody('setApprovals'), /drawWorkerCards\(\)/);
+});
+
+test('line 3 is left empty for the to-do list, and line 4 names the three notes touched last', () => {
+  const [main] = wk.workerCards(session(), [], null, NOW);
+  assert.deepEqual(main.notes.map((n) => [n.id, n.how]),
+    [['FEAT-0163', 'wrote'], ['TASK-0701', 'wrote'], ['CHG-20261026-A-Note', 'created']]);
+  assert.match(main.notes[0].tip, /written 1×/);
+  const card = fnBody('buildWorkerCard');
+  assert.match(card, /todo\.className = 'wk-card-todo';\n\s*todo\.hidden = true;/);
+  assert.match(card, /el\.append\(head, doing, todo, notes\)/);
+  const row = fnBody('buildWorkerNoteRow');
+  assert.match(row, /navigateTo\(rel\)/, 'a row opens its note');
+  assert.match(row, /relTime\(row\.last\)/, 'and says how long ago');
+});
+
+test('every note ID on a card is in its type\'s colour, never link blue', () => {
+  const row = fnBody('buildWorkerNoteRow');
+  assert.match(row, /'nav-id mono ov-typed wk-note-id'/);
+  assert.match(row, /dataset\.type = contextTypeForId\(row\.id\)/);
+  assert.match(row, /textContent = shortNoteId\(row\.id\)/);
+  assert.ok(!/accent-link/.test(css.slice(css.indexOf('.wk-note {'), css.indexOf('.wk-note-age'))));
+});
+
+test('each worker has one colour: main blue, planner orange, Explore purple, the reviewer teal, others in start order', () => {
+  assert.deepEqual(wk.workerColours(['main', 'planner', 'Explore', 'independent-reviewer', 'claude-code-guide', 'general-purpose', 'Explore']),
+    { main: 'main', planner: 'planner', explore: 'explore', 'independent-reviewer': 'reviewer', 'claude-code-guide': 'other-1', 'general-purpose': 'other-2' });
+  const cards = wk.workerCards(session({ agents: [agent('a1', 'general-purpose', 300), agent('a2', 'Explore', 200), agent('a3', 'Explore', 100)] }), [], null, NOW);
+  assert.deepEqual(cards.map((c) => c.colour), ['main', 'other-1', 'explore', 'explore']);
+  for (const slot of ['main', 'planner', 'explore', 'reviewer', 'other-1', 'other-2', 'other-3', 'other-4']) {
+    assert.match(css, new RegExp(`\\[data-colour="${slot}"\\]\\s+\\{ --wc: var\\(--worker-${slot}\\); \\}`), `no token for ${slot}`);
+  }
+  assert.match(css, /\.wk-ring-fill \{ stroke: var\(--wc\); \}/, "the ring is the worker's colour");
+  // The context's dot takes the same colour as the card.
+  assert.match(fnBody('buildContextHead'), /dataset\.colour = workerColourFor\(head\.dot\)/);
+});
+
+test('a click on a card switches the context to that worker\'s note where no note is open', () => {
+  const sel = fnBody('selectWorkerCard');
+  assert.match(sel, /contextSelection = card\.main \|\| !card\.note/);
+  assert.match(sel, /\{ worker: card\.name, note: card\.note, key: card\.key \}/);
+  assert.match(sel, /loadContextPane\(/);
+  const draw = fnBody('drawWorkerCards');
+  assert.match(draw, /const selectable = !contextNoteForRoute\(contextRoute \|\| currentRel\)/);
+  // The selection the card makes is what the pane asks for on the overview.
+  const s = session({ agents: [agent('a1', 'planner', 300, { tickets: [ticket('TASK-0695', 'write', 20)] })] });
+  const planner = wk.workerCards(s, [], null, NOW)[1];
+  assert.deepEqual(planner.note, { id: 'TASK-0695', rel: 'x/TASK-0695.md' });
+  const now = { source: 'prompt', item: { id: 'TASK-0703', rel: 'x/TASK-0703.md' } };
+  assert.deepEqual(cp.contextTarget('~overview', { worker: planner.name, note: planner.note, key: planner.key }, now),
+    { ask: 'x/TASK-0695.md', worker: 'planner' });
+  // A worker that leaves hands the context back to main.
+  assert.match(draw, /: \{ worker: 'main', note: null \}/);
+});
+
+test('a finished agent stays a minute, then goes, and the cards know when', () => {
+  const s = session({ agents_done: [agent('a0', 'Explore', 900, { ended: ago(20) })] });
+  assert.equal(wk.workerCards(s, [], null, NOW).length, 2);
+  assert.equal(wk.workerCards(s, [], null, NOW + 41_000).length, 1);
+  assert.equal(wk.nextDoneExpiry(s, NOW), 40_000);
+  assert.equal(wk.workerCardsSidecarTooOld({ session: null }), true, 'a sidecar with no `now` predates the tickets');
+  assert.equal(wk.workerCardsSidecarTooOld({ now: null }), false);
+});
+
+test('the band above the terminal is gone, and the session\'s flags moved under the cards', () => {
+  assert.ok(!html.includes('id="now-band"'), 'the band is still in index.html');
+  assert.ok(!html.includes('now-band.js'), 'now-band.js is still loaded');
+  for (const gone of ['fitNowBand', 'drawNowTrail', 'fitNowTrail', 'showAgentStrip', 'buildAgentRow', 'fillWorkerTickets']) {
+    assert.ok(!renderer.includes(`function ${gone}(`), `${gone} is still in renderer.js`);
+  }
+  assert.ok(!/\.now-band\b|\.now-worker\b/.test(css), 'the band\'s CSS survived');
+  // The cards sit in the right pane, under the context.
+  const pane = html.slice(html.indexOf('<aside id="right-pane"'), html.indexOf('</aside>', html.indexOf('<aside id="right-pane"')));
+  assert.ok(pane.indexOf('id="right-pane-content"') < pane.indexOf('id="worker-cards"'));
+  // The queue chip, "undocumented" and the session details keep a place.
+  for (const id of ['agent-strip-queue', 'agent-strip-undoc', 'agent-strip-expand']) {
+    assert.ok(pane.includes(`id="${id}"`), `${id} has no place under the cards`);
+  }
+  assert.ok(html.indexOf('id="agent-strip-detail"') < html.indexOf('id="terminal-pane"'), 'the details panel opens above the terminal');
+  assert.ok(html.indexOf('<script src="./worker-cards.js">') > 0
+    && html.indexOf('<script src="./worker-cards.js">') < html.indexOf('<script src="./renderer.js">'));
+});

@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0167
 aliases: ["FEAT-0167"]
 title: "Each worker has a card in the right pane on every page, showing what it is doing, its to-do list as squares and the notes it touched last, in place of the band above the terminal"
-status: planned
+status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source:
   - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], sections 'The squares', 'The right pane, workers' and 'Where the data comes from', and plate 3"
   - "Edwin 2026-10-26, opening the redesign: 'I need to have more information about what is happening now, I mean really around what notes the agents are working on.'"
@@ -126,7 +126,7 @@ One trigger applies: the to-do list depends on the input format of Claude Code's
 
 ## Verification
 
-Not started.
+TASK-0703 is done (2026-10-27, [[CHG-20261027-Each-Worker-Has-A-Card-In-The-Right-Pane-And-The-Band-Above-The-Terminal-Is-Gone]]): criteria 1, 2, 3, 6, 7, 10 and 11 are built, with renderer tests in `desktop/tests/worker-cards.test.mjs`. Criteria 4 and 5 (the squares) wait for TASK-0704 and TASK-0705; 8 and 9 (the fade and the next worker) for TASK-0706 and TASK-0707. The criteria are ticked at close-out.
 
 ## Links
 

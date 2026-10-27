@@ -19,12 +19,18 @@
   --accent-soft:  #e9eef5;
   --row-hover:    #eef0f3;
   --row-active:   #dfe6ee;
-  /* Each worker's colour (DES-0017): its dot on the context's first line and,
-     with FEAT-0167, its card. */
+  /* Each worker's colour (DES-0017): its dot on the context's first line and
+     its card's ring (FEAT-0167). A card or dot names its slot in
+     `data-colour`, and the rules below map each slot to its token. */
   --worker-main:     #1d4ed8;
   --worker-planner:  #c2410c;
   --worker-explore:  #7e22ce;
   --worker-reviewer: #0f766e;
+  /* Any other kind of worker, in the order it started (TASK-0703). */
+  --worker-other-1:  #be185d;
+  --worker-other-2:  #a16207;
+  --worker-other-3:  #4d7c0f;
+  --worker-other-4:  #475569;
 }
 :root[data-theme="dark"] {
   --bg-elevated:  #232629;
@@ -35,6 +41,10 @@
   --worker-planner:  #e0814f;
   --worker-explore:  #b07ae6;
   --worker-reviewer: #3fb2a5;
+  --worker-other-1:  #ec6fa6;
+  --worker-other-2:  #d6a236;
+  --worker-other-3:  #95c25a;
+  --worker-other-4:  #94a3b8;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -1741,7 +1751,7 @@ body {
   border-radius: 50%;
   background: var(--worker-other, var(--text-faint));
 }
-.ctx-who-dot[data-worker="main"] { background: var(--worker-main); }
+.ctx-who-dot { background: var(--wc, var(--text-faint)); }
 .ctx-who-id { flex: none; font-size: 11.5px; font-weight: 600; }
 .ctx-who-title {
   flex: 1 1 auto;
@@ -1752,6 +1762,112 @@ body {
   color: var(--text-muted);
 }
 .ctx-who-label { flex: none; font-size: 11px; color: var(--text-faint); }
+/* A worker's colour slot (TASK-0703): its card, its ring and its dot. */
+[data-colour="main"]     { --wc: var(--worker-main); }
+[data-colour="planner"]  { --wc: var(--worker-planner); }
+[data-colour="explore"]  { --wc: var(--worker-explore); }
+[data-colour="reviewer"] { --wc: var(--worker-reviewer); }
+[data-colour="other-1"]  { --wc: var(--worker-other-1); }
+[data-colour="other-2"]  { --wc: var(--worker-other-2); }
+[data-colour="other-3"]  { --wc: var(--worker-other-3); }
+[data-colour="other-4"]  { --wc: var(--worker-other-4); }
+
+/* The worker cards, below the context (FEAT-0167 / TASK-0703; DES-0017,
+   plate 3). The context above scrolls and fades; the cards keep their
+   place, and scroll themselves only past 60% of the pane. */
+.worker-cards {
+  flex: none;
+  max-height: 60%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border);
+}
+.worker-cards[hidden], .app.right-collapsed .worker-cards { display: none !important; }
+.worker-cards-head {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.worker-cards-list { display: flex; flex-direction: column; gap: 8px; }
+.worker-cards-list > p.meta { margin: 0; font-size: 12px; color: var(--text-faint); }
+.worker-cards-list > p.worker-cards-stale { color: var(--severity-medium); }
+.wk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12px;
+}
+.wk-card.is-selectable { cursor: pointer; }
+.wk-card.is-selectable:hover { border-color: var(--text-faint); }
+.wk-card.is-selected { border-color: var(--wc); box-shadow: 0 0 0 1px var(--wc); }
+/* A held permission prompt: the red line and the red outline. */
+.wk-card.is-held {
+  border-color: var(--severity-critical);
+  box-shadow: 0 0 0 1px var(--severity-critical);
+}
+.wk-card.is-done { opacity: 0.55; }
+.wk-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.wk-ring { flex: none; }
+.wk-ring-track { stroke: var(--border); }
+.wk-ring-fill { stroke: var(--wc); }
+.wk-card-name {
+  flex: 0 1 auto;
+  min-width: 3ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--text);
+}
+.wk-card-model { flex: none; font-size: 11px; color: var(--text-faint); }
+.wk-card-cache { font-size: 11px; }
+.wk-card-cost { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text); }
+.wk-card-doing {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.wk-card.is-held .wk-card-doing { color: var(--severity-critical); font-weight: 600; }
+.wk-card-todo[hidden] { display: none; }
+.wk-card-notes { display: flex; flex-direction: column; }
+.wk-card-notes:empty { display: none; }
+.wk-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 1px 0;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.wk-note:disabled { cursor: default; }
+.wk-note-icon { flex: none; color: var(--wc); }
+.wk-note-id { flex: none; font-size: 11px; }
+.wk-note-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-note:hover:not(:disabled) .wk-note-title { color: var(--text); }
+.wk-note-age { flex: none; font-size: 10.5px; color: var(--text-faint); }
+/* The session's flags: shown only when one of them is. */
+.worker-cards-flags { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.worker-cards-flags:not(:has(> :not([hidden]):not(.worker-cards-spacer))) { display: none; }
+.worker-cards-spacer { flex: 1 1 0; }
+.worker-cards-details { gap: 4px; font: inherit; font-size: 11px; }
+.worker-cards-details[hidden] { display: none; }
 .right-pane-content > p.meta {
   color: var(--text-faint);
   font-size: 12px;
@@ -3104,146 +3220,8 @@ a.ov-phase-title:hover {
   }
   /* All marker pulses go static — colour still carries the state. */
   .ws-square .ws-dot,
-  .agent-strip-dot,
   .agents-row-dot { animation: none !important; }
 }
-/* ----- The Now band (FEAT-0163 / TASK-0692) ----- */
-
-/* Line 1 (the trail, then the test run and CI), then one row per worker.
-   At the narrow window width the trail's titles shorten first; the test run
-   and CI never do, because they are what line 1 keeps them for. */
-.now-band {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border);
-  background: var(--bg-elevated);
-  font-size: 12px;
-  color: var(--text-muted);
-  flex: none;
-}
-.now-band[hidden], .now-line[hidden], .now-workers[hidden] { display: none !important; }
-.now-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 12px;
-  min-height: 24px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.now-line-spacer { flex: 1 1 0; min-width: 4px; }
-.now-trail {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  flex: 1 1 0;
-  overflow: hidden;
-}
-/* Each chip keeps its own width; `fitNowTrail` gives each title its share
-   of the room left (`trailTitleWidths`). */
-.now-trail .ov-focus-chip { flex: none; max-width: none; padding: 0 6px; }
-.now-trail .ov-focus-title { max-width: 0; }
-/* On the band a status is a word, not a pill: three pills left no room for
-   the titles in the terminal's column. */
-.now-trail .status-chip {
-  border: 0;
-  background: none;
-  padding: 0;
-  font-size: 10.5px;
-}
-.now-trail-stale {
-  color: var(--severity-medium);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.now-trail-focus {
-  flex: none;
-  font: inherit;
-  font-size: 11px;
-  color: var(--text-faint);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.now-trail-focus:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
-.now-workers { display: flex; flex-direction: column; }
-.now-worker {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 2px 12px;
-  min-height: 22px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.now-worker-kind { flex: none; font-weight: 600; color: var(--text); }
-.now-worker-agent .now-worker-kind {
-  font-weight: 500;
-  color: var(--text-muted);
-  /* A long kind (`independent-reviewer`) gives way before the meters. */
-  flex: 0 1 auto;
-  min-width: 3ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.now-worker-tickets {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-}
-.now-worker-verb { flex: none; color: var(--text-faint); font-size: 11px; }
-.now-worker-verb[data-how="created"] { color: var(--status-active); }
-.now-worker-sep { flex: none; color: var(--text-faint); }
-.now-ticket {
-  flex: none;
-  font-size: 11px;
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--text);
-  cursor: pointer;
-}
-.now-ticket[data-how="read"] { color: var(--text-muted); }
-.now-ticket:hover:not(:disabled) { color: var(--accent-link); text-decoration: underline; }
-.now-worker-more, .now-worker-where, .now-worker-asked { flex: none; color: var(--text-faint); font-size: 11px; }
-.now-worker-asked { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.now-worker-where { color: var(--severity-medium); }
-/* The call gives way before the tickets do: the tickets are the row's point. */
-.now-worker-call {
-  flex: 0 100 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-muted);
-}
-.now-worker-done { flex: none; color: var(--text-faint); }
-/* Each row's context, cache and cost (TASK-0700): right-aligned, and kept
-   whole while the call and the tickets give way. */
-.now-worker-meters { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: 11px; }
-.now-worker-meters:not(:has(> :not([hidden]))) { display: none; }
-/* In a narrow centre pane the rows keep the context first: the cache word
-   goes below 420 px, the cost below 300 px. */
-.now-band { container-type: inline-size; }
-@container (max-width: 420px) { .now-worker-meters .agent-strip-cache { display: none; } }
-@container (max-width: 300px) { .now-worker-meters .agent-strip-meter:last-child { display: none; } }
-.now-worker.is-done { opacity: 0.6; }
-.now-worker-more-row {
-  font: inherit;
-  color: var(--text-faint);
-  background: none;
-  border: 0;
-  text-align: left;
-  cursor: pointer;
-}
-.now-worker-more-row:hover { color: var(--text); text-decoration: underline; }
-
 /* The test run and CI, at the right of the top bar (FEAT-0162 / TASK-0683,
    moved by TASK-0700). */
 .project-row {
@@ -3286,22 +3264,9 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   .project-row-running { animation: none; }
 }
 
-/* ----- The main session's row (TASK-0118, redrawn by TASK-0692) ----- */
+/* ----- The session's flags under the worker cards (TASK-0118, moved by
+   TASK-0703 from the band's main row) ----- */
 
-.agent-strip-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-faint);
-  flex: none;
-}
-.agent-strip-dot[data-state="busy"] { background: var(--accent-link); }
-.agent-strip-dot[data-state="waiting"] { background: var(--severity-medium); }
-.agent-strip-dot[data-state="needs-input"] {
-  background: var(--severity-critical);
-  animation: ws-needs-input-pulse 0.9s ease-in-out infinite;
-}
-.agent-strip-dot[data-state="error"] { background: var(--severity-critical); }
 .agent-strip-undoc,
 .ov-session-undoc {
   flex: none;
@@ -3369,8 +3334,6 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
   flex: none;
 }
 .agent-detail-head { color: var(--text-faint); margin-bottom: 4px; }
-/* The session's meters, at the top of the ▾ panel since TASK-0692. */
-.agent-detail-workers { margin: 0 -12px 6px; }
 .agent-detail-files { list-style: none; margin: 0; padding: 0; }
 .agent-detail-files li {
   padding: 1px 0;
@@ -3411,11 +3374,10 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
 /* An author `display` beats the UA's `[hidden] { display: none }`
  * rule, so every element toggled via the hidden attribute whose class
  * sets a display needs the hidden state spelled out (ISS-0009). The
- * queue popover + agent strip declare flex; settings-popover is
+ * queue popover declares flex; settings-popover is
  * defensive (it hides today only because it declares no display). */
 .queue-popover[hidden],
-.settings-popover[hidden],
-.agent-strip[hidden] { display: none !important; }
+.settings-popover[hidden] { display: none !important; }
 /* ----- Agent attention panel (FEAT-0030 / TASK-0147) -----
  * Docked at the bottom of the nav pane, below the tree behind a hard
  * separator. flex:none so it takes only the height it needs while the
