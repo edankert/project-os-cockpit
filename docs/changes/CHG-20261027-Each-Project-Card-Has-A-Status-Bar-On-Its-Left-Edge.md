@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0726-Each-Project-Card-Has-A-Status-Bar-On-Its-Left-Edge]]"]
-commit: ""
+commit: "ab59c11"
 pr: ""
 impacts: ["desktop/src/renderer/project-health.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
