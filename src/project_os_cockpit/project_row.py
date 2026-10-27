@@ -289,6 +289,100 @@ def ci_fact(project_root: Path, *, now: datetime) -> dict[str, Any] | None:
     return None
 
 
+def _age(seconds: float) -> str:
+    """How long ago, as a project card says it: `now`, `12 min`, `6 h`, `3 d`."""
+    s = int(max(0, seconds))
+    if s < 60:
+        return "now"
+    if s < 3600:
+        return f"{s // 60} min"
+    if s < 86400:
+        return f"{s // 3600} h"
+    return f"{s // 86400} d"
+
+
+def health_fact(project_root: Path, *, now: datetime, host: str | None = None,
+                alive: Callable[[int], bool] = test_runs.pid_alive) -> dict[str, Any]:
+    """CI and the latest test run as a project card's health line says them
+    (FEAT-0169 / TASK-0714, DES-0017 plate 1).
+
+    Unlike the strip's facts above, green is said, not left out: the card
+    reads ``✓ CI`` beside a project whose CI passed, and a card that said
+    nothing could not be told from one whose CI is unknown. So each fact is
+    ``None`` only when it cannot be read. And the latest test run stays
+    however old it is, because the card has no other place for it.
+
+    Each fact is ``{"state", "mark", "text", "bad"}``; ``mark`` is drawn
+    before the text, and ``bad`` is what turns it red. CI's also carries the
+    failing run's ``url``.
+    """
+    return {"ci": _ci_health(project_root, now=now),
+            "tests": _tests_health(project_root, now=now, host=host, alive=alive)}
+
+
+def _ci_health(project_root: Path, *, now: datetime) -> dict[str, Any] | None:
+    status, data = test_runs._read_json(test_runs.ci_dir(project_root) / "latest.json", test_runs.CI_FORMAT)
+    if status != "ok" or not isinstance(data, dict):
+        return None
+    red: list[str] = []
+    red_at: datetime | None = None
+    url = ""
+    running: list[str] = []
+    finished = 0
+    for wf in data.get("workflows") if isinstance(data.get("workflows"), list) else []:
+        if not isinstance(wf, dict):
+            continue
+        name = wf.get("name") if isinstance(wf.get("name"), str) else ""
+        latest = wf.get("latest") if isinstance(wf.get("latest"), dict) else {}
+        done = wf.get("last_finished") if isinstance(wf.get("last_finished"), dict) else {}
+        if latest.get("status") not in (None, "", "completed"):
+            running.append(name)
+        if not done:
+            continue
+        finished += 1
+        if done.get("conclusion") in test_runs.CI_RED:
+            red.append(name)
+            when = test_runs._parse_time(done.get("updated")) or test_runs._parse_time(done.get("created"))
+            if when is not None and (red_at is None or when > red_at):
+                red_at = when
+            url = url or str(done.get("url") or "")
+    if not url.startswith(("https://", "http://")):
+        url = ""
+    if red:
+        text = "CI " + ", ".join(red) + (f" · {_age((now - red_at).total_seconds())}" if red_at else "")
+        return {"state": "failed", "mark": "✕", "text": text, "bad": True, "url": url}
+    if running:
+        return {"state": "running", "mark": "▶", "text": "CI " + ", ".join(running), "bad": False, "url": ""}
+    if finished:
+        return {"state": "passed", "mark": "✓", "text": "CI", "bad": False, "url": ""}
+    return None
+
+
+def _tests_health(project_root: Path, *, now: datetime, host: str | None,
+                  alive: Callable[[int], bool]) -> dict[str, Any] | None:
+    read = test_runs.run_payload(project_root, now=now, host=host, alive=alive)
+    if read.get("state") != "ok":
+        return None
+    run = read["run"]
+    commands = run.get("commands") or []
+    total = len(commands)
+    bad = sum(1 for c in commands if c.get("state") in ("failing", "timed_out", "unrunnable", "interrupted"))
+    state = run["state"]
+    if state == "running":
+        finished = sum(1 for c in commands if c.get("state") not in ("waiting", "running"))
+        pct = round(100 * finished / total) if total else 0
+        text = f"tests running {pct}%" + (f" · {bad} failing" if bad else "")
+        return {"state": state, "mark": "●", "text": text, "bad": bool(bad)}
+    if state == "passing":
+        return {"state": state, "mark": "✓", "text": f"tests {total}/{total}", "bad": False}
+    if state == "failing":
+        return {"state": state, "mark": "✕", "text": f"tests {bad} failing", "bad": True}
+    if state in ("stopped", "interrupted"):
+        finished = sum(1 for c in commands if c.get("state") not in ("waiting", "running", "interrupted"))
+        return {"state": "stopped", "mark": "■", "text": f"tests stopped {finished}/{total}", "bad": False}
+    return None
+
+
 def payload(index: Index, project_root: Path, *, validation_report: dict[str, Any] | None,
             route_reader: RouteReader | None = None, now: datetime | None = None,
             host: str | None = None, alive: Callable[[int], bool] = test_runs.pid_alive) -> dict[str, Any]:
@@ -305,5 +399,6 @@ def payload(index: Index, project_root: Path, *, validation_report: dict[str, An
         "needs_you": needs_you_fact(index),
         "tests": tests_fact(project_root, now=now, host=host, alive=alive),
         "ci": ci_fact(project_root, now=now),
+        "health": health_fact(project_root, now=now, host=host, alive=alive),
         "route": route_reader.route() if route_reader is not None else None,
     }

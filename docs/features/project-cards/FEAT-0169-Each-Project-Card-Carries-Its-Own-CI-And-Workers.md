@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0169
 aliases: ["FEAT-0169"]
 title: "Each project card in the left pane carries its own workers, CI, test run and git state, the top bar holds only the page icons and search, and the footer shows usage"
-status: planned
+status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source:
   - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], sections 'The top bar', 'The left pane, Projects', 'The footer' and 'Where the data comes from'"
   - "Edwin 2026-10-26, accepting DES-0017: 'I am happy, please write up the design and then split up the build into tasks'"

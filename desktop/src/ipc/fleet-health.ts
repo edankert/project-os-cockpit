@@ -31,6 +31,7 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 
 import { getAllWorkspaces } from './workspaces';
+import { readProjectFacts, factsDiffer, type ProjectFacts } from './project-facts';
 import { sidecarUrlFor, pythonExecutable } from './sidecar';
 import type { Workspace } from '../types';
 
@@ -93,6 +94,10 @@ export interface HealthRow {
     needsYou: number;
     computedAt: string;
   };
+  /** What the project's own sidecar knows for its card: CI, the latest test
+   *  run, whether the sidecar is behind its code, and the live session
+   *  (FEAT-0169 / TASK-0714). Kept in its own map and composed in, like git. */
+  facts?: ProjectFacts;
 }
 
 export interface FleetHealthPayload {
@@ -131,6 +136,10 @@ const gitState = new Map<string, {
   remoteKind: 'backup' | 'deploy' | 'none';
   dirty: number;
 }>();
+
+/** workspaceId → the project card's sidecar facts (TASK-0714). Its own map,
+ *  for ISS-0156's reason: a validator write must not be able to drop it. */
+const projectFacts = new Map<string, ProjectFacts>();
 
 let notify: (() => void) | null = null;
 
@@ -548,6 +557,26 @@ export async function refreshGitState(): Promise<void> {
   notify?.();
 }
 
+/** Each project card's sidecar facts, for every workspace (TASK-0714). A
+ *  workspace without a sidecar gets unknowns, never a reassuring zero. The
+ *  renderer is told only when a card would draw differently. */
+export async function refreshProjectFacts(
+  read: (url: string | null) => Promise<ProjectFacts> = (url) => readProjectFacts(url),
+): Promise<void> {
+  const all = getWorkspaces();
+  const read_ = await Promise.all(all.map(async (ws) => [ws.id, await read(sidecarUrlFor(ws.id))] as const));
+  let changed = false;
+  for (const [id, facts] of read_) {
+    if (factsDiffer(projectFacts.get(id), facts)) changed = true;
+    projectFacts.set(id, facts);
+  }
+  const live = new Set(all.map((ws) => ws.id));
+  for (const id of Array.from(projectFacts.keys())) {
+    if (!live.has(id)) { projectFacts.delete(id); changed = true; }
+  }
+  if (changed) notify?.();
+}
+
 /** Current fleet health, one row per discovered workspace. */
 export function fleetHealth(): FleetHealthPayload {
   const now = Date.now();
@@ -557,7 +586,8 @@ export function fleetHealth(): FleetHealthPayload {
   // validator write path can drop it (ISS-0156).
   const composed = rows.map((row) => {
     const git = gitState.get(row.workspaceId);
-    return git ? { ...row, ...git } : row;
+    const facts = projectFacts.get(row.workspaceId);
+    return { ...row, ...(git ?? {}), ...(facts ? { facts } : {}) };
   });
   return { rows: composed, generatedAt: now };
 }
@@ -594,6 +624,7 @@ export function __resetFleetHealth(): void {
   }
   health.clear();
   gitState.clear();
+  projectFacts.clear();
 }
 
 const RECONCILE_MS = 30_000;
@@ -601,7 +632,11 @@ const RECONCILE_MS = 30_000;
  *  whole fleet, so it gets its own slower clock rather than riding the
  *  30s subscription reconcile. */
 export const GIT_INTERVAL_MS = 60_000;
+/** The project cards' sidecar facts: three loopback reads per live sidecar.
+ *  Faster than git, because a worker's state is what changes. */
+export const FACTS_INTERVAL_MS = 15_000;
 let reconcileTimer: NodeJS.Timeout | null = null;
+let factsTimer: NodeJS.Timeout | null = null;
 let coldTimer: NodeJS.Timeout | null = null;
 let gitTimer: NodeJS.Timeout | null = null;
 
@@ -632,6 +667,7 @@ export function registerFleetHealthIpc(deps: FleetHealthDeps): void {
     await refreshLiveWorkspaces();
     await refreshGitState();
     await refreshColdWorkspaces();
+    await refreshProjectFacts();
     return fleetHealth();
   });
 
@@ -646,6 +682,10 @@ export function registerFleetHealthIpc(deps: FleetHealthDeps): void {
   if (gitTimer) clearInterval(gitTimer);
   gitTimer = setInterval(() => { void refreshGitState(); }, GIT_INTERVAL_MS);
   gitTimer.unref?.();
+
+  if (factsTimer) clearInterval(factsTimer);
+  factsTimer = setInterval(() => { void refreshProjectFacts(); }, FACTS_INTERVAL_MS);
+  factsTimer.unref?.();
 
   // Delayed, for the reason main.ts's janitor is delayed: at
   // `app.whenReady` the renderer has not asked for the workspace list
@@ -662,6 +702,7 @@ export function registerFleetHealthIpc(deps: FleetHealthDeps): void {
     // absence reads as good news (ISS-0156 — no badge looks exactly
     // like nothing to publish), so it should be the first thing true.
     void refreshGitState();
+    void refreshProjectFacts();
     void refreshLiveWorkspaces().then(() => refreshColdWorkspaces());
   }, 4000);
 }
@@ -670,5 +711,6 @@ export function stopFleetHealth(): void {
   if (reconcileTimer) { clearInterval(reconcileTimer); reconcileTimer = null; }
   if (coldTimer) { clearInterval(coldTimer); coldTimer = null; }
   if (gitTimer) { clearInterval(gitTimer); gitTimer = null; }
+  if (factsTimer) { clearInterval(factsTimer); factsTimer = null; }
   for (const id of Array.from(subs.keys())) degrade(id);
 }

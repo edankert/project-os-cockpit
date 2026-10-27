@@ -119,6 +119,67 @@ def test_green_or_unknown_ci_is_no_fact(tmp_path: Path) -> None:
     assert project_row.ci_fact(root, now=NOW) is None
 
 
+# ---- the project card's health line (FEAT-0169 / TASK-0714) ----------------
+
+
+def _health(root: Path, *, alive=lambda pid: True, now=NOW):
+    return project_row.health_fact(root, now=now, host=HOST, alive=alive)
+
+
+def test_the_health_line_names_red_ci_with_its_age_and_says_green(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _write_ci(root, _ci())
+    ci = _health(root)["ci"]
+    # Red workflows by name; the newest failure finished at 11:02, 23 minutes
+    # before NOW.
+    assert ci["state"] == "failed" and ci["bad"] and ci["mark"] == "✕"
+    assert ci["text"] == "CI android-tests, validate-docs, lint · 23 min"
+    assert ci["url"].startswith("https://github.com/")
+    data = _ci()
+    data["workflows"] = [data["workflows"][2]]
+    _write_ci(root, data)
+    # Green is said, unlike the strip's ci_fact, which leaves it out.
+    assert _health(root)["ci"] == {"state": "passed", "mark": "✓", "text": "CI", "bad": False, "url": ""}
+    assert project_row.ci_fact(root, now=NOW) is None
+
+
+def test_a_running_workflow_with_nothing_red_reads_as_running(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    data = _ci()
+    green = data["workflows"][2]["last_finished"]
+    data["workflows"] = [{"name": "validate-docs", "latest": data["workflows"][1]["latest"], "last_finished": green}]
+    _write_ci(root, data)
+    assert _health(root)["ci"] == {"state": "running", "mark": "▶", "text": "CI validate-docs", "bad": False, "url": ""}
+
+
+def test_unknown_ci_and_no_test_run_are_none_never_green(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    assert _health(root) == {"ci": None, "tests": None}
+    _write(root / ".project-os" / "ci" / "latest.json", "not json")
+    assert _health(root)["ci"] is None
+    data = _ci()
+    data["workflows"] = [{"name": "never-ran", "latest": {}, "last_finished": {}}]
+    _write_ci(root, data)
+    assert _health(root)["ci"] is None, "a workflow that never finished read as green"
+
+
+def test_the_latest_test_run_stays_on_the_card_however_old(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _write_run(root, _run())
+    # Three of five finished: 60%, two of them bad.
+    assert _health(root)["tests"] == {"state": "running", "mark": "●", "text": "tests running 60% · 2 failing", "bad": True}
+    assert _health(root, alive=lambda pid: False)["tests"]["text"] == "tests stopped 3/5"
+    failed = _run(state="failing", finished="2026-10-22T11:25:03Z")
+    _write_run(root, failed)
+    later = NOW + timedelta(days=3)
+    assert _tests(root, now=later) is None, "the strip's ten minutes changed"
+    assert _health(root, now=later)["tests"]["text"].endswith("failing")
+    passed = _run(state="passing", finished="2026-10-22T11:25:03Z")
+    passed["commands"] = [dict(c, state="passing") for c in passed["commands"]]
+    _write_run(root, passed)
+    assert _health(root, now=later)["tests"] == {"state": "passing", "mark": "✓", "text": "tests 5/5", "bad": False}
+
+
 # ---- the validator ----------------------------------------------------------
 
 
@@ -230,7 +291,8 @@ def test_the_route_answers_every_fact(tmp_path: Path) -> None:
         _s, _c, badges = _get(f"{base}/api/cockpit/obligations")
         assert row["needs_you"]["total"] == json.loads(badges)["total"]
         assert row["focus"]["id"] == "TASK-0009"
-        assert set(row) == {"schema_version", "focus", "validator", "needs_you", "tests", "ci", "route"}
+        assert set(row) == {"schema_version", "focus", "validator", "needs_you", "tests", "ci", "health", "route"}
+        assert row["health"] == {"ci": None, "tests": None}
         # No validator report yet, no run file, no CI file: left out, not 0.
         assert row["validator"] is None and row["tests"] is None and row["ci"] is None
     finally:

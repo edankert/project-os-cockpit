@@ -541,6 +541,9 @@ interface FleetHealthRow {
   dirty?: number;
   /** Since-you-looked numbers for a workspace with no sidecar (TASK-0419). */
   digest?: { seenAt: string; transitions: number; needsYou: number; computedAt: string };
+  /** The project card's facts from its own sidecar (TASK-0714); read by
+   *  `projectHealth` in project-health.ts. */
+  facts?: PhFacts;
 }
 
 const fleetHealth = new Map<string, FleetHealthRow>();
