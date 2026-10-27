@@ -187,16 +187,19 @@ def test_the_renderer_reads_the_count_and_declares_no_kinds() -> None:
         assert f"'{kind}'" not in body, f"the renderer names the state {kind!r}"
 
 
-def test_the_features_tree_marks_owed_rows_from_the_registry() -> None:
+def test_the_features_tree_marks_owed_rows_from_the_registry(owed_corpus: Index) -> None:
     """TASK-0376: the row says it is owed, and says so in the registry's word.
 
     Read from `obligations`, never re-derived — a row that decided for itself
     would drift from the badge counting it, which is one number disagreeing
     with itself on one screen.
+
+    On `owed_corpus`, which carries an owed requirement of its own: this
+    repo's may all rest under ADR-0044 (TASK-0697).
     """
     from project_os_cockpit import cockpit
 
-    index = Index.build(REPO / "docs")
+    index = owed_corpus
     rows = []
     for group in cockpit.nav_payload(index, mode="features")["groups"]:
         for item in group["items"]:

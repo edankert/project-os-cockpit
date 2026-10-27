@@ -382,6 +382,10 @@ class NoteLessObligation:
     verb: str      # the default; a row may carry a more specific one
     rows: "Callable[[Any], list[dict[str, Any]]]"
     predicate: str = ""
+    #: Whether its rows count on the badges. False only for commits not yet
+    #: published ([[ADR-0045]]): they are served, so the project card and the
+    #: overview's commits section can say how many, and no badge adds them.
+    counts: bool = True
 
 
 def _standing_rows(index: Any) -> list[dict[str, Any]]:
@@ -506,6 +510,9 @@ NOTE_LESS[PUSH_OBLIGATION_KIND] = NoteLessObligation(
         index, PUSH_OBLIGATION_KIND, "Push", "backup"),
     predicate="a commit on HEAD that the tracked remote does not have, where "
               "that remote is a backup rather than a deployment target",
+    # ADR-0045 (Edwin, 2026-10-26): commits not pushed are not waiting on you.
+    # The overview's commits section and the project card show the count.
+    counts=False,
 )
 
 NOTE_LESS[DEPLOY_OBLIGATION_KIND] = NoteLessObligation(
@@ -520,6 +527,10 @@ NOTE_LESS[DEPLOY_OBLIGATION_KIND] = NoteLessObligation(
     # "nothing owed" false about a repo with a real backlog.
     predicate="the same commits, where the remote is a deployment target — "
               "named here, never pushed from here",
+    # The same commits as above, sent to a deploy remote, so ADR-0045 applies
+    # to them too: a badge that dropped one kind and kept the other would
+    # still put a red number on the overview for work that is not a decision.
+    counts=False,
 )
 
 NOTE_LESS[STANDING_OBLIGATION_KIND] = NoteLessObligation(
@@ -669,11 +680,18 @@ def note_less_sources() -> dict[str, "NoteLessObligation"]:
     return dict(NOTE_LESS)
 
 
-def note_less_rows(index: Any) -> dict[str, list[dict[str, Any]]]:
-    """Owed rows per view from every note-less source — the one walk."""
+def note_less_rows(
+    index: Any, *, counted: bool = True,
+) -> dict[str, list[dict[str, Any]]]:
+    """Owed rows per view from every note-less source — the one walk.
+
+    `counted=False` gives the rows of the sources that are served but never
+    counted instead: commits not yet published ([[ADR-0045]]).
+    """
     out: dict[str, list[dict[str, Any]]] = {v: [] for v in VIEWS}
     for source in NOTE_LESS.values():
-        out[source.view].extend(source.rows(index))
+        if source.counts == counted:
+            out[source.view].extend(source.rows(index))
     return out
 
 
@@ -987,6 +1005,132 @@ def resting_reason(
     return out
 
 
+# ----- a decision's phase (ADR-0044 / TASK-0697) ----------------------------
+#
+# ADR-0028's rule above asks whether a decision's SUBJECT is being worked. This
+# one asks whether the PHASE it belongs to has started, and runs after it: it
+# can only rest more, never wake what that rule rests (ADR-0044 decision 6).
+# The reason it is a separate step rather than `planned` added to
+# `RESTING_STATES`: a planned FEATURE is about to be built, so approving its
+# requirements is live work, while a planned PHASE has not been started by
+# anybody.
+
+#: The owed kinds ADR-0044 rests: approve a requirement, accept a design,
+#: decide an ADR (a `decision` note is the same act) and run a manual test.
+#: `issue` is absent on purpose: triage is owed because nobody has read the
+#: issue yet, so it waits for no phase.
+PHASE_RESTED_KINDS: frozenset[str] = frozenset({
+    "requirement", "design", "adr", "decision", "test",
+})
+
+#: The links a decision's phase is found through when it names none itself
+#: (ADR-0044, Context): its parent, the feature it implements, what it covers,
+#: and the older names `covers` replaced. Followed up to three links away.
+PHASE_LINK_FIELDS: tuple[str, ...] = (
+    "parent", "implements", "covers", "verifies", "features", "requirements",
+)
+PHASE_LINK_DEPTH = 3
+
+#: Phase statuses whose decisions wait (ADR-0044 decision 3).
+WAITING_PHASE_STATES: frozenset[str] = frozenset({"planned", "deferred"})
+
+#: The group of a decision with no phase to sit under: an ADR without one, a
+#: decision whose phases are all closed, a triage issue, a note-less row.
+#: DES-0017 draws it as "No phase".
+NO_PHASE_GROUP = "none"
+
+
+def _note_by_id(index: "Index", note_id: str) -> Any:
+    path = index.by_id(note_id)
+    return index.get(path) if path is not None else None
+
+
+def phase_ids(record: Any, index: "Index") -> tuple[str, ...]:
+    """The phases a decision belongs to, by ADR-0044's strong links.
+
+    Its own `phase:` first. Without one, each note named in
+    :data:`PHASE_LINK_FIELDS` is asked the same question, up to three links
+    away, and every phase found is kept: a decision whose subject sits in two
+    phases belongs to both (ADR-0044 decision 2). Sorted, so the first phase
+    is the same on every call.
+    """
+    found: set[str] = set()
+    seen: set[str] = {record.note_id or record.rel_path}
+    frontier = [record]
+    for depth in range(PHASE_LINK_DEPTH + 1):
+        following: list[Any] = []
+        for node in frontier:
+            if (node.note_type or "") == "phase" and node.note_id:
+                found.add(node.note_id)
+                continue
+            own = _SUBJECT_ID_RE.findall(str(node.frontmatter.get("phase") or ""))
+            if own:
+                found.update(own)
+                continue
+            if depth == PHASE_LINK_DEPTH:
+                continue
+            for field_name in PHASE_LINK_FIELDS:
+                for linked in _SUBJECT_ID_RE.findall(str(node.frontmatter.get(field_name) or "")):
+                    if linked in seen:
+                        continue
+                    seen.add(linked)
+                    note = _note_by_id(index, linked)
+                    if note is not None:
+                        following.append(note)
+        frontier = following
+    return tuple(sorted(found))
+
+
+def _phase_status(index: "Index", phase_id: str) -> str:
+    note = _note_by_id(index, phase_id)
+    return (note.status or "").strip().lower() if note is not None else ""
+
+
+def phases_wait(ids: "tuple[str, ...] | list[str]", index: "Index") -> bool:
+    """Whether **every** phase named is `planned` or `deferred`.
+
+    ``False`` for no phases and for a phase the corpus does not carry, so a
+    decision rests only when the record shows it is waiting. That is the
+    direction that fails safe, the same as :func:`ids_are_unbuilt`.
+    """
+    return bool(ids) and all(
+        _phase_status(index, phase_id) in WAITING_PHASE_STATES for phase_id in ids
+    )
+
+
+def phase_group(ids: "tuple[str, ...] | list[str]", index: "Index") -> str:
+    """Where a decision is drawn: a phase ID, or :data:`NO_PHASE_GROUP`.
+
+    A decision whose phases all wait sits under the first of them. Otherwise
+    it sits under its first `active` phase, and with none active (no phase, or
+    only closed ones) under No phase, where it still counts (ADR-0044
+    decision 4).
+    """
+    if phases_wait(ids, index):
+        return ids[0]
+    for phase_id in ids:
+        if _phase_status(index, phase_id) == "active":
+            return phase_id
+    return NO_PHASE_GROUP
+
+
+def rest_reason(record: Any, index: "Index") -> str:
+    """Why an owed note rests, or ``""`` when it counts. One copy, read by the
+    walk behind the badges and by every row the navigator marks.
+
+    ADR-0028's rule first: a requirement or test whose subject is not being
+    worked rests, "no feature in flight". Then ADR-0044's: a decision whose
+    phases are all planned or deferred rests, "waiting for a later phase". The
+    second can only rest more (ADR-0044 decision 6). Triage never rests.
+    """
+    if record.note_type in SUBJECT_FIELDS and not subject_is_in_flight(record, index):
+        return "no feature in flight"
+    if record.note_type in PHASE_RESTED_KINDS and phases_wait(
+            phase_ids(record, index), index):
+        return "waiting for a later phase"
+    return ""
+
+
 # ----- counting what is actually owed ---------------------------------------
 
 
@@ -1047,8 +1191,14 @@ def counts_by_kind(index: "Index") -> dict[str, dict[str, int]]:
     same reason; now every kind is, and the disagreement is unrepresentable
     rather than merely absent.
     """
+    return _kind_counts(owed_items(index))
+
+
+def _kind_counts(
+    rows_by_view: dict[str, list[dict[str, Any]]],
+) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {v: {} for v in VIEWS}
-    for view, rows in owed_items(index).items():
+    for view, rows in rows_by_view.items():
         for row in rows:
             kind = str(row["type"])
             out[view][kind] = out[view].get(kind, 0) + 1
@@ -1089,18 +1239,38 @@ def suppressed_items(index: "Index") -> dict[str, list[dict[str, Any]]]:
     Silence that cannot be opened is the complaint this whole phase answers,
     inverted. Each row carries the subject and the subject's status, which is
     the *reason*, so the line explains rather than merely counting.
+
+    **Two rules rest a row**, and its `reason` says which: ADR-0028's, "no
+    feature in flight", and ADR-0044's, "waiting for a later phase", for a
+    decision whose phases are all planned or deferred (TASK-0697).
     """
     return _walk(index)[1]
 
 
-def _walk(index: "Index") -> tuple[
-    dict[str, list[dict[str, Any]]], dict[str, list[dict[str, Any]]]
-]:
-    """One pass over the corpus yielding **owed** and **suppressed** rows.
+def uncounted_items(index: "Index") -> dict[str, list[dict[str, Any]]]:
+    """Rows that are served and never counted, per view (ADR-0045).
 
-    One walk, deliberately, and now over one predicate for both answers:
+    Commits not yet published. They are not waiting on anybody's judgment, so
+    no badge adds them; the overview's commits section and the project card
+    say how many.
+    """
+    return _walk(index)[2]
+
+
+def _walk(index: "Index") -> tuple[
+    dict[str, list[dict[str, Any]]],
+    dict[str, list[dict[str, Any]]],
+    dict[str, list[dict[str, Any]]],
+]:
+    """One pass over the corpus yielding **owed**, **suppressed** and
+    **uncounted** rows.
+
+    One walk, deliberately, and now over one predicate for every answer:
     `counts_by_kind` used to walk separately and be asserted equal, which is a
     property that has to be maintained. Derived, it cannot drift.
+
+    Every row carries `phases`, the phases its decision belongs to, and
+    `group`, the phase it is drawn under or `none` (ADR-0044, TASK-0697).
     """
     owed: dict[str, list[dict[str, Any]]] = {v: [] for v in VIEWS}
     quiet: dict[str, list[dict[str, Any]]] = {v: [] for v in VIEWS}
@@ -1131,39 +1301,39 @@ def _walk(index: "Index") -> tuple[
             # "resolve" in one pane and "handle" in another.
             "verb": ob.verb,
         }
-        if record.note_type in SUBJECT_FIELDS and not subject_is_in_flight(
-            record, index,
-        ):
-            quiet[view].append({**row, **_subject_detail(record, index)})
+        # Triage waits for no phase (ADR-0028), so an issue is always drawn
+        # under No phase, whatever its own `phase:` says.
+        phases = () if record.note_type == "issue" else phase_ids(record, index)
+        row["phases"] = list(phases)
+        row["group"] = phase_group(phases, index)
+        reason = rest_reason(record, index)
+        if reason:
+            detail = _subject_detail(record, index) if record.note_type in SUBJECT_FIELDS else {}
+            quiet[view].append({**row, **detail, "resting": True, "reason": reason})
             continue
         owed[view].append(row)
     for view, rows in note_less_rows(index).items():
-        owed[view].extend(rows)
-    for bucket in (owed, quiet):
+        owed[view].extend(
+            {**r, "phases": [], "group": NO_PHASE_GROUP} for r in rows)
+    uncounted = note_less_rows(index, counted=False)
+    for bucket in (owed, quiet, uncounted):
         for rows in bucket.values():
             rows.sort(key=lambda r: (str(r["type"]), str(r["id"])))
-    return owed, quiet
+    return owed, quiet, uncounted
 
 
 def _subject_detail(record: Any, index: "Index") -> dict[str, Any]:
-    """Why a row is quiet: the subject it names, that subject's status, and
-    the phase it sits in — the phase for GROUPING only, never for the rule
-    (ADR-0028 decision 4)."""
+    """Why a row is quiet under ADR-0028: the subject it names and that
+    subject's status. The row's `phases` are :func:`phase_ids`', the one
+    phase lookup every caller uses."""
     subjects: list[dict[str, str]] = []
-    phases: list[str] = []
     for note_id in subject_ids(record):
-        path = index.by_id(note_id)
-        subject = index.get(path) if path is not None else None
+        subject = _note_by_id(index, note_id)
         if subject is None:
             continue
         subjects.append({"id": note_id, "status": subject.status or ""})
-        raw = str(subject.frontmatter.get("phase") or "")
-        for found in _SUBJECT_ID_RE.findall(raw):
-            if found not in phases:
-                phases.append(found)
     return {
         "subjects": subjects,
-        "phases": phases,
         "reason": "no feature in flight",
     }
 
@@ -1188,7 +1358,8 @@ def badges_payload(index: "Index") -> dict[str, Any]:
     **every** kind, and a total that disagrees with the sum is how a kind goes
     missing without anyone noticing.
     """
-    detail = counts_by_kind(index)
+    owed, quiet, uncounted = _walk(index)
+    detail = _kind_counts(owed)
     per_view = {view: sum(kinds.values()) for view, kinds in detail.items()}
     return {
         "views": per_view,
@@ -1207,4 +1378,24 @@ def badges_payload(index: "Index") -> dict[str, Any]:
         "nouns": {kind: list(pair) for kind, pair in KIND_NOUNS.items()},
         "total": sum(per_view.values()),
         "kinds": sorted(owed_kinds()),
+        # Every owed and resting row, each with its view, its `phases`, its
+        # `group` (a phase ID or `none`) and whether it counts (ADR-0044,
+        # TASK-0697). A resting row carries its `reason`. The counts above
+        # are the counted rows and nothing else.
+        "items": [
+            {"view": view, **row, "counted": True, "resting": False}
+            for view, rows in owed.items() for row in rows
+        ] + [
+            {"view": view, **row, "counted": False}
+            for view, rows in quiet.items() for row in rows
+        ],
+        # `{view: {kind: n}}` for the resting rows, so a surface can say
+        # "3 waiting, not counted" without counting rows itself.
+        "resting": {view: kinds for view, kinds in _kind_counts(quiet).items() if kinds},
+        # `{view: {kind: n}}` for rows served and never counted: commits not
+        # yet published (ADR-0045). The project card and the overview's
+        # commits section read their count here; no badge adds it.
+        "not_counted": {
+            view: kinds for view, kinds in _kind_counts(uncounted).items() if kinds
+        },
     }

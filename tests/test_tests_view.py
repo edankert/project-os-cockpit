@@ -1310,9 +1310,17 @@ def test_a_proposed_adr_is_this_views_obligation(owed_corpus: Index) -> None:
         and not r.rel_path.startswith("__templates__/")
     }
     assert proposed_adrs, "no proposed ADR in the corpus; this test proves nothing"
-    assert note_owed == proposed_adrs, (
+    # **Unless ADR-0044 rests it** (TASK-0697): a decision whose phases are
+    # all planned or deferred waits for its phase. It is not lost: it is
+    # served as resting, with the reason, and every one is a proposed note.
+    resting = {
+        str(r["id"]) for r in obligations.suppressed_items(owed_corpus)["intent"]
+        if r["reason"] == "waiting for a later phase"
+    }
+    assert resting <= proposed_adrs, sorted(resting - proposed_adrs)
+    assert note_owed == proposed_adrs - resting, (
         f"owed set {sorted(note_owed)} does not match the proposed ADRs "
-        f"{sorted(proposed_adrs)}"
+        f"{sorted(proposed_adrs)} less the resting {sorted(resting)}"
     )
     # The fixture's own proposed ADR, not a corpus id (ISS-0153's lesson):
     # `ADR-0010` was named here and stopped being owed on 2026-08-12 when Edwin

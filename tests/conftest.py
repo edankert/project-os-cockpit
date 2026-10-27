@@ -140,4 +140,23 @@ def owed_corpus(tmp_path: Path) -> Index:
         "# A probe decision\n\nIt awaits a person.\n",
         encoding="utf-8",
     )
+    # …and a requirement awaiting approval in a phase that has started. Built
+    # rather than found: since ADR-0044 (TASK-0697) this repo's own draft
+    # requirements may all sit in planned phases and rest, and a test that
+    # needs an owed requirement must not depend on which phase Edwin started.
+    for rel, front in {
+        "phases/PHASE-901-Probe.md":
+            'type: "[[phase]]"\nid: PHASE-901\ntitle: "A probe phase"\nstatus: active',
+        "features/probe/FEAT-9001-Probe.md":
+            'type: "[[feature]]"\nid: FEAT-9001\ntitle: "A probe feature"\nstatus: doing\n'
+            'phase: "[[PHASE-901-Probe]]"',
+        "requirements/REQ-9001-Probe.md":
+            'type: "[[requirement]]"\nid: REQ-9001\ntitle: "A probe requirement awaiting approval"\n'
+            'status: draft\nimplements: "[[FEAT-9001-Probe]]"',
+    }.items():
+        (docs / rel).parent.mkdir(parents=True, exist_ok=True)
+        (docs / rel).write_text(
+            f"---\n{front}\nowner: user:edwin\ncreated: 2026-10-27\nupdated: 2026-10-27\n---\n\n# Probe\n",
+            encoding="utf-8",
+        )
     return Index.build(docs)

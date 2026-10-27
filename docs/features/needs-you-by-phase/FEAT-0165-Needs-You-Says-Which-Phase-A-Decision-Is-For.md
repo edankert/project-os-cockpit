@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0165
 aliases: ["FEAT-0165"]
 title: "Needs you says which phase each decision is for, and a decision for a planned phase waits under that phase instead of counting on the badges"
-status: planned
+status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-25
@@ -119,7 +119,9 @@ No trigger applies: no dependency, environment variable, path, long-running step
 
 ## Verification
 
-Not started.
+[[TASK-0697]] (2026-10-27, [[CHG-20261027-A-Decision-For-A-Planned-Phase-Stops-Counting-And-Commits-Not-Pushed-Leave-The-Badges]]) built the sidecar's half. The rule is applied in `obligations.py`, every served row carries its phase group, and commits not pushed leave the badges. Criteria 5, 7 and 8's count are met there, with tests in `tests/test_decision_phases.py` and `tests/test_view_landings.py`. The drawing under each phase (criteria 1 to 4, 6 and 9) is [[TASK-0698]]'s.
+
+The total on this repo is 5, not the 7 criterion 8 names: Intent 2, Issues 3. DES-0017's two Tests rows are not owed on the 2026-10-26 notes under the old code either; the change note has the measurement.
 
 ## Links
 

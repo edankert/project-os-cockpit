@@ -2991,11 +2991,12 @@ def suppressed_group(index: Index, view: str) -> list[dict[str, Any]]:
     by the neighbouring failure twice: a count that never clears is a count a
     reader learns to stop seeing.
 
-    **Phase is the label, never the rule.** The grouping reads the subject's
-    phase because *"21 · PHASE-999 Future"* is the sentence that explains the
-    quiet; the rule itself reads the subject's status, because a phase's status
-    is authored independently of its children's and three of the twelve repos
-    have no phase notes at all.
+    **Phase was the label, never the rule, until ADR-0044.** The grouping reads
+    the phase because *"21 · PHASE-999 Future"* is the sentence that explains
+    the quiet. ADR-0028's rule reads the subject's status, because a phase's
+    status is authored independently of its children's. Since TASK-0697 a
+    second rule runs after it: a decision whose phases are all planned or
+    deferred rests too, and each row's `reason` says which rule rested it.
 
     Absent at zero, like every other group here.
     """
@@ -3008,6 +3009,12 @@ def suppressed_group(index: Index, view: str) -> list[dict[str, Any]]:
             if phase not in phases:
                 phases.append(phase)
     detail = ", ".join(sorted(phases)) if phases else "no phase"
+    # Two rules rest a row (ADR-0028's and ADR-0044's), and each row says
+    # which; the group names every reason its rows carry.
+    reasons: list[str] = []
+    for row in rows:
+        if row.get("reason") and row["reason"] not in reasons:
+            reasons.append(str(row["reason"]))
     return [{
         "key": "suppressed",
         "label": f"Quiet · {len(rows)} · {detail}",
@@ -3017,7 +3024,7 @@ def suppressed_group(index: Index, view: str) -> list[dict[str, Any]]:
         # Explicitly NOT `needs_human`: this group is the opposite claim, and
         # marking it would put the number back on the surface it was taken off.
         "suppressed": True,
-        "reason": "no feature in flight",
+        "reason": " · ".join(reasons) or "no feature in flight",
         "items": [
             {
                 "id": row["id"],
@@ -3029,7 +3036,12 @@ def suppressed_group(index: Index, view: str) -> list[dict[str, Any]]:
                 # group explains rather than merely counting.
                 "subtitle": " · ".join(
                     f"{s['id']} {s['status']}" for s in row.get("subjects") or []
-                ) or "names no subject",
+                ) or (
+                    # Rested by ADR-0044: the reason is its phase, not a subject.
+                    f"{', '.join(row.get('phases') or [])} not started"
+                    if row.get("reason") == "waiting for a later phase"
+                    else "names no subject"
+                ),
                 "owed_verb": row["verb"],
             }
             for row in rows
@@ -6638,9 +6650,8 @@ def _owed_flag(
     # the one its own status is asking for. The other is still counted and
     # still listed in `Needs you` under its own kind — so nothing is lost, and
     # the row is not made to say two things at once.
-    if index is not None and record.note_type in _obligations.SUBJECT_FIELDS:
-        if not _obligations.subject_is_in_flight(record, index):
-            return {"suppressed": True, "owed_verb": ob.verb}
+    if index is not None and _obligations.rest_reason(record, index):
+        return {"suppressed": True, "owed_verb": ob.verb}
     return {"owed": True, "owed_verb": ob.verb}
 
 

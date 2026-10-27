@@ -509,6 +509,13 @@ def test_no_document_appears_twice_on_the_intent_view(repo_index: Index) -> None
         # outside this group still obeys ISS-0068 on rel path.
         if group.get("key") == "needs-you":
             continue
+        # **The second exception** (TASK-0697). Since ADR-0044 an ADR or a
+        # design can rest, and the `Quiet` group lists what the rules rested so
+        # a reader can disagree in one click (ADR-0028 decision 5). It is a
+        # shortcut list for the same reason as `Needs you`: the ADR still
+        # sits in Decisions, where it belongs.
+        if group.get("key") == "suppressed":
+            continue
         for item in group.get("items") or []:
             url = str(item.get("url") or "")
             if not url:
@@ -609,10 +616,14 @@ def test_the_views_that_already_gather_get_no_second_group(repo_index: Index) ->
         assert first["needs_human"] is True
 
 
-def test_the_structural_copy_is_marked(repo_index: Index) -> None:
+def test_the_structural_copy_is_marked(owed_corpus: Index) -> None:
     """ADR-0025's condition for permitting the copy: a row met in the tree is
     visibly the same one gathered above. Unmarked, the reader has no way to
-    know why it appears twice."""
+    know why it appears twice.
+
+    On `owed_corpus`, which carries an owed requirement of its own: this
+    repo's may all rest under ADR-0044 (TASK-0697)."""
+    repo_index = owed_corpus
     owed_ids = {r["id"] for r in obligations.owed_items(repo_index)["features"]}
     assert owed_ids, "no owed feature-view rows; this asserts nothing"
     seen: dict[str, bool] = {}
@@ -1200,31 +1211,35 @@ def test_the_publication_obligation_is_exercised_non_vacuously(tmp_path: Path) -
     # back to `~history` and the overview, where the Push control has always
     # lived, and the badge had to follow. Edwin: *"if you remove it then it
     # should no longer be included in the badge in the view icon."*
-    counts = obligations.counts_by_kind(index).get("overview", {})
-    rows = [r for r in obligations.owed_items(index).get("overview", [])
+    # **Served, never counted** ([[ADR-0045]], TASK-0697). Commits not pushed
+    # are not waiting on anybody's judgment, so no badge adds them; the
+    # obligations payload still says how many, for the project card and the
+    # overview's commits section. Both halves are asserted, so the source
+    # returning `[]` still fails here.
+    rows = [r for r in obligations.uncounted_items(index).get("overview", [])
             if r["type"] == "unpushed commit"]
-
-    assert counts.get("unpushed commit") == 2, (
-        "the publication obligation is not being counted; this is the "
-        "assertion that was vacuous — it passed with the source returning []"
+    badges = obligations.badges_payload(index)
+    assert badges["not_counted"].get("overview", {}).get("unpushed commit") == 2, (
+        "the commits not pushed are not being served; this is the assertion "
+        "that was vacuous — it passed with the source returning []"
     )
     # The registry's invariant, on the kind that motivated it: a count that
     # outruns its own rows is exactly the disagreement TASK-0416 removed.
     assert len(rows) == 2
     assert all(r["verb"] == "Push" for r in rows), [r["verb"] for r in rows]
+    assert "unpushed commit" not in obligations.counts_by_kind(index).get("overview", {})
+    assert badges["views"]["overview"] == 0, badges["views"]
 
-    # …and the landing page, which is the third surface. One walk, so this is
-    # the same numbers or the registry is broken.
+    # …and the landing page, which is the third surface. One walk, so it
+    # offers no Push group either.
     landing = cockpit.landing_payload(index, "overview")
-    pub = [g for g in landing["groups"] if g["kind"] == "unpushed commit"]
-    assert pub and pub[0]["count"] == 2
-    assert len(pub[0]["items"]) == 2
+    assert not [g for g in landing["groups"] if g["kind"] == "unpushed commit"]
 
     # Absent at zero, on the same repo: publish, and the kind disappears
     # rather than reporting `0`.
     run("push", "-q")
     git_state.clear_cache()
-    assert "unpushed commit" not in obligations.counts_by_kind(index).get("overview", {})
+    assert "overview" not in obligations.badges_payload(index)["not_counted"]
 
 
 def test_the_deploy_publication_obligation_is_exercised_non_vacuously(
@@ -1291,20 +1306,22 @@ def test_the_deploy_publication_obligation_is_exercised_non_vacuously(
         "test asserts the wrong kind"
     )
 
-    counts = obligations.counts_by_kind(index).get("overview", {})
-    rows = [r for r in obligations.owed_items(index).get("overview", [])
+    # Served and never counted, like commits not pushed ([[ADR-0045]],
+    # TASK-0697): they are the same commits, sent to a deploy remote.
+    not_counted = obligations.badges_payload(index)["not_counted"].get("overview", {})
+    rows = [r for r in obligations.uncounted_items(index).get("overview", [])
             if r["type"] == "undeployed commit"]
 
-    assert counts.get("undeployed commit") == 3, counts
+    assert not_counted.get("undeployed commit") == 3, not_counted
     assert len(rows) == 3
     assert all(r["verb"] == "Deploy" for r in rows), [r["verb"] for r in rows]
-    # …and it must NOT be counted as the push kind, or the two collapse and
+    # …and it must NOT be served as the push kind, or the two collapse and
     # the deploy refusal loses the distinction it exists to make.
-    assert "unpushed commit" not in counts, counts
+    assert "unpushed commit" not in not_counted, not_counted
+    assert not obligations.counts_by_kind(index).get("overview")
 
     landing = cockpit.landing_payload(index, "overview")
-    grp = [g for g in landing["groups"] if g["kind"] == "undeployed commit"]
-    assert grp and grp[0]["count"] == 3 and len(grp[0]["items"]) == 3
+    assert not [g for g in landing["groups"] if g["kind"] == "undeployed commit"]
 
 
 def test_a_live_digest_beats_the_cold_one_and_absence_beats_neither() -> None:

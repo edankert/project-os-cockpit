@@ -507,16 +507,21 @@ def test_an_unknown_publication_count_is_not_reported_as_zero(tmp_path: Path) ->
 
     index = Index.build(repo / "docs")
 
-    # 1. The registry counts it as something a person must resolve.
-    assert obligations.counts(index).get("overview", 0) >= 1, (
-        "an unknown publication state produced no obligation, so the badge "
-        "reads the same as a repo with nothing to push"
+    # 1. The registry serves it as unknown, not as zero. Since ADR-0045
+    #    (TASK-0697) commits not pushed add nothing to a badge, so not knowing
+    #    how many adds nothing either; the row is served beside the count,
+    #    and section 2 is where the reader sees "No upstream set".
+    served = obligations.badges_payload(index)["not_counted"].get("overview", {})
+    assert served.get("unpushed commit") == 1, (
+        "an unknown publication state produced no row, so the payload reads "
+        "the same as a repo with nothing to push"
     )
-    rows = [r for rows in obligations.owed_items(index).values() for r in rows
+    rows = [r for rows in obligations.uncounted_items(index).values() for r in rows
             if "commit" in str(r.get("type", ""))]
     assert rows and rows[0]["detail"] == "unknown", (
         "the row must say the count is unknown rather than assert a number"
     )
+    assert not obligations.counts(index).get("overview")
 
     # 2. History reports the absence of a count, not a count of zero.
     payload = history_payload(repo, index)
