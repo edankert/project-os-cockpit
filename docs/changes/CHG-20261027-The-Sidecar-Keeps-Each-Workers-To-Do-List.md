@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls]]", "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "b7efc9a"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py", "src/project_os_cockpit/server.py", "tests/fixtures/claude_todo_tools_2.1.311.json"]
 platforms: []
