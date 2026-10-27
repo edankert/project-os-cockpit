@@ -72,7 +72,7 @@ export function unknownFacts(now: number): ProjectFacts {
   return { live: false, ci: null, tests: null, sidecarStale: null, session: null, sessionKnown: false, readAt: now };
 }
 
-function fact(v: unknown): HealthFact | null {
+export function healthFact(v: unknown): HealthFact | null {
   if (!v || typeof v !== 'object') return null;
   const f = v as Record<string, unknown>;
   if (typeof f.text !== 'string' || typeof f.state !== 'string') return null;
@@ -102,8 +102,8 @@ export async function readProjectFacts(
   const session = (state as { session?: unknown } | null)?.session;
   return {
     live: true,
-    ci: fact(health?.ci),
-    tests: fact(health?.tests),
+    ci: healthFact(health?.ci),
+    tests: healthFact(health?.tests),
     sidecarStale: typeof stale === 'boolean' ? stale : null,
     session: state !== null && session && typeof session === 'object' ? session : null,
     sessionKnown: state !== null,
@@ -116,4 +116,70 @@ export function factsDiffer(a: ProjectFacts | undefined, b: ProjectFacts): boole
   if (!a) return true;
   const strip = (f: ProjectFacts) => JSON.stringify({ ...f, readAt: 0 });
   return strip(a) !== strip(b);
+}
+
+// ---- The last facts, kept (TASK-0729) -------------------------------------
+//
+// A sidecar runs only for a project you have opened, so after a restart most
+// cards had no CI and no workers until clicked. Edwin, 2026-10-27: "just keep
+// the last information somewhere like we already do for other info." So the
+// shell keeps each project's last facts, saves them in its data folder and
+// loads them at start-up, and a project with no sidecar keeps what was last
+// read instead of dropping to unknown. `live: false` with a session says the
+// session was last seen at `readAt`, not that it is running now.
+
+/** CI and tests from the cold pass, read from the project's files. */
+export interface ColdHealth { ci: HealthFact | null; tests: HealthFact | null }
+
+/** A saved session older than this is dropped: nothing hours old is "the
+ *  active session". */
+export const SAVED_SESSION_MAX_MS = 12 * 60 * 60_000;
+
+/** What a project shows after a read. A live read wins. Without one, the
+ *  last facts stay, marked not live, with nothing said about a sidecar that
+ *  is not there; the cold pass's CI and tests replace theirs, being read from
+ *  the files now. */
+export function carryFacts(
+  prev: ProjectFacts | undefined,
+  read: ProjectFacts,
+  cold: ColdHealth | undefined,
+  now: number,
+): ProjectFacts {
+  if (read.live) return read;
+  let out: ProjectFacts = prev ? { ...prev, live: false, sidecarStale: null } : read;
+  if (out.session && now - out.readAt > SAVED_SESSION_MAX_MS) {
+    out = { ...out, session: null, sessionKnown: false };
+  }
+  if (cold) out = { ...out, ci: cold.ci, tests: cold.tests };
+  return out;
+}
+
+/** The saved form: the version, then each project's facts by workspace id. */
+export function savedFactsJson(facts: Map<string, ProjectFacts>): string {
+  return JSON.stringify({ version: 1, facts: Object.fromEntries(facts) });
+}
+
+/** The saved facts, loaded as not live. Anything unreadable is skipped, and
+ *  a session past `SAVED_SESSION_MAX_MS` is dropped. */
+export function loadSavedFacts(text: string, now: number): Map<string, ProjectFacts> {
+  const out = new Map<string, ProjectFacts>();
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { return out; }
+  const d = data as { version?: unknown; facts?: unknown };
+  if (!d || d.version !== 1 || !d.facts || typeof d.facts !== 'object') return out;
+  for (const [id, raw] of Object.entries(d.facts as Record<string, unknown>)) {
+    const f = raw as Record<string, unknown>;
+    if (!f || typeof f !== 'object' || typeof f.readAt !== 'number') continue;
+    const loaded: ProjectFacts = {
+      live: true,
+      ci: healthFact(f.ci),
+      tests: healthFact(f.tests),
+      sidecarStale: null,
+      session: f.session && typeof f.session === 'object' ? f.session : null,
+      sessionKnown: f.sessionKnown === true,
+      readAt: f.readAt,
+    };
+    out.set(id, carryFacts(loaded, unknownFacts(now), undefined, now));
+  }
+  return out;
 }

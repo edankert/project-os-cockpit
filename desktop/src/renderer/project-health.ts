@@ -24,6 +24,8 @@ interface PhFacts {
   sidecarStale: boolean | null;
   session: WkSession | null;
   sessionKnown: boolean;
+  /** When the facts were read, ms since the epoch. */
+  readAt?: number;
 }
 /** The fields of a fleet-health row this reads. */
 interface PhRow {
@@ -127,6 +129,12 @@ function projectHealth(
     summary = `${phPlural(working.length, 'worker', 'workers')}${lead ? ` · ${lead}` : ''}`;
   }
 
+  // A session kept from the last reading, with no sidecar to say it is still
+  // running, says when it was seen (TASK-0729).
+  if (summary && facts && !facts.live && typeof facts.readAt === 'number') {
+    summary += ` · ${lastSeenText(facts.readAt, nowMs)}`;
+  }
+
   const health: PhPart[] = [];
   if (facts?.ci) health.push({ kind: 'ci', glyph: facts.ci.glyph, text: facts.ci.text, bad: facts.ci.bad, ...(facts.ci.url ? { url: facts.ci.url } : {}) });
   if (facts?.tests) health.push({ kind: 'tests', glyph: facts.tests.glyph, text: facts.tests.text, bad: facts.tests.bad });
@@ -207,4 +215,12 @@ function projectActiveMs(lastOpened: string | null | undefined, kind: string, ts
   const opened = Date.parse(lastOpened || '') || 0;
   const acted = kind === 'needs-input' || kind === 'waiting' ? Date.parse(ts || '') || 0 : 0;
   return Math.max(opened, acted);
+}
+
+/** "last seen just now", "last seen 25 min ago", "last seen 3 h ago". */
+function lastSeenText(readAt: number, nowMs: number): string {
+  const min = Math.max(0, Math.floor((nowMs - readAt) / 60_000));
+  if (min < 1) return 'last seen just now';
+  if (min < 60) return `last seen ${min} min ago`;
+  return `last seen ${Math.floor(min / 60)} h ago`;
 }

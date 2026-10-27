@@ -24,14 +24,17 @@
 // Trusting the file would attribute one repo's drift to another, and a
 // badge on the wrong repo is worse than no badge.
 
-import { ipcMain, BrowserWindow } from 'electron';
+import { app, ipcMain, BrowserWindow } from 'electron';
 import * as fsp from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import * as http from 'node:http';
 import * as path from 'node:path';
 
 import { getAllWorkspaces } from './workspaces';
-import { readProjectFacts, factsDiffer, type ProjectFacts } from './project-facts';
+import {
+  readProjectFacts, factsDiffer, carryFacts, healthFact, savedFactsJson, loadSavedFacts,
+  type ColdHealth, type ProjectFacts,
+} from './project-facts';
 import { sidecarUrlFor, pythonExecutable } from './sidecar';
 import type { Workspace } from '../types';
 
@@ -386,6 +389,8 @@ interface ColdLine {
   warnings?: number;
   checked_at?: string | null;
   detail?: string;
+  /** CI and tests from the project's files (TASK-0729). */
+  health?: { ci?: unknown; tests?: unknown } | null;
   digest?: {
     seen_at?: string;
     transitions?: number;
@@ -452,8 +457,11 @@ export async function refreshColdWorkspaces(): Promise<void> {
     // between passes. `fleet_validate.py` still emits the fields for
     // anyone running it standalone.
     health.set(ws.id, row);
+    // CI and tests from the files, for a card with no sidecar (TASK-0729).
+    if (line.health) coldHealth.set(ws.id, { ci: healthFact(line.health.ci), tests: healthFact(line.health.tests) });
   }
   notify?.();
+  void refreshProjectFacts();
 }
 
 /** Age a cold row past its schedule into `stale`.
@@ -565,16 +573,46 @@ export async function refreshProjectFacts(
 ): Promise<void> {
   const all = getWorkspaces();
   const read_ = await Promise.all(all.map(async (ws) => [ws.id, await read(sidecarUrlFor(ws.id))] as const));
+  const now = Date.now();
   let changed = false;
-  for (const [id, facts] of read_) {
+  for (const [id, readNow] of read_) {
+    // A project with no sidecar keeps its last facts (TASK-0729).
+    const facts = carryFacts(projectFacts.get(id), readNow, coldHealth.get(id), now);
     if (factsDiffer(projectFacts.get(id), facts)) changed = true;
     projectFacts.set(id, facts);
   }
   const live = new Set(all.map((ws) => ws.id));
   for (const id of Array.from(projectFacts.keys())) {
-    if (!live.has(id)) { projectFacts.delete(id); changed = true; }
+    if (!live.has(id)) { projectFacts.delete(id); coldHealth.delete(id); changed = true; }
   }
-  if (changed) notify?.();
+  if (changed) {
+    notify?.();
+    void saveFacts();
+  }
+}
+
+// ---- The last facts, saved (TASK-0729) ----------------------------------
+
+/** Each cold project's CI and tests from the cold pass. */
+const coldHealth = new Map<string, ColdHealth>();
+
+function factsFile(): string {
+  return path.join(app.getPath('userData'), 'project-facts.json');
+}
+
+async function saveFacts(): Promise<void> {
+  try { await fsp.writeFile(factsFile(), savedFactsJson(projectFacts), 'utf-8'); } catch { /* next change retries */ }
+}
+
+/** Load the facts saved last run, so every card has something before any
+ *  project is opened. A live read replaces them as it comes. */
+async function loadFacts(): Promise<void> {
+  let text = '';
+  try { text = await fsp.readFile(factsFile(), 'utf-8'); } catch { return; }
+  for (const [id, facts] of loadSavedFacts(text, Date.now())) {
+    if (!projectFacts.has(id)) projectFacts.set(id, facts);
+  }
+  notify?.();
 }
 
 /** Current fleet health, one row per discovered workspace. */
@@ -697,6 +735,9 @@ export function registerFleetHealthIpc(deps: FleetHealthDeps): void {
   // Live first, then cold — the live pass populates subscriptions and
   // the cold pass skips whatever it claimed. The other order would
   // validate repos that were about to answer for themselves.
+  // The saved facts first, at once: the cards have something to say before
+  // the first pass (TASK-0729).
+  void loadFacts();
   setTimeout(() => {
     // Git first of the three: it is the fastest and the only one whose
     // absence reads as good news (ISS-0156 — no badge looks exactly

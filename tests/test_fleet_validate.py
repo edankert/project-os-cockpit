@@ -459,3 +459,24 @@ def test_one_bad_repo_does_not_take_the_cold_batch_down(
     # No exception escapes, and the answer is *nothing* rather than a wrong
     # number — the whole reason this returns `None` instead of zeroes.
     assert _digest_counts(repo) is None
+
+
+def test_the_cold_pass_reports_ci_and_tests_as_the_card_says_them(tmp_path: Path) -> None:
+    """A project with no sidecar shows its CI and tests (TASK-0729).
+
+    The cold pass's `health` is `project_row.health_fact` on the same files,
+    so an unopened project's card says what an open one's would.
+    """
+    from datetime import datetime, timezone
+
+    from project_os_cockpit.project_row import health_fact
+    from test_test_runs import _ci, _write
+
+    repo = tmp_path / "repo"
+    (repo / "docs").mkdir(parents=True)
+    assert fleet_validate.summarise(repo)["health"] == {"ci": None, "tests": None}, "nothing to read is unknown, not green"
+    _write(repo / ".project-os" / "ci" / "latest.json", _ci())
+    line = fleet_validate.summarise(repo)
+    assert line["health"]["ci"]["state"] == "failed"
+    assert line["health"]["ci"]["text"] == health_fact(repo, now=datetime.now(timezone.utc))["ci"]["text"]
+    json.dumps(line)  # one JSON line on the pipe

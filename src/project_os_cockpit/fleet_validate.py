@@ -63,7 +63,24 @@ def summarise(project_root: Path) -> dict[str, object]:
         "checked_at": report.get("checked_at"),
         **({"detail": report["detail"]} if report.get("detail") else {}),
         **({"digest": digest} if (digest := _digest_counts(project_root)) else {}),
+        "health": _health(project_root),
     }
+
+
+def _health(project_root: Path) -> dict[str, object] | None:
+    """CI and the latest test run, worded as the project card's health line
+    (FEAT-0169 / TASK-0729): the same `project_row.health_fact` an open
+    project's sidecar serves, read from the files `ci-status.py` and the test
+    runner write. A project you have not opened shows them without a sidecar.
+    """
+    from datetime import datetime, timezone
+
+    from .project_row import health_fact
+
+    try:
+        return health_fact(project_root, now=datetime.now(timezone.utc))
+    except Exception:  # one unreadable file must not cost the repo its line
+        return None
 
 
 def _digest_counts(project_root: Path) -> dict[str, object] | None:

@@ -146,9 +146,76 @@ test('the facts ride the fleet-health payload on their own clock, sent only on a
   const src = await fs.readFile(path.join(here, '..', 'src', 'ipc', 'fleet-health.ts'), 'utf-8');
   assert.match(src, /const facts = projectFacts\.get\(row\.workspaceId\);\s+return \{ \.\.\.row, \.\.\.\(git \?\? \{\}\), \.\.\.\(facts \? \{ facts \} : \{\}\) \};/);
   assert.match(src, /factsTimer = setInterval\(\(\) => \{ void refreshProjectFacts\(\); \}, FACTS_INTERVAL_MS\);/);
-  assert.match(src, /if \(changed\) notify\?\.\(\);/);
+  // Sent only on a change, and saved then too (TASK-0729).
+  assert.match(src, /if \(changed\) \{\s*notify\?\.\(\);\s*void saveFacts\(\);/);
   const a = pf.unknownFacts(1);
   assert.equal(pf.factsDiffer(a, pf.unknownFacts(2)), false, 'a new read time alone redraws every card');
   assert.equal(pf.factsDiffer(a, { ...a, sidecarStale: true }), true);
   assert.equal(pf.factsDiffer(undefined, a), true);
+});
+
+// ---- The last facts, kept (TASK-0729) ----------------------------------
+
+const CI_RED = { state: 'failed', glyph: '✕', text: 'CI link-check · 2 d', bad: true };
+const TESTS_OK = { state: 'passing', glyph: '✓', text: 'tests 2/2', bad: false };
+const live = (over = {}) => ({ live: true, ci: CI_RED, tests: TESTS_OK, sidecarStale: false, session: SESSION, sessionKnown: true, readAt: NOW, ...over });
+
+test('a project with no sidecar keeps its last facts, not live, and a live read wins', () => {
+  const kept = pf.carryFacts(live(), pf.unknownFacts(NOW + 60_000), undefined, NOW + 60_000);
+  assert.equal(kept.live, false);
+  assert.equal(kept.session, SESSION);
+  assert.equal(kept.readAt, NOW, 'the kept facts took the new read time');
+  assert.equal(kept.sidecarStale, null, 'restart to update said of a sidecar that is not there');
+  assert.deepEqual([kept.ci, kept.tests], [CI_RED, TESTS_OK]);
+  const fresh = live({ readAt: NOW + 60_000, session: null });
+  assert.equal(pf.carryFacts(kept, fresh, undefined, NOW + 60_000), fresh);
+  // Nothing kept and nothing read stays unknown.
+  assert.equal(pf.carryFacts(undefined, pf.unknownFacts(NOW), undefined, NOW).live, false);
+});
+
+test('the cold pass replaces the kept CI and tests, never a live reading', () => {
+  const cold = { ci: { state: 'passed', glyph: '✓', text: 'CI', bad: false }, tests: null };
+  const kept = pf.carryFacts(live(), pf.unknownFacts(NOW), cold, NOW);
+  assert.deepEqual([kept.ci, kept.tests, kept.session], [cold.ci, null, SESSION]);
+  assert.equal(pf.carryFacts(undefined, live(), cold, NOW).ci, CI_RED, 'the cold pass overrode a live sidecar');
+  // A project never read live still gets the cold pass's CI.
+  assert.deepEqual(pf.carryFacts(undefined, pf.unknownFacts(NOW), cold, NOW).ci, cold.ci);
+});
+
+test('a kept session older than 12 hours is dropped', () => {
+  const later = NOW + pf.SAVED_SESSION_MAX_MS + 1;
+  const kept = pf.carryFacts(live(), pf.unknownFacts(later), undefined, later);
+  assert.equal(kept.session, null);
+  assert.equal(kept.ci, CI_RED, 'the CI went with the session');
+});
+
+test('the facts are saved and loaded back as not live', () => {
+  const text = pf.savedFactsJson(new Map([['ws1', live()], ['ws2', live({ session: null })]]));
+  const back = pf.loadSavedFacts(text, NOW + 60_000);
+  assert.deepEqual([...back.keys()], ['ws1', 'ws2']);
+  const one = back.get('ws1');
+  assert.deepEqual([one.live, one.sidecarStale, one.readAt, one.ci], [false, null, NOW, CI_RED]);
+  assert.deepEqual(one.session, SESSION);
+  assert.equal(pf.loadSavedFacts(text, NOW + pf.SAVED_SESSION_MAX_MS + 1).get('ws1').session, null);
+  for (const bad of ['', 'nope', text.replace('"version":1', '"version":2'), '{"version":1,"facts":{"x":{"ci":null}}}']) {
+    assert.equal(pf.loadSavedFacts(bad, NOW).size, 0, bad);
+  }
+});
+
+test('a kept session says when it was last seen; a live one does not', () => {
+  const kept = { ...live(), live: false };
+  assert.match(ph.projectHealth({ facts: kept }, [], NOW + 25 * 60_000).summary, / · last seen 25 min ago$/);
+  assert.match(ph.projectHealth({ facts: kept }, [], NOW + 3 * 3600_000).summary, / · last seen 3 h ago$/);
+  assert.match(ph.projectHealth({ facts: kept }, [], NOW + 10_000).summary, / · last seen just now$/);
+  assert.doesNotMatch(ph.projectHealth({ facts: live() }, [], NOW + 25 * 60_000).summary, /last seen/);
+});
+
+test('the cold pass carries CI and tests to the shell, and the saved facts load at start-up', async () => {
+  const src = await fs.readFile(path.join(here, '..', 'src', 'ipc', 'fleet-health.ts'), 'utf-8');
+  assert.match(src, /if \(line\.health\) coldHealth\.set\(ws\.id, \{ ci: healthFact\(line\.health\.ci\), tests: healthFact\(line\.health\.tests\) \}\);/);
+  assert.match(src, /const facts = carryFacts\(projectFacts\.get\(id\), readNow, coldHealth\.get\(id\), now\);/);
+  const start = src.slice(src.indexOf('export function registerFleetHealthIpc('));
+  assert.ok(start.indexOf('void loadFacts();') >= 0 && start.indexOf('void loadFacts();') < start.indexOf('setTimeout(() => {'),
+    'the saved facts are not loaded before the first pass');
+  assert.ok(!/spawnSidecar|sidecar:start/.test(src), 'fleet health starts sidecars');
 });
