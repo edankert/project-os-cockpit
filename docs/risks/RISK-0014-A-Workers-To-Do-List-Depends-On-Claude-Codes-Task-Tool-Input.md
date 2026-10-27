@@ -3,7 +3,7 @@ type: "[[risk]]"
 id: RISK-0014
 aliases: ["RISK-0014"]
 title: "A worker's to-do list is read from the input of Claude Code's task tools, which Claude Code can rename or reshape in any release"
-status: open
+status: closed
 owner: user:edwin
 created: 2026-10-26
 updated: 2026-10-27
@@ -17,6 +17,8 @@ related: ["[[RISK-0004-Hook-Injection-Surface]]", "[[DES-0017-Every-Page-Shows-W
 ---
 
 # A worker's to-do list depends on Claude Code's task tool input
+
+**Closed 2026-10-27 ([[TASK-0720-The-Sidecar-Stops-Reading-Claudes-To-Do-List|TASK-0720]], [[CHG-20261027-The-Sidecar-Stops-Reading-Claudes-To-Do-List]]).** Edwin decided the worker cards do not show Claude Code's to-do list. Line 3 shows the tasks of the feature the worker is on, read from the notes, and the sidecar no longer reads the to-do tools. Nothing in the cockpit depends on their input any more. The findings below stay as the reason, and as the evidence if anyone proposes reading the list again.
 
 ## Description
 

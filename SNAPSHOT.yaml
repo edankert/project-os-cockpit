@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 719
+  TASK: 720
   TST: 105
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -124,7 +124,7 @@ focus:
   feature: "FEAT-0167"
   phase: "PHASE-045"
   issue: ""
-  note: "2026-10-27, latest: TASK-0704 is done (CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List): /api/cockpit/state serves each Claude worker's to-do list as todos, read at PostToolUse from TaskCreate/TaskUpdate or TodoWrite. Claude Code 2.1.311 offers those tools only with CLAUDE_CODE_ENABLE_TODO_TOOLS=1, so most sessions have none: FEAT-0167 open question 3 asks Edwin whether the cockpit's terminals set it. Next: TASK-0705 (the squares). Earlier, 2026-10-27: TASK-0703 is done (CHG-20261027-Each-Worker-Has-A-Card-In-The-Right-Pane-And-The-Band-Above-The-Terminal-Is-Gone): each worker has a card in the right pane below the context, and the band above the terminal is gone; the queue chip, undocumented and the session details moved under the cards. Edwin agreed both homes for the record column's lost facts: TASK-0718 (acceptance debt on the Tests page) and TASK-0719 (a Review row under No phase). Next in DES-0017's build: TASK-0704 (the sidecar keeps each worker's to-do list). Earlier, 2026-10-26: TASK-0702 is done (CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page): the right pane shows one note's context on every page, main's note where no note is open, and the overview's record column is gone. ADR-0045 amends ADR-0044 so pushes stop counting, and TST-0098/0099 are retired. Next in DES-0017's build: TASK-0703. Put to Edwin: acceptance debt and the open review requests have no place in the shell now. Earlier, 2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
+  note: "2026-10-27, latest: Edwin chose to infer each worker's list from the notes rather than read Claude Code's to-do list (FEAT-0167 open question 3, option A). TASK-0720 retired TASK-0704's reader (CHG-20261027-The-Sidecar-Stops-Reading-Claudes-To-Do-List) and RISK-0014 is closed. TASK-0705 is rewritten: line 3 shows the tasks of the worker's feature, drawn with the overview's squares (DES-0004). Next: TASK-0705. Earlier, 2026-10-27: TASK-0704 is done (CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List): /api/cockpit/state serves each Claude worker's to-do list as todos, read at PostToolUse from TaskCreate/TaskUpdate or TodoWrite. Claude Code 2.1.311 offers those tools only with CLAUDE_CODE_ENABLE_TODO_TOOLS=1, so most sessions have none: FEAT-0167 open question 3 asks Edwin whether the cockpit's terminals set it. Next: TASK-0705 (the squares). Earlier, 2026-10-27: TASK-0703 is done (CHG-20261027-Each-Worker-Has-A-Card-In-The-Right-Pane-And-The-Band-Above-The-Terminal-Is-Gone): each worker has a card in the right pane below the context, and the band above the terminal is gone; the queue chip, undocumented and the session details moved under the cards. Edwin agreed both homes for the record column's lost facts: TASK-0718 (acceptance debt on the Tests page) and TASK-0719 (a Review row under No phase). Next in DES-0017's build: TASK-0704 (the sidecar keeps each worker's to-do list). Earlier, 2026-10-26: TASK-0702 is done (CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page): the right pane shows one note's context on every page, main's note where no note is open, and the overview's record column is gone. ADR-0045 amends ADR-0044 so pushes stop counting, and TST-0098/0099 are retired. Next in DES-0017's build: TASK-0703. Put to Edwin: acceptance debt and the open review requests have no place in the shell now. Earlier, 2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
 
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
@@ -151,7 +151,7 @@ items:
       status: doing
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
-      tasks: [TASK-0703, TASK-0704, TASK-0705, TASK-0706, TASK-0707]
+      tasks: [TASK-0703, TASK-0704, TASK-0705, TASK-0706, TASK-0707, TASK-0720]
       note: "PLANNED 2026-10-26 from DES-0017 (accepted). Replaces FEAT-0163's band above the terminal. New data: a worker's to-do list from Claude Code's task tool calls (TASK-0704, done 2026-10-27, read at PostToolUse; RISK-0014) and the next worker from the focus item's lifecycle (TASK-0706). Acceptance TST-0103."
     FEAT-0168:
       file: "docs/features/overview-workers/FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre.md"
@@ -1030,6 +1030,11 @@ items:
       path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0720:
+      file: docs/features/worker-cards/plan/tasks/TASK-0720-The-Sidecar-Stops-Reading-Claudes-To-Do-List.md
+      status: done
+      parent: FEAT-0167
+      phase: "[[PHASE-045]]"
     TASK-0718:
       file: docs/features/right-pane-context/plan/tasks/TASK-0718-The-Tests-Page-Shows-The-Acceptance-Debt.md
       status: backlog
@@ -3036,7 +3041,7 @@ items:
       owner: user:edwin
       goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
       features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169"]
-      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719"]
+      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720"]
       note: "2026-10-26: home of DES-0017 (accepted), built by FEAT-0166 to FEAT-0169 and FEAT-0165 in that design's order, TASK-0702 first. DES-0017 decides none of D1 to D16. ---- ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
     PHASE-044:
       file: "docs/phases/PHASE-044-The-Walk-Page-Reads-As-A-Script.md"
@@ -3292,7 +3297,7 @@ items:
   risks:
     RISK-0014:
       title: "A worker's to-do list is read from the input of Claude Code's task tools, which Claude Code can rename or reshape in any release"
-      status: open
+      status: closed
       file: "docs/risks/RISK-0014-A-Workers-To-Do-List-Depends-On-Claude-Codes-Task-Tool-Input.md"
     RISK-0013:
       title: "Once a cockpit click approves a Claude permission prompt, anything that can make that click, or forge the request behind it, can run a command in a Claude session"
@@ -4027,8 +4032,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 168
     features_done: 136
-    tasks_total: 713
-    tasks_done: 653
+    tasks_total: 714
+    tasks_done: 654
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
@@ -4036,6 +4041,6 @@ metrics:
     tests_failing: 0
     issues_open: 19
     issues_triage: 3
-    risks_open: 12
+    risks_open: 11
     releases_total: 1
     decisions_total: 36

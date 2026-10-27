@@ -20,6 +20,7 @@ tasks:
   - "[[TASK-0705-A-Worker-Cards-Third-Line-Draws-Its-To-Do-List-As-Squares]]"
   - "[[TASK-0706-The-Sidecar-Names-The-Worker-That-Comes-Next]]"
   - "[[TASK-0707-A-Finished-Agent-Fades-And-The-Next-Worker-Has-A-Dashed-Card]]"
+  - "[[TASK-0720-The-Sidecar-Stops-Reading-Claudes-To-Do-List]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]"

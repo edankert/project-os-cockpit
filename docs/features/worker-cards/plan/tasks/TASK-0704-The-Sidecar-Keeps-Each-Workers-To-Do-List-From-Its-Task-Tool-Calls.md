@@ -20,7 +20,7 @@ tests: ["[[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]"]
 
 # The sidecar keeps each Claude worker's to-do list, read from its task tool calls, and serves it per worker on /api/cockpit/state
 
-New data: the sidecar reads the to-do list a Claude worker keeps with its task tools, from the hook posts it already receives, and serves it per worker. Python only. Done 2026-10-27: [[CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List]].
+New data: the sidecar reads the to-do list a Claude worker keeps with its task tools, from the hook posts it already receives, and serves it per worker. Python only. **Retired the same day by [[TASK-0720-The-Sidecar-Stops-Reading-Claudes-To-Do-List|TASK-0720]] ([[CHG-20261027-The-Sidecar-Stops-Reading-Claudes-To-Do-List]]):** Edwin decided the cards do not show Claude Code's to-do list, so the reader, its tests and its fixture were removed. This note keeps what the capture found. Done 2026-10-27: [[CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List]].
 
 *(Title changed 2026-10-27. It said the list is read "at PreToolUse". It is read at PostToolUse, because a new entry gets its number only in the call's response; see Notes.)*
 
