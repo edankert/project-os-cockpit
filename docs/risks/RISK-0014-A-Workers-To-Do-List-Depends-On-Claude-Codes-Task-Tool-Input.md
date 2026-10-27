@@ -6,7 +6,7 @@ title: "A worker's to-do list is read from the input of Claude Code's task tools
 status: open
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source: ["[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]", "[[TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls]]"]
 likelihood: medium
 impact: low
@@ -27,6 +27,14 @@ The worker cards draw each Claude worker's to-do list as squares ([[FEAT-0167-Ea
 - Parse from a payload captured from a real session, kept as a test fixture, never from memory of the shape.
 - Ignore an unknown shape with one log line; the hook keeps working.
 - Fall back to the notes the worker touched, all green, so the card still says something true.
+
+## What TASK-0704 found (2026-10-27)
+
+The shape was captured from Claude Code 2.1.311 into `tests/fixtures/claude_todo_tools_2.1.311.json` ([[CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List]]). Three facts widen this risk:
+
+- **The tools are off by default.** A session has none unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` is set. Claude Code can change that default as well as the shape. FEAT-0167 open question 3 asks whether the cockpit sets it.
+- **There are two families.** `TaskCreate` and `TaskUpdate` by default, `TodoWrite` with `CLAUDE_CODE_ENABLE_TASKS=0`. A release can retire either.
+- **The list depends on the response, not only the input.** A new entry's number arrives only in `TaskCreate`'s response, so a change to the response shape loses new entries. That case is logged like an unknown input.
 
 ## Triggers
 

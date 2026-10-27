@@ -1,0 +1,586 @@
+{
+ "about": "PreToolUse and PostToolUse payloads for Claude Code's to-do tools, captured 2026-10-27 from Claude Code 2.1.311 by a command hook that wrote its stdin to a file (TASK-0704). Session id, paths and prompt id are replaced. The tools are off unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1 is set; with CLAUDE_CODE_ENABLE_TASKS=0 the session gets TodoWrite instead of TaskCreate and TaskUpdate. In task_tools, main creates entries 1 and 2 and a general-purpose agent creates 3 and 4: one session shares one list.",
+ "claude_code_version": "2.1.311",
+ "task_tools": [
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Read FEAT-0167",
+    "description": "Read FEAT-0167",
+    "activeForm": "Reading FEAT-0167"
+   },
+   "tool_use_id": "toolu_0169KbsbmBBV1HyXPUFkQ7Y3"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Read FEAT-0167",
+    "description": "Read FEAT-0167",
+    "activeForm": "Reading FEAT-0167"
+   },
+   "tool_response": {
+    "task": {
+     "id": "1",
+     "subject": "Read FEAT-0167"
+    }
+   },
+   "tool_use_id": "toolu_0169KbsbmBBV1HyXPUFkQ7Y3",
+   "duration_ms": 5
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Summarise it",
+    "description": "Summarise it",
+    "activeForm": "Summarising it"
+   },
+   "tool_use_id": "toolu_018uD45GWuU2pkrDjSDYSBGW"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Summarise it",
+    "description": "Summarise it",
+    "activeForm": "Summarising it"
+   },
+   "tool_response": {
+    "task": {
+     "id": "2",
+     "subject": "Summarise it"
+    }
+   },
+   "tool_use_id": "toolu_018uD45GWuU2pkrDjSDYSBGW",
+   "duration_ms": 0
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "1",
+    "status": "in_progress"
+   },
+   "tool_use_id": "toolu_01BhSDjGFw1MBkQ98coiPC9T"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "1",
+    "status": "in_progress"
+   },
+   "tool_response": {
+    "success": true,
+    "taskId": "1",
+    "updatedFields": [
+     "status"
+    ],
+    "statusChange": {
+     "from": "pending",
+     "to": "in_progress"
+    }
+   },
+   "tool_use_id": "toolu_01BhSDjGFw1MBkQ98coiPC9T",
+   "duration_ms": 1
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Check ISS-0301",
+    "description": "Check ISS-0301"
+   },
+   "tool_use_id": "toolu_01YWCUn5SDXbgCWngQGCgHLi"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Check ISS-0301",
+    "description": "Check ISS-0301"
+   },
+   "tool_response": {
+    "task": {
+     "id": "3",
+     "subject": "Check ISS-0301"
+    }
+   },
+   "tool_use_id": "toolu_01YWCUn5SDXbgCWngQGCgHLi",
+   "duration_ms": 2
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Report back",
+    "description": "Report back"
+   },
+   "tool_use_id": "toolu_01CAvJLxM2aExdvdCexe3ycK"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskCreate",
+   "tool_input": {
+    "subject": "Report back",
+    "description": "Report back"
+   },
+   "tool_response": {
+    "task": {
+     "id": "4",
+     "subject": "Report back"
+    }
+   },
+   "tool_use_id": "toolu_01CAvJLxM2aExdvdCexe3ycK",
+   "duration_ms": 1
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "3",
+    "status": "in_progress"
+   },
+   "tool_use_id": "toolu_011nPGGmKbinL8Y6LhUY5KrL"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "3",
+    "status": "in_progress"
+   },
+   "tool_response": {
+    "success": true,
+    "taskId": "3",
+    "updatedFields": [
+     "status"
+    ],
+    "statusChange": {
+     "from": "pending",
+     "to": "in_progress"
+    }
+   },
+   "tool_use_id": "toolu_011nPGGmKbinL8Y6LhUY5KrL",
+   "duration_ms": 1
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "3",
+    "status": "completed"
+   },
+   "tool_use_id": "toolu_01QDS3iePuVPYz4RWnCTnz3r"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "agent_id": "a4131c219eabaa08d",
+   "agent_type": "general-purpose",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "3",
+    "status": "completed"
+   },
+   "tool_response": {
+    "success": true,
+    "taskId": "3",
+    "updatedFields": [
+     "status"
+    ],
+    "statusChange": {
+     "from": "in_progress",
+     "to": "completed"
+    }
+   },
+   "tool_use_id": "toolu_01QDS3iePuVPYz4RWnCTnz3r",
+   "duration_ms": 1
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "1",
+    "status": "completed"
+   },
+   "tool_use_id": "toolu_01DjwCeGZ5F2WuZFffjYrPxg"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "1",
+    "status": "completed"
+   },
+   "tool_response": {
+    "success": true,
+    "taskId": "1",
+    "updatedFields": [
+     "status"
+    ],
+    "statusChange": {
+     "from": "in_progress",
+     "to": "completed"
+    }
+   },
+   "tool_use_id": "toolu_01DjwCeGZ5F2WuZFffjYrPxg",
+   "duration_ms": 1
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "2",
+    "status": "completed"
+   },
+   "tool_use_id": "toolu_01JJZUtztHeESwJ58MKFT1FJ"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TaskUpdate",
+   "tool_input": {
+    "taskId": "2",
+    "status": "completed"
+   },
+   "tool_response": {
+    "success": true,
+    "taskId": "2",
+    "updatedFields": [
+     "status"
+    ],
+    "statusChange": {
+     "from": "pending",
+     "to": "completed"
+    }
+   },
+   "tool_use_id": "toolu_01JJZUtztHeESwJ58MKFT1FJ",
+   "duration_ms": 1
+  }
+ ],
+ "todo_write": [
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TodoWrite",
+   "tool_input": {
+    "todos": [
+     {
+      "content": "Read TASK-0704",
+      "status": "in_progress",
+      "activeForm": "Reading TASK-0704"
+     },
+     {
+      "content": "Write the parser",
+      "status": "pending",
+      "activeForm": "Writing the parser"
+     },
+     {
+      "content": "Run the tests",
+      "status": "pending",
+      "activeForm": "Running the tests"
+     }
+    ]
+   },
+   "tool_use_id": "toolu_01CVMHULU97QAi2Tq8ceiiHq"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TodoWrite",
+   "tool_input": {
+    "todos": [
+     {
+      "content": "Read TASK-0704",
+      "status": "in_progress",
+      "activeForm": "Reading TASK-0704"
+     },
+     {
+      "content": "Write the parser",
+      "status": "pending",
+      "activeForm": "Writing the parser"
+     },
+     {
+      "content": "Run the tests",
+      "status": "pending",
+      "activeForm": "Running the tests"
+     }
+    ]
+   },
+   "tool_response": {
+    "oldTodos": [],
+    "newTodos": [
+     {
+      "content": "Read TASK-0704",
+      "status": "in_progress",
+      "activeForm": "Reading TASK-0704"
+     },
+     {
+      "content": "Write the parser",
+      "status": "pending",
+      "activeForm": "Writing the parser"
+     },
+     {
+      "content": "Run the tests",
+      "status": "pending",
+      "activeForm": "Running the tests"
+     }
+    ]
+   },
+   "tool_use_id": "toolu_01CVMHULU97QAi2Tq8ceiiHq",
+   "duration_ms": 1
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PreToolUse",
+   "tool_name": "TodoWrite",
+   "tool_input": {
+    "todos": [
+     {
+      "content": "Read TASK-0704",
+      "status": "completed",
+      "activeForm": "Reading TASK-0704"
+     },
+     {
+      "content": "Write the parser",
+      "status": "in_progress",
+      "activeForm": "Writing the parser"
+     },
+     {
+      "content": "Run the tests",
+      "status": "pending",
+      "activeForm": "Running the tests"
+     }
+    ]
+   },
+   "tool_use_id": "toolu_01NhobiQdnrJd8dw1gRpqamP"
+  },
+  {
+   "session_id": "s-todo",
+   "transcript_path": "/work/.claude/s-todo.jsonl",
+   "cwd": "/work",
+   "permission_mode": "bypassPermissions",
+   "effort": {
+    "level": "medium"
+   },
+   "hook_event_name": "PostToolUse",
+   "tool_name": "TodoWrite",
+   "tool_input": {
+    "todos": [
+     {
+      "content": "Read TASK-0704",
+      "status": "completed",
+      "activeForm": "Reading TASK-0704"
+     },
+     {
+      "content": "Write the parser",
+      "status": "in_progress",
+      "activeForm": "Writing the parser"
+     },
+     {
+      "content": "Run the tests",
+      "status": "pending",
+      "activeForm": "Running the tests"
+     }
+    ]
+   },
+   "tool_response": {
+    "oldTodos": [
+     {
+      "content": "Read TASK-0704",
+      "status": "in_progress",
+      "activeForm": "Reading TASK-0704"
+     },
+     {
+      "content": "Write the parser",
+      "status": "pending",
+      "activeForm": "Writing the parser"
+     },
+     {
+      "content": "Run the tests",
+      "status": "pending",
+      "activeForm": "Running the tests"
+     }
+    ],
+    "newTodos": [
+     {
+      "content": "Read TASK-0704",
+      "status": "completed",
+      "activeForm": "Reading TASK-0704"
+     },
+     {
+      "content": "Write the parser",
+      "status": "in_progress",
+      "activeForm": "Writing the parser"
+     },
+     {
+      "content": "Run the tests",
+      "status": "pending",
+      "activeForm": "Running the tests"
+     }
+    ]
+   },
+   "tool_use_id": "toolu_01NhobiQdnrJd8dw1gRpqamP",
+   "duration_ms": 1
+  }
+ ]
+}

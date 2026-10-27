@@ -3997,6 +3997,11 @@ def _make_handler(
             cost snapshot + undocumented flag) blocks. The session record
             carries the same ``tickets``, per-agent ``tickets`` and
             ``agents_done`` as ``/api/cockpit/sessions`` (TASK-0690).
+            The session and each agent carry ``todos``, the worker's to-do
+            list from Claude Code's task tools, each entry with ``text``,
+            ``state`` (``done``, ``doing`` or ``todo``) and, when the text
+            names one, ``note``; a worker with no list has no ``todos``
+            (TASK-0704).
             ``now`` is the item the main session works on now, as a trail
             of phase, parent and item, with whether it is the focus item
             and which agents work in another phase or feature

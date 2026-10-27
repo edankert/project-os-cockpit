@@ -181,6 +181,57 @@ _PATCH_OP = re.compile(r"^\*\*\* (Update File|Add File|Move to): (.+)$", re.MULT
 #: The worker key of the main session's own calls.
 MAIN_WORKER = ""
 
+# ---- a worker's to-do list (FEAT-0167 / TASK-0704) ----
+#
+# Claude Code keeps a to-do list with its task tools, which are off unless
+# CLAUDE_CODE_ENABLE_TODO_TOOLS is set. `TaskCreate` adds one entry and
+# Claude Code numbers it in the call's response; `TaskUpdate` changes one
+# entry by that number. With CLAUDE_CODE_ENABLE_TASKS=0 the tool is
+# `TodoWrite` instead, which sends the whole list every time. One session
+# shares one list, so an agent's entries are numbered after main's; the
+# call's `agent_id` says whose entry it is. The shapes are Claude Code's and
+# can change in any release (RISK-0014); they are read from
+# tests/fixtures/claude_todo_tools_2.1.311.json, never from memory.
+TODOS_MAX = 50         # entries kept per worker
+TODO_CLIP = 200        # chars kept of an entry's text
+_TODO_TOOLS = frozenset({"TodoWrite", "TaskCreate", "TaskUpdate"})
+#: Claude Code's entry status → the state a square draws.
+_TODO_STATES = {"completed": "done", "in_progress": "doing", "pending": "todo"}
+#: A project-os ID in an entry's text, of the kinds the tickets count.
+_TODO_NOTE_ID = re.compile(
+    r"(?<![A-Za-z0-9])((?:%s)-\d+)(?![A-Za-z0-9])"
+    % "|".join(p.rstrip("-") for p in _WORK_NOTE_PREFIXES if p != "CHG-")
+)
+#: The kinds of unreadable to-do call already logged, so a changed shape
+#: logs once rather than on every call.
+_TODO_SHAPES_LOGGED: set[str] = set()
+
+
+def _unknown_todo_shape(tool: str, what: str) -> None:
+    """Log a to-do tool call this module cannot read, once per kind."""
+    key = f"{tool}: {what}"
+    if key in _TODO_SHAPES_LOGGED:
+        return
+    _TODO_SHAPES_LOGGED.add(key)
+    log.warning(
+        "agent-hook: ignoring a %s call it cannot read (%s); Claude Code may "
+        "have changed its to-do tools (RISK-0014)", tool, what,
+    )
+
+
+def _name_todo(entry: dict[str, Any], text: Any, active: Any) -> None:
+    """Set an entry's text, the note its text names, and the words Claude
+    Code shows while the entry is in progress ("Reading FEAT-0167")."""
+    if isinstance(text, str) and text.strip():
+        entry["text"] = _clip(" ".join(text.split()), TODO_CLIP)
+        named = _TODO_NOTE_ID.search(entry["text"])
+        if named:
+            entry["note"] = named.group(1)
+        else:
+            entry.pop("note", None)
+    if isinstance(active, str) and active.strip():
+        entry["active"] = _clip(" ".join(active.split()), TODO_CLIP)
+
 
 #: Commands whose file arguments a worker reads (TASK-0701).
 _SHELL_READERS = frozenset({
@@ -663,6 +714,95 @@ class AgentSessionTracker:
                 del tickets[next(iter(tickets))]
 
     @staticmethod
+    def _track_todos_locked(sess: dict[str, Any], event: str, body: dict[str, Any]) -> None:
+        """Keep each worker's to-do list from its to-do tool calls.
+
+        Read at PostToolUse, not PreToolUse: only then has the call run, and
+        only then does a new entry have its number, which arrives in the
+        tool's response. A call this cannot read is ignored with one log
+        line (RISK-0014). An update to an entry made before the sidecar saw
+        it changes nothing, because its text is not known.
+        """
+        tool = body.get("tool_name")
+        if event != "PostToolUse" or tool not in _TODO_TOOLS:
+            return
+        tool_input = body.get("tool_input")
+        response = body.get("tool_response")
+        if not isinstance(tool_input, dict):
+            _unknown_todo_shape(tool, "no tool_input")
+            return
+        raw_agent = body.get("agent_id")
+        worker = raw_agent[:128] if isinstance(raw_agent, str) and raw_agent else MAIN_WORKER
+        lists = sess.setdefault("todos", {})
+
+        if tool == "TodoWrite":
+            todos = tool_input.get("todos")
+            if not isinstance(todos, list):
+                _unknown_todo_shape(tool, "no todos list")
+                return
+            entries = []
+            for item in todos[:TODOS_MAX]:
+                status = item.get("status") if isinstance(item, dict) else None
+                if status not in _TODO_STATES or not isinstance(item.get("content"), str):
+                    _unknown_todo_shape(tool, f"an entry with status {status!r}")
+                    continue
+                entry = {"state": _TODO_STATES[status]}
+                _name_todo(entry, item["content"], item.get("activeForm"))
+                if "text" in entry:
+                    entries.append(entry)
+            lists[worker] = entries
+        elif tool == "TaskCreate":
+            task = response.get("task") if isinstance(response, dict) else None
+            num = task.get("id") if isinstance(task, dict) else None
+            subject = tool_input.get("subject")
+            if not isinstance(num, str) or not num or not isinstance(subject, str):
+                _unknown_todo_shape(tool, "no subject, or no task id in the response")
+                return
+            entries = lists.setdefault(worker, [])
+            if any(e.get("num") == num for e in entries):
+                return   # one call posted twice
+            entry = {"num": num[:32], "state": "todo"}
+            _name_todo(entry, subject, tool_input.get("activeForm"))
+            if "text" in entry:
+                entries.append(entry)
+                del entries[:-TODOS_MAX]
+        else:   # TaskUpdate
+            num = tool_input.get("taskId")
+            status = tool_input.get("status")
+            if not isinstance(num, str) or not num:
+                _unknown_todo_shape(tool, "no taskId")
+                return
+            if isinstance(response, dict) and response.get("success") is False:
+                return
+            if status is not None and status != "deleted" and status not in _TODO_STATES:
+                _unknown_todo_shape(tool, f"status {status!r}")
+                status = None
+            # The list is shared: main can update an agent's entry.
+            for entries in lists.values():
+                for i, entry in enumerate(entries):
+                    if entry.get("num") != num:
+                        continue
+                    if status == "deleted":
+                        del entries[i]
+                    else:
+                        if status is not None:
+                            entry["state"] = _TODO_STATES[status]
+                        _name_todo(entry, tool_input.get("subject"), tool_input.get("activeForm"))
+                    return
+
+    @staticmethod
+    def _todos_view(sess: dict[str, Any], worker: str) -> dict[str, Any]:
+        """`{"todos": [...]}` for a worker with a to-do list, in its order,
+        or `{}` for one without, or whose list is empty. The renderer then
+        draws the notes it touched instead (TASK-0705)."""
+        entries = (sess.get("todos") or {}).get(worker) or []
+        if not entries:
+            return {}
+        return {"todos": [
+            {k: v for k, v in entry.items() if k != "num"} for entry in entries
+        ]}
+
+    @staticmethod
     def _tickets_view(sess: dict[str, Any], worker: str) -> list[dict[str, Any]]:
         """One worker's tickets, the most recently touched first."""
         tickets = (sess.get("tickets") or {}).get(worker) or {}
@@ -840,6 +980,8 @@ class AgentSessionTracker:
                                 activity.pop("rel", None)
                 # Which worker read, wrote or created which ticket (TASK-0690).
                 self._track_tickets_locked(sess, event, body, ts, agent)
+                # Each worker's to-do list (TASK-0704).
+                self._track_todos_locked(sess, event, body)
                 # A tool event means the agent is actively working —
                 # refresh busy so long tasks don't decay mid-flight.
                 state = "busy"
@@ -1007,9 +1149,22 @@ class AgentSessionTracker:
             sess.pop("agents_done", None)
             sess.pop("tickets", None)
             sess.pop("ticket_calls", None)
+            # Main's to-do list outlives a SessionStart, which also comes
+            # with a compaction, and goes when the session ends. Its agents'
+            # lists go with them (TASK-0704).
+            todos = sess.get("todos") or {}
+            if event == "SessionEnd":
+                todos.clear()
+            for worker in [w for w in todos if w != MAIN_WORKER]:
+                del todos[worker]
         elif event in ("Stop", "Interrupt", "UserPromptSubmit"):
             for key in [k for k, c in calls.items() if c.get("agent_id") is None]:
                 del calls[key]
+            # A finished agent's to-do list is kept until the next prompt.
+            if event == "UserPromptSubmit":
+                todos = sess.get("todos") or {}
+                for worker in [w for w in todos if w != MAIN_WORKER and w not in agents]:
+                    del todos[worker]
         elif event == "PreToolUse" and tuid:
             tool = body.get("tool_name")
             if not isinstance(tool, str) or not tool:
@@ -1066,6 +1221,9 @@ class AgentSessionTracker:
                 tickets = sess.get("tickets") or {}
                 for worker in [w for w in tickets if w not in keep]:
                     del tickets[worker]
+                todos = sess.get("todos") or {}
+                for worker in [w for w in todos if w not in keep]:
+                    del todos[worker]
 
     @staticmethod
     def _work_view(sess: dict[str, Any], live: bool) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
@@ -1086,6 +1244,7 @@ class AgentSessionTracker:
             {
                 **agent, "running": oldest(agent["id"]),
                 "tickets": AgentSessionTracker._tickets_view(sess, agent["id"]),
+                **AgentSessionTracker._todos_view(sess, agent["id"]),
             }
             for agent in (sess.get("agents") or {}).values()
         ]
@@ -1094,13 +1253,17 @@ class AgentSessionTracker:
     @staticmethod
     def _done_view(sess: dict[str, Any], live: bool) -> list[dict[str, Any]]:
         """The agents that stopped in the last minute, newest first, each
-        with the tickets it touched (TASK-0690). `agents` keeps listing only
+        with the tickets it touched (TASK-0690) and its to-do list
+        (TASK-0704). `agents` keeps listing only
         running agents, as ISS-0327 promised Deck."""
         if not live:
             return []
         now = _dt.datetime.now(_dt.timezone.utc).timestamp()
         return [
-            {**done, "tickets": AgentSessionTracker._tickets_view(sess, done["id"])}
+            {
+                **done, "tickets": AgentSessionTracker._tickets_view(sess, done["id"]),
+                **AgentSessionTracker._todos_view(sess, done["id"]),
+            }
             for done in reversed(sess.get("agents_done") or [])
             if now - _parse_iso(done.get("ended") or "") <= AGENT_DONE_SECONDS
         ]
@@ -1534,6 +1697,9 @@ class AgentSessionTracker:
             # Each running agent carries its own in `agents`.
             "tickets": AgentSessionTracker._tickets_view(sess, MAIN_WORKER),
             "agents_done": AgentSessionTracker._done_view(sess, live),
+            # Main's to-do list, left out when it has none; each agent in
+            # `agents` and `agents_done` carries its own (TASK-0704).
+            **(AgentSessionTracker._todos_view(sess, MAIN_WORKER) if live else {}),
             "chg_ids": list(sess.get("chg_ids") or []),
             "dispatches": [dict(d) for d in sess.get("dispatches") or []],
             "undocumented": bool(sess.get("undocumented")),

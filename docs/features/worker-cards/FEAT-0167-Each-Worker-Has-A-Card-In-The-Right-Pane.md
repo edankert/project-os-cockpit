@@ -66,7 +66,7 @@ The band above the terminal names the tickets each worker touches, but only as a
 - The next worker has a dashed card whose line 2 says what it will do and what it waits for, for example "Reviews FEAT-0163 once you have run TST-0099".
 - Each worker keeps one colour everywhere: main blue, planner orange, Explore purple, the independent reviewer teal.
 - The band above the terminal (`#now-band`) goes, and the terminal sits directly under the centre.
-- The sidecar keeps each Claude worker's to-do list, read from its task tool calls at PreToolUse, and serves it on `/api/cockpit/state` (new).
+- The sidecar keeps each Claude worker's to-do list, read from its task tool calls, and serves it on `/api/cockpit/state` (new).
 - The sidecar names the next worker from the focus item's lifecycle and serves it on `/api/cockpit/state` (new).
 
 **Out:**
@@ -123,10 +123,11 @@ One trigger applies: the to-do list depends on the input format of Claude Code's
 
 1. **Should the next worker follow more rules than the review one?** For example, the planner when the focus feature has no tasks, or main when the focus task is `backlog`. Default: the review rule only, as DES-0017 states it. TASK-0706 builds the default.
 2. **Answered 2026-10-26: retire them.** Edwin: "amend ADR-0044, retire the band tests, and start TASK-0702". TST-0098 and TST-0099 are retired, never run, and FEAT-0162 and FEAT-0163 close on their automated tests and a review. The question was: **Should Edwin run TST-0099 (and TST-0098) before the band goes?** Options: (a) Edwin runs them on the current build, then FEAT-0162 and FEAT-0163 close after their reviews, and TASK-0703 removes the band after that; (b) TASK-0703 goes ahead, TST-0098 and TST-0099 are retired, and FEAT-0162 and FEAT-0163 close on their automated tests and review with the band recorded as replaced. Recommendation: (a) if Edwin can run them this week, because both features were built and reviewed against those checks; otherwise (b). TASK-0702 does not wait on this; TASK-0703 does.
+3. **Should the cockpit's terminals turn Claude Code's to-do tools on?** Found by TASK-0704 on 2026-10-27: in Claude Code 2.1.311 a session has no to-do tool unless `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` is set, and only 1 of 460 saved sessions ever had one. Until something sets it, line 3 of every card shows the notes the worker touched, never a to-do list. Options: (a) the shell sets the variable in the terminals it opens, so every Claude session started in the cockpit keeps a to-do list, which also changes how Claude works in those sessions; (b) Edwin sets it himself in `~/.claude/settings.json` (`env`), for every session on this machine; (c) leave it off, and line 3 shows the notes touched. Recommendation: (a), because the cards were designed around the list and the change stays inside the cockpit. TASK-0705 does not wait on this; it draws both cases.
 
 ## Verification
 
-TASK-0703 is done (2026-10-27, [[CHG-20261027-Each-Worker-Has-A-Card-In-The-Right-Pane-And-The-Band-Above-The-Terminal-Is-Gone]]): criteria 1, 2, 3, 6, 7, 10 and 11 are built, with renderer tests in `desktop/tests/worker-cards.test.mjs`. Criteria 4 and 5 (the squares) wait for TASK-0704 and TASK-0705; 8 and 9 (the fade and the next worker) for TASK-0706 and TASK-0707. The criteria are ticked at close-out.
+TASK-0703 is done (2026-10-27, [[CHG-20261027-Each-Worker-Has-A-Card-In-The-Right-Pane-And-The-Band-Above-The-Terminal-Is-Gone]]): criteria 1, 2, 3, 6, 7, 10 and 11 are built, with renderer tests in `desktop/tests/worker-cards.test.mjs`. TASK-0704 is done (2026-10-27, [[CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List]]): `/api/cockpit/state` serves each worker's to-do list as `todos`, which criterion 4 draws. Criteria 4 and 5 (the squares) wait for TASK-0705; 8 and 9 (the fade and the next worker) for TASK-0706 and TASK-0707. The criteria are ticked at close-out.
 
 ## Links
 
