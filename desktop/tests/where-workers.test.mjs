@@ -197,11 +197,15 @@ test('a project with no phase notes shows the workers\' notes as squares, with n
   assert.equal(drawn.find('ww-title').length, 0);
   assert.deepEqual(ringed(drawn).map((s) => s.dataset.colour), ['main', 'planner']);
   assert.deepEqual(ww.whereRows([], [], new Set()), []);
+  const empty = draw([phase('unphased', null, [], squares)], []);
+  assert.equal(empty.find('ww-none')[0].textContent, 'No worker is on a note.', 'a phase-less project was told about phases');
+  assert.equal(empty.find('ww-hint')[0].textContent, "the workers' notes · this project has no phases");
+  assert.match(draw().find('ww-hint')[0].textContent, /click a phase on the left/);
 });
 
 test('the section follows Now, in detail and redraws when a square or a ring changes', () => {
   const body = renderer.slice(renderer.indexOf('function renderProjectOverview('));
-  assert.match(body.slice(0, 2000), /docView\.replaceChildren\(buildNowDetail\(\), buildWhereWorkers\(\)\);/);
+  assert.match(body.slice(0, 2000), /docView\.replaceChildren\(buildNowDetail\(\), buildWhereWorkers\(\), buildSinceLastPush\(\)\);/);
   const refresh = renderer.slice(renderer.indexOf('function refreshNowDetail('));
   assert.match(refresh.slice(0, 800), /whereKey\(whereRows\(scopePhaseList, whereWorkers\(\), whereShownPhases\)\) !== whereDrawnKey\) \{\s+docView\.querySelector\('\.ww-section'\)\?\.replaceWith\(buildWhereWorkers\(\)\);/);
   const k = (phases, workers) => ww.whereKey(ww.whereRows(phases, workers, new Set()));

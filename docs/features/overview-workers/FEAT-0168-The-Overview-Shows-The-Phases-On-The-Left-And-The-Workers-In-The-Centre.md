@@ -132,6 +132,25 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 
 [[TASK-0712]] (2026-10-27, [[CHG-20261027-The-Sidecar-Groups-The-Commits-Not-Pushed-By-Feature]]) built the data for criterion 6: `/api/cockpit/unpushed` groups the commits not pushed by the feature each subject names, under decision 3, with the total unknown when there is no upstream. On this repo 24 of 63 such commits are no feature, nearly all "Records the commit in the change note." Proved by `tests/test_unpushed_by_feature.py`.
 
+[[TASK-0713]] (2026-10-27, [[CHG-20261027-The-Overview-Ends-With-Since-The-Last-Push]]) built criterion 6 and the third of criterion 3's sections. Proved by `desktop/tests/since-push.test.mjs`.
+
+### Each criterion and its proof (2026-10-27)
+
+1. **The active phases in two lines.** `desktop/tests/phase-list.test.mjs`, "each active phase is drawn in two lines, with its dots and its hint", "one or two items left says so, and none left says close out" and "a worker on a phase has a dot there".
+2. **Planned and Completed folded, with counts.** `desktop/tests/phase-list.test.mjs`, "Planned and Completed are folded lines with a count, listing their phases when opened".
+3. **Three centre sections, in order.** `desktop/tests/since-push.test.mjs`, "the section ends the centre", asserts `docView.replaceChildren(buildNowDetail(), buildWhereWorkers(), buildSinceLastPush())`; `now-detail.test.mjs` and `where-workers.test.mjs` assert the same line. The Since you looked digest still sits above them, by open question 1.
+4. **Now, in detail.** `desktop/tests/now-detail.test.mjs`: one card per worker on a note, the head, title and checklist, the own item ringed, the held prompt in red on its row or the title.
+5. **Where the workers are.** `desktop/tests/where-workers.test.mjs`: one row per phase a worker is on, the rings, the click that adds and removes a row; `phase-list.test.mjs`, the click on the overview toggles rather than navigating.
+6. **Since the last push.** `desktop/tests/since-push.test.mjs`: the count, the Push button, one row per feature and no feature last; a deploy remote never offered, with the reason on the section; a failed push said on the section. The grouping is `tests/test_unpushed_by_feature.py`.
+7. **The counters, focus card, phase section and long commit lines are gone.** `desktop/tests/now-detail.test.mjs`, "the counters, the focus card, the phase section, the Now board and the History tile are gone"; `tests/test_surface_ownership.py::test_the_stat_tiles_are_gone_from_the_overview`.
+8. **A worker's dot, ring and card share its colour.** All three read `--wc` from `data-colour`: `worker-cards.test.mjs` asserts a token per colour slot and the card's ring; `phase-list.test.mjs` the dot's `var(--wc)`; `now-detail.test.mjs` the card dot's slot; `where-workers.test.mjs` the ring's slot on the square.
+9. **Every note ID in its type's colour, none link blue.** Each section's IDs are `ov-typed` with `data-type`, asserted in `phase-list.test.mjs`, `now-detail.test.mjs` (with no link class), `where-workers.test.mjs` and `since-push.test.mjs`; the no-feature row has no type.
+10. **A project with no phase notes.** `desktop/tests/where-workers.test.mjs`, "a project with no phase notes shows the workers' notes as squares", including the wording that mentions no phase; `phase-list.test.mjs`, "a project with no phases draws no headings".
+
+**Looked at 2026-10-27** on this repository, your-sudoku and obsidian-supernote-sync (no phase notes), in the live harness against each repository's own sidecar, in a separate Electron instance. All three drew the three sections from real data: this repository 65 commits not pushed in 11 groups, your-sudoku 68 in 12, obsidian-supernote-sync 38, all no feature. The harness has no Claude session, so the two worker sections showed their empty text; their drawn state is covered by the tests and a mock against the built stylesheet. The phase-less repository first read "No worker is on a phase" and told the reader to click a phase on the left; both texts were fixed before this commit.
+
+FEAT-0168 stays `doing` until Edwin walks [[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|TST-0104]] and the independent review is done.
+
 ## Links
 
 - Design: [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], plate 1

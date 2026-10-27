@@ -95,6 +95,14 @@ function whereRows(
   return out;
 }
 
+/** What the heading's hint and the empty section say. A project with no phase
+ *  notes has no phase to click and no phase for a worker to be on. */
+function whereTexts(phases: readonly WwPhase[] | null | undefined): { hint: string; none: string } {
+  return (phases ?? []).some((p) => /^PHASE-/i.test(p.key))
+    ? { hint: 'the phases a worker is on · click a phase on the left to add it', none: 'No worker is on a phase.' }
+    : { hint: "the workers' notes · this project has no phases", none: 'No worker is on a note.' };
+}
+
 /** What a click on a phase in the left pane does to the shown set: adds it,
  *  or takes it away unless a worker is on it. Returns the new set. */
 function toggleShownPhase(shown: ReadonlySet<string>, id: string, workerOnIt: boolean): Set<string> {

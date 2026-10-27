@@ -833,9 +833,11 @@ def test_the_push_has_exactly_one_implementation() -> None:
     """The deploy-remote refusal is the one rule in this app that stops a click
     from publishing a live website.
 
-    Two surfaces offer a push — the fleet screen and the unpublished run in
-    History — so the rule is written **once**, in `buildPushControl`, and
-    rendered in both. The attention card deliberately offers none: it says the
+    Three surfaces offer a push — the fleet screen, the unpublished run in
+    History, and the overview's Since the last push (TASK-0713) — so the rule
+    is written **once**, in `buildPushControl`, and rendered in all three. The
+    overview's section says why a deploy remote is refused in the control's
+    own words, its title, rather than a sentence of its own. The attention card deliberately offers none: it says the
     fact and takes you to where it is acted on (Edwin, 2026-08-13). `git.ts` re-derives the
     classification and refuses regardless, because a UI state is not a guard;
     this is the other half, so a deploy remote is never *offered* in the first
@@ -850,7 +852,7 @@ def test_the_push_has_exactly_one_implementation() -> None:
     )
     # Every surface builds its control through the one function rather than
     # assembling a button and deciding for itself whether to disable it.
-    assert src.count("buildPushControl({") == 2, (
+    assert src.count("buildPushControl({") == 3, (
         "a surface is offering a push without going through buildPushControl"
     )
     assert "ws-attention-push" not in src, (
@@ -858,6 +860,8 @@ def test_the_push_has_exactly_one_implementation() -> None:
         "History, beside the commits it publishes"
     )
     assert src.count("function buildPushControl(") == 1
+    since = (RENDERER.parent / "since-push.ts").read_text(encoding="utf-8")
+    assert "deployment target" not in since, "Since the last push writes its own refusal sentence"
 
 
 def test_the_publication_surfaces_repaint_when_the_git_state_lands() -> None:

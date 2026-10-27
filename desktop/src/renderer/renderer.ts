@@ -4945,10 +4945,10 @@ function renderProjectOverview(_data: StatsPayload): void {
   // DES-0017's centre (FEAT-0168): what each worker is doing comes first.
   // The six lifetime counters, the static focus card, the phase section and
   // the History tile's long commit lines left with TASK-0710; the History
-  // page (`~history`) keeps the commits and the Push button until "Since the
-  // last push" (TASK-0713) brings them back here. Where the workers are
-  // (TASK-0711) follows Now, in detail.
-  docView.replaceChildren(buildNowDetail(), buildWhereWorkers());
+  // page (`~history`) keeps the commits. Where the workers are (TASK-0711)
+  // follows Now, in detail, and Since the last push (TASK-0713) ends the
+  // centre with the count, the Push button and the commits by feature.
+  docView.replaceChildren(buildNowDetail(), buildWhereWorkers(), buildSinceLastPush());
   docView.hidden = false;
   placeholder.hidden = true;
   refreshFooterPath();
@@ -5077,6 +5077,91 @@ function refreshNowDetail(cards: WkCard[]): void {
   }
 }
 
+/** Since the last push (FEAT-0168 / TASK-0713, DES-0017 plate 1). Empty and
+ *  hidden until the sidecar answers, and stays hidden when nothing is
+ *  unpushed. */
+function buildSinceLastPush(): HTMLElement {
+  const wrap = document.createElement('section');
+  wrap.className = 'ov-section sp-section';
+  wrap.hidden = true;
+  void fillSinceLastPush(wrap);
+  return wrap;
+}
+
+async function fillSinceLastPush(wrap: HTMLElement): Promise<void> {
+  if (!sidecarBaseUrl) return;
+  let payload: SpPayload | null = null;
+  try {
+    const r = await fetch(`${sidecarBaseUrl}/api/cockpit/unpushed`);
+    if (r.ok) payload = (await r.json()) as SpPayload;
+  } catch { /* an unreachable sidecar draws no section, not a wrong one */ }
+  const model = sinceLastPushModel(payload);
+  if (!model) return;
+
+  const h = document.createElement('h3');
+  h.className = 'nd-heading sp-heading';
+  const label = document.createElement('span');
+  label.textContent = 'Since the last push';
+  const line = document.createElement('span');
+  line.className = 'sp-line';
+  line.textContent = model.line;
+  h.append(label, line);
+  // The existing push control, which refuses a deploy remote by drawing a
+  // disabled button; `git.ts` re-checks and refuses again. Nothing pushes
+  // without this click.
+  const note = document.createElement('p');
+  note.className = 'meta sp-refusal';
+  note.hidden = true;
+  if (model.push && activeId) {
+    const ws = workspaces.find((w) => w.id === activeId);
+    const act = buildPushControl({
+      workspaceId: activeId,
+      name: ws ? effectiveName(ws) : 'this project',
+      ahead: model.total,
+      remoteKind: model.kind,
+      className: 'ov-history-push sp-push',
+      onResult: (res) => {
+        note.textContent = res.ok ? '' : `Not pushed: ${res.error ?? 'unknown error'}`;
+        note.hidden = res.ok;
+      },
+    });
+    if (act) h.appendChild(act);
+    if (act && model.refused) {
+      note.textContent = act.title;
+      note.hidden = false;
+    }
+  }
+  wrap.append(h, note);
+  for (const row of model.rows) wrap.appendChild(buildSinceLastPushRow(row));
+  wrap.hidden = false;
+}
+
+function buildSinceLastPushRow(row: SpRow): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'sp-row' + (row.id ? '' : ' is-no-feature');
+  const id = document.createElement('span');
+  if (row.id) {
+    id.className = 'nav-id mono ov-typed sp-id';
+    id.dataset.type = 'feature';
+    id.textContent = shortNoteId(row.id);
+    id.title = row.title;
+    const rel = row.rel;
+    if (rel) id.addEventListener('click', () => { void navigateTo(rel); });
+  } else {
+    id.className = 'sp-id sp-none';
+    id.textContent = row.title;
+  }
+  const count = document.createElement('span');
+  count.className = 'sp-count';
+  count.textContent = row.count;
+  const subject = document.createElement('span');
+  subject.className = 'sp-subject';
+  subject.textContent = row.subject;
+  subject.title = row.subject;
+  el.append(id, count, subject);
+  return el;
+}
+
 /** The phases clicked in the left pane, whose rows Where the workers are
  *  shows beside the workers' own (TASK-0711), and the key it last drew. */
 let whereShownPhases: Set<string> = new Set();
@@ -5101,6 +5186,7 @@ function togglePhaseRow(id: string): void {
 function buildWhereWorkers(): HTMLElement {
   const rows = whereRows(scopePhaseList, whereWorkers(), whereShownPhases);
   whereDrawnKey = whereKey(rows);
+  const texts = whereTexts(scopePhaseList);
   const wrap = document.createElement('section');
   wrap.className = 'ov-section ww-section';
   const h = document.createElement('h3');
@@ -5109,13 +5195,13 @@ function buildWhereWorkers(): HTMLElement {
   label.textContent = 'Where the workers are';
   const hint = document.createElement('span');
   hint.className = 'ww-hint';
-  hint.textContent = 'the phases a worker is on · click a phase on the left to add it';
+  hint.textContent = texts.hint;
   h.append(label, hint);
   wrap.appendChild(h);
   if (rows.length === 0) {
     const none = document.createElement('p');
     none.className = 'meta ww-none';
-    none.textContent = 'No worker is on a phase.';
+    none.textContent = texts.none;
     wrap.appendChild(none);
     return wrap;
   }
@@ -17092,6 +17178,8 @@ function buildPushControl(opts: {
   ahead: number;
   remoteKind: 'backup' | 'deploy' | 'none';
   className: string;
+  /** Told how the push went, for a surface that says so itself (TASK-0713). */
+  onResult?: (res: { ok: boolean; error?: string }) => void;
 }): HTMLButtonElement | null {
   if (opts.remoteKind === 'none') return null;
   const act = document.createElement('button');
@@ -17110,7 +17198,7 @@ function buildPushControl(opts: {
   act.title = `Publish ${opts.ahead} commit${opts.ahead === 1 ? '' : 's'} from ${opts.name}`;
   act.addEventListener('click', (e) => {
     e.stopPropagation();
-    void runPush(opts.workspaceId, opts.name, act, opts.ahead);
+    void runPush(opts.workspaceId, opts.name, act, opts.ahead).then((res) => opts.onResult?.(res));
   });
   return act;
 }
@@ -17123,7 +17211,7 @@ function buildPushControl(opts: {
  */
 async function runPush(
   workspaceId: string, name: string, btn: HTMLButtonElement, ahead: number,
-): Promise<void> {
+): Promise<{ ok: boolean; error?: string }> {
   btn.disabled = true;
   const original = btn.textContent;
   btn.textContent = 'Pushing…';
@@ -17140,6 +17228,7 @@ async function runPush(
     btn.disabled = false;
     btn.textContent = original ?? `Push ${ahead}`;
   }
+  return res;
 }
 
 /** Re-read this workspace's publication state after a push (ISS-0168).

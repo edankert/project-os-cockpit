@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0104
 aliases: ["TST-0104"]
 title: "The overview lists active phases on the left and shows the workers and unpushed commits in the centre"
-status: draft
+status: active
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
@@ -45,8 +45,8 @@ Confirms what FEAT-0168 promises, against DES-0017's plate 1.
 ## Steps
 
 1. Open the overview and compare it with DES-0017's plate 1.
-2. Click a phase in the left pane that no worker is on.
-3. Click Push on a repository whose only remote deploys (or read the refusal on a scratch copy).
+2. Click a phase in the left pane that no worker is on, then click it again.
+3. Open the overview of a repository whose only remote deploys, or read the refusal on a scratch copy.
 4. Open your-sudoku's overview, then the overview of a repository without phases.
 
 ## Expect
@@ -57,10 +57,12 @@ Confirms what FEAT-0168 promises, against DES-0017's plate 1.
 - Step 1: the second section, Where the workers are, has square rows with each worker's ring.
 - Step 1: the third section, Since the last push, has the count, a Push button, one row per feature and a no-feature row.
 - Step 1: no lifetime counters, no focus card and no long commit lines.
-- Step 2: that phase's square row is added to Where the workers are.
-- Step 3: the push is refused and says why; nothing is pushed.
+- Step 1: Since you looked stays above the centre while the mark is behind, until FEAT-0168 open question 1 is answered.
+- Step 2: that phase's square row is added to Where the workers are, and its line on the left is shaded.
+- Step 2: the page stays on the overview; the second click takes the row away; the row's phase ID opens the phase's page.
+- Step 3: the button reads "deploy remote" and cannot be clicked, and the section says the remote is a deployment target.
 - Step 4: your-sudoku's phase being worked on is listed with its workers.
-- Step 4: the repository without phases shows the three centre sections without phase rows.
+- Step 4: the repository without phases shows the three centre sections without phase rows, and nothing mentions clicking a phase.
 
 ## Not this check
 

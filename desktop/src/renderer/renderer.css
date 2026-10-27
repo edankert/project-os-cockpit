@@ -2133,6 +2133,19 @@ body {
 .ww-squares { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; padding-top: 2px; }
 .ww-squares .ov-phase-sq { position: relative; }
 .ww-count { text-align: right; line-height: 16px; font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+/* Since the last push (FEAT-0168 / TASK-0713): the count and the Push
+   button, then one row per feature. */
+.sp-section { margin-top: 18px; }
+.sp-heading { display: flex; align-items: baseline; gap: 10px; }
+.sp-line { font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+.sp-push { margin-left: auto; }
+.sp-refusal { margin: 0 0 6px; color: var(--status-blocked); }
+.sp-row { display: grid; grid-template-columns: 76px 76px minmax(0, 1fr); column-gap: 8px; align-items: baseline; padding: 3px 0; font-size: 12px; }
+.sp-id[data-type] { cursor: pointer; }
+.sp-id[data-type]:hover { text-decoration: underline; }
+.sp-none { color: var(--text-faint); font-style: italic; }
+.sp-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sp-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
 /* A phase whose row was added by a click in the left pane. */
 .pl-phase.is-shown { background: var(--bg-hover, rgba(125, 166, 255, 0.08)); }
 /* A status composition bar (TASK-0200): the counts' segments inline. */
