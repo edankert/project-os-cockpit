@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0738-Each-Project-Card-Has-A-Line-Around-It]]"]
-commit: ""
+commit: "e2e135d"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.css"]
 platforms: []
