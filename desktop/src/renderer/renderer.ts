@@ -4959,14 +4959,128 @@ function renderProjectOverview(_data: StatsPayload): void {
   // page (`~history`) keeps the commits. Where the workers are (TASK-0711)
   // follows Now, in detail, and Since the last push (TASK-0713) ends the
   // centre with the count, the Push button and the commits by feature.
-  docView.replaceChildren(buildNowDetail(), buildWhereWorkers(), buildSinceLastPush());
+  //: What waits on you to verify leads, when anything does (TASK-0727,
+  //: Edwin: the built work waits on his walks and reviews, and the overview
+  //: did not say so). Filled after the page is placed.
+  docView.replaceChildren(buildVerificationOwed(), buildNowDetail(), buildWhereWorkers(), buildSinceLastPush());
   docView.hidden = false;
   placeholder.hidden = true;
   refreshFooterPath();
+  void fillVerificationOwed();
   // The Since you looked digest is not here: it moved to the top of the
   // History page with its Caught up button (Edwin, FEAT-0168 open question 1,
   // TASK-0721), so the centre holds DES-0017's three sections and nothing
   // above them.
+}
+
+// ---- Waiting on you to verify (FEAT-0168 / TASK-0727) ------------------
+//
+// A built feature in an active phase stays open until its acceptance tests
+// are walked and its independent review is recorded. The sidecar lists what
+// each still waits on (`/api/cockpit/verification-owed`); this section draws
+// one row per feature, grouped by phase. It counts on no badge (REQ-0037).
+
+interface VoNote { id: string; title: string; rel: string; status?: string }
+interface VoFeature extends VoNote { phase: string; phase_title: string; tests: VoNote[]; review: boolean }
+interface VoPayload { features?: VoFeature[]; total?: number }
+
+const VERIFICATION_OWED_ID = 'verification-owed';
+
+function buildVerificationOwed(): HTMLElement {
+  const wrap = document.createElement('section');
+  wrap.id = VERIFICATION_OWED_ID;
+  wrap.className = 'ov-section vo-section';
+  wrap.hidden = true;
+  return wrap;
+}
+
+async function fillVerificationOwed(): Promise<void> {
+  const base = sidecarBaseUrl;
+  if (!base || !document.getElementById(VERIFICATION_OWED_ID)) return;
+  let data: VoPayload | null = null;
+  try {
+    const resp = await fetch(`${base}/api/cockpit/verification-owed`);
+    data = resp.ok ? (await resp.json()) as VoPayload : null;
+  } catch { data = null; }
+  //: Looked up again after the fetch: the reader may have left the page,
+  //: or switched project, while it was in flight.
+  const wrap = document.getElementById(VERIFICATION_OWED_ID);
+  if (!wrap || base !== sidecarBaseUrl) return;
+  const features = data?.features ?? [];
+  if (!features.length) { wrap.replaceChildren(); wrap.hidden = true; return; }
+  const h = document.createElement('h3');
+  h.className = 'nd-heading vo-heading';
+  h.textContent = 'Waiting on you to verify';
+  const total = document.createElement('span');
+  total.className = 'vo-total';
+  total.textContent = String(data?.total ?? 0);
+  total.title = 'Acceptance tests and reviews; counted on no badge';
+  h.appendChild(total);
+  wrap.replaceChildren(h);
+  let phase = '';
+  for (const f of features) {
+    if (f.phase !== phase) {
+      phase = f.phase;
+      const ph = document.createElement('div');
+      ph.className = 'vo-phase';
+      const id = buildVoId(f.phase, 'phase', `~overview/${f.phase}`);
+      const title = document.createElement('span');
+      title.className = 'vo-phase-title';
+      title.textContent = f.phase_title;
+      ph.append(id, title);
+      wrap.appendChild(ph);
+    }
+    wrap.appendChild(buildVerificationOwedRow(f));
+  }
+  wrap.hidden = false;
+}
+
+/** A note ID in its type's colour that opens `target`. */
+function buildVoId(id: string, type: string, target: string): HTMLElement {
+  const el = document.createElement('span');
+  el.className = 'nav-id mono ov-typed vo-id';
+  el.dataset.type = type;
+  el.textContent = shortNoteId(id);
+  el.title = `Open ${id}`;
+  el.addEventListener('click', () => { void navigateTo(target); });
+  return el;
+}
+
+/** One feature: its ID and title, then each acceptance test owed ("test
+ *  TST-0105", opening the test, where it is run) and "review" while owed. */
+function buildVerificationOwedRow(f: VoFeature): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'vo-row';
+  const title = document.createElement('span');
+  title.className = 'vo-title';
+  title.textContent = f.title;
+  title.title = f.title;
+  const owed = document.createElement('span');
+  owed.className = 'vo-owed';
+  for (const w of f.tests) {
+    const owedTest = document.createElement('button');
+    owedTest.type = 'button';
+    owedTest.className = 'vo-test';
+    owedTest.textContent = 'test ';
+    owedTest.title = `Run the acceptance test ${w.id}: ${w.title}`;
+    const tid = document.createElement('span');
+    tid.className = 'mono ov-typed';
+    tid.dataset.type = 'test';
+    tid.textContent = shortNoteId(w.id);
+    owedTest.appendChild(tid);
+    const rel = w.rel;
+    owedTest.addEventListener('click', () => { void navigateTo(rel); });
+    owed.appendChild(owedTest);
+  }
+  if (f.review) {
+    const review = document.createElement('span');
+    review.className = 'vo-review';
+    review.textContent = 'review';
+    review.title = `${f.id}'s independent review is not recorded yet`;
+    owed.appendChild(review);
+  }
+  row.append(buildVoId(f.id, 'feature', f.rel), title, owed);
+  return row;
 }
 
 /** The worker cards as last drawn, for the overview's Now, in detail, and the

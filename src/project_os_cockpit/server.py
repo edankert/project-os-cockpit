@@ -1176,6 +1176,15 @@ def _make_handler(
                 self._respond_json(criteria.debt_payload(index))
                 return
 
+            #: ``GET /api/cockpit/verification-owed`` — the walks and reviews
+            #: each built feature in an active phase still waits on
+            #: ([[TASK-0727]]). Read by the overview alone; it counts on no
+            #: badge ([[REQ-0037]]).
+            if path == "/api/cockpit/verification-owed":
+                from .verification_owed import verification_owed_payload
+                self._respond_json(verification_owed_payload(index))
+                return
+
             #: ``GET /api/cockpit/vocabulary`` — the status bands, the severity
             #: lists and the callout types, as data (ISS-0292). A second app
             #: over the same notes had to copy these and its copy drifted

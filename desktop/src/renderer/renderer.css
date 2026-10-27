@@ -6694,3 +6694,28 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 }
 .acceptance-debt-more:hover { text-decoration: underline; }
 .acceptance-debt-more[hidden] { display: none; }
+
+/* Waiting on you to verify (FEAT-0168 / TASK-0727): one row per built
+   feature, grouped by phase, with each test and the review it waits on. */
+.vo-section { margin-bottom: 18px; }
+.vo-section[hidden] { display: none; }
+.vo-heading { display: flex; align-items: baseline; gap: 8px; }
+.vo-total { font-variant-numeric: tabular-nums; color: var(--text-faint); letter-spacing: 0; }
+.vo-phase { display: flex; align-items: baseline; gap: 7px; margin: 8px 0 3px; font-size: 11px; color: var(--text-muted); }
+.vo-phase-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-row { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 0 3px 10px; font-size: 12px; }
+.vo-id { flex: none; cursor: pointer; }
+.vo-id:hover { text-decoration: underline; }
+.vo-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.vo-owed { display: inline-flex; gap: 6px; flex: none; }
+.vo-test, .vo-review {
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: none;
+}
+.vo-test { cursor: pointer; }
+.vo-test:hover { border-color: var(--text-faint); color: var(--text); }

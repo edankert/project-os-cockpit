@@ -162,7 +162,7 @@ test('the counters, the focus card, the phase section, the Now board and the His
   }
   const start = renderer.indexOf('function renderProjectOverview(');
   const body = renderer.slice(start, renderer.indexOf('\n}\n', start));
-  assert.match(body, /docView\.replaceChildren\(buildNowDetail\(\), buildWhereWorkers\(\), buildSinceLastPush\(\)\);/);
+  assert.match(body, /docView\.replaceChildren\(buildVerificationOwed\(\), buildNowDetail\(\), buildWhereWorkers\(\), buildSinceLastPush\(\)\);/);
   for (const style of ['.ov-stat', '.ov-focus', '.now-board', '.now-card-item']) {
     assert.ok(!css.includes(style), `${style} is still styled`);
   }

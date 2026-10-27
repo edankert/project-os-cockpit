@@ -205,7 +205,7 @@ test('a project with no phase notes shows the workers\' notes as squares, with n
 
 test('the section follows Now, in detail and redraws when a square or a ring changes', () => {
   const body = renderer.slice(renderer.indexOf('function renderProjectOverview('));
-  assert.match(body.slice(0, 2000), /docView\.replaceChildren\(buildNowDetail\(\), buildWhereWorkers\(\), buildSinceLastPush\(\)\);/);
+  assert.match(body.slice(0, 2000), /docView\.replaceChildren\(buildVerificationOwed\(\), buildNowDetail\(\), buildWhereWorkers\(\), buildSinceLastPush\(\)\);/);
   const refresh = renderer.slice(renderer.indexOf('function refreshNowDetail('));
   assert.match(refresh.slice(0, 800), /whereKey\(whereRows\(scopePhaseList, whereWorkers\(\), whereShownPhases\)\) !== whereDrawnKey\) \{\s+docView\.querySelector\('\.ww-section'\)\?\.replaceWith\(buildWhereWorkers\(\)\);/);
   const k = (phases, workers) => ww.whereKey(ww.whereRows(phases, workers, new Set()));

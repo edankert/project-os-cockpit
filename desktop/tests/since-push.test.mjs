@@ -188,7 +188,7 @@ test('nothing is drawn when nothing is unpushed, and an unknown count is said in
 
 test('the section ends the centre and starts hidden until the sidecar answers', () => {
   const body = renderer.slice(renderer.indexOf('function renderProjectOverview('));
-  assert.match(body.slice(0, 2000), /docView\.replaceChildren\(buildNowDetail\(\), buildWhereWorkers\(\), buildSinceLastPush\(\)\);/);
+  assert.match(body.slice(0, 2000), /docView\.replaceChildren\(buildVerificationOwed\(\), buildNowDetail\(\), buildWhereWorkers\(\), buildSinceLastPush\(\)\);/);
   ctx.answer = PAYLOAD;
   const wrap = ctx.__t.build();
   assert.equal(wrap.hidden, true);
