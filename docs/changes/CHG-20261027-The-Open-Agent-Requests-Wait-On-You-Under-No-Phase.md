@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0719-The-No-Phase-Line-Has-A-Review-Row-For-Open-Agent-Requests]]", "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"]
-commit: ""
+commit: "342a94c"
 pr: ""
 impacts: ["src/project_os_cockpit/obligations.py", "desktop/src/renderer/phase-list.ts", "desktop/src/renderer/renderer.ts"]
 platforms: []
