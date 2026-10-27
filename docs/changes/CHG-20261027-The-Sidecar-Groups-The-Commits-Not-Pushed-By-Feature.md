@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0712-The-Sidecar-Groups-The-Commits-Since-The-Last-Push-By-Feature]]", "[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"]
-commit: ""
+commit: "7df4b42"
 pr: ""
 impacts: ["src/project_os_cockpit/unpushed.py", "src/project_os_cockpit/server.py"]
 platforms: []
