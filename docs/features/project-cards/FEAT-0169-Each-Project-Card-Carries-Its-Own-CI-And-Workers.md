@@ -107,7 +107,22 @@ No trigger applies: no dependency, variable, path, long-running step or credenti
 
 ## Verification
 
-Not started.
+### Each criterion and its proof (2026-10-27)
+
+1. **Prompts lead the panel, naming worker, command, wait and project, with Allow and Deny.** `desktop/tests/project-cards.test.mjs`, "prompts come first with their worker, wait and project". The buttons are FEAT-0159's, labelled Approve and Deny since TASK-0670; their answering is FEAT-0159's tests, unchanged.
+2. **Each card has four lines, with the values the sidecar and the shell report.** `project-cards.test.mjs`, "a card has its four lines"; `desktop/tests/project-health.test.mjs` for the record each card is drawn from; `tests/test_project_row.py` for the CI and test-run facts.
+3. **Red left edge for a failed CI run; blue outline for the open project.** `project-cards.test.mjs`, "a failed CI run is the red edge, the open project the blue outline".
+4. **"Restart to update" for a sidecar older than the cockpit.** `project-health.test.mjs`, "a sidecar older than its code says restart to update". The flag is `/api/cockpit/runtime`'s `sidecar_stale` (decision 2, [[TASK-0714]]).
+5. **The top bar shows only page icons and search: no CI, no test run.** `desktop/tests/top-bar.test.mjs`, first test. Back, forward, the pin star and the pane toggles stay; the criterion is about the test run and CI.
+6. **No page badge counts commits not pushed; the badges sum to the waiting list's total.** `top-bar.test.mjs`, second test, for the renderer; `tests/test_obligations.py` and four others assert `total` equals the sum of the views, and `tests/test_view_landings.py` that commits not pushed are served and never counted ([[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You|ADR-0045]], TASK-0697).
+7. **The footer shows sidecar state and route left, three usage bars right; no Usage block.** `desktop/tests/account-budget.test.mjs`, all four tests.
+8. **Every worker dot has its worker's colour; every note ID its type's colour.** The card's dots carry `data-colour` from `workerCards`, the right pane's slot (`project-cards.test.mjs`, second test). The panel draws no note IDs; elsewhere the type colours are FEAT-0166's to FEAT-0168's, unchanged here.
+
+### Looked at
+
+Each task was looked at in the live harness, in a separate Electron instance against this repository's sidecar: the projects panel with a second project fed workers, red CI and a held prompt (TASK-0715), the top bar (TASK-0716), and the footer (TASK-0717).
+
+[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers|TST-0105]] is matched to what was built and is `active`. FEAT-0169 stays `doing` until Edwin walks it and the independent review is done.
 
 ## Links
 

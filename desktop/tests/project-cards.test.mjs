@@ -90,7 +90,6 @@ before(async () => {
     cacheTemperature: () => 'warm',
     effectiveName: (w) => w.name,
     finishedTodayCount: () => ctx.finished,
-    buildBudgetBlock: () => null,
     agentLine: (ws) => `agent line ${ws}`,
     attentionIds: () => [],
     digestFor: () => undefined,

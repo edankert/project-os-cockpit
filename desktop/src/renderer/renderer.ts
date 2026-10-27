@@ -17237,10 +17237,11 @@ async function refreshPublicationSurfaces(workspaceId: string): Promise<void> {
   await refreshObligationBadges();
 }
 
-// ----- Account budget block (FEAT-0035 / TASK-0160) --------------------
-// The 5h/7d rate limits are account-scoped, so they live at the foot of
-// the attention panel (left pane), not in the session strip. The
-// freshest sample from any live session is authoritative.
+// ----- Account usage (FEAT-0035 / TASK-0160) ----------------------------
+// The 5h/7d rate limits are account-scoped, so they live in the footer on
+// every page (TASK-0717; until then at the foot of the left pane's panel),
+// not with any session. The freshest sample from any live session is
+// authoritative.
 interface RateWindow { used_percentage: number; resets_at?: string }
 let latestRateLimits: Record<string, RateWindow> | null = null;
 // Epoch ms of the currently-displayed reading. Rate limits are
@@ -17251,6 +17252,54 @@ let rateLimitsAsOf = 0;
 let openAIWeekly: RateWindow | null = null;
 let openAIUsageAsOf = 0;
 
+const footerUsageEl = $<HTMLSpanElement>('#sf-usage');
+
+/** The footer's usage bars (TASK-0717). `footer-usage.ts` decides what each
+ *  says; this lays them out. Repainted whenever a reading arrives and on the
+ *  two-minute poll, so a reading's age keeps up. */
+function paintFooterUsage(): void {
+  const five = latestRateLimits?.five_hour;
+  const projection = five && typeof five.used_percentage === 'number'
+    ? budgetProjection('five_hour', five) : null;
+  const groups = footerUsage(latestRateLimits, rateLimitsAsOf, openAIWeekly, openAIUsageAsOf, Date.now(), projection,
+    (iso) => new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
+  footerUsageEl.replaceChildren(...groups.map(buildFooterUsageGroup));
+}
+
+function buildFooterUsageGroup(g: FuGroup): HTMLElement {
+  const group = document.createElement('span');
+  group.className = `sf-usage-group${g.stale ? ' stale' : ''}`;
+  const name = document.createElement('span');
+  name.className = 'sf-usage-provider';
+  name.textContent = g.provider;
+  group.appendChild(name);
+  for (const b of g.bars) {
+    const bar = document.createElement('span');
+    bar.className = `sf-usage-bar${b.pct == null ? ' unknown' : ''}`;
+    bar.title = b.title;
+    const label = document.createElement('span');
+    label.className = 'sf-usage-label';
+    label.textContent = b.label;
+    const track = document.createElement('span');
+    track.className = 'sf-usage-track';
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-label', b.title);
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', '100');
+    if (b.pct != null) track.setAttribute('aria-valuenow', String(b.pct));
+    const fill = document.createElement('span');
+    fill.className = `sf-usage-fill${b.tier ? ` ${b.tier}` : ''}`;
+    fill.style.width = `${b.pct ?? 0}%`;
+    track.appendChild(fill);
+    const val = document.createElement('span');
+    val.className = `sf-usage-val${b.tier ? ` ${b.tier}` : ''}`;
+    val.textContent = b.text;
+    bar.append(label, track, val);
+    group.appendChild(bar);
+  }
+  return group;
+}
+
 async function pollOpenAIUsage(): Promise<void> {
   try {
     const reading = await cockpitApi.agents.codexUsage();
@@ -17259,10 +17308,10 @@ async function pollOpenAIUsage(): Promise<void> {
       openAIUsageAsOf = reading.capturedAt;
     }
   } catch { /* unavailable CLI or bridge — retain the last reading and its age */ }
-  finally { refreshAttention(); }
+  finally { paintFooterUsage(); }
 }
 
-// Persist the freshest account-global reading so the Usage block is
+// Persist the freshest account-global reading so the usage bars are
 // visible immediately on launch and across workspace switches — it's an
 // account fact, not a per-session one (TASK-0170).
 const USAGE_KEY = 'cockpit:usage';
@@ -17286,7 +17335,7 @@ function loadPersistedUsage(): void {
 }
 
 // Burn-rate samples per window (TASK-0161): a short ring of (ts, pct)
-// so the block can project time-to-cap from the recent slope.
+// so the 5-hour bar can project time-to-cap from the recent slope.
 const BUDGET_SAMPLE_WINDOW_MS = 15 * 60_000;
 const budgetSamples: Record<string, Array<[number, number]>> = {};
 
@@ -17314,7 +17363,7 @@ function adoptRateLimits(rl: Record<string, RateWindow>, capturedAtMs: number): 
     if (w && typeof w.used_percentage === 'number') recordBudgetSample(key, w.used_percentage);
   }
   persistUsage();
-  refreshAttention();
+  paintFooterUsage();
 }
 
 // Live statusline path (active workspace). A missing captured_at means
@@ -17343,13 +17392,14 @@ async function pollUsage(): Promise<void> {
     if (best && best.at > 0) adoptRateLimits(best.rl, best.at);
   } catch { /* transient — keep the last reading */ }
   finally {
-    // Always repaint so the "as of" age ticks even without new data.
-    refreshAttention();
+    // Always repaint so the reading's age ticks even without new data.
+    paintFooterUsage();
   }
 }
 // Show the last-known usage immediately on launch, then refresh from any
 // live sidecar shortly after (TASK-0170).
 loadPersistedUsage();
+paintFooterUsage();
 refreshAttention();
 window.setInterval(() => { void pollUsage(); }, 120_000);
 window.setTimeout(() => { void pollUsage(); }, 3_000);
@@ -17358,104 +17408,6 @@ function fmtMsShort(ms: number): string {
   const mins = Math.max(1, Math.round(ms / 60_000));
   if (mins < 60) return `${mins}m`;
   return `${Math.floor(mins / 60)}h ${mins % 60}m`;
-}
-
-function budgetRow(label: string, w: RateWindow): HTMLElement {
-  const pct = Math.max(0, Math.min(100, w.used_percentage));
-  const tier = pct >= 85 ? 'crit' : pct >= 60 ? 'warn' : '';
-  const row = document.createElement('div');
-  row.className = 'ws-budget-row';
-  const lab = document.createElement('span');
-  lab.className = 'ws-budget-label';
-  lab.textContent = label;
-  const track = document.createElement('span');
-  track.className = 'ws-budget-track';
-  track.setAttribute('role', 'progressbar');
-  track.setAttribute('aria-label', `${label} allowance used`);
-  track.setAttribute('aria-valuemin', '0');
-  track.setAttribute('aria-valuemax', '100');
-  track.setAttribute('aria-valuenow', String(pct));
-  const fill = document.createElement('span');
-  fill.className = 'ws-budget-fill' + (tier ? ` ${tier}` : '');
-  fill.style.width = `${pct}%`;
-  track.appendChild(fill);
-  const val = document.createElement('span');
-  val.className = 'ws-budget-val' + (tier ? ` ${tier}` : '');
-  val.textContent = `${Math.round(pct)}%`;
-  row.append(lab, track, val);
-  if (w.resets_at) {
-    const d = new Date(w.resets_at);
-    if (!Number.isNaN(d.getTime())) row.title = `${Math.round(pct)}% used · resets ${d.toLocaleString()}`;
-  }
-  return row;
-}
-
-function budgetProviderHead(label: string, capturedAt: number): HTMLElement {
-  const head = document.createElement('div');
-  head.className = 'ws-budget-provider';
-  const title = document.createElement('span');
-  title.textContent = label;
-  head.appendChild(title);
-  const asOf = document.createElement('span');
-  asOf.className = 'ws-budget-asof';
-  if (capturedAt > 0) {
-    const ageMin = Math.max(0, Math.floor((Date.now() - capturedAt) / 60_000));
-    asOf.textContent = ageMin < 1 ? 'just now' : `${ageMin}m ago`;
-    if (ageMin >= 10) asOf.classList.add('stale');
-    asOf.title = `Reading captured ${new Date(capturedAt).toLocaleString()}`;
-  }
-  head.appendChild(asOf);
-  return head;
-}
-
-function buildBudgetBlock(): HTMLElement | null {
-  const five = latestRateLimits?.five_hour;
-  const seven = latestRateLimits?.seven_day;
-  const valid = (w: RateWindow | null | undefined): w is RateWindow =>
-    Boolean(w && typeof w.used_percentage === 'number' && Number.isFinite(w.used_percentage));
-  if (!valid(five) && !valid(seven) && !valid(openAIWeekly)) return null;
-  const block = document.createElement('div');
-  block.className = 'ws-budget';
-  const head = document.createElement('div');
-  head.className = 'ws-budget-head';
-  head.textContent = 'Usage';
-  head.title = 'Percentage of each account allowance used';
-  block.appendChild(head);
-  if (valid(five) || valid(seven)) {
-    block.appendChild(budgetProviderHead('Claude', rateLimitsAsOf));
-    if (valid(five)) block.appendChild(budgetRow('5h', five));
-    if (valid(seven)) block.appendChild(budgetRow('7d', seven));
-    if (five?.resets_at) {
-      const d = new Date(five.resets_at);
-      if (!Number.isNaN(d.getTime())) {
-        const cap = document.createElement('div');
-        cap.className = 'ws-budget-reset';
-        cap.textContent = `5h resets ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-        const proj = budgetProjection('five_hour', five);
-        if (proj) {
-          const p = document.createElement('span');
-          p.className = 'ws-budget-proj';
-          p.textContent = ` · ${proj}`;
-          cap.appendChild(p);
-        }
-        block.appendChild(cap);
-      }
-    }
-  }
-  if (valid(openAIWeekly)) {
-    block.appendChild(budgetProviderHead('OpenAI', openAIUsageAsOf));
-    block.appendChild(budgetRow('7d', openAIWeekly));
-    if (openAIWeekly.resets_at) {
-      const d = new Date(openAIWeekly.resets_at);
-      if (!Number.isNaN(d.getTime())) {
-        const cap = document.createElement('div');
-        cap.className = 'ws-budget-reset';
-        cap.textContent = `7d resets ${d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
-        block.appendChild(cap);
-      }
-    }
-  }
-  return block;
 }
 
 // Project time-to-cap from the recent burn slope (TASK-0161). Returns
@@ -17653,18 +17605,13 @@ void cockpitApi.approvals.list().then((all) => {
 
 function paintAttention(entries: AttentionEntry[]): void {
   const finished = finishedTodayCount();
-  const budget = buildBudgetBlock();
   const asks = liveApprovalRows();
-  if (entries.length === 0 && asks.length === 0 && finished === 0 && !budget) {
+  if (entries.length === 0 && asks.length === 0 && finished === 0) {
     attentionPanel.hidden = true;
     attentionPanel.replaceChildren();
     return;
   }
   attentionPanel.replaceChildren();
-  // Everything that is a LIST goes in the scroller; the usage block does not
-  // (ISS-0157). It is a standing readout rather than work to get through, and
-  // it was the first thing to leave the viewport when the list grew — which is
-  // exactly when its number is most worth seeing.
   const scroll = document.createElement('div');
   scroll.className = 'ws-attention-scroll';
   if (entries.length > 0 || asks.length > 0) {
@@ -17692,7 +17639,6 @@ function paintAttention(entries: AttentionEntry[]): void {
     scroll.appendChild(foot);
   }
   attentionPanel.appendChild(scroll);
-  if (budget) attentionPanel.appendChild(budget);
   attentionPanel.hidden = false;
 }
 

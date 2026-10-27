@@ -2000,6 +2000,25 @@ body {
 /* (footer agent dot removed — FEAT-0031/TASK-0148; agent state reads
    from the rail, strip, and attention panel) */
 
+/* Account usage, right of the spacer (FEAT-0169 / TASK-0717, DES-0017):
+   Claude's 5-hour and 7-day bars and Codex's 7-day bar, each with its
+   percentage. Blue for Claude and green for Codex as on the plate; amber
+   from 60% and red from 85%, the Usage block's thresholds. */
+.sf-usage { gap: 14px; }
+.sf-usage-group { display: inline-flex; align-items: center; gap: 8px; }
+.sf-usage-provider { color: var(--text-muted); font-weight: 600; }
+.sf-usage-group.stale .sf-usage-provider { color: var(--severity-medium); }
+.sf-usage-bar { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.sf-usage-label { color: var(--text-faint); }
+.sf-usage-track { width: 56px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.sf-usage-fill { display: block; height: 100%; border-radius: 2px; background: var(--accent-link); transition: width 300ms ease; }
+.sf-usage-group:last-child .sf-usage-fill { background: var(--status-done); }
+.sf-usage-fill.warn, .sf-usage-group:last-child .sf-usage-fill.warn { background: var(--severity-medium); }
+.sf-usage-fill.crit, .sf-usage-group:last-child .sf-usage-fill.crit { background: var(--severity-critical); }
+.sf-usage-val { min-width: 26px; text-align: right; color: var(--text-muted); }
+.sf-usage-val.warn { color: var(--severity-medium); }
+.sf-usage-val.crit { color: var(--severity-critical); }
+.sf-usage-bar.unknown .sf-usage-val { color: var(--text-faint); }
 .sf-theme { display: inline-flex; gap: 1px; margin-left: 4px; }
 .sf-theme-btn {
   background: transparent;
@@ -3567,85 +3586,9 @@ a.ov-phase-title:hover {
 }
 .ws-attention-finished:hover { color: var(--text); }
 .ws-attention-arrow { margin-left: auto; color: var(--accent-link); }
-/* Account budget block (FEAT-0035 / TASK-0160) — 5h/7d usage bars. */
-.ws-budget {
-  /* Anchored, never scrolled away with the cards above it (ISS-0157). */
-  flex: none;
-  border-top: 1px solid var(--border);
-  padding: 6px 9px 7px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.ws-budget-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-}
-.ws-budget-provider {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-.ws-budget-reset + .ws-budget-provider,
-.ws-budget-row + .ws-budget-provider { margin-top: 4px; }
-.ws-budget-asof {
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
-}
-.ws-budget-asof.stale { color: var(--severity-medium); }
-.ws-budget-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.ws-budget-label { width: 18px; flex: none; }
-.ws-budget-track {
-  flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--border);
-  overflow: hidden;
-}
-.ws-budget-fill {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--status-done);
-  transition: width 300ms ease;
-}
-.ws-budget-fill.warn { background: var(--severity-medium); }
-.ws-budget-fill.crit { background: var(--severity-critical); }
-.ws-budget-val {
-  width: 34px;
-  flex: none;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.ws-budget-val.warn { color: var(--severity-medium); }
-.ws-budget-val.crit { color: var(--severity-critical); }
-.ws-budget-reset {
-  font-size: 10px;
-  color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
-}
 @media (prefers-reduced-motion: reduce) {
   .ws-attention-dot { animation: none !important; }
-  .ws-budget-fill { transition: none; }
+  .sf-usage-fill { transition: none; }
 }
 /* ----- Live nav trail (TASK-0120) ----- */
 
