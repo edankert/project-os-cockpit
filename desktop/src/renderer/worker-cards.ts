@@ -124,11 +124,6 @@ interface WkCard {
 
 /** At most this many notes on a card's line 4. */
 const WORKER_CARD_NOTES = 3;
-/** How long a stopped agent's card stays, marked done. The sidecar keeps it
- *  as long (`AGENT_DONE_SECONDS`); the cards also drop it on their own clock,
- *  because no event may arrive to redraw them. TASK-0707 keeps it until the
- *  next prompt instead. */
-const WORKER_DONE_MS = 60_000;
 /** The kinds with a colour of their own; every other kind takes the next
  *  `other-N` in the order it started. */
 const WORKER_COLOUR_BY_KIND: Record<string, string> = {
@@ -268,19 +263,44 @@ function doingLine(
   return { text: asked || 'Thinking', title: asked ? `Asked: ${asked}` : 'Between calls.', held: false };
 }
 
-/** The agents that stopped less than a minute ago, newest first. */
-function recentlyDone(session: WkSession | null | undefined, nowMs: number): WkAgent[] {
-  return (session?.agents_done ?? [])
-    .filter((a) => a.ended && nowMs - Date.parse(a.ended) < WORKER_DONE_MS)
-    .sort((a, b) => Date.parse(b.ended!) - Date.parse(a.ended!));
+/** The agents that stopped, newest first. The sidecar serves each one until
+ *  the next prompt and then drops it, so the cards keep no clock of their
+ *  own (TASK-0707). */
+function finishedAgents(session: WkSession | null | undefined): WkAgent[] {
+  return [...(session?.agents_done ?? [])]
+    .sort((a, b) => Date.parse(b.ended ?? '') - Date.parse(a.ended ?? ''));
 }
 
-/** Milliseconds until the next done card's minute is up, or null for none. */
-function nextDoneExpiry(session: WkSession | null | undefined, nowMs: number): number | null {
-  if (!session?.live) return null;
-  const left = recentlyDone(session, nowMs)
-    .map((a) => Date.parse(a.ended!) + WORKER_DONE_MS - nowMs);
-  return left.length ? Math.max(0, Math.min(...left)) : null;
+/** The worker that comes next, as the sidecar names it (`next_worker`,
+ *  TASK-0706). Its words are the sidecar's, so Deck says the same. */
+interface WkNext {
+  type: string; colour: string;
+  on: { id: string; type: string; title: string; rel: string | null };
+  does: string; waits_for: string | null; waits_on: string[]; text: string;
+}
+/** The dashed card after the others (DES-0017, plate 3). */
+interface WkNextCard {
+  key: 'next';
+  name: string;
+  colour: string;
+  /** Line 2: what it will do and what it waits for. */
+  text: string;
+  title: string;
+  /** The note it will work on, which a click opens. */
+  rel: string | null;
+}
+
+/** The dashed card for the worker that comes next, or null when none is. */
+function nextWorkerCard(next: WkNext | null | undefined): WkNextCard | null {
+  if (!next || !next.text) return null;
+  const name = next.type || 'agent';
+  const waits = next.waits_for ? ` It waits until ${next.waits_for}.` : '';
+  return {
+    key: 'next', name, colour: next.colour || WORKER_COLOUR_BY_KIND[name.toLowerCase()] || 'other-1',
+    text: next.text,
+    title: `${name} comes next and has not started. ${next.does}${next.on.title ? `: ${next.on.title}` : ''}.${waits}`,
+    rel: next.on.rel ?? null,
+  };
 }
 
 /** True when the sidecar answered but predates the tickets: its state carries
@@ -315,8 +335,8 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
 }
 
 /** Every worker of a live session, one card each: main first, then each
- *  running agent in the order it started, then each agent that stopped in
- *  the last minute, newest first. A session that is not live has none.
+ *  running agent in the order it started, then each agent that stopped
+ *  since the last prompt, newest first. A session that is not live has none.
  *  `held` lists the permission prompts open in this workspace; `cache` is
  *  the session's own cache reading. */
 function workerCards(
@@ -327,7 +347,7 @@ function workerCards(
 ): WkCard[] {
   if (!session || !session.live) return [];
   const running = [...(session.agents ?? [])].sort((a, b) => Date.parse(a.started) - Date.parse(b.started));
-  const done = recentlyDone(session, nowMs);
+  const done = finishedAgents(session);
   const colours = workerColours(['main', ...running.map((a) => a.type || 'agent'), ...done.map((a) => a.type || 'agent')]);
   const mine = held.filter((h) => !h.session_id || !session.session_id || h.session_id === session.session_id);
   const heldFor = (agentId: string | null): WkHeld | null =>

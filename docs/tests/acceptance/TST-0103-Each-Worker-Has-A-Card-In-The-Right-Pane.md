@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0103
 aliases: ["TST-0103"]
 title: "Each worker has a card in the right pane with its meters, current step, feature tasks and last notes"
-status: draft
+status: active
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
@@ -48,7 +48,7 @@ Confirms what FEAT-0167 promises: one card per worker, four lines each, the task
 3. When a permission prompt appears for either, read its card before answering.
 4. Click the agent's card on the overview.
 5. Let the agent finish, read its card, then send the next prompt.
-6. Put a feature whose tasks are all done and whose acceptance check is not passing in focus, and read the cards.
+6. Put in focus a feature whose tasks are all done, with no review verdict and an acceptance check not yet run. Read the cards.
 
 ## Expect
 
@@ -62,8 +62,9 @@ Confirms what FEAT-0167 promises: one card per worker, four lines each, the task
 - Step 2: the terminal sits directly under the centre, with no band above it.
 - Step 3: line 2 reads "Waiting for your permission · <tool>" in red, and the card has a red outline.
 - Step 4: the context above switches to the agent's note.
-- Step 5: the finished agent's card fades and stays; after the next prompt it is gone.
-- Step 6: a dashed card for the independent reviewer says "Reviews <FEAT> once you have run <TST>".
+- Step 5: the finished agent's card fades, says "Done" and how long ago, and stays; after the next prompt it is gone.
+- Step 6: a dashed teal card for the independent reviewer comes last and says "Reviews <FEAT> once you have run <TST>".
+- Step 6: clicking the dashed card opens the feature.
 - Throughout: each worker's colour is the same on its card and in its dots elsewhere.
 
 ## Not this check

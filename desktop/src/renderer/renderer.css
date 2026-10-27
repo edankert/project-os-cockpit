@@ -1817,6 +1817,12 @@ body {
   box-shadow: 0 0 0 1px var(--severity-critical);
 }
 .wk-card.is-done { opacity: 0.55; }
+/* The worker that comes next: dashed, in its colour, not started (DES-0017). */
+.wk-card.is-next { border-style: dashed; border-color: var(--wc); background: transparent; }
+.wk-card-next-tag { flex: none; font-size: 11px; color: var(--wc); }
+/* What it waits for ends the line and is the part that matters, so it wraps. */
+.wk-card.is-next .wk-card-doing { white-space: normal; }
+.wk-next-id { white-space: nowrap; }
 .wk-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 .wk-ring { flex: none; }
 .wk-ring-track { stroke: var(--border); }

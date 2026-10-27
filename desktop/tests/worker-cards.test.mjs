@@ -27,7 +27,7 @@ before(async () => {
   const src = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');   // fail loudly rather than skip
   const cpSrc = await fs.readFile(path.join(dist, 'context-pane.js'), 'utf-8');
   const ctx = vm.createContext({});
-  vm.runInContext(`${src}\n${cpSrc}\n;globalThis.__wk = { workerCards, workerColours, modelName, callText, durationText, nextDoneExpiry, workerCardsSidecarTooOld, contextTarget };`, ctx);
+  vm.runInContext(`${src}\n${cpSrc}\n;globalThis.__wk = { workerCards, workerColours, modelName, callText, durationText, nextWorkerCard, workerCardsSidecarTooOld, contextTarget };`, ctx);
   const plain = (fn) => (...a) => JSON.parse(JSON.stringify(fn(...a)) ?? 'null');
   const all = Object.fromEntries(Object.entries(ctx.__wk).map(([k, fn]) => [k, k === 'workerColours'
     ? (...a) => Object.fromEntries(fn(...a)) : plain(fn)]));
@@ -178,13 +178,61 @@ test('a click on a card switches the context to that worker\'s note where no not
   assert.match(draw, /: \{ worker: 'main', note: null \}/);
 });
 
-test('a finished agent stays a minute, then goes, and the cards know when', () => {
-  const s = session({ agents_done: [agent('a0', 'Explore', 900, { ended: ago(20) })] });
-  assert.equal(wk.workerCards(s, [], null, NOW).length, 2);
-  assert.equal(wk.workerCards(s, [], null, NOW + 41_000).length, 1);
-  assert.equal(wk.nextDoneExpiry(s, NOW), 40_000);
+test('a finished agent fades and stays until the sidecar drops it at the next prompt', () => {
+  const s = session({ agents_done: [agent('a0', 'Explore', 900, { ended: ago(20) }), agent('a1', 'planner', 900, { ended: ago(5) })] });
+  // Newest first, still there long after a minute: no clock of the cards' own.
+  for (const at of [NOW, NOW + 3_600_000]) {
+    const cards = wk.workerCards(s, [], null, at);
+    assert.deepEqual(cards.map((c) => [c.key, c.done]), [['main', false], ['a1', true], ['a0', true]]);
+  }
+  assert.equal(wk.workerCards(s, [], null, NOW + 300_000)[1].doing, 'Done 5 min ago');
+  // The next prompt's state serves none, and the cards go.
+  assert.equal(wk.workerCards(session({ agents_done: [] }), [], null, NOW).length, 1);
+  assert.match(css, /\.wk-card\.is-done \{ opacity: 0\.55; \}/);
+  assert.ok(!renderer.includes('function scheduleDoneExpiry('), 'the one-minute timer is still there');
   assert.equal(wk.workerCardsSidecarTooOld({ session: null }), true, 'a sidecar with no `now` predates the tickets');
   assert.equal(wk.workerCardsSidecarTooOld({ now: null }), false);
+});
+
+const NEXT = {
+  type: 'independent-reviewer', colour: 'reviewer',
+  on: { id: 'FEAT-0167', type: 'feature', title: 'Each worker has a card', rel: 'features/worker-cards/FEAT-0167.md' },
+  does: 'Reviews FEAT-0167', waits_for: 'you have run TST-0103', waits_on: ['TST-0103'],
+  text: 'Reviews FEAT-0167 once you have run TST-0103',
+};
+
+test('the worker that comes next has a dashed card in its colour saying what it will do and waits for', () => {
+  const card = wk.nextWorkerCard(NEXT);
+  assert.deepEqual(card, {
+    key: 'next', name: 'independent-reviewer', colour: 'reviewer',
+    text: 'Reviews FEAT-0167 once you have run TST-0103',
+    title: 'independent-reviewer comes next and has not started. Reviews FEAT-0167: Each worker has a card. It waits until you have run TST-0103.',
+    rel: 'features/worker-cards/FEAT-0167.md',
+  });
+  assert.equal(wk.nextWorkerCard({ ...NEXT, waits_for: null, waits_on: [], text: 'Reviews FEAT-0167' }).title,
+    'independent-reviewer comes next and has not started. Reviews FEAT-0167: Each worker has a card.');
+  const build = fnBody('buildNextWorkerCard');
+  assert.match(build, /el\.className = 'wk-card is-next';/);
+  assert.match(build, /el\.dataset\.colour = card\.colour;/);
+  assert.match(build, /tag\.textContent = 'next';/);
+  assert.match(build, /id\.className = 'ov-typed wk-next-id';\s*id\.dataset\.type = contextTypeForId\(m\[0\]\);/, 'line 2 colours each ID by type');
+  assert.match(build, /doing\.append\(card\.text\.slice\(from\)\)/, 'and keeps the words after the last one');
+  assert.match(css, /\.wk-next-id \{ white-space: nowrap; \}/, 'an ID is never split');
+  assert.match(build, /el\.addEventListener\('click', \(\) => \{ void navigateTo\(rel\); \}\)/, 'a click opens the note it will work on');
+  assert.match(build, /e\.key === 'Enter'[\s\S]{0,80}navigateTo\(rel\)/, 'and Enter does');
+  assert.match(css, /\.wk-card\.is-next \{ border-style: dashed; border-color: var\(--wc\);/);
+  assert.match(css, /\.wk-card\.is-next \.wk-card-doing \{ white-space: normal; \}/, 'line 2 wraps, so what it waits for is not cut off');
+  // After the other cards, with or without a live session.
+  const draw = fnBody('drawWorkerCards');
+  assert.ok(draw.indexOf('buildNextWorkerCard(next)') > draw.indexOf('buildWorkerCard(card,'), 'the dashed card is not last');
+  assert.match(draw, /nextWorkerCard\(lastAgentSnap\?\.next_worker\)/);
+});
+
+test('no dashed card when the sidecar names no next worker', () => {
+  assert.equal(wk.nextWorkerCard(null), null);
+  assert.equal(wk.nextWorkerCard(undefined), null);
+  assert.equal(wk.nextWorkerCard({ ...NEXT, text: '' }), null, 'nothing to say is no card');
+  assert.match(fnBody('drawWorkerCards'), /if \(next\)\s*workerCardsList\.appendChild\(buildNextWorkerCard\(next\)\)/);
 });
 
 test('the band above the terminal is gone, and the session\'s flags moved under the cards', () => {

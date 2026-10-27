@@ -69,10 +69,10 @@ MESSAGE_CLIP = 300     # chars kept for notification/stop messages
 #: started yet, each kept to this many.
 WORK_MAX = 20
 RUNNING_CLIP = 200     # chars kept of a running call's first words
-#: The tickets each worker reads, writes and creates (FEAT-0163 / TASK-0690):
-#: kept per worker, and how long an agent that stopped is still served.
+#: The tickets each worker reads, writes and creates (FEAT-0163 / TASK-0690),
+#: kept per worker. An agent that stopped is served, marked done, until the
+#: next prompt (FEAT-0167 / TASK-0707).
 TICKETS_MAX = FILES_MAX
-AGENT_DONE_SECONDS = 60.0
 #: The notes one glob in a shell command may count (TASK-0701).
 SHELL_GLOB_MAX = 20
 #: How long the list of this repository's git worktrees is trusted.
@@ -1010,6 +1010,12 @@ class AgentSessionTracker:
         elif event in ("Stop", "Interrupt", "UserPromptSubmit"):
             for key in [k for k, c in calls.items() if c.get("agent_id") is None]:
                 del calls[key]
+            # The agents that stopped are served until the next prompt, and
+            # go with it, their tickets too (FEAT-0167 / TASK-0707).
+            if event == "UserPromptSubmit" and sess.pop("agents_done", None):
+                tickets = sess.get("tickets") or {}
+                for worker in [w for w in tickets if w not in {MAIN_WORKER, *agents}]:
+                    del tickets[worker]
         elif event == "PreToolUse" and tuid:
             tool = body.get("tool_name")
             if not isinstance(tool, str) or not tool:
@@ -1055,9 +1061,9 @@ class AgentSessionTracker:
             stopped = agents.pop(agent_id, None)
             for key in [k for k, c in calls.items() if c.get("agent_id") == agent_id]:
                 del calls[key]
-            # Served for a minute more, marked done, with the tickets it
-            # touched (TASK-0690). Only the newest are kept, and the tickets
-            # of an agent no longer kept are dropped with it.
+            # Served until the next prompt, marked done, with the tickets it
+            # touched (TASK-0690, TASK-0707). Only the newest are kept, and
+            # the tickets of an agent no longer kept are dropped with it.
             if stopped is not None:
                 done = sess.setdefault("agents_done", [])
                 done.append({**stopped, "ended": ts})
@@ -1093,16 +1099,15 @@ class AgentSessionTracker:
 
     @staticmethod
     def _done_view(sess: dict[str, Any], live: bool) -> list[dict[str, Any]]:
-        """The agents that stopped in the last minute, newest first, each
-        with the tickets it touched (TASK-0690). `agents` keeps listing only
-        running agents, as ISS-0327 promised Deck."""
+        """The agents that stopped since the last prompt, newest first, each
+        with the tickets it touched (TASK-0690). They go at the next prompt
+        (TASK-0707); until 2026-10-27 they went after a minute. `agents`
+        keeps listing only running agents, as ISS-0327 promised Deck."""
         if not live:
             return []
-        now = _dt.datetime.now(_dt.timezone.utc).timestamp()
         return [
             {**done, "tickets": AgentSessionTracker._tickets_view(sess, done["id"])}
             for done in reversed(sess.get("agents_done") or [])
-            if now - _parse_iso(done.get("ended") or "") <= AGENT_DONE_SECONDS
         ]
 
     # ---- dispatch ledger (FEAT-0025 / TASK-0135 + TASK-0136) ----

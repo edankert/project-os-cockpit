@@ -15932,7 +15932,6 @@ const attentionPanel = $<HTMLDivElement>('#ws-attention');
 
 let stripSession: AgentSessionSlim | null = null;
 let stripActivity: AgentActivity | null = null;
-let stripDoneTimer: number | null = null;
 /** Line 2 ends in how long, "· 7 min", which no event refreshes. */
 let workerClockTimer: number | null = null;
 const WORKER_CLOCK_MS = 30_000;
@@ -16042,10 +16041,13 @@ function drawWorkerCards(): void {
   for (const card of cards) {
     workerCardsList.appendChild(buildWorkerCard(card, selectable, card.key === selectedKey));
   }
+  // The worker that comes next follows the others, with or without a live
+  // session: what it waits for is often the person (TASK-0707).
+  const next = workerCardsSidecarTooOld(lastAgentSnap) ? null : nextWorkerCard(lastAgentSnap?.next_worker);
+  if (next) workerCardsList.appendChild(buildNextWorkerCard(next));
   const own = stripActivity?.session_id === session?.session_id ? stripActivity : null;
   agentStripUndoc.hidden = !(live && (own?.undocumented || session?.undocumented));
   workerCardsEl.hidden = !activeId;
-  scheduleDoneExpiry(session as WkSession | null);
   if (live && workerClockTimer == null) {
     workerClockTimer = window.setInterval(() => drawWorkerCards(), WORKER_CLOCK_MS);
   } else if (!live && workerClockTimer != null) {
@@ -16140,6 +16142,53 @@ function buildWorkerNoteRow(row: WkNoteRow): HTMLElement {
   return b;
 }
 
+/** The dashed card for the worker that comes next (DES-0017, plate 3): its
+ *  name and `next` on line 1, what it will do and what it waits for on line
+ *  2. A click opens the note it will work on. */
+function buildNextWorkerCard(card: WkNextCard): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'wk-card is-next';
+  el.dataset.key = card.key;
+  el.dataset.colour = card.colour;
+  el.title = card.title;
+  const head = document.createElement('div');
+  head.className = 'wk-card-head';
+  const name = document.createElement('span');
+  name.className = 'wk-card-name';
+  name.textContent = card.name;
+  const tag = document.createElement('span');
+  tag.className = 'wk-card-next-tag';
+  tag.textContent = 'next';
+  head.append(name, tag);
+  // Each note ID in its type's colour, as on every card, and kept whole
+  // when the line wraps.
+  const doing = document.createElement('div');
+  doing.className = 'wk-card-doing';
+  let from = 0;
+  for (const m of card.text.matchAll(/\b[A-Z]{2,6}-\d{3,4}\b/g)) {
+    doing.append(card.text.slice(from, m.index));
+    const id = document.createElement('span');
+    id.className = 'ov-typed wk-next-id';
+    id.dataset.type = contextTypeForId(m[0]);
+    id.textContent = m[0];
+    doing.append(id);
+    from = m.index! + m[0].length;
+  }
+  doing.append(card.text.slice(from));
+  el.append(head, doing);
+  if (card.rel) {
+    const rel = card.rel;
+    el.classList.add('is-selectable');
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.addEventListener('click', () => { void navigateTo(rel); });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void navigateTo(rel); }
+    });
+  }
+  return el;
+}
+
 /** One square on a card's line 3: `makePhaseSquare`, ringed when it is the
  *  note the worker is on. */
 function buildWorkerSquare(item: WkSquare, card: WkCard): HTMLElement {
@@ -16226,17 +16275,6 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
     });
   }
   return el;
-}
-
-/** Redraw when the oldest done card's minute is up, since no event may come. */
-function scheduleDoneExpiry(session: WkSession | null): void {
-  if (stripDoneTimer != null) { window.clearTimeout(stripDoneTimer); stripDoneTimer = null; }
-  const wait = nextDoneExpiry(session, Date.now());
-  if (wait == null) return;
-  stripDoneTimer = window.setTimeout(() => {
-    stripDoneTimer = null;
-    drawWorkerCards();
-  }, wait + 50);
 }
 
 // Session progress views (FEAT-0036 / FEAT-0038): the block notation per
@@ -16576,6 +16614,8 @@ interface AgentSnap {
   cache?: AgentCacheState | null;
   // The item the main session works on now, as a trail (TASK-0691).
   now?: WkNow | null;
+  // The worker that comes next, from the focus item's lifecycle (TASK-0706).
+  next_worker?: WkNext | null;
 }
 let lastAgentSnap: AgentSnap | null = null;
 let agentSnapTimer: number | null = null;

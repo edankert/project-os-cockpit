@@ -4,8 +4,9 @@ Each test fails when one promise breaks:
 
 - a feature in focus at `review` gets the independent reviewer, "Reviews <FEAT>";
 - so does a feature whose tasks are all finished and which has no verdict;
-- the reviewer waits for every manual test covering the feature that is not
-  passing, and for no automated or retired one;
+- the reviewer waits for every manual test covering the feature that has not
+  been run, and for no automated or retired one; an acceptance test has been
+  run when no platform's ledger still owes it, any other when it is passing;
 - a feature with a verdict, unfinished tasks or no tasks, a task in focus, and
   no focus at all each give none;
 - a reviewer already running gives none;
@@ -19,6 +20,7 @@ import threading
 import urllib.request
 from pathlib import Path
 
+from project_os_cockpit import ledger
 from project_os_cockpit.index import Index
 from project_os_cockpit.next_worker import next_worker
 from project_os_cockpit.server import DocsServer, _NoDNSThreadingHTTPServer, _make_handler
@@ -93,6 +95,28 @@ def test_it_waits_for_the_manual_tests_not_yet_passing(tmp_path: Path) -> None:
     assert got["waits_on"] == ["TST-0001", "TST-0003"]
     assert got["waits_for"] == "you have run TST-0001 and TST-0003"
     assert got["text"] == "Reviews FEAT-0001 once you have run TST-0001 and TST-0003"
+
+
+def test_an_acceptance_test_has_been_run_when_no_ledger_owes_it(tmp_path: Path) -> None:
+    # It rests at `active`; its verdict is in the release ledger (ADR-0037).
+    docs = _docs(tmp_path, tests={
+        "TST-0001": {"status": "active", "level": "acceptance"},
+        "TST-0002": {"status": "active", "level": "acceptance"},
+        "TST-0003": {"status": "active", "level": "acceptance"},
+    })
+    # No ledger at all: nothing has recorded a run.
+    assert _next(docs)["waits_on"] == ["TST-0001", "TST-0002", "TST-0003"]
+    ledger.append(docs, "macos", check="TST-0001", mark="pass", by="user:edwin", reason="walked it")
+    ledger.append(docs, "macos", check="TST-0002", mark="fail", by="user:edwin", reason="broke")
+    assert _next(docs)["waits_on"] == ["TST-0002", "TST-0003"]
+    # A second platform with a ledger still owes TST-0001.
+    ledger.append(docs, "ios", check="TST-0003", mark="pass", by="user:edwin", reason="walked it")
+    assert _next(docs)["waits_on"] == ["TST-0001", "TST-0002", "TST-0003"]
+    ledger.append(docs, "ios", check="TST-0001", mark="pass", by="user:edwin", reason="walked it")
+    assert _next(docs)["waits_on"] == ["TST-0002", "TST-0003"]
+    # `passing` on an acceptance note is not where its run is recorded.
+    docs = _docs(tmp_path / "b", tests={"TST-0009": {"status": "passing", "level": "acceptance"}})
+    assert _next(docs)["waits_on"] == ["TST-0009"]
 
 
 def test_one_test_and_three_tests_are_worded_as_a_person_writes_them(tmp_path: Path) -> None:

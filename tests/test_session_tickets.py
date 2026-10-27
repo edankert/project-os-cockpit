@@ -23,8 +23,6 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from project_os_cockpit import agent_hooks
 from project_os_cockpit.agent_hooks import AgentSessionTracker
 
@@ -285,9 +283,8 @@ def test_a_codex_shell_read_is_a_read(tmp_path: Path) -> None:
     assert _marks(_session(tracker)["tickets"]) == {"TASK-0683": {"read": 1}}
 
 
-def test_a_stopped_agent_is_served_for_a_minute_and_then_not(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_stopped_agent_is_served_until_the_next_prompt(tmp_path: Path) -> None:
+    # FEAT-0167 / TASK-0707: its card fades and stays until the next prompt.
     repo = _repo(tmp_path)
     tracker = _tracker(repo)
     _start_agent(tracker, "a1", kind="independent-reviewer")
@@ -299,8 +296,19 @@ def test_a_stopped_agent_is_served_for_a_minute_and_then_not(
     assert (done["id"], done["type"]) == ("a1", "independent-reviewer")
     assert done["ended"]
     assert _marks(done["tickets"]) == {"TASK-0683": {"read": 1}}
-    monkeypatch.setattr(agent_hooks, "AGENT_DONE_SECONDS", -1.0)
-    assert _session(tracker)["agents_done"] == []
+    # Main finishing its turn does not take it away; time passing does not
+    # either, because nothing in the view reads the clock.
+    _send(tracker, "Stop")
+    assert [d["id"] for d in _session(tracker)["agents_done"]] == ["a1"]
+    # A second agent started and still running keeps its tickets at the prompt.
+    _start_agent(tracker, "a2")
+    _pre(tracker, "t2", "Read", agent_id="a2", file_path=str(repo / "docs" / TASK_REL))
+    _send(tracker, "UserPromptSubmit", prompt="next")
+    sess = _session(tracker)
+    assert sess["agents_done"] == []
+    assert "a1" not in tracker._sessions[SID].get("tickets", {})
+    (running,) = sess["agents"]
+    assert _marks(running["tickets"]) == {"TASK-0683": {"read": 1}}
 
 
 def test_a_session_starting_again_forgets_its_tickets(tmp_path: Path) -> None:

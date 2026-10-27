@@ -9,9 +9,16 @@ say the same thing.
 **One rule for now** (FEAT-0167, decision 4). A feature in focus gets the
 independent reviewer when it is at ``review``, or when every one of its tasks
 is finished and it carries no review verdict. If a manual test covering the
-feature is not ``passing``, the reviewer waits for the person to run it. Any
+feature has not been run, the reviewer waits for the person to run it. Any
 other focus item, or any other state, names no next worker. FEAT-0167 open
 question 1 asks whether there should be more rules.
+
+**Has it been run.** A manual test at ``level: acceptance`` rests at
+``active`` and keeps its verdict in the release ledger, not on the note
+(STATUSES.md, ADR-0037). It has been run when no platform with a ledger
+still owes it, by ``ledger.owed``, the predicate the release gate reads. A
+repository with no ledger has recorded no run. Any other manual test has been
+run when it is ``passing``.
 
 **Before it has started.** While an independent reviewer is running in the
 session, it is a worker with its own card, so no next worker is named.
@@ -21,7 +28,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import statuses
+from . import ledger, statuses
 from .cockpit import _is_manual_test, _test_feature_ids, focus_block
 from .index import Index
 from .now_trail import _feature_tasks, _focus_record
@@ -42,14 +49,24 @@ def _reviewer_running(session: dict[str, Any] | None) -> bool:
 
 
 def _unrun_checks(index: Index, feature: Any) -> list[str]:
-    """The manual tests covering ``feature`` that are not passing, by ID. A
+    """The manual tests covering ``feature`` that have not been run, by ID. A
     retired or superseded test is no longer owed."""
+    platforms: list[str] | None = None
     out = []
     for test in index.notes_by_type("test"):
         if not test.note_id or feature.note_id not in _test_feature_ids(index, test):
             continue
         status = _norm(test.status)
-        if not _is_manual_test(test) or status == "passing" or status in statuses.BANDS["archived"]:
+        if not _is_manual_test(test) or status in statuses.BANDS["archived"]:
+            continue
+        if _norm(test.frontmatter.get("level")) == "acceptance":
+            if platforms is None:
+                platforms = ledger.platforms(index.docs_root)
+            if platforms and not any(
+                ledger.owed(index.docs_root, p, [test.note_id]) for p in platforms
+            ):
+                continue
+        elif status == "passing":
             continue
         out.append(test.note_id)
     return sorted(out)

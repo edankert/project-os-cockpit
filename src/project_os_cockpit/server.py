@@ -3632,8 +3632,9 @@ def _make_handler(
 
             Each session carries ``tickets``, the ticket notes its main
             loop read, wrote and created; each entry in ``agents`` carries
-            its own; ``agents_done`` lists the agents that stopped in the
-            last minute (FEAT-0163 / TASK-0690)."""
+            its own; ``agents_done`` lists the agents that stopped since
+            the last prompt (FEAT-0163 / TASK-0690; until the next prompt
+            since TASK-0707, a minute before)."""
             self._respond_json({
                 "schema_version": cockpit.SCHEMA_VERSION,
                 "sessions": tracker.sessions_payload(),

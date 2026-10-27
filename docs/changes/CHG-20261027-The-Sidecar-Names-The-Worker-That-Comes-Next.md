@@ -31,7 +31,7 @@ There is one rule for now (FEAT-0167, decision 4):
 
 - **When:** the focus item is a feature, and it is at `review`, or every one of its tasks is finished and it has no review verdict. A cancelled task counts as finished. A feature with no tasks does not qualify, and nor does a cancelled or superseded feature.
 - **Who:** the independent reviewer, which will review that feature.
-- **What it waits for:** each manual test covering the feature that is not `passing`. A manual test is one with no `command:`, and it covers the feature through `covers:`. A retired test is not waited for.
+- **What it waits for:** each manual test covering the feature that is not `passing`. A manual test is one with no `command:`, and it covers the feature through `covers:`. A retired test is not waited for. *(Corrected 2026-10-27 by [[TASK-0707]], [[CHG-20261027-A-Finished-Agent-Stays-Until-The-Next-Prompt-And-The-Next-Worker-Has-A-Dashed-Card]]: an acceptance test never reaches `passing`, because it rests at `active` and its verdict is in the release ledger. It now counts as run when no platform's ledger still owes it, by `ledger.owed`. Any other manual test still counts as run when it is `passing`.)*
 - **Not while one runs:** if an independent reviewer is already running in the session, it has its own card, so no next worker is named.
 
 Any other focus item, a task among them, names no next worker. FEAT-0167 open question 1 asks Edwin whether to add rules, such as the planner for a feature with no tasks.
