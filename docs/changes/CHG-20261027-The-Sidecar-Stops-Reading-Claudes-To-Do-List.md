@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0720-The-Sidecar-Stops-Reading-Claudes-To-Do-List]]", "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]"]
-commit: ""
+commit: "9bd6a6d"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py", "src/project_os_cockpit/server.py", "tests/test_worker_todos.py", "tests/fixtures/claude_todo_tools_2.1.311.json"]
 platforms: []

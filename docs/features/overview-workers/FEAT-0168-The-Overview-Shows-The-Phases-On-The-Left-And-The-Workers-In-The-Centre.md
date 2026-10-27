@@ -7,7 +7,7 @@ status: planned
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source:
   - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], sections 'The left pane, top', 'The centre, on the overview' and 'Where the data comes from', and plate 1"
   - "Edwin 2026-10-26, opening the redesign: 'things need to be simpler as discussed there is too much information on the screen (text is not neccesarily the right way to present things)'"
@@ -59,7 +59,7 @@ Edwin finds the overview mostly lifetime numbers: six counters, a static focus c
 
 **In, the centre:**
 
-1. **Now, in detail.** One card per worker that has an item. The card heads with the worker and the note it works on (a task for main, the feature being planned for the planner), then the note's title, then the worker's to-do list as a checklist with the same squares as its worker card. An entry blocked on a permission is red and says so. At a narrow width the cards stack.
+1. **Now, in detail.** One card per worker that has an item. The card heads with the worker and the note it works on (a task for main, the feature being planned for the planner), then the note's title, then the tasks of the worker's feature as a checklist: one row per task with its square, ID and title, the worker's own item ringed, with the same squares as its worker card. While a permission prompt is held for the worker, its item's row says so in red. *(Amended 2026-10-27: the checklist was the worker's Claude Code to-do list; Edwin chose to infer it from the notes, FEAT-0167 decision 7.)* At a narrow width the cards stack.
 2. **Where the workers are.** The squares of each phase a worker is on, one row each, with rings showing which worker is on which item. Clicking a phase in the left pane adds its row.
 3. **Since the last push.** The count of commits not pushed and a Push button, then one row per feature: its ID, its number of commits, and the latest commit's subject. Commits whose message names no feature group as "no feature". The button is the existing push a person clicks, which refuses a remote that deploys.
 
@@ -87,7 +87,7 @@ Edwin finds the overview mostly lifetime numbers: six counters, a static focus c
 1. On the overview, the left pane's top lists each active phase in two lines: ID, title and worker dots; a bar and the percentage done. A nearly done phase adds its hint.
 2. Planned and Completed are folded lines with a count; opened, Planned lists every planned phase.
 3. The centre has three sections, in order: Now, in detail; Where the workers are; Since the last push.
-4. Now, in detail has one card per worker with an item, headed by the worker and its note, with the note's title and the worker's to-do list as a checklist; a blocked entry is red and says why.
+4. Now, in detail has one card per worker with an item, headed by the worker and its note, with the note's title and the tasks of the worker's feature as a checklist, its own item ringed; while a permission prompt is held for the worker, its item's row says so in red.
 5. Where the workers are shows one square row per phase a worker is on, each worker's ring on its item; clicking a phase in the left pane adds its row.
 6. Since the last push shows the count, a Push button that refuses a deploy remote, and one row per feature with its ID, commit count and latest subject, plus "no feature".
 7. The six counters, the focus card, the phase section and the long commit lines are gone from the overview.

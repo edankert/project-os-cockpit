@@ -13,7 +13,7 @@ parent: "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]"
 effort: "M"
 due: ""
 depends: []
-blocks: ["[[TASK-0705-A-Worker-Cards-Third-Line-Draws-Its-To-Do-List-As-Squares]]", "[[TASK-0710-The-Overviews-Centre-Opens-On-Now-In-Detail]]"]
+blocks: []
 related: ["[[CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List]]", "[[RISK-0014-A-Workers-To-Do-List-Depends-On-Claude-Codes-Task-Tool-Input]]"]
 tests: ["[[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]"]
 ---

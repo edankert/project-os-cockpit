@@ -7,7 +7,7 @@ status: active
 order: 45
 owner: user:edwin
 created: 2026-09-17
-updated: 2026-10-26
+updated: 2026-10-27
 goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
 features:
   - "[[FEAT-0152-Home-First]]"
@@ -83,8 +83,8 @@ Each step lands something that can be seen or tested on its own. A new data sour
 
 1. TASK-0702: the right pane shows one note's context on every page (FEAT-0166).
 2. TASK-0703: the worker cards; the band above the terminal goes (FEAT-0167). Waits on FEAT-0167 open question 2.
-3. TASK-0704: the sidecar keeps each worker's to-do list (FEAT-0167). New data.
-4. TASK-0705: the to-do list as squares; the shared square drawing (FEAT-0167).
+3. TASK-0704: the sidecar keeps each worker's to-do list (FEAT-0167). New data. *(Retired 2026-10-27 by TASK-0720: Edwin chose to infer the list from the notes.)*
+4. TASK-0705: the tasks of each worker's feature as squares, with the overview's square; the sidecar names the note each worker is on (FEAT-0167).
 5. TASK-0706: the sidecar names the next worker (FEAT-0167). New data.
 6. TASK-0707: the fade and the dashed next card; FEAT-0167 proved.
 7. TASK-0708: the context's finished rows fold; FEAT-0166 proved.

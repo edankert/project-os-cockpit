@@ -7,7 +7,7 @@ status: draft
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source: ["[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
 scope: feature
 level: acceptance
@@ -53,7 +53,7 @@ Confirms what FEAT-0168 promises, against DES-0017's plate 1.
 
 - Step 1: the left pane lists each active phase in two lines: the ID, the title and worker dots, then a bar and the percentage.
 - Step 1: a nearly done phase says so; Planned and Completed are folded lines with counts.
-- Step 1: the centre's first section, Now, in detail, has a card per worker with its note and its to-do checklist.
+- Step 1: the centre's first section, Now, in detail, has a card per worker with its note and its feature's tasks as a checklist.
 - Step 1: the second section, Where the workers are, has square rows with each worker's ring.
 - Step 1: the third section, Since the last push, has the count, a Push button, one row per feature and a no-feature row.
 - Step 1: no lifetime counters, no focus card and no long commit lines.

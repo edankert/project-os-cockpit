@@ -2,7 +2,7 @@
 type: "[[test]]"
 id: TST-0103
 aliases: ["TST-0103"]
-title: "Each worker has a card in the right pane with its meters, current step, to-do squares and last notes"
+title: "Each worker has a card in the right pane with its meters, current step, feature tasks and last notes"
 status: draft
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
@@ -30,11 +30,11 @@ after: ["[[TST-0102-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]"]
 tags: [test, acceptance, workers, right-pane]
 ---
 
-# Each worker has a card in the right pane with its meters, current step, to-do squares and last notes
+# Each worker has a card in the right pane with its meters, current step, feature tasks and last notes
 
 ## Purpose
 
-Confirms what FEAT-0167 promises: one card per worker, four lines each, the to-do list as squares, a finished agent fading, the next worker dashed, and no band above the terminal.
+Confirms what FEAT-0167 promises: one card per worker, four lines each, the tasks of the worker's feature as squares, a finished agent fading, the next worker dashed, and no band above the terminal.
 
 ## Setup
 
@@ -43,7 +43,7 @@ Confirms what FEAT-0167 promises: one card per worker, four lines each, the to-d
 
 ## Steps
 
-1. Ask the session for a small piece of work that makes it keep a to-do list and start one agent (for example the planner).
+1. Ask the session for a small piece of work on a task of a feature with several tasks, and to start one agent (for example the planner).
 2. While both work, read their cards on the overview, then on a feature page.
 3. When a permission prompt appears for either, read its card before answering.
 4. Click the agent's card on the overview.
@@ -55,7 +55,7 @@ Confirms what FEAT-0167 promises: one card per worker, four lines each, the to-d
 - Step 2: main's card comes first and the agent's next.
 - Step 2: line 1 has a context ring, the name, the model and the cost.
 - Step 2: line 2 says what the worker does and for how long.
-- Step 2: line 3 shows its to-do list as squares, matching the terminal's list within a few seconds.
+- Step 2: line 3 shows the tasks of the worker's feature as squares, its own task ringed.
 - Step 2: line 3's squares match the overview's: type colour, solid done, pulsing inverted in progress, hollow not started, same size.
 - Step 2: line 4 shows the last two or three notes, each with read, edited or created, the ID, the title and the age.
 - Step 2: the cards are the same on both pages.

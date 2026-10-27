@@ -147,7 +147,7 @@ items:
       note: "PLANNED 2026-10-26 from DES-0017 (accepted). The overview's right pane shows the selected worker's note instead of the record column; every page's context starts with a line naming the note and whose it is; a card mixing open and finished rows folds the finished ones into one line that is not a filter (TASK-0269). Acceptance TST-0102."
     FEAT-0167:
       file: "docs/features/worker-cards/FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane.md"
-      title: "Each worker has a card in the right pane on every page, showing what it is doing, its to-do list as squares and the notes it touched last, in place of the band above the terminal"
+      title: "Each worker has a card in the right pane on every page, showing what it is doing, the tasks of its feature as squares and the notes it touched last, in place of the band above the terminal"
       status: doing
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"

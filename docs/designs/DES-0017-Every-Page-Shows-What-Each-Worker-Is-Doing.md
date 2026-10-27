@@ -55,7 +55,7 @@ Four rules shape the design.
 
 1. **The same frame on every page.** The left pane's projects panel, the right pane and the footer look the same whichever page is open. Only the centre and the top of the left pane change by page.
 2. **Workers sit beside the context.** The right pane shows the context of a note at the top and one card per worker below it. This mirrors the left pane, where the projects panel sits at the bottom.
-3. **Squares instead of sentences.** The overview's phase squares already have a colour code. The same code draws a phase's items, a worker's to-do list and a context card's finished rows.
+3. **Squares instead of sentences.** The overview's phase squares already have a colour code. The same code draws a phase's items, the tasks of a worker's feature and a context card's finished rows.
 4. **Each fact sits with what it belongs to.** CI belongs on its project's card, a waiting decision under its phase, and a permission prompt in the projects panel, where it is seen from any project.
 
 ## The design
@@ -85,7 +85,7 @@ A square is one item, drawn exactly as the overview's phase rows draw it today (
 - **A ring in a worker's colour marks the worker on that item now.** A worker has at most one ring.
 - **Hovering over a square names its item.** Clicking it opens the note.
 
-On the phase rows, an item is a note and the fill is its status. On a worker card, an item is one entry of that worker's to-do list, and the fill is the entry's state. An entry whose text names a note takes that note's type colour; any other entry takes the neutral colour the overview gives a square with no type. These are the only two meanings.
+Every square is a note, and its fill is the note's status. That is its only meaning. *(Amended 2026-10-27: a square on a worker card used to be an entry of Claude Code's to-do list, a second meaning. Edwin chose not to use that list; see "The right pane, workers".)*
 
 Each worker keeps one colour everywhere it appears: main blue, planner orange, Explore purple, the reviewer teal. A worker's colour appears in five places:
 
@@ -145,7 +145,7 @@ A failed CI run gives the card a red left edge. The open project's card has a bl
 
 The overview's centre has three sections.
 
-1. **Now, in detail.** There is one card for each worker that has an item. The card heads with the worker and the note it works on: a task for main, and the feature being planned for the planner. Under that comes the note's title, then the worker's to-do list as a checklist, using the same squares as its worker card. An entry blocked on a permission is red and says so.
+1. **Now, in detail.** There is one card for each worker that has an item. The card heads with the worker and the note it works on: a task for main, and the feature being planned for the planner. Under that comes the note's title, then the tasks of the worker's feature as a checklist: one row per task with its square, ID and title, the worker's own item ringed, as on its worker card. While a permission prompt is held for the worker, its item's row says so in red. *(Amended 2026-10-27: the checklist was the worker's Claude Code to-do list.)*
 2. **Where the workers are.** The squares of each phase a worker is on, one row each, with the rings showing who is on which item. Clicking a phase in the left pane adds its row.
 3. **Since the last push.** The count of commits not pushed and a Push button, then one row per feature: its ID, its number of commits, and the latest commit's subject. Commits whose message names no feature group as "no feature". The button is the push a person clicks. The cockpit still never pushes by itself, and a remote that deploys is still refused.
 
@@ -180,7 +180,14 @@ Below the context, one card per worker, the same card on every page (plate 3).
 
 1. **Line 1:** a context ring showing how full the worker's context window is, then its name, its model and its cost so far.
 2. **Line 2:** what it is doing right now and for how long, for example "Editing FEAT-0163 · 2 min". It reads "Waiting for your permission · Bash" in red when it is blocked. The card then gets a red outline.
-3. **Line 3:** the worker's to-do list as squares, in order. A worker with no to-do list shows the notes it touched, in order, each drawn by its status as on the overview.
+3. **Line 3:** the tasks of the worker's feature as squares, in the feature's order, with the worker's own item ringed in its colour.
+   - **The note a worker is on** follows the rule the Now item already follows: the ticket it last wrote or created that is not finished, else the one it last wrote or created. A worker that has only read notes, such as the reviewer or an Explore agent, is on the ticket it read most.
+   - **A worker on a task** sees the tasks of that task's feature.
+   - **A worker on a feature**, such as the planner, sees that feature's tasks. They appear one by one as it writes the task notes.
+   - **A worker on an item with no feature**, such as an issue in a phase, sees the phase's features and its items with no feature, as the overview's phase row groups them.
+   - **A worker on no note** shows no squares.
+   - A square changes when its note's status changes. Steps inside one task do not show.
+   *(Amended 2026-10-27. Line 3 first showed the worker's to-do list from Claude Code's task tools. Edwin, 2026-10-27: "We don't want the claude todo list but can we create a to-do list ourselves either inferring it from the tasks in the feature and features in the phase or create a separate one?", then "yes, go ahead with A and the three steps". In Claude Code 2.1.311 those tools are off on current models, and turning them on costs context and keeps a plan outside the notes; FEAT-0167, open question 3.)*
 4. **Line 4:** the two or three notes it touched last, one row each. A row has an icon for read, edited or created, then the note's ID and title, and how long ago. Clicking a row opens the note.
 
 The workers are main first, then the agents in the order they started.
@@ -200,8 +207,7 @@ The footer shows the sidecar's state and the page's route on the left. On the ri
 | --- | --- | --- |
 | The notes a worker reads, writes and creates | The sidecar's per-worker ticket record, filled at PreToolUse ([[TASK-0690]], shell reads [[TASK-0701]]) | Existing |
 | Context ring, model and cost per worker | The meters on `/api/cockpit/state` ([[TASK-0700]]) | Existing |
-| A worker's to-do list | Claude Code's task tool calls, which pass through the same PreToolUse hook | New |
-| A Codex worker's squares | The notes it touched; Codex exposes no to-do list the sidecar reads | Fallback |
+| The note each worker is on, and its feature's tasks | The Now item's rule ([[TASK-0691]]) applied to each worker's tickets, and each task's status from the index. The same for Claude and Codex workers | Existing rule, extended to agents |
 | The next worker | The lifecycle of the item in focus: a feature at review gets the independent reviewer | New |
 | Permission prompts, Allow and Deny | [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]] | Existing |
 | CI and the test run per project | Each workspace's CI reading and live run ([[FEAT-0161-The-Tests-Page-Shows-The-Live-Test-Run-And-The-Latest-CI-Run]]), moved from the top bar | Existing, moved |
@@ -221,6 +227,8 @@ The footer shows the sidecar's state and the page's route on the left. On the ri
 ## Revisions
 
 - 2026-10-26 — Written from round 4 of the design canvas after Edwin accepted it. The rounds before it are on the canvas.
+- 2026-10-27 — "The squares" reuses the overview's squares (DES-0004) in place of a second colour code, at Edwin's request.
+- 2026-10-27 — Line 3 and the "Now, in detail" checklist show the tasks of the worker's feature, read from the notes, in place of Claude Code's to-do list (Edwin chose option A). A square now has one meaning: a note's status.
 
 ## Review
 

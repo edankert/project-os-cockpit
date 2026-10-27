@@ -4,7 +4,7 @@ title: "Delivery plan: the overview shows the phases on the left and the workers
 status: draft
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source: ["[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
 implements: ["[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"]
 related: ["[[PHASE-045-The-Cockpit-In-Layers]]", "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"]
@@ -25,7 +25,7 @@ Five tasks, one per part of plate 1, with the commit grouping's data before the 
 
 ## Dependencies
 
-- **Hard:** TASK-0709 needs the worker colours from FEAT-0167's TASK-0703. TASK-0710 needs the to-do list (TASK-0704) and the squares (TASK-0705).
+- **Hard:** TASK-0709 needs the worker colours from FEAT-0167's TASK-0703. TASK-0710 needs the squares and each worker's note and feature (TASK-0705). *(TASK-0704, Claude Code's to-do list, was retired on 2026-10-27.)*
 - **Soft:** TASK-0712 depends on nothing and can be built at any time.
 
 ## Open questions

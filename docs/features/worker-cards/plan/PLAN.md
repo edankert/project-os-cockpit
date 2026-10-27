@@ -4,7 +4,7 @@ title: "Delivery plan: each worker has a card in the right pane"
 status: draft
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source: ["[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
 implements: ["[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]"]
 related: ["[[PHASE-045-The-Cockpit-In-Layers]]", "[[FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On]]"]
@@ -18,8 +18,8 @@ Five tasks: the cards from existing data first, then the two new data sources, e
 ## Delivery sequence
 
 1. [[TASK-0703-Each-Worker-Gets-A-Card-Under-The-Context-And-The-Band-Above-The-Terminal-Goes|TASK-0703]]: the cards with lines 1, 2 and 4, the worker colours, the click that switches the context; the band above the terminal goes. Renderer.
-2. [[TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls|TASK-0704]]: the sidecar keeps each Claude worker's to-do list. Python; new data.
-3. [[TASK-0705-A-Worker-Cards-Third-Line-Draws-Its-To-Do-List-As-Squares|TASK-0705]]: line 3 as squares, and the one square drawing the overview reuses. Renderer.
+2. [[TASK-0704-The-Sidecar-Keeps-Each-Workers-To-Do-List-From-Its-Task-Tool-Calls|TASK-0704]]: the sidecar keeps each Claude worker's to-do list. Python; new data. *(Retired 2026-10-27 by [[TASK-0720-The-Sidecar-Stops-Reading-Claudes-To-Do-List|TASK-0720]]; Edwin chose to infer the list from the notes.)*
+3. [[TASK-0705-A-Worker-Cards-Third-Line-Draws-Its-To-Do-List-As-Squares|TASK-0705]]: line 3: the tasks of the worker's feature as squares, with the overview's square, and the sidecar naming the note each worker is on. Python and renderer.
 4. [[TASK-0706-The-Sidecar-Names-The-Worker-That-Comes-Next|TASK-0706]]: the sidecar names the next worker. Python; new data.
 5. [[TASK-0707-A-Finished-Agent-Fades-And-The-Next-Worker-Has-A-Dashed-Card|TASK-0707]]: the fade and the dashed card; FEAT-0167 proved and TST-0103 activated.
 
