@@ -411,3 +411,15 @@ test('off the overview the ID is not a separate door', () => {
     ctx.__t.set('currentRel', '~overview');
   }
 });
+
+test('the Overview icon opens the project overview from a phase page (TASK-0725)', () => {
+  const body = (name) => { const s = renderer.indexOf(`function ${name}(`); return renderer.slice(s, renderer.indexOf('\n}\n', s) + 3); };
+  // loadWsNav lands on the scope, so the icon must clear it first.
+  assert.match(body('loadWsNav'), /overviewScope \? `~overview\/\$\{overviewScope\}` : '~overview'/);
+  const seen = [];
+  const run = new Function('mode', 'start', `let overviewScope = start; const setNavMode = (m) => seen.push([m, overviewScope]);\n${body('openNavMode')}\nopenNavMode(mode); return overviewScope;`.replace('seen.push', 'this.push'));
+  run.call(seen, 'overview', 'PHASE-045');
+  run.call(seen, 'issues', 'PHASE-045');
+  assert.deepEqual(seen, [['overview', null], ['issues', 'PHASE-045']]);
+  assert.match(renderer, /includes\(mode\)\)\s*openNavMode\(mode\);/, 'the icons do not go through openNavMode');
+});

@@ -22,6 +22,8 @@ tasks:
   - "[[TASK-0713-The-Overview-Shows-The-Commits-Since-The-Last-Push-By-Feature]]"
   - "[[TASK-0721-The-Since-You-Looked-Digest-Moves-To-The-History-Page]]"
   - "[[TASK-0722-The-Now-In-Detail-Cards-Share-The-Width-And-A-Phases-ID-Opens-Its-Page]]"
+  - "[[TASK-0725-The-Overview-Icon-Opens-The-Project-Overview-From-A-Phase-Page]]"
+  - "[[TASK-0727-The-Overview-Lists-The-Walks-And-Reviews-That-Wait-On-You]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"

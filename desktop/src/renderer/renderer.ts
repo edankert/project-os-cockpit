@@ -4670,6 +4670,14 @@ function loadStoredNavMode(): NavMode {
 
 let currentNavMode: NavMode = loadStoredNavMode();
 
+/** A top-bar page icon. The Overview icon always opens the project's
+ *  overview: `loadWsNav` lands on `~overview/<scope>`, so with a phase's page
+ *  open the icon used to reopen that same page and do nothing (TASK-0725). */
+function openNavMode(mode: NavMode): void {
+  if (mode === 'overview') overviewScope = null;
+  setNavMode(mode);
+}
+
 function setNavMode(mode: NavMode): void {
   currentNavMode = mode;
   try { localStorage.setItem('cockpit:nav-mode', mode); } catch { /* ignore */ }
@@ -12668,7 +12676,7 @@ function initNavToolbar(): void {
     const paths = modeIconMap[mode] || TYPE_ICONS._default;
     btn.replaceChildren(makeSvg(paths, 16, {}));
     btn.addEventListener('click', () => {
-      if ((NAV_MODES as readonly string[]).includes(mode)) setNavMode(mode);
+      if ((NAV_MODES as readonly string[]).includes(mode)) openNavMode(mode);
     });
   });
 
