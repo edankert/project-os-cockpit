@@ -8,7 +8,7 @@ status: accepted
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source:
   - "Edwin 2026-10-26, opening the redesign: 'Not happy with the updates, I don't get the right information anymore, things need to be simpler as discussed there is too much information on the screen (text is not neccesarily the right way to present things). but I need to have more information about what is happening now, I mean really around what notes the agents are working on. I want to redesign this.'"
   - "Four rounds of mock-ups on a design canvas the same day, with Edwin's comments on each board: https://claude.ai/artifact/MeAaVioiCc7bWvhrp5TyMD (private to Edwin). Round 4 is the accepted one; rounds 1 to 3 stay on the canvas as history."
@@ -74,13 +74,18 @@ Plate 3, the worker card with each of its four lines explained. It looks the sam
 
 ### The squares
 
-A square is one item.
+*(Amended 2026-10-27. Edwin, 2026-10-27: "we agreed on the sizes and the square colours previously and now you seem to introduce yet another set of colours and styles for the same set of states? Can you make sure to reuse the already agreed solution currently … in the overview page?" This section first gave squares green, blue, hollow and red fills. That was a second colour code beside [[DES-0004-Attention-In-The-Squares|DES-0004]]'s, which the overview's phase rows draw today. The plates still show the first fills; where they differ, this text wins.)*
 
-- **Its fill is the item's state.** Green means done. Blue means in progress, which is the status `doing`. Hollow means not started. Red means waiting on you.
+A square is one item, drawn exactly as the overview's phase rows draw it today (DES-0004; `makePhaseSquare` and `.ov-phase-sq` in the renderer). Nothing about the square is new.
+
+- **Its colour is the item's type**, from the navigator's palette. Colour never shows state.
+- **Its fill is the item's state.** Solid means done. An inverted fill that pulses means in progress, which is the status `doing`. Hollow means not started. DES-0004's other marks keep their meaning: solid with a slit for dropped, hollow with a strike for deferred, and an inverted fill that does not pulse for done but not proven.
+- **A small dot on its corner means it waits on you.** This is DES-0004's attention mark.
+- **Its size is the overview's:** 9 px for an item and 12 px for a feature.
 - **A ring in a worker's colour marks the worker on that item now.** A worker has at most one ring.
 - **Hovering over a square names its item.** Clicking it opens the note.
 
-On the phase rows, an item is a note and the fill is its status. On a worker card, an item is one entry of that worker's to-do list, and the fill is the entry's state. These are the only two meanings.
+On the phase rows, an item is a note and the fill is its status. On a worker card, an item is one entry of that worker's to-do list, and the fill is the entry's state. An entry whose text names a note takes that note's type colour; any other entry takes the neutral colour the overview gives a square with no type. These are the only two meanings.
 
 Each worker keeps one colour everywhere it appears: main blue, planner orange, Explore purple, the reviewer teal. A worker's colour appears in five places:
 
@@ -165,7 +170,7 @@ The top of the right pane shows one note's context, on every page.
 - A row shows the ID in its type's colour and the title, then the AGENT chip if the session touched the note. It shows a status pill only when the card's statuses differ.
 - No row has a square or any other mark in front of it.
 
-**One addition:** in a card that mixes open and finished items, the finished rows fold into a single line at the bottom of the card, such as "▸ 3 done", followed by a small green square for each. Clicking the line opens the rows, and hovering names them. Nothing is hidden; finished rows only take less space. That is the line between this fold and the hide-completed filter [[TASK-0269]] removed.
+**One addition:** in a card that mixes open and finished items, the finished rows fold into a single line at the bottom of the card, such as "▸ 3 done", followed by a small solid square for each, in its note's type colour. Clicking the line opens the rows, and hovering names them. Nothing is hidden; finished rows only take less space. That is the line between this fold and the hide-completed filter [[TASK-0269]] removed.
 
 The context scrolls, and its bottom edge fades out above the worker cards. The overview's record column leaves the right pane.
 
@@ -175,7 +180,7 @@ Below the context, one card per worker, the same card on every page (plate 3).
 
 1. **Line 1:** a context ring showing how full the worker's context window is, then its name, its model and its cost so far.
 2. **Line 2:** what it is doing right now and for how long, for example "Editing FEAT-0163 · 2 min". It reads "Waiting for your permission · Bash" in red when it is blocked. The card then gets a red outline.
-3. **Line 3:** the worker's to-do list as squares, in order. A worker with no to-do list shows the notes it touched, in order, all green.
+3. **Line 3:** the worker's to-do list as squares, in order. A worker with no to-do list shows the notes it touched, in order, each drawn by its status as on the overview.
 4. **Line 4:** the two or three notes it touched last, one row each. A row has an icon for read, edited or created, then the note's ID and title, and how long ago. Clicking a row opens the note.
 
 The workers are main first, then the agents in the order they started.

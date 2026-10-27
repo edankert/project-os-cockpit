@@ -2,12 +2,12 @@
 type: "[[task]]"
 id: TASK-0708
 aliases: ["TASK-0708"]
-title: "In a context card that mixes open and finished rows, the finished rows fold into one line with a green square each, never a filter, and FEAT-0166's criteria are proved"
+title: "In a context card that mixes open and finished rows, the finished rows fold into one line with a solid square each, as the overview draws them, never a filter, and FEAT-0166's criteria are proved"
 status: backlog
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source: ["[[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
 parent: "[[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]"
 effort: "S"
@@ -18,13 +18,13 @@ related: []
 tests: ["[[TST-0102-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]"]
 ---
 
-# In a context card that mixes open and finished rows, the finished rows fold into one line with a green square each, never a filter, and FEAT-0166's criteria are proved
+# In a context card that mixes open and finished rows, the finished rows fold into one line with a solid square each, as the overview draws them, never a filter, and FEAT-0166's criteria are proved
 
 The one addition DES-0017 makes to today's context cards, and the close-out work for FEAT-0166.
 
 ## Definition of Done
 
-- [ ] In a card that mixes open and finished items, the finished rows fold into one line at the card's bottom, "▸ N done", followed by one small green square per row, drawn with TASK-0705's square.
+- [ ] In a card that mixes open and finished items, the finished rows fold into one line at the card's bottom, "▸ N done", followed by one small solid square per row in its note's type colour, drawn with the overview's square as TASK-0705 reuses it (DES-0004; FEAT-0167, decision 6).
 - [ ] Clicking the line opens the rows in place; hovering a square names its row.
 - [ ] A card whose items are all finished stays closed, as today; a card with none finished is unchanged.
 - [ ] Nothing is hidden: no setting, toggle or page state removes a row. The code comment beside the fold says why this is not TASK-0269's filter.

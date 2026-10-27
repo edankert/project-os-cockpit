@@ -59,7 +59,7 @@ The band above the terminal names the tickets each worker touches, but only as a
 - One card per worker, main first, then the agents in the order they started. The same card on every page.
 - **Line 1:** a context ring showing how full the worker's context window is, its name, its model and its cost so far, from the meters [[TASK-0700]] serves.
 - **Line 2:** what it is doing now and for how long, for example "Editing FEAT-0163 · 2 min". When it waits on a permission prompt, the line reads "Waiting for your permission · Bash" in red and the card gets a red outline.
-- **Line 3:** the worker's to-do list as squares, in order: green done, blue in progress, hollow not started. A worker with no to-do list, a Codex worker among them, shows the notes it touched, in order, all green.
+- **Line 3:** the worker's to-do list as squares, in order, drawn as the overview draws its squares (DES-0004, decision 6). A worker with no to-do list, a Codex worker among them, shows the notes it touched, in order, each drawn by its status.
 - **Line 4:** the two or three notes it touched last, one row each: an icon for read, edited or created, the ID in its type's colour, the title, and how long ago. Clicking a row opens the note.
 - On the overview, clicking a card selects it, and the context above shows that worker's note ([[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page|FEAT-0166]]).
 - A finished agent's card fades and stays until Edwin's next prompt.
@@ -83,13 +83,14 @@ The band above the terminal names the tickets each worker touches, but only as a
 3. **A to-do entry's state comes from the task tool's own status field** (planner). Claude Code's to-do entries carry pending, in progress and completed. Red ("waiting on you") is not a to-do state; it comes from a permission prompt held for that worker, and marks the entry in progress.
 4. **The next worker follows one rule for now** (planner, from DES-0017's one example). A feature in focus at `review`, or whose tasks are all done with no review verdict, gets the independent reviewer; if its manual acceptance check is not `passing`, the card says it waits for Edwin to run it. Any other state names no next worker. Open question 1 asks whether Edwin wants more rules.
 5. **Colours for other agent types** (planner). DES-0017 names four. Any other agent type takes a colour from a fixed list of further tokens in start order, kept for that worker everywhere it appears.
+6. **The squares are the overview's squares** (Edwin, 2026-10-27: "we agreed on the sizes and the square colours previously and now you seem to introduce yet another set of colours and styles for the same set of states? Can you make sure to reuse the already agreed solution currently … in the overview page?"). DES-0017 first gave them green, blue, hollow and red fills, a second colour code beside [[DES-0004-Attention-In-The-Squares|DES-0004]]'s. Every square in this feature reuses the overview's drawing instead: colour for type, fill for state, a corner dot for waiting on you, and the overview's sizes. DES-0017's "The squares" is amended to match.
 
 ## Acceptance Criteria
 
 1. The right pane shows one card per worker below the context on every page, main first, then agents in start order.
 2. Line 1 shows a context ring, the name, the model and the cost; the values equal what `/api/cockpit/state` serves for that worker.
 3. Line 2 says what the worker does now and for how long; a worker blocked on a permission prompt reads "Waiting for your permission · <tool>" in red, and its card has a red outline.
-4. Line 3 shows the worker's to-do list as squares in order, with done green, in progress blue and not started hollow; it follows the list within a few seconds of a task tool call. A worker without a to-do list shows the notes it touched, all green.
+4. Line 3 shows the worker's to-do list as squares in order, drawn as the overview's squares are: coloured by type, solid when done, an inverted pulsing fill when in progress, hollow when not started, 9 px. It follows the list within a few seconds of a task tool call. A worker without a to-do list shows the notes it touched, each drawn by its status.
 5. Hovering a square names its entry or note; clicking a note square opens the note.
 6. Line 4 shows the last two or three notes touched, each with read, edited or created, the ID, the title and the age; clicking a row opens the note.
 7. On the overview, clicking a card switches the context above to that worker's note.
