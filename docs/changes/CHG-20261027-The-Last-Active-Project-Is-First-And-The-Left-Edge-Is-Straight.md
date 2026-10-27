@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0724-The-Last-Active-Project-Is-First-And-The-Left-Edge-Is-Straight]]"]
-commit: ""
+commit: "e3f9084"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/project-health.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
