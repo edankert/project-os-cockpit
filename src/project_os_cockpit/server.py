@@ -38,7 +38,7 @@ from typing import Any, Iterable
 
 from . import decisions
 from . import agent_meters
-from . import now_trail
+from . import next_worker, now_trail
 from . import (
     acceptance, agents, cockpit, criteria, note_writes, renderer, templates,
     terminal_proxy,
@@ -4007,6 +4007,9 @@ def _make_handler(
             ``squares``, line 3 of its card: the tasks of that note's feature
             in the overview's phase-item shape (TASK-0705). They are left
             out of ``/api/cockpit/sessions`` for the same reason.
+            ``next_worker`` is the worker the focus item's lifecycle calls for
+            next, with what it will do and what it waits for, or null
+            (``next_worker.py``, TASK-0706).
             """
             snap = state.snapshot()
             snap.update(tracker.snapshot())
@@ -4041,6 +4044,13 @@ def _make_handler(
                 now_trail.enrich_workers(index, sess, snap.get("now"))
             except Exception:  # noqa: BLE001 - the cards read the rest
                 log.exception("worker squares failed")
+            # The worker that comes next, from the focus item's lifecycle
+            # (FEAT-0167 / TASK-0706). A failure serves null.
+            try:
+                snap["next_worker"] = next_worker.next_worker(index, sess)
+            except Exception:  # noqa: BLE001 - the cards read the rest
+                log.exception("next worker failed")
+                snap["next_worker"] = None
             # Each agent's context, cache and cost, from its own transcript
             # (FEAT-0163 / TASK-0700). A failure leaves the meters out.
             try:

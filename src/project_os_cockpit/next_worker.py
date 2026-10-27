@@ -1,0 +1,93 @@
+"""The worker that comes next, from the focus item's lifecycle (FEAT-0167 / TASK-0706).
+
+The worker cards end with a dashed card for the worker the lifecycle of the
+item in focus calls for next, before it has started. Its line 2 says what it
+will do and what it waits for: "Reviews FEAT-0163 once you have run TST-0099".
+The sidecar writes those words, so the cockpit and any other reader (Deck)
+say the same thing.
+
+**One rule for now** (FEAT-0167, decision 4). A feature in focus gets the
+independent reviewer when it is at ``review``, or when every one of its tasks
+is finished and it carries no review verdict. If a manual test covering the
+feature is not ``passing``, the reviewer waits for the person to run it. Any
+other focus item, or any other state, names no next worker. FEAT-0167 open
+question 1 asks whether there should be more rules.
+
+**Before it has started.** While an independent reviewer is running in the
+session, it is a worker with its own card, so no next worker is named.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from . import statuses
+from .cockpit import _is_manual_test, _test_feature_ids, focus_block
+from .index import Index
+from .now_trail import _feature_tasks, _focus_record
+
+#: The agent kind the review rule names, as Claude Code reports it.
+REVIEWER = "independent-reviewer"
+#: The worker colour slot the cards use for it (`WORKER_COLOUR_BY_KIND`).
+REVIEWER_COLOUR = "reviewer"
+
+
+def _norm(value: Any) -> str:
+    return str(value or "").strip().lower()
+
+
+def _reviewer_running(session: dict[str, Any] | None) -> bool:
+    agents = (session.get("agents") or []) if isinstance(session, dict) else []
+    return any(_norm(agent.get("type")) == REVIEWER for agent in agents)
+
+
+def _unrun_checks(index: Index, feature: Any) -> list[str]:
+    """The manual tests covering ``feature`` that are not passing, by ID. A
+    retired or superseded test is no longer owed."""
+    out = []
+    for test in index.notes_by_type("test"):
+        if not test.note_id or feature.note_id not in _test_feature_ids(index, test):
+            continue
+        status = _norm(test.status)
+        if not _is_manual_test(test) or status == "passing" or status in statuses.BANDS["archived"]:
+            continue
+        out.append(test.note_id)
+    return sorted(out)
+
+
+def _joined(ids: list[str]) -> str:
+    return ids[0] if len(ids) == 1 else f"{', '.join(ids[:-1])} and {ids[-1]}"
+
+
+def next_worker(index: Index, session: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """What ``/api/cockpit/state`` serves as ``next_worker``, or None."""
+    feature = _focus_record(index, focus_block(index))
+    if feature is None or _norm(feature.note_type) != "feature":
+        return None
+    status = _norm(feature.status)
+    if status in statuses.BANDS["archived"]:
+        return None
+    tasks = _feature_tasks(index, feature)
+    finished = bool(tasks) and all(statuses.is_completed(task.status) for task in tasks)
+    unreviewed = not str(feature.frontmatter.get("review_verdict") or "").strip()
+    if not (status == "review" or (finished and unreviewed)):
+        return None
+    if _reviewer_running(session):
+        return None
+    does = f"Reviews {feature.note_id}"
+    waits = _unrun_checks(index, feature)
+    waits_for = f"you have run {_joined(waits)}" if waits else None
+    return {
+        "type": REVIEWER,
+        "colour": REVIEWER_COLOUR,
+        "on": {
+            "id": feature.note_id or "",
+            "type": "feature",
+            "title": feature.title or feature.note_id or "",
+            "rel": feature.rel_path,
+        },
+        "does": does,
+        "waits_for": waits_for,
+        "waits_on": waits,
+        "text": f"{does} once {waits_for}" if waits_for else does,
+    }
