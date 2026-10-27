@@ -38,7 +38,7 @@ from typing import Any, Iterable
 
 from . import decisions
 from . import agent_meters
-from . import next_worker, now_trail
+from . import next_worker, now_trail, unpushed
 from . import (
     acceptance, agents, cockpit, criteria, note_writes, renderer, templates,
     terminal_proxy,
@@ -1392,6 +1392,16 @@ def _make_handler(
 
             if path == "/api/cockpit/history":
                 self._serve_cockpit_history(parsed.query)
+                return
+
+            if path == "/api/cockpit/unpushed":
+                # The commits not pushed, grouped by feature (TASK-0712). Not
+                # cached here: git_state holds its own reading, and `fresh=1`
+                # declines it after a push, as /api/cockpit/history does.
+                params = urllib.parse.parse_qs(parsed.query)
+                self._respond_json(unpushed.unpushed_payload(
+                    project_root, index, fresh=(params.get("fresh") or [""])[0] == "1",
+                ))
                 return
 
             if path == "/api/cockpit/activity":

@@ -130,6 +130,8 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 
 [[TASK-0711]] (2026-10-27, [[CHG-20261027-The-Overview-Shows-Where-The-Workers-Are]]) built criterion 5 and the second of criterion 3's sections, and criterion 10's no-phase case: one row of squares per phase a worker is on, each worker's ring on its note; a click on a phase in the left pane adds its row. Proved by `desktop/tests/where-workers.test.mjs`.
 
+[[TASK-0712]] (2026-10-27, [[CHG-20261027-The-Sidecar-Groups-The-Commits-Not-Pushed-By-Feature]]) built the data for criterion 6: `/api/cockpit/unpushed` groups the commits not pushed by the feature each subject names, under decision 3, with the total unknown when there is no upstream. On this repo 24 of 63 such commits are no feature, nearly all "Records the commit in the change note." Proved by `tests/test_unpushed_by_feature.py`.
+
 ## Links
 
 - Design: [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], plate 1
