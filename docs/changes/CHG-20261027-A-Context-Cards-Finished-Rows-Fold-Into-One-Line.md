@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0708-A-Context-Cards-Finished-Rows-Fold-Into-One-Line]]", "[[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "3a8a722"
 pr: ""
 impacts: ["src/project_os_cockpit/cockpit.py", "desktop/src/renderer/completed-work.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
