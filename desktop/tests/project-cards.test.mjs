@@ -454,3 +454,19 @@ test('the since-line says what needs you first, so the end of the line is the pa
   assert.equal(d(0, 0), '');
   assert.equal(box.__since(undefined), '');
 });
+
+test('each card has a line around it, 6 px from the next, and the open one a blue border (TASK-0738)', async () => {
+  const css = (await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (sel) => {
+    const m = new RegExp(`(?:^|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm').exec(css);
+    assert.ok(m, `no rule for ${sel}`);
+    return m[1];
+  };
+  // A permission prompt stays a plain row (TASK-0670); approval-card.test.mjs holds that.
+  assert.match(rule('.ws-attention-row'), /border: 1px solid var\(--border\);/, 'a project card has no line');
+  assert.match(rule('.ws-attention-row'), /border-radius: 8px;/);
+  assert.match(rule('.ws-attention-scroll'), /gap: 6px;/);
+  assert.match(css, /\.ws-attention-row\.is-open,\s*\.ws-attention-row\.is-open:hover \{ border-color: var\(--accent-link\); box-shadow: 0 0 0 1px var\(--accent-link\); \}/);
+  assert.doesNotMatch(css, /\.ws-attention-row\.is-open \{ outline/, 'the old outline is back over the border');
+});
+

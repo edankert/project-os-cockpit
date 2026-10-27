@@ -3341,7 +3341,7 @@ a.ov-phase-title:hover {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 .ws-attention-head {
   font-size: 10px;
@@ -3351,13 +3351,18 @@ a.ov-phase-title:hover {
   color: var(--text-faint);
   padding: 4px 8px 2px;
 }
+/* A line around each card, as around a worker card in the right pane
+ * (TASK-0738, Edwin's option A): with a worker per line a card can be six
+ * lines tall, and the 6 px gap alone did not say where one ended. */
 .ws-attention-row {
   position: relative;
   display: flex;
   align-items: stretch;
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
 }
-.ws-attention-row:hover { background: var(--row-hover); }
+.ws-attention-row:hover { background: var(--row-hover); border-color: var(--text-faint); }
 .ws-attention-main {
   flex: 1;
   min-width: 0;
@@ -3442,7 +3447,7 @@ a.ov-phase-title:hover {
   right: 4px;
   width: 24px;
   opacity: 0;
-  background: var(--bg-elevated);
+  background: inherit;
   border: none;
   color: var(--text-faint);
   cursor: pointer;
@@ -3594,8 +3599,11 @@ a.ov-phase-title:hover {
 .ws-card-link { cursor: pointer; }
 .ws-card-link:hover { text-decoration: underline; }
 .ws-attention-since:hover { color: var(--accent-link); }
-/* The open project has the blue outline. No coloured left edge (TASK-0728). */
-.ws-attention-row.is-open { outline: 1px solid var(--accent-link); outline-offset: -1px; }
+/* The open project's card has a blue border, two pixels deep, the way a
+ * selected worker card has its colour (TASK-0738). No coloured left edge
+ * (TASK-0728). */
+.ws-attention-row.is-open,
+.ws-attention-row.is-open:hover { border-color: var(--accent-link); box-shadow: 0 0 0 1px var(--accent-link); }
 .ws-attention-dismiss { height: 22px; }
 /* A permission prompt's first line: the worker, what it wants, how long. */
 .ws-approval-waited { margin-left: auto; font-size: 10.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; flex: none; }

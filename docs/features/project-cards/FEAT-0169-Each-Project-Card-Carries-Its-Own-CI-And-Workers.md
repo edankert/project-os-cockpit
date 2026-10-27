@@ -26,6 +26,7 @@ tasks:
   - "[[TASK-0735-Projects-Are-Ordered-By-Their-Last-Change-Not-By-Being-Opened]]"
   - "[[TASK-0736-A-Project-Seen-Before-Its-Session-State-Is-Still-Placed-By-Its-Session]]"
   - "[[TASK-0737-The-Project-Card-Has-One-Job-Per-Line-And-Each-Part-Opens-Its-Page]]"
+  - "[[TASK-0738-Each-Project-Card-Has-A-Line-Around-It]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"
