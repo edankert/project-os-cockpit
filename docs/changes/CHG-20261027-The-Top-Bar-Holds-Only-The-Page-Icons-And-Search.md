@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0716-The-Top-Bar-Holds-Only-The-Page-Icons-And-Search]]", "[[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]", "[[ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You]]"]
-commit: ""
+commit: "e18ffc3"
 pr: ""
 impacts: ["desktop/src/renderer/index.html", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/project-row.ts"]
 platforms: []
