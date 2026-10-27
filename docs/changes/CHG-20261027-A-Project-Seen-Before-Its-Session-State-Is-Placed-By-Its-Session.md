@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0736-A-Project-Seen-Before-Its-Session-State-Is-Still-Placed-By-Its-Session]]"]
-commit: ""
+commit: "b28db31"
 pr: ""
 impacts: ["desktop/src/renderer/project-health.ts"]
 platforms: []
