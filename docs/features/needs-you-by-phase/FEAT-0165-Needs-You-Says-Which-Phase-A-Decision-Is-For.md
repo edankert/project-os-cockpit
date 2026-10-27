@@ -7,7 +7,7 @@ status: planned
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-25
-updated: 2026-10-26
+updated: 2026-10-27
 source:
   - "Edwin 2026-10-25: 'On the now section can we mark the needs you items for each phase, so we can hide away needs you items (decisions) which are not required for the actual current active phase? (review and suggest)'"
   - "Edwin 2026-10-25: '3. your suggestion'"
@@ -18,6 +18,7 @@ tasks:
   - "[[TASK-0697-The-Sidecar-Gives-Each-Owed-Decision-Its-Phase-And-Rests-A-Planned-Phases]]"
   - "[[TASK-0698-Needs-You-Is-Drawn-By-Phase]]"
   - "[[TASK-0699-Needs-You-By-Phase-Is-Proved-And-The-Register-Updated]]"
+  - "[[TASK-0719-The-No-Phase-Line-Has-A-Review-Row-For-Open-Agent-Requests]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0101-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"
@@ -57,6 +58,7 @@ Needs you groups its decisions by phase, and a decision for a planned phase stop
 - A decision whose phases are all `planned` or `deferred` rests. It leaves the badges and the heading's total, and is named in grey on the left pane's folded Planned line, for example "3 waiting, not counted".
 - A decision for an active phase counts. It is drawn as one row under that phase in the left pane: a red verb (Approve, Triage, Decide, Accept or Run), the note's ID in its type's colour, and its title.
 - Decisions with no phase sit under a "No phase" line after the active phases. That line holds ADRs without a phase, decisions whose subject has no phase, decisions whose phases are all closed, and triage issues. It always counts.
+- When the review ledger holds open agent requests (proposals and questions), the No phase line has a Review row naming how many, which opens the review page. Edwin agreed this on 2026-10-27; [[TASK-0719-The-No-Phase-Line-Has-A-Review-Row-For-Open-Agent-Requests|TASK-0719]] builds it.
 - The same rows sit under their phase on the other pages' navigators. On the features page that is the features-by-phase tree, so REQ-0032 and REQ-0034 sit under PHASE-029 inside the open Planned line.
 - The heading of the waiting list shows the same total as the badges.
 

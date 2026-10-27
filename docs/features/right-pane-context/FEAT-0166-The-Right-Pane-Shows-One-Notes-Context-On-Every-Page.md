@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-10-27
 source:
   - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], sections 'The right pane, context' and 'Where the data comes from'"
   - "Edwin 2026-10-26, accepting DES-0017: 'I am happy, please write up the design and then split up the build into tasks'"
@@ -16,6 +16,7 @@ requirements: []
 tasks:
   - "[[TASK-0702-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page-And-Names-Whose-It-Is]]"
   - "[[TASK-0708-A-Context-Cards-Finished-Rows-Fold-Into-One-Line]]"
+  - "[[TASK-0718-The-Tests-Page-Shows-The-Acceptance-Debt]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0102-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]"
@@ -64,6 +65,7 @@ Edwin cannot tell from the cockpit which note the work is about. Today the right
 1. **The layout is DES-0017's**, accepted by Edwin on 2026-10-26.
 2. **On the overview with no live session, the context shows the focus item** (planner). DES-0017 says main's note; with no session, main's note is the Now item TASK-0691 already falls back to, which is the focus item.
 3. **The record column is removed, not moved** (planner, from DES-0017: "The overview's record column leaves the right pane"). Its facts have their own pages (decisions, verification, release). The capability register row says where each one is reached.
+4. **Acceptance debt moves to the Tests page** (Edwin, 2026-10-27: "both suggestions agreed"). It was the one record-column fact with no other page; [[TASK-0718-The-Tests-Page-Shows-The-Acceptance-Debt|TASK-0718]] builds it.
 
 ## Acceptance Criteria
 

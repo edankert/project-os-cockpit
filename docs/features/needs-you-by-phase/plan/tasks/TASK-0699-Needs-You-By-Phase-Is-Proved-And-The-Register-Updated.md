@@ -7,12 +7,12 @@ status: backlog
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-25
-updated: 2026-10-26
+updated: 2026-10-27
 source: ["[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"]
 parent: "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"
 effort: "S"
 due: ""
-depends: ["[[TASK-0697-The-Sidecar-Gives-Each-Owed-Decision-Its-Phase-And-Rests-A-Planned-Phases]]", "[[TASK-0698-Needs-You-Is-Drawn-By-Phase]]"]
+depends: ["[[TASK-0697-The-Sidecar-Gives-Each-Owed-Decision-Its-Phase-And-Rests-A-Planned-Phases]]", "[[TASK-0698-Needs-You-Is-Drawn-By-Phase]]", "[[TASK-0719-The-No-Phase-Line-Has-A-Review-Row-For-Open-Agent-Requests]]"]
 blocks: []
 related: []
 tests: ["[[TST-0101-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"]

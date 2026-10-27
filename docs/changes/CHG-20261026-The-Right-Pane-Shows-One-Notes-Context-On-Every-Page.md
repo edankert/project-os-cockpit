@@ -50,7 +50,7 @@ The column held seven cards. DES-0017 removes the column; these are the places e
 | The corpus counters (FEAT 168 · TASK 711 …) | The overview's tiles, until FEAT-0168 replaces them. |
 | Pinned | The Library navigator's Pinned group. |
 
-Two facts, acceptance debt and the open review requests, have no other place in the shell. They were put to Edwin with this change.
+Two facts, acceptance debt and the open review requests, have no other place in the shell. They were put to Edwin with this change, and on 2026-10-27 he agreed both suggested homes: acceptance debt on the Tests page ([[TASK-0718-The-Tests-Page-Shows-The-Acceptance-Debt|TASK-0718]]) and a Review row under "No phase" in the left pane's waiting list ([[TASK-0719-The-No-Phase-Line-Has-A-Review-Row-For-Open-Agent-Requests|TASK-0719]]).
 
 ## Who notices
 

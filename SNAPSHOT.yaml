@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 717
+  TASK: 719
   TST: 105
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -143,7 +143,7 @@ items:
       status: doing
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
-      tasks: [TASK-0702, TASK-0708]
+      tasks: [TASK-0702, TASK-0708, TASK-0718]
       note: "PLANNED 2026-10-26 from DES-0017 (accepted). The overview's right pane shows the selected worker's note instead of the record column; every page's context starts with a line naming the note and whose it is; a card mixing open and finished rows folds the finished ones into one line that is not a filter (TASK-0269). Acceptance TST-0102."
     FEAT-0167:
       file: "docs/features/worker-cards/FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane.md"
@@ -183,7 +183,7 @@ items:
       status: planned
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
-      tasks: [TASK-0697, TASK-0698, TASK-0699]
+      tasks: [TASK-0697, TASK-0698, TASK-0699, TASK-0719]
       note: "MOVED 2026-10-26 from PHASE-016 to PHASE-045 as part of DES-0017's build (Edwin: 'stop counting as suggested in FEAT-0165'). TASK-0698 is rewritten to draw the waits under each phase in DES-0017's left pane, after FEAT-0168's TASK-0709; TASK-0697 additionally takes pushes off the badges and calls the phase-less group 'No phase', both from DES-0017, which needs ADR-0044 decision 5 amended (open question in the note). Was: PLANNED 2026-10-25 on Edwin's 'can we mark the needs you items for each phase, so we can hide away needs you items (decisions) which are not required for the actual current active phase?' and his '3. your suggestion'. The rule is ADR-0044 (accepted 2026-10-25, amends ADR-0028 decision 4): a decision for a planned phase rests, off the badges and folded under that phase; one for another active phase counts and shows on that phase's row; phase-less ADRs, triage issues and pushes form a Whole project group. Nothing waits on Edwin. Acceptance TST-0101."
     FEAT-0162:
       file: "docs/features/strip-project-row/FEAT-0162-The-Strip-Above-The-Terminal-Says-Where-The-Project-Stands.md"
@@ -1030,6 +1030,16 @@ items:
       path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0718:
+      file: docs/features/right-pane-context/plan/tasks/TASK-0718-The-Tests-Page-Shows-The-Acceptance-Debt.md
+      status: backlog
+      parent: FEAT-0166
+      phase: "[[PHASE-045]]"
+    TASK-0719:
+      file: docs/features/needs-you-by-phase/plan/tasks/TASK-0719-The-No-Phase-Line-Has-A-Review-Row-For-Open-Agent-Requests.md
+      status: backlog
+      parent: FEAT-0165
+      phase: "[[PHASE-045]]"
     TASK-0702:
       file: "docs/features/right-pane-context/plan/tasks/TASK-0702-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page-And-Names-Whose-It-Is.md"
       status: done
@@ -3026,7 +3036,7 @@ items:
       owner: user:edwin
       goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
       features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169"]
-      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717"]
+      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719"]
       note: "2026-10-26: home of DES-0017 (accepted), built by FEAT-0166 to FEAT-0169 and FEAT-0165 in that design's order, TASK-0702 first. DES-0017 decides none of D1 to D16. ---- ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
     PHASE-044:
       file: "docs/phases/PHASE-044-The-Walk-Page-Reads-As-A-Script.md"
@@ -4017,7 +4027,7 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 168
     features_done: 136
-    tasks_total: 711
+    tasks_total: 713
     tasks_done: 651
     tests_total: 51
     tests_passing: 0
