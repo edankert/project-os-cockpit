@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0718-The-Tests-Page-Shows-The-Acceptance-Debt]]", "[[FEAT-0166-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]"]
-commit: ""
+commit: "d1b5aac"
 pr: ""
 impacts: ["desktop/src/renderer/acceptance-debt.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html"]
 platforms: []
