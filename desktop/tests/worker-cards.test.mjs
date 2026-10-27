@@ -162,7 +162,7 @@ test('each worker has one colour: main blue, planner orange, Explore purple, the
 
 test('a click on a card switches the context to that worker\'s note where no note is open', () => {
   const sel = fnBody('selectWorkerCard');
-  assert.match(sel, /contextSelection = card\.main \|\| !card\.note/);
+  assert.match(sel, /contextSelection = \('main' in card && card\.main\) \|\| !card\.note/);
   assert.match(sel, /\{ worker: card\.name, note: card\.note, key: card\.key \}/);
   assert.match(sel, /loadContextPane\(/);
   const draw = fnBody('drawWorkerCards');
@@ -208,6 +208,7 @@ test('the worker that comes next has a dashed card in its colour saying what it 
     text: 'Reviews FEAT-0167 once you have run TST-0103',
     title: 'independent-reviewer comes next and has not started. Reviews FEAT-0167: Each worker has a card. It waits until you have run TST-0103.',
     rel: 'features/worker-cards/FEAT-0167.md',
+    note: { id: 'FEAT-0167', rel: 'features/worker-cards/FEAT-0167.md' },
   });
   assert.equal(wk.nextWorkerCard({ ...NEXT, waits_for: null, waits_on: [], text: 'Reviews FEAT-0167' }).title,
     'independent-reviewer comes next and has not started. Reviews FEAT-0167: Each worker has a card.');
@@ -218,13 +219,11 @@ test('the worker that comes next has a dashed card in its colour saying what it 
   assert.match(build, /id\.className = 'ov-typed wk-next-id';\s*id\.dataset\.type = contextTypeForId\(m\[0\]\);/, 'line 2 colours each ID by type');
   assert.match(build, /doing\.append\(card\.text\.slice\(from\)\)/, 'and keeps the words after the last one');
   assert.match(css, /\.wk-next-id \{ white-space: nowrap; \}/, 'an ID is never split');
-  assert.match(build, /el\.addEventListener\('click', \(\) => \{ void navigateTo\(rel\); \}\)/, 'a click opens the note it will work on');
-  assert.match(build, /e\.key === 'Enter'[\s\S]{0,80}navigateTo\(rel\)/, 'and Enter does');
   assert.match(css, /\.wk-card\.is-next \{ border-style: dashed; border-color: var\(--wc\);/);
   assert.match(css, /\.wk-card\.is-next \.wk-card-doing \{ white-space: normal; \}/, 'line 2 wraps, so what it waits for is not cut off');
   // After the other cards, with or without a live session.
   const draw = fnBody('drawWorkerCards');
-  assert.ok(draw.indexOf('buildNextWorkerCard(next)') > draw.indexOf('buildWorkerCard(card,'), 'the dashed card is not last');
+  assert.ok(draw.indexOf('buildNextWorkerCard(next,') > draw.indexOf('buildWorkerCard(card,'), 'the dashed card is not last');
   assert.match(draw, /nextWorkerCard\(lastAgentSnap\?\.next_worker\)/);
 });
 
@@ -232,7 +231,7 @@ test('no dashed card when the sidecar names no next worker', () => {
   assert.equal(wk.nextWorkerCard(null), null);
   assert.equal(wk.nextWorkerCard(undefined), null);
   assert.equal(wk.nextWorkerCard({ ...NEXT, text: '' }), null, 'nothing to say is no card');
-  assert.match(fnBody('drawWorkerCards'), /if \(next\)\s*workerCardsList\.appendChild\(buildNextWorkerCard\(next\)\)/);
+  assert.match(fnBody('drawWorkerCards'), /if \(next\)\s*workerCardsList\.appendChild\(buildNextWorkerCard\(next, selectable, selectedKey === 'next'\)\)/);
 });
 
 test('the band above the terminal is gone, and the session\'s flags moved under the cards', () => {
@@ -366,4 +365,54 @@ test('a held card can be selected, and shows it is (TASK-0723)', () => {
   const rule = css.match(/\.wk-card\.is-held\.is-selected \{[^}]*\}/);
   assert.ok(rule, 'no rule for a held, selected card: the held outline hides the selection');
   assert.match(rule[0], /box-shadow: 0 0 0 1px var\(--severity-critical\), 0 0 0 3px var\(--wc\)/);
+});
+
+// ---- The dashed card selects like the others (TASK-0734) ----------------
+
+function nextHarness() {
+  const picked = []; const opened = [];
+  const doc = { createElement: () => Object.assign(new FakeEl(), {
+    append() {}, setAttribute() {}, matchAll: undefined,
+  }) };
+  const ctx = vm.createContext({
+    document: doc, contextTypeForId: () => 'feature',
+    selectWorkerCard: (card) => picked.push(card.key),
+    navigateTo: (rel) => { opened.push(rel); return Promise.resolve(); },
+  });
+  vm.runInContext(`${fnBody('buildNextWorkerCard')}\n}\nglobalThis.__b = buildNextWorkerCard;`, ctx);
+  return { build: ctx.__b, picked, opened };
+}
+
+test('a click on the dashed card selects it and leaves the page where it is', () => {
+  const h = nextHarness();
+  const card = wk.nextWorkerCard(NEXT);
+  const el = h.build(card, true, false);
+  assert.ok(el.classList.contains('is-selectable'));
+  assert.ok(!el.classList.contains('is-selected'));
+  el.click();
+  assert.deepEqual([h.picked, h.opened], [['next'], []], 'the click opened the note as the page');
+  assert.ok(h.build(card, true, true).classList.contains('is-selected'), 'no ring when selected');
+  // Where a note is open as the page, it is not selectable, like the others.
+  const off = h.build(card, false, true);
+  assert.ok(!off.classList.contains('is-selectable') && !off.classList.contains('is-selected'));
+  off.click();
+  assert.deepEqual(h.picked, ['next']);
+  // A next worker with no note says what it will do and selects nothing.
+  assert.equal(wk.nextWorkerCard({ ...NEXT, on: { id: '', type: '', title: '', rel: null } }).note, null);
+  assert.ok(!h.build({ ...card, note: null }, true, false).classList.contains('is-selectable'));
+});
+
+test('the selection follows the dashed card, and main can be selected after it', () => {
+  const draw = fnBody('drawWorkerCards');
+  assert.match(draw, /const still = sel\.key === 'next' \? next : cards\.find\(\(c\) => c\.key === sel\.key\);/);
+  assert.ok(draw.indexOf('const next = ') < draw.indexOf('const still = '), 'the dashed card is read after the selection');
+  const sel = fnBody('selectWorkerCard');
+  // main after the dashed card: main is selected again.
+  const main = wk.workerCards(session(), [], null, NOW)[0];
+  const box = vm.createContext({ drawWorkerCards() {}, loadContextPane: async () => {}, contextRoute: '', currentRel: '' });
+  vm.runInContext(`var contextSelection = null;\n${sel}\n}\nglobalThis.__s = selectWorkerCard; globalThis.__get = () => JSON.stringify(contextSelection);`, box);
+  box.__s(wk.nextWorkerCard(NEXT));
+  assert.deepEqual(JSON.parse(box.__get()), { worker: 'independent-reviewer', note: { id: 'FEAT-0167', rel: 'features/worker-cards/FEAT-0167.md' }, key: 'next' });
+  box.__s(main);
+  assert.deepEqual(JSON.parse(box.__get()), { worker: 'main', note: null });
 });

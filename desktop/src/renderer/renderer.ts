@@ -16000,11 +16000,16 @@ function drawWorkerCards(): void {
     if (scopePhaseList) renderOverviewScopePane();
   }
 
+  // The worker that comes next follows the others, with or without a live
+  // session: what it waits for is often the person (TASK-0707).
+  const next = workerCardsSidecarTooOld(lastAgentSnap) ? null : nextWorkerCard(lastAgentSnap?.next_worker);
+
   // The selected worker's note follows the worker; a worker that left hands
-  // the context back to main.
+  // the context back to main. The dashed card is selected like the others
+  // (TASK-0734).
   const sel = contextSelection;
   if (sel.key) {
-    const still = cards.find((c) => c.key === sel.key);
+    const still = sel.key === 'next' ? next : cards.find((c) => c.key === sel.key);
     contextSelection = still && still.note
       ? { worker: still.name, note: still.note, key: still.key }
       : { worker: 'main', note: null };
@@ -16027,10 +16032,7 @@ function drawWorkerCards(): void {
   for (const card of cards) {
     workerCardsList.appendChild(buildWorkerCard(card, selectable, card.key === selectedKey));
   }
-  // The worker that comes next follows the others, with or without a live
-  // session: what it waits for is often the person (TASK-0707).
-  const next = workerCardsSidecarTooOld(lastAgentSnap) ? null : nextWorkerCard(lastAgentSnap?.next_worker);
-  if (next) workerCardsList.appendChild(buildNextWorkerCard(next));
+  if (next) workerCardsList.appendChild(buildNextWorkerCard(next, selectable, selectedKey === 'next'));
   const own = stripActivity?.session_id === session?.session_id ? stripActivity : null;
   agentStripUndoc.hidden = !(live && (own?.undocumented || session?.undocumented));
   workerCardsEl.hidden = !activeId;
@@ -16042,9 +16044,10 @@ function drawWorkerCards(): void {
   }
 }
 
-/** Select a worker: where no note is open, the context shows its note. */
-function selectWorkerCard(card: WkCard): void {
-  contextSelection = card.main || !card.note
+/** Select a worker: where no note is open, the context shows its note. The
+ *  next worker's dashed card is selected the same way (TASK-0734). */
+function selectWorkerCard(card: WkCard | WkNextCard): void {
+  contextSelection = ('main' in card && card.main) || !card.note
     ? { worker: 'main', note: null }
     : { worker: card.name, note: card.note, key: card.key };
   drawWorkerCards();
@@ -16131,9 +16134,10 @@ function buildWorkerNoteRow(row: WkNoteRow): HTMLElement {
 /** The dashed card for the worker that comes next (DES-0017, plate 3): its
  *  name and `next` on line 1, what it will do and what it waits for on line
  *  2. A click opens the note it will work on. */
-function buildNextWorkerCard(card: WkNextCard): HTMLElement {
+function buildNextWorkerCard(card: WkNextCard, selectable: boolean, selected: boolean): HTMLElement {
   const el = document.createElement('div');
   el.className = 'wk-card is-next';
+  if (selectable && selected) el.className += ' is-selected';
   el.dataset.key = card.key;
   el.dataset.colour = card.colour;
   el.title = card.title;
@@ -16162,14 +16166,17 @@ function buildNextWorkerCard(card: WkNextCard): HTMLElement {
   }
   doing.append(card.text.slice(from));
   el.append(head, doing);
-  if (card.rel) {
-    const rel = card.rel;
-    el.classList.add('is-selectable');
+  // Selected like every other card, so its note shows in the context and the
+  // page stays (TASK-0734). It used to open its note as the page, and with a
+  // note open no card is selectable: main could not be selected again.
+  if (selectable && card.note) {
+    el.className += ' is-selectable';
     el.tabIndex = 0;
     el.setAttribute('role', 'button');
-    el.addEventListener('click', () => { void navigateTo(rel); });
+    el.title = `${card.title}\nShow ${card.name}'s note in the context above`;
+    el.addEventListener('click', () => selectWorkerCard(card));
     el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void navigateTo(rel); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectWorkerCard(card); }
     });
   }
   return el;

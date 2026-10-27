@@ -296,8 +296,11 @@ interface WkNextCard {
   /** Line 2: what it will do and what it waits for. */
   text: string;
   title: string;
-  /** The note it will work on, which a click opens. */
+  /** The note it will work on. */
   rel: string | null;
+  /** That note, for the context when the card is selected, as a worker
+   *  card's `note` (TASK-0734). */
+  note: { id: string; rel: string | null } | null;
 }
 
 /** The dashed card for the worker that comes next, or null when none is. */
@@ -310,6 +313,7 @@ function nextWorkerCard(next: WkNext | null | undefined): WkNextCard | null {
     text: next.text,
     title: `${name} comes next and has not started. ${next.does}${next.on.title ? `: ${next.on.title}` : ''}.${waits}`,
     rel: next.on.rel ?? null,
+    note: next.on.id ? { id: next.on.id, rel: next.on.rel ?? null } : null,
   };
 }
 
