@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0699-Needs-You-By-Phase-Is-Proved-And-The-Register-Updated]]", "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]", "[[ADR-0044-A-Decision-For-A-Planned-Phase-Waits]]"]
-commit: ""
+commit: "75f7e9d"
 pr: ""
 impacts: []
 platforms: []
