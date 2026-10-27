@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0723-A-Selected-Card-Shows-It-Is-Selected-While-Its-Prompt-Is-Held]]"]
-commit: ""
+commit: "8dcf609"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.css"]
 platforms: []
