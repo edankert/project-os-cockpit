@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0732-A-Session-Waiting-For-You-Still-Counts-As-Running]]"]
-commit: ""
+commit: "d59a781"
 pr: ""
 impacts: ["src/project_os_cockpit/claude_processes.py", "src/project_os_cockpit/agent_hooks.py", "src/project_os_cockpit/server.py"]
 platforms: []
