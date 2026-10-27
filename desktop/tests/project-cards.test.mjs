@@ -8,9 +8,13 @@
 // - permission prompts come first, each naming the worker, what it wants, how
 //   long it has waited and its project, under a heading that is not
 //   "Needs you", and "N finished today · sessions ›" stays under the cards;
-// - a card's four lines: the name, a dot per worker in its colour and the
-//   total cost; the workers' summary, or the agent state with no workers; the
-//   since-line, which opens History; the health line;
+// - a card's lines (TASK-0737): the name and the total cost; each worker's
+//   dot and a few words, or a live session's state with no workers; the
+//   health line on one line, git at its right; the since-line, need you
+//   first;
+// - each part opens its own page: the cost the session's page, main the
+//   terminal, an agent the overview with its card selected, CI and tests the
+//   Tests page, git and the since-line History;
 // - a failed CI run gives the red left edge, the open project the blue
 //   outline, and the open project's card reads the right pane's session;
 // - a project earns a card for a worker at work or a failed CI run, and
@@ -84,6 +88,7 @@ before(async () => {
     navigateTo: (rel) => { ctx.log.push(`nav ${rel}`); return Promise.resolve(); },
     openWorkspace: async (id) => { ctx.log.push(`open ${id}`); },
     showTerminal: () => { ctx.log.push('terminal'); },
+    drawWorkerCards: () => { ctx.log.push(`cards ${JSON.stringify(ctx.contextSelection)} ${JSON.stringify(ctx.workerPick)}`); },
     dismissAlert: (ws, key) => { ctx.log.push(`dismiss ${ws} ${key}`); },
     answerApproval: async () => {},
     isAlertAcked: () => false,
@@ -107,8 +112,9 @@ before(async () => {
     + 'var workspaces = [{ id: "ws1", name: "project-os-cockpit" }, { id: "ws2", name: "your-trainer" }];\n'
     + 'var agentStates = new Map(); var fleetHealth = new Map(); var approvalsByWs = new Map();\n'
     + 'var projectChanges = new Map(); var saved = 0; function saveProjectChanges() { saved += 1; }\n'
+    + 'var contextSelection = { worker: "main", note: null }; var workerPick = null;\n'
     + 'var attentionPanel = document.createElement("div");\n'
-    + ['sessionForCards', 'cardRow', 'cardHealth', 'buildAttentionRow', 'approvalCardText', 'buildApprovalRow',
+    + ['sessionForCards', 'cardRow', 'cardHealth', 'cardPart', 'buildAttentionRow', 'approvalCardText', 'buildApprovalRow',
       'liveApprovalRows', 'paintAttention', 'attentionFingerprint', 'attentionEntries', 'noteProjectChanges'].map(fn).join('\n')
     + '\nglobalThis.__t = { buildAttentionRow, buildApprovalRow, paintAttention, attentionFingerprint, cardRow, attentionEntries };', ctx);
 });
@@ -116,7 +122,7 @@ before(async () => {
 function reset() {
   ctx.log.length = 0;
   ctx.finished = 0;
-  vm.runInContext('activeId = "ws1"; stripSession = null; fleetHealth.clear(); approvalsByWs.clear(); agentStates.clear(); projectChanges.clear();', ctx);
+  vm.runInContext('activeId = "ws1"; stripSession = null; fleetHealth.clear(); approvalsByWs.clear(); agentStates.clear(); projectChanges.clear(); contextSelection = { worker: "main", note: null }; workerPick = null;', ctx);
 }
 const card = (over = {}) => ({ workspaceId: 'ws2', name: 'your-trainer', kind: 'project', message: 'Codex · turn finished — review · 6m', ts: '', ...over });
 
@@ -153,49 +159,112 @@ test('prompts come first with their worker, wait and project, under Projects, an
   assert.equal(unknown.find('ws-approval-title')[0].textContent, 'a subagent wants to run');
 });
 
-test('a card has its four lines: name, dots and cost; summary; since-line; health', async () => {
+test('a card has its lines: name and cost; each worker; health on one line; since-line (TASK-0737)', async () => {
   reset();
   ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', dirty: 2, ahead: 25, remoteKind: 'backup', facts: facts({ session: SESSION }) });
-  const row = ctx.__t.buildAttentionRow(card({ since: 'since 2h ago · 3 transitions · 1 need you' }));
+  const row = ctx.__t.buildAttentionRow(card({ since: '1 need you · 3 status changes · since 2h ago' }));
   const body = row.find('ws-attention-body')[0];
-  const [top, msg, since, health] = body.children;
+  const [top, workers, health, since] = body.children;
   assert.equal(top.find('ws-attention-name')[0].textContent, 'your-trainer');
-  assert.deepEqual(top.find('ws-card-dot').map((d) => [d.dataset.colour, d.title]), [['main', 'main'], ['planner', 'planner']]);
   assert.equal(top.find('ws-card-cost')[0].textContent, '$47.25');
-  assert.match(msg.textContent, /^2 workers · /);
-  assert.equal(since.textContent, 'since 2h ago · 3 transitions · 1 need you');
-  assert.deepEqual(health.children.map((c) => [c.className, c.textContent]), [
-    ['ws-health-ci', '✓ CI'],
-    ['ws-health-tests', '✓ tests 2358/2358'],
-    ['ws-health-dirty', '2 not committed'],
-    ['ws-health-ahead', '25 commits not pushed'],
+  assert.equal(top.find('ws-card-dot').length, 0, 'the worker dots are back on line 1');
+  // Each worker: its dot in its colour, beside its own few words.
+  assert.equal(workers.className, 'ws-attention-workers');
+  assert.deepEqual(workers.children.map((w) => [w.children[0].dataset.colour, w.children[1].textContent]), [
+    ['main', 'main editing FEAT-0163.md'], ['planner', 'planner thinking'],
   ]);
-  // The dismiss is still the card's last child.
+  // CI and tests at the left, git at the right, each a group of its own.
+  assert.deepEqual(health.children.map((g) => [g.className, g.children.map((c) => [c.className, c.textContent])]), [
+    ['ws-health-left', [['ws-health-ci ws-card-link', '✓ CI'], ['ws-health-tests ws-card-link', '✓ tests 2358/2358']]],
+    ['ws-health-git', [['ws-health-dirty ws-card-link', '2 not committed'], ['ws-health-ahead ws-card-link', '25 not pushed']]],
+  ]);
+  assert.equal(since.textContent, '1 need you · 3 status changes · since 2h ago');
+  // The dismiss is still the card's last child, shown on hover.
   assert.equal(row.children.at(-1).className, 'ws-attention-dismiss');
 
-  // No workers: line 2 is the agent state, and no dots or cost are drawn.
+  // Git alone: no empty left group. A restart part stays at the left.
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', ahead: 3, remoteKind: 'backup', facts: facts({ ci: null, tests: null }) });
+  assert.deepEqual(ctx.__t.buildAttentionRow(card()).find('ws-attention-health')[0].children.map((c) => c.className), ['ws-health-git']);
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', ahead: 3, remoteKind: 'backup', facts: facts({ ci: null, tests: null, sidecarStale: true }) });
+  assert.deepEqual(ctx.__t.buildAttentionRow(card()).find('ws-attention-health')[0].children.map((g) => [g.className, g.children[0].className]), [
+    ['ws-health-left', 'ws-health-restart'], ['ws-health-git', 'ws-health-ahead ws-card-link'],
+  ]);
+
+  // No workers and no live session: no line 2 at all, and an empty dot.
   ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts() });
   const quiet = ctx.__t.buildAttentionRow(card());
-  assert.equal(quiet.find('ws-attention-msg')[0].textContent, 'Codex · turn finished — review · 6m');
-  assert.equal(quiet.find('ws-card-dot').length, 0);
+  assert.equal(quiet.find('ws-attention-msg').length, 0, '"no agent yet" took a line');
+  assert.equal(quiet.find('ws-attention-workers').length, 0);
   assert.equal(quiet.find('ws-card-cost').length, 0);
+  assert.ok(!/agent-/.test(quiet.className));
+  // A live session with no workers on record says its state.
+  ctx.agentStates.set('ws2', { state: 'busy', ts: new Date().toISOString() });
+  const busy = ctx.__t.buildAttentionRow(card());
+  assert.ok(busy.classList.contains('agent-busy'));
+  assert.equal(busy.find('ws-attention-msg')[0].textContent, 'Codex · turn finished — review · 6m');
+  // A waiting card always says why it is there.
+  ctx.agentStates.clear();
+  assert.equal(ctx.__t.buildAttentionRow(card({ kind: 'waiting' })).find('ws-attention-msg').length, 1);
   // No sidecar: nothing unknown is drawn.
   ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: { live: false, ci: null, tests: null, sidecarStale: null, session: null, sessionKnown: false, readAt: 0 } });
   assert.equal(ctx.__t.buildAttentionRow(card()).find('ws-attention-health').length, 0);
 });
 
-test('the since-line opens that project\'s History, not the card\'s own place', async () => {
+test('a kept session ends line 2 with when it was seen', async () => {
   reset();
-  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts() });
-  const row = ctx.__t.buildAttentionRow(card({ since: 'since 2h ago · 1 need you' }));
-  const stopped = row.find('ws-attention-since')[0].fire('click');
-  await tick(); await tick();
-  assert.equal(stopped, true, 'the click also reached the card');
-  assert.deepEqual(ctx.log, ['open ws2', 'nav ~history']);
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ live: false, readAt: Date.now() - 25 * 60_000, session: SESSION }) });
+  const line = ctx.__t.buildAttentionRow(card()).find('ws-attention-workers')[0];
+  assert.equal(line.children.at(-1).className, 'ws-card-seen');
+  assert.equal(line.children.at(-1).textContent, 'seen 25 min ago');
+});
+
+const clickOn = async (el) => { const stopped = el.fire('click'); await tick(); await tick(); return stopped; };
+
+test('each part of a card opens its own page, in that card\'s project (TASK-0737)', async () => {
+  reset();
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', dirty: 2, ahead: 25, remoteKind: 'backup', facts: facts({ session: SESSION }) });
+  const row = ctx.__t.buildAttentionRow(card({ since: '1 need you · since 2h ago' }));
+  const go = async (el) => {
+    ctx.log.length = 0;
+    assert.equal(await clickOn(el), true, 'the click also reached the card');
+    return [...ctx.log];
+  };
+  assert.deepEqual(await go(row.find('ws-card-cost')[0]), ['open ws2', 'nav ~session/s1']);
+  assert.deepEqual(await go(row.find('ws-health-ci')[0]), ['open ws2', 'nav ~tests']);
+  assert.deepEqual(await go(row.find('ws-health-tests')[0]), ['open ws2', 'nav ~tests']);
+  assert.deepEqual(await go(row.find('ws-health-dirty')[0]), ['open ws2', 'nav ~history']);
+  assert.deepEqual(await go(row.find('ws-health-ahead')[0]), ['open ws2', 'nav ~history']);
+  assert.deepEqual(await go(row.find('ws-attention-since')[0]), ['open ws2', 'nav ~history']);
+  // main: the terminal, with main selected.
+  const [mainEl, planner] = row.find('ws-card-worker');
+  assert.deepEqual(await go(mainEl), ['open ws2', 'cards {"worker":"main","note":null} null', 'terminal']);
+  // An agent: the overview, its card picked for when its project's cards arrive.
+  assert.deepEqual(await go(planner), ['open ws2', 'cards {"worker":"main","note":null} {"wsId":"ws2","key":"a1"}', 'nav ~overview']);
+  // Each says where it goes on hover.
+  assert.match(planner.title, /^planner: .*\nShows its note in the right pane\.$/);
+  assert.match(mainEl.title, /Opens the terminal\.$/);
+  assert.match(row.find('ws-card-cost')[0].title, /Opens the session's page\.$/);
+  // The open project is not opened again.
+  vm.runInContext('activeId = "ws2"', ctx);
+  assert.deepEqual(await go(row.find('ws-health-ci')[0]), ['nav ~tests']);
+  // The card itself still opens the overview.
+  vm.runInContext('activeId = "ws1"', ctx);
   ctx.log.length = 0;
   row.find('ws-attention-main')[0].fire('click');
   await tick(); await tick();
   assert.deepEqual(ctx.log, ['open ws2', 'nav ~overview']);
+});
+
+test('restart, and a cost with no session, open nothing of their own', async () => {
+  reset();
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ sidecarStale: true, session: { ...SESSION, session_id: undefined } }) });
+  const row = ctx.__t.buildAttentionRow(card());
+  const restart = row.find('ws-health-restart')[0];
+  assert.ok(!restart.classList.contains('ws-card-link'));
+  assert.match(restart.title, /Restart the cockpit/);
+  const cost = row.find('ws-card-cost')[0];
+  assert.ok(!cost.classList.contains('ws-card-link'));
+  assert.equal(cost.fire('click'), false);
 });
 
 test('a failed CI run is the red ✕ on the health line, with no left edge; the open project the blue outline (TASK-0728)', async () => {
@@ -206,8 +275,9 @@ test('a failed CI run is the red ✕ on the health line, with no left edge; the 
   assert.equal(red.children[0].children[0].className, 'ws-attention-dot', 'the dot is not back');
   assert.ok(!red.classList.contains('is-open'));
   const ci = red.find('ws-health-ci')[0];
-  assert.equal(ci.className, 'ws-health-ci is-bad');
-  assert.equal(ci.title, 'https://github.com/x');
+  assert.equal(ci.className, 'ws-health-ci is-bad ws-card-link');
+  assert.equal(ci.textContent, '✕ CI · 6 h');
+  assert.equal(ci.title, 'CI link-check · 6 h · https://github.com/x. Opens the Tests page.');
 
   ctx.fleetHealth.set('ws1', { workspaceId: 'ws1', facts: facts() });
   const open = ctx.__t.buildAttentionRow(card({ workspaceId: 'ws1', name: 'project-os-cockpit' }));
@@ -370,4 +440,17 @@ test('the order\'s stamps survive storage that fails or holds rubbish (TASK-0735
   assert.deepEqual([...ok.__m.keys()], ['ws1'], 'a damaged entry was loaded');
   kept.k = '{not json';
   assert.equal(load(store).__m.size, 0);
+});
+
+test('the since-line says what needs you first, so the end of the line is the part cut (TASK-0737)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const start = renderer.indexOf('function sinceLine(');
+  const box = vm.createContext({ relativeTime: () => '2h ago' });
+  vm.runInContext(`${renderer.slice(start, renderer.indexOf('\n}\n', start) + 3)}\nglobalThis.__since = sinceLine;`, box);
+  const d = (needsYou, transitions, seenAt = '2026-10-27T10:00:00Z') => box.__since({ needsYou, transitions, seenAt, computedAt: '' });
+  assert.equal(d(2, 14), '2 need you · 14 status changes · since 2h ago');
+  assert.equal(d(0, 1), '1 status change · since 2h ago');
+  assert.equal(d(1, 0, '1970-01-01T00:00:00Z'), '1 need you · since first run');
+  assert.equal(d(0, 0), '');
+  assert.equal(box.__since(undefined), '');
 });

@@ -111,6 +111,9 @@ interface WkCard {
   /** Line 2. `held` paints it red and outlines the card. */
   doing: string;
   doingTitle: string;
+  /** Line 2 in a few words, for a project card: `editing FEAT-0163.md`,
+   *  `running a command`, `waiting for you` (TASK-0737). */
+  brief: string;
   held: boolean;
   /** Line 3: the tasks of the feature the worker is on, in order; empty
    *  when the worker is on no note (TASK-0705). */
@@ -247,30 +250,32 @@ function doingLine(
     state?: string | null; main: boolean; description?: string;
   },
   nowMs: number,
-): { text: string; title: string; held: boolean } {
+): { text: string; title: string; brief: string; held: boolean } {
   if (opts.held) {
     const text = `Waiting for your permission · ${opts.held.tool}`;
-    return { text, title: `${text}. Answer it in the projects panel or the terminal.`, held: true };
+    return { text, title: `${text}. Answer it in the projects panel or the terminal.`, brief: 'waiting for your permission', held: true };
   }
   if (opts.done) {
     const ago = opts.ended ? nowMs - Date.parse(opts.ended) : 0;
     const text = ago < 60_000 ? 'Done just now' : `Done ${durationText(ago)} ago`;
-    return { text, title: text, held: false };
+    return { text, title: text, brief: 'done', held: false };
   }
   if (opts.running) {
     const words = callText(opts.running);
     const text = `${words} · ${durationText(nowMs - Date.parse(opts.running.started))}`;
-    return { text, title: `${opts.running.tool}: ${opts.running.words}`, held: false };
+    // A command is too long for a project card; its words are on hover.
+    const brief = opts.running.tool === 'Bash' ? 'running a command' : words.charAt(0).toLowerCase() + words.slice(1);
+    return { text, title: `${opts.running.tool}: ${opts.running.words}`, brief, held: false };
   }
   if (opts.main) {
-    if (opts.state === 'idle') return { text: 'Waiting for your next prompt', title: 'The turn is over.', held: false };
+    if (opts.state === 'idle') return { text: 'Waiting for your next prompt', title: 'The turn is over.', brief: 'ready for a prompt', held: false };
     if (opts.state === 'needs-input' || opts.state === 'waiting') {
-      return { text: 'Waiting for you', title: 'The session asked you something in the terminal.', held: false };
+      return { text: 'Waiting for you', title: 'The session asked you something in the terminal.', brief: 'waiting for you', held: false };
     }
-    return { text: 'Thinking', title: 'Between calls.', held: false };
+    return { text: 'Thinking', title: 'Between calls.', brief: 'thinking', held: false };
   }
   const asked = opts.description || '';
-  return { text: asked || 'Thinking', title: asked ? `Asked: ${asked}` : 'Between calls.', held: false };
+  return { text: asked || 'Thinking', title: asked ? `Asked: ${asked}` : 'Between calls.', brief: 'thinking', held: false };
 }
 
 /** The agents that stopped, newest first. The sidecar serves each one until
@@ -341,7 +346,7 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
     cost: m ? `~$${m.cost_usd.toFixed(2)}` : '',
     costTitle: "This agent's cost so far, estimated from its transcript's token counts and a price table that drifts.",
     cache: m?.cache ?? null,
-    doing: doing.text, doingTitle: doing.title, held: doing.held,
+    doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: a.squares ?? [], on: a.on?.id ?? '', phase: a.on?.phase ?? '',
     onType: a.on?.type ?? '', onTitle: a.on?.title ?? '', onRel: a.on?.rel ?? null,
     notes: noteRows(a.tickets),
@@ -382,7 +387,7 @@ function workerCards(
     cost: typeof cost?.total_cost_usd === 'number' ? `$${cost.total_cost_usd.toFixed(2)}` : '',
     costTitle: "The session's cost so far, as Claude Code's statusline reports it.",
     cache,
-    doing: doing.text, doingTitle: doing.title, held: doing.held,
+    doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: session.squares ?? [], on: session.on?.id ?? '', phase: session.on?.phase ?? '',
     onType: session.on?.type ?? '', onTitle: session.on?.title ?? '', onRel: session.on?.rel ?? null,
     notes: noteRows(session.tickets),

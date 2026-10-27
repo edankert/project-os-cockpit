@@ -416,3 +416,37 @@ test('the selection follows the dashed card, and main can be selected after it',
   box.__s(main);
   assert.deepEqual(JSON.parse(box.__get()), { worker: 'main', note: null });
 });
+
+test('a worker picked on a project card is selected when its project\'s cards arrive (TASK-0737)', () => {
+  assert.match(fnBody('drawWorkerCards'), /applyWorkerPick\(cards\);\s*const sel = contextSelection;/);
+  const box = vm.createContext({ loaded: 0, contextRoute: '', currentRel: '~overview' });
+  box.loadContextPane = async () => { box.loaded += 1; };
+  vm.runInContext(`var contextSelection = { worker: 'main', note: null }; var workerPick = null; var activeId = 'ws2';\n${fnBody('applyWorkerPick')}\n}\n`
+    + 'globalThis.__pick = (p) => { workerPick = p; }; globalThis.__apply = applyWorkerPick;'
+    + 'globalThis.__get = () => JSON.stringify({ sel: contextSelection, pick: workerPick });', box);
+  const planner = agent('a1', 'planner', 60, { tickets: [ticket('TASK-0737', 'read', 5)] });
+  const cards = JSON.parse(JSON.stringify(wk.workerCards(session({ agents: [planner] }), [], null, NOW)));
+  const state = () => JSON.parse(box.__get());
+
+  // The project's cards have not arrived: the pick waits.
+  box.__pick({ wsId: 'ws2', key: 'a1' });
+  box.__apply([]);
+  assert.deepEqual(state().pick, { wsId: 'ws2', key: 'a1' });
+  assert.equal(state().sel.worker, 'main');
+  // Another project's cards do not take it.
+  vm.runInContext("activeId = 'ws1'", box);
+  box.__apply(cards);
+  assert.deepEqual(state().pick, { wsId: 'ws2', key: 'a1' });
+  // They arrive: the agent is selected, and the context shows its note.
+  vm.runInContext("activeId = 'ws2'", box);
+  box.__apply(cards);
+  assert.deepEqual(state(), { sel: { worker: 'planner', note: { id: 'TASK-0737', rel: 'x/TASK-0737.md' }, key: 'a1' }, pick: null });
+  assert.equal(box.loaded, 1);
+  // A worker gone by then leaves the selection alone, and the pick is spent.
+  vm.runInContext("contextSelection = { worker: 'main', note: null }", box);
+  box.__pick({ wsId: 'ws2', key: 'gone' });
+  box.__apply(cards);
+  assert.deepEqual(state(), { sel: { worker: 'main', note: null }, pick: null });
+  assert.equal(box.loaded, 1);
+});
+

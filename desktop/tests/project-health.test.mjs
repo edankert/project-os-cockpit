@@ -10,9 +10,10 @@
 // - an unreachable sidecar, or a project with none, gives unknowns that the
 //   card leaves out, never zeros; a state route that fails is told apart
 //   from a session that is not running;
-// - a card's record carries its workers with their colours, their total
-//   cost, a one-line summary naming a held prompt, and the health line in
-//   DES-0017's order;
+// - a card's record carries its workers with their colours, a few words
+//   each and what a click selects, their total cost and session, and the
+//   health line in DES-0017's order, in short words with the long form on
+//   hover (TASK-0737);
 // - the facts reach the renderer on the fleet-health payload, refreshed on
 //   their own clock, and only a change is sent.
 
@@ -79,7 +80,9 @@ test('a sidecar older than its code says restart to update', async () => {
   const f = await pf.readProjectFacts('http://x', fetcher({ ...ALL, '/api/cockpit/runtime': { sidecar_stale: true } }), NOW);
   assert.equal(f.sidecarStale, true);
   const h = ph.projectHealth({ facts: f }, [], NOW);
-  assert.deepEqual(h.health.at(-1), { kind: 'restart', glyph: '↻', text: 'restart to update', bad: false });
+  const restart = h.health.at(-1);
+  assert.deepEqual([restart.kind, restart.glyph, restart.text, restart.bad], ['restart', '↻', 'restart', false]);
+  assert.match(restart.title, /Restart the cockpit/);
   const fresh = ph.projectHealth({ facts: { ...f, sidecarStale: false } }, [], NOW);
   assert.ok(!fresh.health.some((p) => p.kind === 'restart'));
 });
@@ -100,46 +103,77 @@ test('no sidecar, or one that does not answer, gives unknowns, never zeros', asy
 
   // The card says only what git said; nothing unknown is drawn as 0.
   const h = ph.projectHealth({ dirty: 0, ahead: 0, remoteKind: 'backup', facts: pf.unknownFacts(NOW) }, [], NOW);
-  assert.deepEqual(h, { workers: [], cost: '', summary: '', heldBy: '', health: [], ciFailed: false });
+  assert.deepEqual(h, { workers: [], cost: '', sessionId: '', seen: '', heldBy: '', health: [], ciFailed: false });
   assert.deepEqual(ph.projectHealth(undefined, [], NOW).health, []);
 });
 
-test('a record from fixtures: workers, cost, summary and the health line in order', async () => {
+test('a record from fixtures: workers, cost, session and the health line in order', async () => {
   const facts = await pf.readProjectFacts('http://x', fetcher(ALL), NOW);
   const h = ph.projectHealth({ dirty: 2, ahead: 25, remoteKind: 'backup', facts }, [], NOW);
   // Main and the running planner; the finished Explore has no dot.
-  assert.deepEqual(h.workers, [{ name: 'main', colour: 'main' }, { name: 'planner', colour: 'planner' }]);
+  assert.deepEqual(h.workers.map((w) => [w.key, w.name, w.colour, w.main, w.brief]), [
+    ['main', 'main', 'main', true, 'editing FEAT-0163'],
+    ['a1', 'planner', 'planner', false, 'thinking'],
+  ]);
+  assert.match(h.workers[0].title, /^main: Edit: docs\/features\/x\/FEAT-0163\.md$/);
   // 44.10 + 3.10 + 0.05: the numbers the worker cards print.
   assert.equal(h.cost, '$47.25');
-  assert.match(h.summary, /^2 workers · /);
+  assert.equal(h.sessionId, 's1');
   assert.deepEqual(h.health.map((p) => [p.kind, p.glyph, p.text, p.bad]), [
-    ['ci', '✕', 'CI link-check · 6 h', true],
+    ['ci', '✕', 'CI · 6 h', true],
     ['tests', '✓', 'tests 5/5', false],
     ['dirty', '', '2 not committed', false],
-    ['ahead', '', '25 commits not pushed', false],
+    ['ahead', '', '25 not pushed', false],
   ]);
+  // The long form is on hover: the workflows CI names, and History's sentence.
+  assert.match(h.health[0].title, /^CI link-check · 6 h · https:\/\/github\.com\/x\/y\/actions\/runs\/1\. Opens the Tests page\.$/);
+  assert.equal(h.health[3].title, '25 commits not pushed. Opens History.');
   assert.equal(h.health[0].url, ROW.health.ci.url);
   assert.equal(h.ciFailed, true);
-  assert.equal(ph.projectHealth({ ahead: 3, remoteKind: 'deploy' }, [], NOW).health[0].text, '3 commits not deployed');
+  // The verb is still the remote kind's.
+  assert.equal(ph.projectHealth({ ahead: 3, remoteKind: 'deploy' }, [], NOW).health[0].text, '3 not deployed');
+  assert.equal(ph.projectHealth({ ahead: 1, remoteKind: 'backup' }, [], NOW).health[0].text, '1 not pushed');
   // The git words are the card's own, publicationText's (TASK-0715): a remote
   // with no upstream says so, and a row with no git reading yet says nothing.
-  assert.equal(ph.projectHealth({ ahead: null, remoteKind: 'backup' }, [], NOW).health[0].text, 'No upstream set — nothing can say what is unpublished');
+  const none = ph.projectHealth({ ahead: null, remoteKind: 'backup' }, [], NOW).health[0];
+  assert.equal(none.text, 'no upstream');
+  assert.equal(none.title, 'No upstream set — nothing can say what is unpublished. Opens History.');
   assert.deepEqual(ph.projectHealth({ remoteKind: 'backup' }, [], NOW).health, []);
   assert.deepEqual(ph.projectHealth({ ahead: null, remoteKind: 'none' }, [], NOW).health, []);
 });
 
-test('a held permission prompt names its worker in the summary', async () => {
+test('a held permission prompt is the held worker\'s words', async () => {
   const facts = await pf.readProjectFacts('http://x', fetcher(ALL), NOW);
   const h = ph.projectHealth({ facts }, [{ session_id: 's1', agent_id: 'a1', tool: 'Bash' }], NOW);
-  assert.equal(h.summary, '2 workers · planner waiting for your permission');
+  assert.deepEqual(h.workers.map((w) => w.brief), ['editing FEAT-0163', 'waiting for your permission']);
   assert.equal(h.heldBy, 'planner');
   const solo = { ...SESSION, agents: [], agents_done: [] };
   const one = ph.projectHealth({ facts: { ...facts, session: solo } }, [{ session_id: 's1', tool: 'Bash' }], NOW);
-  assert.equal(one.summary, 'main · waiting for your permission');
+  assert.equal(one.workers[0].brief, 'waiting for your permission');
   assert.equal(one.cost, '$44.10');
   const idle = ph.projectHealth({ facts: { ...facts, session: { ...solo, cost: null } } }, [], NOW);
   assert.equal(idle.cost, '', 'no cost reading was drawn as $0.00');
-  assert.match(idle.summary, /^main/);
+  assert.equal(idle.workers[0].name, 'main');
+});
+
+test('a worker\'s words are short: a command is "running a command", a turn over is "ready for a prompt"', async () => {
+  const facts = await pf.readProjectFacts('http://x', fetcher(ALL), NOW);
+  const main = (session) => ph.projectHealth({ facts: { ...facts, session: { ...SESSION, agents: [], agents_done: [], ...session } } }, [], NOW).workers[0];
+  const bash = main({ running: { tool: 'Bash', words: 'grep -n "^let workspaces" desktop/src/renderer/renderer.ts', started: '2026-10-27T11:59:00Z' } });
+  assert.equal(bash.brief, 'running a command');
+  assert.match(bash.title, /grep -n/, 'the command is not on hover');
+  assert.equal(main({ running: { tool: 'Read', words: 'docs/x/FEAT-0169.md', started: '2026-10-27T11:59:00Z' } }).brief, 'reading FEAT-0169');
+  assert.equal(main({ running: null, state: 'idle' }).brief, 'ready for a prompt');
+  assert.equal(main({ running: null, state: 'waiting' }).brief, 'waiting for you');
+  assert.equal(main({ running: null, state: 'busy' }).brief, 'thinking');
+});
+
+test('CI on a card: the age of a failed run, "running", or just CI', () => {
+  const ci = (over) => ph.projectHealth({ facts: { ...live(), session: null, ci: { ...CI_RED, ...over } } }, [], NOW).health[0].text;
+  assert.equal(ci({ text: 'CI Android Tests, link-check · 2 d' }), 'CI · 2 d');
+  assert.equal(ci({ text: 'CI link-check' }), 'CI', 'a failed run with no age');
+  assert.equal(ci({ state: 'running', glyph: '▶', text: 'CI Android Tests', bad: false }), 'CI running');
+  assert.equal(ci({ state: 'passed', glyph: '✓', text: 'CI', bad: false }), 'CI');
 });
 
 test('the facts ride the fleet-health payload on their own clock, sent only on a change', async () => {
@@ -204,10 +238,11 @@ test('the facts are saved and loaded back as not live', () => {
 
 test('a kept session says when it was last seen; a live one does not', () => {
   const kept = { ...live(), live: false };
-  assert.match(ph.projectHealth({ facts: kept }, [], NOW + 25 * 60_000).summary, / · last seen 25 min ago$/);
-  assert.match(ph.projectHealth({ facts: kept }, [], NOW + 3 * 3600_000).summary, / · last seen 3 h ago$/);
-  assert.match(ph.projectHealth({ facts: kept }, [], NOW + 10_000).summary, / · last seen just now$/);
-  assert.doesNotMatch(ph.projectHealth({ facts: live() }, [], NOW + 25 * 60_000).summary, /last seen/);
+  assert.equal(ph.projectHealth({ facts: kept }, [], NOW + 25 * 60_000).seen, 'seen 25 min ago');
+  assert.equal(ph.projectHealth({ facts: kept }, [], NOW + 3 * 3600_000).seen, 'seen 3 h ago');
+  assert.equal(ph.projectHealth({ facts: kept }, [], NOW + 10_000).seen, 'seen just now');
+  assert.equal(ph.projectHealth({ facts: live() }, [], NOW + 25 * 60_000).seen, '');
+  assert.equal(ph.projectHealth({ facts: { ...kept, session: null } }, [], NOW + 25 * 60_000).seen, '', 'no workers, nothing seen');
 });
 
 test('the cold pass carries CI and tests to the shell, and the saved facts load at start-up', async () => {

@@ -3341,7 +3341,7 @@ a.ov-phase-title:hover {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 4px;
 }
 .ws-attention-head {
   font-size: 10px;
@@ -3352,6 +3352,7 @@ a.ov-phase-title:hover {
   padding: 4px 8px 2px;
 }
 .ws-attention-row {
+  position: relative;
   display: flex;
   align-items: stretch;
   border-radius: 6px;
@@ -3363,19 +3364,22 @@ a.ov-phase-title:hover {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 6px 4px 6px 8px;
+  padding: 7px 8px;
   background: transparent;
   border: none;
   cursor: pointer;
   text-align: left;
   color: var(--text);
 }
+/* The session's state and nothing else (TASK-0737): empty with no live
+ * session, so a quiet project's card has no dot to explain. */
 .ws-attention-dot {
   flex: none;
   width: 8px;
   height: 8px;
   margin-top: 4px;
   border-radius: 50%;
+  background: transparent;
 }
 .kind-needs-input .ws-attention-dot {
   background: var(--severity-critical);
@@ -3386,9 +3390,10 @@ a.ov-phase-title:hover {
   animation: ws-waiting-pulse 1.4s ease-in-out infinite;
 }
 .ws-attention-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
   min-width: 0;
 }
 .ws-attention-name {
@@ -3428,14 +3433,16 @@ a.ov-phase-title:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A record card has no agent behind it, so it reads as a note rather than an
-   alarm: the dot borrows the reference colour instead of a state colour. */
-.ws-attention-row.kind-record .ws-attention-dot { background: var(--status-reference); }
 
+/* The ✕ shows on hover, over the cost, so it no longer takes a column of
+ * its own on every card (TASK-0737). */
 .ws-attention-dismiss {
-  flex: none;
+  position: absolute;
+  top: 4px;
+  right: 4px;
   width: 24px;
-  background: transparent;
+  opacity: 0;
+  background: var(--bg-elevated);
   border: none;
   color: var(--text-faint);
   cursor: pointer;
@@ -3443,6 +3450,8 @@ a.ov-phase-title:hover {
   border-radius: 6px;
 }
 .ws-attention-dismiss:hover { color: var(--text); background: var(--accent-soft); }
+.ws-attention-row:hover .ws-attention-dismiss,
+.ws-attention-row:focus-within .ws-attention-dismiss { opacity: 1; }
 
 /* A permission prompt (FEAT-0159 / TASK-0666). The command is shown whole:
  * a person approves exactly what they can read, so it wraps and scrolls and
@@ -3533,11 +3542,15 @@ a.ov-phase-title:hover {
   display: flex;
   flex-wrap: wrap;
   column-gap: 8px;
+  row-gap: 3px;
   font-size: 10.5px;
   color: var(--text-muted);
   min-width: 0;
 }
-.ws-attention-health > span { white-space: nowrap; }
+/* CI and tests at the left, git at the right (TASK-0737). A group that does
+ * not fit moves under the other whole, so nothing on the line is cut. */
+.ws-health-left, .ws-health-git { display: inline-flex; column-gap: 8px; white-space: nowrap; }
+.ws-health-git { margin-left: auto; }
 .ws-attention-health .ws-health-ci:not(.is-bad),
 .ws-attention-health .ws-health-tests:not(.is-bad) { color: var(--status-done); }
 .ws-attention-health .is-bad { color: var(--severity-critical); }
@@ -3547,7 +3560,7 @@ a.ov-phase-title:hover {
  * candidate but is already the colour of the meta and since lines on this
  * card, which would have made a live state read as metadata. */
 .ws-attention-health .ws-health-dirty { color: var(--severity-medium); }
-.ws-attention-health .ws-health-ahead { color: var(--status-blocked); }
+.ws-attention-health .ws-health-ahead { color: var(--severity-medium); }
 /* Line 1: the name, a dot per worker in its colour, and the workers' cost. */
 .ws-attention-top {
   display: flex;
@@ -3555,8 +3568,20 @@ a.ov-phase-title:hover {
   gap: 6px;
   min-width: 0;
 }
-.ws-card-dots { display: inline-flex; gap: 3px; flex: none; }
-.ws-card-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wc, var(--text-faint)); }
+/* Line 2: each worker's dot beside its words (TASK-0737). The dot is the
+ * worker's colour, the one its card has in the right pane. */
+.ws-attention-workers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.ws-card-worker { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.ws-card-worker-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-card-seen { padding-left: 12px; font-size: 10.5px; color: var(--text-faint); white-space: nowrap; }
+.ws-card-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--wc, var(--text-faint)); }
 .ws-card-cost {
   margin-left: auto;
   font-size: 11px;
@@ -3564,18 +3589,19 @@ a.ov-phase-title:hover {
   font-variant-numeric: tabular-nums;
   flex: none;
 }
-/* The since-line opens History (TASK-0721's answer b). */
-.ws-attention-since { cursor: pointer; }
-.ws-attention-since:hover { color: var(--accent-link); text-decoration: underline; }
+/* Each part that opens a page of its own (TASK-0737); the since-line opens
+ * History (TASK-0721's answer b). */
+.ws-card-link { cursor: pointer; }
+.ws-card-link:hover { text-decoration: underline; }
+.ws-attention-since:hover { color: var(--accent-link); }
 /* The open project has the blue outline. No coloured left edge (TASK-0728). */
 .ws-attention-row.is-open { outline: 1px solid var(--accent-link); outline-offset: -1px; }
-.ws-attention-dismiss { align-self: flex-start; height: 26px; }
+.ws-attention-dismiss { height: 22px; }
 /* A permission prompt's first line: the worker, what it wants, how long. */
 .ws-approval-waited { margin-left: auto; font-size: 10.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; flex: none; }
-/* Publication is not an alert: no pulse, no urgency colour on the dot. It has
- * been true for however long it has been true, and nothing about it arrived
- * while you were watching. */
-.ws-attention-row.kind-publish .ws-attention-dot { background: var(--status-blocked); }
+/* A live session waiting or asking, on a card minted for another reason. */
+.ws-attention-row.agent-waiting .ws-attention-dot { background: var(--severity-medium); }
+.ws-attention-row.agent-needs-input .ws-attention-dot { background: var(--severity-critical); }
 .ws-attention-finished {
   display: flex;
   align-items: center;

@@ -15988,7 +15988,7 @@ function drawWorkerCards(): void {
   // only when what it shows changes.
   if (activeId) {
     const h = cardHealth(activeId);
-    const key = `${h.workers.map((w) => w.name).join(',')}|${h.cost}|${h.summary}`;
+    const key = `${h.workers.map((w) => `${w.name}:${w.brief}`).join(',')}|${h.cost}|${h.seen}`;
     if (key !== activeCardKey) { activeCardKey = key; paintAttention(attentionEntries()); }
   }
   const dotsKey = phaseDotsKey(phaseListWorkers);
@@ -16004,6 +16004,7 @@ function drawWorkerCards(): void {
   // The selected worker's note follows the worker; a worker that left hands
   // the context back to main. The dashed card is selected like the others
   // (TASK-0734).
+  applyWorkerPick(cards);
   const sel = contextSelection;
   if (sel.key) {
     const still = sel.key === 'next' ? next : cards.find((c) => c.key === sel.key);
@@ -16043,6 +16044,22 @@ function drawWorkerCards(): void {
 
 /** Select a worker: where no note is open, the context shows its note. The
  *  next worker's dashed card is selected the same way (TASK-0734). */
+/** A worker picked on a project card, waiting for its card (TASK-0737). */
+let workerPick: { wsId: string; key: string } | null = null;
+
+/** Select the worker picked on a project card once its project's cards are
+ *  drawn: a project just opened has no session yet. A worker that is gone by
+ *  then leaves the selection as it was. */
+function applyWorkerPick(cards: WkCard[]): void {
+  const pick = workerPick;
+  if (!pick || pick.wsId !== activeId || !cards.length) return;
+  workerPick = null;
+  const card = cards.find((c) => c.key === pick.key);
+  if (!card?.note) return;
+  contextSelection = { worker: card.name, note: card.note, key: card.key };
+  void loadContextPane(contextRoute || currentRel || '');
+}
+
 function selectWorkerCard(card: WkCard | WkNextCard): void {
   contextSelection = ('main' in card && card.main) || !card.note
     ? { worker: 'main', note: null }
@@ -16777,17 +16794,18 @@ function sinceLine(d: DigestSummary | undefined): string {
   // the defect. Measured 2026-08-13: the band said 47m and this said 16h, from
   // one watermark. Fixing a bug in one of two copies is how the second one
   // survives, which is the argument for the copies not existing.
-  const seen = d.seenAt && !d.seenAt.startsWith('1970') ? d.seenAt : '';
-  bits.push(seen ? `since ${relativeTime(seen)}` : 'since first run');
-  if (d.transitions > 0) {
-    bits.push(`${d.transitions} transition${d.transitions === 1 ? '' : 's'}`);
-  }
   // The owed count lives HERE and only here (Edwin, 2026-08-13). It briefly
   // moved into the card's headline instead, which cost the headline the one
-  // thing it should carry: what the agent is doing right now.
+  // thing it should carry: what the agent is doing right now. It comes first
+  // (TASK-0737): at 239 px the end of the line is cut, and "2 nee…" was.
   if (d.needsYou > 0) bits.push(`${d.needsYou} need you`);
-  // `since first run` alone says nothing once its two clauses are gone.
-  return bits.length > 1 ? bits.join(' · ') : '';
+  if (d.transitions > 0) {
+    bits.push(`${d.transitions} status change${d.transitions === 1 ? '' : 's'}`);
+  }
+  // Never `since first run` alone: the guard above returns '' for that.
+  const seen = d.seenAt && !d.seenAt.startsWith('1970') ? d.seenAt : '';
+  bits.push(seen ? `since ${relativeTime(seen)}` : 'since first run');
+  return bits.join(' · ');
 }
 
 /** The agent line: what the LLM is doing, how long it has been doing it, and
@@ -17249,17 +17267,33 @@ function cardHealth(wsId: string): ProjectHealth {
   return projectHealth(cardRow(wsId), approvalsByWs.get(wsId) ?? []);
 }
 
+/** One part of a project card that opens its own page (TASK-0737, Edwin:
+ *  "selecting any of the bits of information … takes to the correct page or
+ *  view"). It opens the project first, and the card's own click does not run. */
+function cardPart(el: HTMLElement, wsId: string, title: string, go: () => void): void {
+  el.classList.add('ws-card-link');
+  el.title = title;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    void (async () => {
+      if (activeId !== wsId) await openWorkspace(wsId);
+      go();
+    })();
+  });
+}
+
 function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   const row = document.createElement('div');
   row.className = `ws-attention-row kind-${entry.kind}`;
   // The live agent state as a second class, so the dot reads as what the
   // project is DOING rather than as why the card was minted. A record card
   // over a running turn was a grey dot beside the word "working…".
+  // With no live session the dot is empty (TASK-0737): it no longer also
+  // says why the card exists.
   const liveState = agentStates.get(entry.workspaceId);
-  if (liveState?.state && !liveState.decayed_from
-      && cacheTemperature(liveState, Date.now()) !== 'cold') {
-    row.classList.add(`agent-${liveState.state}`);
-  }
+  const live = !!liveState?.state && !liveState.decayed_from
+    && cacheTemperature(liveState, Date.now()) !== 'cold';
+  if (live && liveState) row.classList.add(`agent-${liveState.state}`);
   // Read back by tickTemperatures to compare wanted rows against shown
   // rows — the panel's own DOM is the truth, not a cached decision.
   row.dataset.wsId = entry.workspaceId;
@@ -17282,72 +17316,114 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   const body = document.createElement('span');
   body.className = 'ws-attention-body';
 
-  // Line 1: the name, a dot per worker in its colour, and their total cost.
+  // Line 1: the name and the workers' total cost, which opens the session's
+  // page (TASK-0737). The ✕ shows over the cost on hover.
   const top = document.createElement('span');
   top.className = 'ws-attention-top';
   const name = document.createElement('span');
   name.className = 'ws-attention-name';
   name.textContent = entry.name;
   top.appendChild(name);
-  if (h.workers.length) {
-    const dots = document.createElement('span');
-    dots.className = 'ws-card-dots';
-    for (const w of h.workers) {
-      const d = document.createElement('span');
-      d.className = 'ws-card-dot';
-      d.dataset.colour = w.colour;
-      d.title = w.name;
-      dots.appendChild(d);
-    }
-    top.appendChild(dots);
-  }
   if (h.cost) {
     const cost = document.createElement('span');
     cost.className = 'ws-card-cost';
     cost.textContent = h.cost;
-    cost.title = "The workers' cost so far: main's statusline reading plus each agent's estimate.";
+    const sid = h.sessionId;
+    if (sid) {
+      cardPart(cost, entry.workspaceId,
+        "The workers' cost so far: main's statusline reading plus each agent's estimate. Opens the session's page.",
+        () => { void navigateTo(`~session/${sid}`); });
+    } else {
+      cost.title = "The workers' cost so far: main's statusline reading plus each agent's estimate.";
+    }
     top.appendChild(cost);
   }
+  body.appendChild(top);
 
-  // Line 2: the workers' summary, or the agent state with no workers.
-  const msg = document.createElement('span');
-  msg.className = 'ws-attention-msg';
-  msg.textContent = h.summary || entry.message;
-  body.append(top, msg);
+  // Line 2: each worker on a line of its own, in its colour and a few words;
+  // two on one line cut both short at 239 px. main opens the terminal; an
+  // agent opens the overview with its card selected, so the right pane shows
+  // its note. With no workers, a live session's state.
+  if (h.workers.length) {
+    const line = document.createElement('span');
+    line.className = 'ws-attention-workers';
+    for (const w of h.workers) {
+      const el = document.createElement('span');
+      el.className = 'ws-card-worker';
+      const d = document.createElement('span');
+      d.className = 'ws-card-dot';
+      d.dataset.colour = w.colour;
+      const words = document.createElement('span');
+      words.className = 'ws-card-worker-text';
+      words.textContent = `${w.name} ${w.brief}`;
+      el.append(d, words);
+      cardPart(el, entry.workspaceId, `${w.title}\n${w.main ? 'Opens the terminal.' : 'Shows its note in the right pane.'}`, () => {
+        if (w.main) {
+          workerPick = null;
+          contextSelection = { worker: 'main', note: null };
+          drawWorkerCards();
+          showTerminal();
+          return;
+        }
+        workerPick = { wsId: entry.workspaceId, key: w.key };
+        drawWorkerCards();
+        void navigateTo('~overview');
+      });
+      line.appendChild(el);
+    }
+    // When a kept session was read, on a line of its own under its workers.
+    if (h.seen) {
+      const seen = document.createElement('span');
+      seen.className = 'ws-card-seen';
+      seen.textContent = h.seen;
+      seen.title = 'This session was read when its project was last open. Nothing has been heard from it since.';
+      line.appendChild(seen);
+    }
+    body.appendChild(line);
+  } else if (live || entry.kind === 'needs-input' || entry.kind === 'waiting') {
+    const msg = document.createElement('span');
+    msg.className = 'ws-attention-msg';
+    msg.textContent = entry.message;
+    body.appendChild(msg);
+  }
   if (entry.pendingMessage) {
     const pending = document.createElement('span');
     pending.className = 'ws-attention-pending';
     pending.textContent = entry.pendingMessage;
     body.appendChild(pending);
   }
-  // Line 3: the since-line, which opens History, where the Since you looked
+  // Line 3: the health line (TASK-0714). CI and tests at the left open the
+  // Tests page; git at the right opens History (TASK-0737). When the two do
+  // not fit, git moves under, rather than either being cut.
+  if (h.health.length) {
+    const line = document.createElement('span');
+    line.className = 'ws-attention-health';
+    const left = document.createElement('span');
+    left.className = 'ws-health-left';
+    const git = document.createElement('span');
+    git.className = 'ws-health-git';
+    for (const p of h.health) {
+      const el = document.createElement('span');
+      el.className = `ws-health-${p.kind}${p.bad ? ' is-bad' : ''}`;
+      el.textContent = p.glyph ? `${p.glyph} ${p.text}` : p.text;
+      const to = p.kind === 'ci' || p.kind === 'tests' ? '~tests'
+        : p.kind === 'dirty' || p.kind === 'ahead' ? '~history' : '';
+      if (to) cardPart(el, entry.workspaceId, p.title, () => { void navigateTo(to); });
+      else el.title = p.title;
+      (p.kind === 'dirty' || p.kind === 'ahead' ? git : left).appendChild(el);
+    }
+    for (const group of [left, git]) if (group.children.length) line.appendChild(group);
+    body.appendChild(line);
+  }
+  // Line 4: the since-line, which opens History, where the Since you looked
   // digest and its Caught up button are (FEAT-0168 question 1, answer b).
   if (entry.since) {
     const since = document.createElement('span');
     since.className = 'ws-attention-since';
     since.textContent = entry.since;
-    since.title = 'Open History: what happened since you looked, and Caught up';
-    since.addEventListener('click', (e) => {
-      e.stopPropagation();
-      void (async () => {
-        if (activeId !== entry.workspaceId) await openWorkspace(entry.workspaceId);
-        void navigateTo('~history');
-      })();
-    });
+    cardPart(since, entry.workspaceId, 'Open History: what happened since you looked, and Caught up',
+      () => { void navigateTo('~history'); });
     body.appendChild(since);
-  }
-  // Line 4: the health line (TASK-0714), in DES-0017's order.
-  if (h.health.length) {
-    const line = document.createElement('span');
-    line.className = 'ws-attention-health';
-    for (const p of h.health) {
-      const el = document.createElement('span');
-      el.className = `ws-health-${p.kind}${p.bad ? ' is-bad' : ''}`;
-      el.textContent = p.glyph ? `${p.glyph} ${p.text}` : p.text;
-      if (p.url) el.title = p.url;
-      line.appendChild(el);
-    }
-    body.appendChild(line);
   }
   main.append(dot, body);
   main.addEventListener('click', () => {

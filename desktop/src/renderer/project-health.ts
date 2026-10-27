@@ -1,6 +1,6 @@
 // What a project card says about its project (FEAT-0169 / TASK-0714,
-// DES-0017 plate 1): a dot per worker, the workers' total cost, a one-line
-// summary of the workers, and the health line.
+// DES-0017 plate 1): the workers' total cost, each worker in a few words with
+// its colour, and the health line in a card's short words (TASK-0737).
 //
 // Built from one fleet-health row, which the shell already sends every
 // window: the git counts the fleet pass takes for every workspace, and the
@@ -34,16 +34,26 @@ interface PhRow {
   dirty?: number;
   facts?: PhFacts;
 }
-/** One part of the health line. `kind` names it for the card's styles. */
-interface PhPart { kind: 'ci' | 'tests' | 'dirty' | 'ahead' | 'restart'; glyph: string; text: string; bad: boolean; url?: string }
+/** One part of the health line. `kind` names it for the card's styles and
+ *  decides the page a click opens; `title` is the long form, on hover. */
+interface PhPart { kind: 'ci' | 'tests' | 'dirty' | 'ahead' | 'restart'; glyph: string; text: string; bad: boolean; title: string; url?: string }
+/** A worker on line 2: its colour, a few words, and what a click selects. */
+interface PhWorker {
+  key: string; name: string; colour: string; main: boolean;
+  /** `editing renderer.ts`; the worker card's own line on hover. */
+  brief: string; title: string;
+  note: { id: string; rel: string | null } | null;
+}
 interface ProjectHealth {
   /** The workers still at work, main first, each with its colour slot. */
-  workers: Array<{ name: string; colour: string }>;
+  workers: PhWorker[];
   /** "$47.25", the workers' total; '' when no cost is known. */
   cost: string;
-  /** "3 workers · planner waiting for your permission"; '' with no workers,
-   *  so the card says the agent's state instead. */
-  summary: string;
+  /** The session a click on the cost opens; '' with none. */
+  sessionId: string;
+  /** "seen 25 min ago" for a session kept from the last reading, with no
+   *  sidecar to say it still runs (TASK-0729); '' otherwise. */
+  seen: string;
   /** The worker a held permission prompt names, or ''. */
   heldBy: string;
   health: PhPart[];
@@ -90,8 +100,15 @@ function uncommittedText(dirty: number): string {
   return `${dirty} not committed`;
 }
 
-function phPlural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+/** CI on a card: "CI", "CI · 2 d" for a failed run, "CI running". The
+ *  workflows a failed run names are on hover, and on the Tests page. */
+function ciShort(ci: PhFact): string {
+  if (ci.state === 'failed') {
+    const age = / · ([^·]+)$/.exec(ci.text);
+    return age ? `CI · ${age[1]}` : 'CI';
+  }
+  if (ci.state === 'running') return 'CI running';
+  return 'CI';
 }
 
 /** The card's values for one project. `held` is that project's open
@@ -116,46 +133,51 @@ function projectHealth(
   }
   const cost = parts.length ? `$${parts.reduce((s, n) => s + n, 0).toFixed(2)}` : '';
 
-  // One worker is named with what it is doing; several are counted, and the
-  // one a permission prompt holds is named, or else main's line follows.
   const heldCard = working.find((c) => c.held) ?? null;
-  let summary = '';
-  if (working.length === 1) {
-    const w = working[0];
-    const doing = w.held ? 'waiting for your permission' : w.doing;
-    summary = doing ? `${w.name} · ${doing}` : w.name;
-  } else if (working.length > 1) {
-    const lead = heldCard ? `${heldCard.name} waiting for your permission` : working[0].doing;
-    summary = `${phPlural(working.length, 'worker', 'workers')}${lead ? ` · ${lead}` : ''}`;
-  }
-
   // A session kept from the last reading, with no sidecar to say it is still
   // running, says when it was seen (TASK-0729).
-  if (summary && facts && !facts.live && typeof facts.readAt === 'number') {
-    summary += ` · ${lastSeenText(facts.readAt, nowMs)}`;
-  }
+  const seen = working.length && facts && !facts.live && typeof facts.readAt === 'number'
+    ? lastSeenText(facts.readAt, nowMs).replace(/^last /, '') : '';
 
+  // The health line keeps to one line on a 239 px card (TASK-0737): each part
+  // in short words, the long form on hover.
   const health: PhPart[] = [];
-  if (facts?.ci) health.push({ kind: 'ci', glyph: facts.ci.glyph, text: facts.ci.text, bad: facts.ci.bad, ...(facts.ci.url ? { url: facts.ci.url } : {}) });
-  if (facts?.tests) health.push({ kind: 'tests', glyph: facts.tests.glyph, text: facts.tests.text, bad: facts.tests.bad });
+  const ci = facts?.ci;
+  if (ci) {
+    health.push({
+      kind: 'ci', glyph: ci.glyph, text: ciShort(ci), bad: ci.bad,
+      title: `${ci.text}${ci.url ? ` · ${ci.url}` : ''}. Opens the Tests page.`,
+      ...(ci.url ? { url: ci.url } : {}),
+    });
+  }
+  if (facts?.tests) {
+    health.push({ kind: 'tests', glyph: facts.tests.glyph, text: facts.tests.text, bad: facts.tests.bad, title: `The latest test run: ${facts.tests.text}. Opens the Tests page.` });
+  }
   // Git in the card's own words: work in flight, then work not sent, the
   // order History draws them. A row with no git reading yet (`ahead`
   // absent) makes no claim; a reading with no upstream (`ahead: null`) says
   // so, because nothing else on screen will.
   const flight = uncommittedText(typeof row?.dirty === 'number' ? row.dirty : 0);
-  if (flight) health.push({ kind: 'dirty', glyph: '', text: flight, bad: false });
+  if (flight) health.push({ kind: 'dirty', glyph: '', text: flight, bad: false, title: `${flight} in the record. Opens History.` });
   if (row && row.ahead !== undefined) {
     const unsent = publicationText(row.ahead, row.remoteKind ?? 'none');
-    if (unsent) health.push({ kind: 'ahead', glyph: '', text: unsent, bad: false });
+    // "112 not pushed": the verb is still the remote kind's, and only the
+    // noun is dropped. History says the whole sentence.
+    const short = row.ahead === null ? 'no upstream' : unsent.replace(/ commits? /, ' ');
+    if (unsent) health.push({ kind: 'ahead', glyph: '', text: short, bad: false, title: `${unsent}. Opens History.` });
   }
   if (facts?.sidecarStale === true) {
-    health.push({ kind: 'restart', glyph: '↻', text: 'restart to update', bad: false });
+    health.push({ kind: 'restart', glyph: '↻', text: 'restart', bad: false, title: "This project's sidecar runs older code than is on disk. Restart the cockpit to update it." });
   }
 
   return {
-    workers: working.map((c) => ({ name: c.name, colour: c.colour })),
+    workers: working.map((c) => ({
+      key: c.key, name: c.name, colour: c.colour, main: c.main,
+      brief: c.brief, title: `${c.name}: ${c.doingTitle}`, note: c.note,
+    })),
     cost,
-    summary,
+    sessionId: session?.session_id ?? '',
+    seen,
     heldBy: heldCard?.name ?? '',
     health,
     ciFailed: facts?.ci?.state === 'failed',
