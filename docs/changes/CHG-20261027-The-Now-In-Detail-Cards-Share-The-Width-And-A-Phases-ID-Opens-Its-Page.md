@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0722-The-Now-In-Detail-Cards-Share-The-Width-And-A-Phases-ID-Opens-Its-Page]]"]
-commit: ""
+commit: "cae35b2"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
