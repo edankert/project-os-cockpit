@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0731-Session-Details-Open-Under-The-Worker-Cards]]"]
-commit: ""
+commit: "0550238"
 pr: ""
 impacts: ["desktop/src/renderer/index.html", "desktop/src/renderer/renderer.css"]
 platforms: []
