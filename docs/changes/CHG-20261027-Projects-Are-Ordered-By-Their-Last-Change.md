@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0735-Projects-Are-Ordered-By-Their-Last-Change-Not-By-Being-Opened]]"]
-commit: ""
+commit: "4acaba0"
 pr: ""
 impacts: ["desktop/src/renderer/project-health.ts", "desktop/src/renderer/renderer.ts"]
 platforms: []
