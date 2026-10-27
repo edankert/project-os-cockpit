@@ -1827,6 +1827,12 @@ body {
   border-color: var(--severity-critical);
   box-shadow: 0 0 0 1px var(--severity-critical);
 }
+/* Held and selected shows both: the red line, then the worker's ring outside
+   it (TASK-0723). With the held rule alone the selection was invisible, and
+   a click on a waiting main looked as if it did nothing. */
+.wk-card.is-held.is-selected {
+  box-shadow: 0 0 0 1px var(--severity-critical), 0 0 0 3px var(--wc);
+}
 .wk-card.is-done { opacity: 0.55; }
 /* The worker that comes next: dashed, in its colour, not started (DES-0017). */
 .wk-card.is-next { border-style: dashed; border-color: var(--wc); background: transparent; }

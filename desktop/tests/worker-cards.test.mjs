@@ -355,3 +355,13 @@ test('a click on a square opens its note and does not select the card', () => {
   assert.deepEqual(opened, ['features/f/plan/tasks/TASK-0705.md']);
   assert.match(fnBody('buildWorkerCard'), /todo\.addEventListener\('click', \(e\) => e\.stopPropagation\(\)\)/);
 });
+
+test('a held card can be selected, and shows it is (TASK-0723)', () => {
+  const build = fnBody('buildWorkerCard');
+  // Selectable depends on the route alone, never on a held prompt.
+  assert.match(build, /\n\s*if \(selectable\) \{\s*el\.classList\.add\('is-selectable'\)/);
+  assert.match(build, /classList\.toggle\('is-selected', selectable && selected\)/);
+  const rule = css.match(/\.wk-card\.is-held\.is-selected \{[^}]*\}/);
+  assert.ok(rule, 'no rule for a held, selected card: the held outline hides the selection');
+  assert.match(rule[0], /box-shadow: 0 0 0 1px var\(--severity-critical\), 0 0 0 3px var\(--wc\)/);
+});

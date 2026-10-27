@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0724
 aliases: ["TASK-0724"]
 title: "The Projects panel lists the most recently active project first, and a card's red left edge is straight rather than curved"
-status: backlog
+status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-27
