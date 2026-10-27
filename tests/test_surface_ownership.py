@@ -883,7 +883,8 @@ def test_blocked_is_computed_from_depends_not_from_a_status(
     # function's body; slicing correctly is what makes the claim true.
     src = (Path(__file__).resolve().parent.parent
            / "src" / "project_os_cockpit" / "cockpit.py").read_text(encoding="utf-8")
-    after = src[src.index("    def _needs_human("):]
+    # `PhaseSquares.needs_human`, lifted out of `stats_payload` (TASK-0705).
+    after = src[src.index("    def needs_human(self"):]
     body = after[:after.index("\n    def ", 1)]
     # Narrowed: `statuses.BANDS["blocked"]` in here is CORRECT — that band holds
     # `failing` and `reopened`, which are real statuses (ISS-0071 gave them the

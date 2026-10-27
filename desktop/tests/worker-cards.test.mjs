@@ -127,13 +127,12 @@ test('a held permission prompt makes line 2 red and outlines the card', () => {
   assert.match(fnBody('setApprovals'), /drawWorkerCards\(\)/);
 });
 
-test('line 3 is left empty for the to-do list, and line 4 names the three notes touched last', () => {
+test('line 4 names the three notes touched last', () => {
   const [main] = wk.workerCards(session(), [], null, NOW);
   assert.deepEqual(main.notes.map((n) => [n.id, n.how]),
     [['FEAT-0163', 'wrote'], ['TASK-0701', 'wrote'], ['CHG-20261026-A-Note', 'created']]);
   assert.match(main.notes[0].tip, /written 1×/);
   const card = fnBody('buildWorkerCard');
-  assert.match(card, /todo\.className = 'wk-card-todo';\n\s*todo\.hidden = true;/);
   assert.match(card, /el\.append\(head, doing, todo, notes\)/);
   const row = fnBody('buildWorkerNoteRow');
   assert.match(row, /navigateTo\(rel\)/, 'a row opens its note');
@@ -205,4 +204,106 @@ test('the band above the terminal is gone, and the session\'s flags moved under 
   assert.ok(html.indexOf('id="agent-strip-detail"') < html.indexOf('id="terminal-pane"'), 'the details panel opens above the terminal');
   assert.ok(html.indexOf('<script src="./worker-cards.js">') > 0
     && html.indexOf('<script src="./worker-cards.js">') < html.indexOf('<script src="./renderer.js">'));
+});
+
+// ---- Line 3: the tasks of the worker's feature as squares (TASK-0705) ----
+
+/** A DOM just big enough for `makePhaseSquare` and `buildWorkerSquare`. */
+class FakeEl {
+  constructor() {
+    this.className = ''; this.title = ''; this.dataset = {}; this.style = {}; this.listeners = {};
+    const el = this;
+    this.classList = {
+      add: (n) => { el.className = `${el.className} ${n}`.trim(); },
+      contains: (n) => el.className.split(/\s+/).includes(n),
+    };
+  }
+  addEventListener(kind, fn) { (this.listeners[kind] ??= []).push(fn); }
+  click() { for (const fn of this.listeners.click ?? []) fn({ stopPropagation() {} }); }
+}
+function squareHarness() {
+  const opened = [];
+  const ctx = vm.createContext({
+    document: { createElement: () => new FakeEl() },
+    setNavMode: () => {}, navigateTo: (rel) => { opened.push(rel); return Promise.resolve(); },
+  });
+  vm.runInContext(`${fnBody('makePhaseSquare')}\n}\n${fnBody('buildWorkerSquare')}\n}\n`
+    + 'globalThis.__sq = { makePhaseSquare, buildWorkerSquare };', ctx);
+  return { ...ctx.__sq, opened };
+}
+const square = (id, extra = {}) => ({
+  id, title: `${id} title`, rel: `features/f/plan/tasks/${id}.md`, status: 'backlog',
+  bucket: 'backlog', state: null, type: 'task', ...extra,
+});
+const SQUARES = [
+  square('TASK-0702', { status: 'done', bucket: 'done', state: 'delivered' }),
+  square('TASK-0705', { status: 'doing', bucket: 'in_progress', state: 'doing' }),
+  square('TASK-0706', { attn: true }),
+];
+
+test('line 3 carries the squares and the note each worker is on, main and agents alike', () => {
+  const s = session({
+    on: { id: 'TASK-0705', type: 'task' }, squares: SQUARES,
+    agents: [agent('a1', 'planner', 30, { on: { id: 'TASK-0706', type: 'task' }, squares: SQUARES })],
+  });
+  const [main, planner] = wk.workerCards(s, [], null, NOW);
+  assert.deepEqual(main.squares.map((q) => q.id), ['TASK-0702', 'TASK-0705', 'TASK-0706']);
+  assert.equal(main.on, 'TASK-0705');
+  assert.equal(planner.on, 'TASK-0706');
+  // A worker on no note has an empty line 3, and the card hides it.
+  const [bare] = wk.workerCards(session(), [], null, NOW);
+  assert.deepEqual([bare.squares, bare.on], [[], '']);
+  const card = fnBody('buildWorkerCard');
+  assert.match(card, /for \(const item of card\.squares\)\s*todo\.appendChild\(buildWorkerSquare\(item, card\)\)/);
+  assert.match(card, /todo\.hidden = card\.squares\.length === 0;/);
+  assert.match(css, /\.wk-card-todo\[hidden\] \{ display: none; \}/);
+});
+
+test('a square on a card is the overview\'s square for the same note', () => {
+  const { makePhaseSquare, buildWorkerSquare } = squareHarness();
+  const card = { main: true, name: 'main', on: '' };
+  for (const item of SQUARES) {
+    const overview = makePhaseSquare(item, false);
+    const mine = buildWorkerSquare(item, card);
+    assert.equal(mine.className, overview.className);
+    assert.deepEqual(mine.dataset, overview.dataset);
+    assert.equal(mine.title, overview.title);
+  }
+  // A feature is the 12 px square, as on the overview.
+  assert.match(buildWorkerSquare(square('FEAT-0167', { type: 'feature' }), card).className, /\bis-feature\b/);
+  // No second colour code: line 3 adds no fill or colour rule of its own.
+  const rules = css.match(/\.wk-card-todo[^{]*\{[^}]*\}/g) ?? [];
+  assert.ok(rules.length >= 2);
+  for (const rule of rules) assert.doesNotMatch(rule, /background|(^|[^-])color:/, rule);
+});
+
+test('the ring is on the worker\'s own note and nowhere else, and hover says whose', () => {
+  const { buildWorkerSquare } = squareHarness();
+  const card = { main: false, name: 'planner', on: 'TASK-0705' };
+  const drawn = SQUARES.map((item) => buildWorkerSquare(item, card));
+  assert.deepEqual(drawn.map((sq) => sq.classList.contains('wk-own')), [false, true, false]);
+  assert.match(drawn[1].title, /^TASK-0705 TASK-0705 title \(doing\) — in progress\nplanner is on this note$/);
+  assert.doesNotMatch(drawn[0].title, /is on this note/);
+  // The ring is the worker's colour, round, and set off further than the
+  // square outline that marks doing under reduced motion.
+  const ring = css.match(/\.wk-card-todo \.ov-phase-sq\.wk-own::before \{[^}]*\}/)?.[0] ?? '';
+  assert.match(ring, /border: 1\.5px solid var\(--wc\)/);
+  assert.match(ring, /border-radius: 50%/);
+  assert.match(ring, /inset: -4px/);
+  assert.match(css, /\[data-state="doing"\] \{\s*animation: none;\s*outline: 1\.5px solid currentColor;\s*outline-offset: 1\.5px;/);
+});
+
+test('a square follows its note: a changed note re-reads the state and redraws the cards', () => {
+  const start = renderer.indexOf("es.addEventListener('file-changed'");
+  assert.ok(start >= 0);
+  const listener = renderer.slice(start, renderer.indexOf('});', start));
+  assert.match(listener, /scheduleAgentSnapshotRefresh\(\)/);
+  assert.match(fnBody('refreshAgentSnapshot'), /showWorkerCards\(/);
+});
+
+test('a click on a square opens its note and does not select the card', () => {
+  const { buildWorkerSquare, opened } = squareHarness();
+  buildWorkerSquare(SQUARES[1], { main: true, name: 'main', on: 'TASK-0705' }).click();
+  assert.deepEqual(opened, ['features/f/plan/tasks/TASK-0705.md']);
+  assert.match(fnBody('buildWorkerCard'), /todo\.addEventListener\('click', \(e\) => e\.stopPropagation\(\)\)/);
 });

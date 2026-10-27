@@ -30,7 +30,7 @@ import datetime as _dt
 import re
 from typing import Any
 
-from . import statuses
+from . import cockpit, statuses
 from .cockpit import focus_block
 from .index import Index
 
@@ -208,6 +208,121 @@ def enrich_tickets(index: Index, session: dict[str, Any] | None) -> None:
                 ticket["title"] = record.title or ""
                 ticket["status"] = record.status or ""
                 ticket["rel"] = ticket.get("rel") or record.rel_path
+
+
+# ---- the note each worker is on, and line 3's squares (TASK-0705) ----
+#
+# Line 3 of a worker card shows the tasks of the feature the worker is on,
+# read from the notes (FEAT-0167, decision 7). Each square is built by
+# `cockpit.PhaseSquares`, the code that builds the overview's, so a note is
+# the same square on both.
+
+#: The types the overview's phase row lists under a feature or loose.
+_PHASE_CHILD_TYPES = ("task", "requirement", "issue", "test")
+
+
+def _agent_choice(index: Index, agent: dict[str, Any]) -> Any:
+    """The note an agent is on: the ticket it last wrote or created that is
+    not finished, else the one it last wrote or created, else the one it read
+    most. The Now item's rule, with every ticket inside the agent's own run,
+    and reads as the last resort because a reviewer or an Explore agent
+    writes nothing. A change note never counts."""
+    written: list[tuple[float, Any]] = []
+    read: list[tuple[int, float, Any]] = []
+    for ticket in agent.get("tickets") or []:
+        if str(ticket.get("id") or "").upper().startswith("CHG-"):
+            continue
+        record = _record(index, ticket.get("id"))
+        if record is None:
+            continue
+        when = _written(ticket)
+        if when is not None:
+            written.append((when, record))
+        mark = ticket.get("read") or {}
+        if mark:
+            read.append((int(mark.get("count") or 0), _parse(mark.get("last")) or 0.0, record))
+    written.sort(key=lambda pair: pair[0], reverse=True)
+    for _when, record in written:
+        if not statuses.is_completed(record.status):
+            return record
+    if written:
+        return written[0][1]
+    if read:
+        return max(read, key=lambda r: (r[0], r[1]))[2]
+    return None
+
+
+def _kind(record: Any) -> str:
+    return (record.note_type or "task").lower()
+
+
+def _feature_tasks(index: Index, feature: Any) -> list[Any]:
+    """A feature's tasks in its `tasks:` order; one the list misses comes
+    after, by ID."""
+    order = {
+        _first_id(entry): i for i, entry in enumerate(feature.frontmatter.get("tasks") or [])
+    }
+    tasks = [
+        rec for rec in index.notes_by_type("task")
+        if (parent := _parent(index, rec)) is not None and parent.note_id == feature.note_id
+    ]
+    return sorted(tasks, key=lambda r: (order.get(r.note_id, len(order)), r.note_id or ""))
+
+
+def _phase_items(index: Index, phase: Any) -> list[Any]:
+    """A phase's features, then its items with no feature in the phase, as the
+    overview's phase row groups them."""
+    features = [
+        rec for rec in index.notes_by_type("feature")
+        if (found := _phase(index, rec, None)) is not None and found.note_id == phase.note_id
+    ]
+    ids = {f.note_id for f in features}
+    loose = []
+    for kind in _PHASE_CHILD_TYPES:
+        for rec in index.notes_by_type(kind):
+            parent = _parent(index, rec)
+            found = _phase(index, rec, parent)
+            if found is None or found.note_id != phase.note_id:
+                continue
+            feature = _feature_of(index, rec)
+            if feature is None or feature.note_id not in ids:
+                loose.append(rec)
+    return [*features, *loose]
+
+
+def worker_squares(index: Index, record: Any, squares: Any) -> list[dict[str, Any]]:
+    """Line 3's squares for a worker on ``record``: its feature's tasks; or,
+    with no feature, its phase's features and loose items; or, with neither,
+    the note alone."""
+    feature = _feature_of(index, record)
+    if feature is not None:
+        notes = _feature_tasks(index, feature)
+    else:
+        phase = record if _kind(record) == "phase" else _phase(index, record, _parent(index, record))
+        notes = _phase_items(index, phase) if phase is not None else [record]
+    return [squares.item(rec, _kind(rec)) for rec in notes]
+
+
+def enrich_workers(
+    index: Index, session: dict[str, Any] | None, now: dict[str, Any] | None,
+) -> None:
+    """Add `on` and `squares` to the main session and to every agent, in
+    place. Main is on the Now item, so the card and the context's first line
+    name the same note. A worker on no note gets neither key."""
+    if not isinstance(session, dict):
+        return
+    squares = cockpit.PhaseSquares(index)
+    main = _record(index, ((now or {}).get("item") or {}).get("id"))
+    workers = [
+        (session, main),
+        *((agent, _agent_choice(index, agent))
+          for agent in [*(session.get("agents") or []), *(session.get("agents_done") or [])]),
+    ]
+    for worker, record in workers:
+        if record is None:
+            continue
+        worker["on"] = {"id": record.note_id or "", "type": _kind(record)}
+        worker["squares"] = worker_squares(index, record, squares)
 
 
 def now_payload(index: Index, session: dict[str, Any] | None) -> dict[str, Any] | None:

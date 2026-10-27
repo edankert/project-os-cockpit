@@ -102,9 +102,9 @@ CLOSED_PHASE_STATUSES: frozenset[str] = frozenset({"done", "superseded"})
 
 
 def square_state_for(status: str, note_type: str = "task") -> str | None:
-    """Module-level twin of `stats_payload`'s `_square_state`, for enumeration.
+    """Module-level twin of `PhaseSquares.state`, for enumeration.
 
-    The real one closes over the payload's `_is_done`; this takes the two inputs
+    The real one reads the whole note; this takes the two inputs
     that actually matter so a test can sweep the whole status vocabulary. Kept
     beside it and asserted equivalent by `test_no_legal_status_falls_through_unmarked`
     — the alternative was a test that could only see the statuses the corpus
@@ -123,7 +123,7 @@ def square_state_for(status: str, note_type: str = "task") -> str | None:
 
 
 def needs_human_for(status: str, note_type: str = "task") -> bool:
-    """Module-level twin of `_needs_human`, minus the `depends:` lookup (which
+    """Module-level twin of `PhaseSquares.needs_human`, minus the `depends:` lookup (which
     needs an index). Same purpose as `square_state_for`."""
     norm = (status or "").strip().lower()
     if norm in ("triage", "review"):
@@ -1342,6 +1342,147 @@ def designs_payload(index: Index) -> dict:
     return {"schema_version": SCHEMA_VERSION, "designs": designs}
 
 
+#: The statuses a phase square draws as in progress (DES-0004).
+DOING_PHASE_BUCKET: frozenset[str] = frozenset({"doing", "active", "in_progress"})
+
+
+def _norm_status(s: object) -> str:
+    return str(s or "").lower().strip()
+
+
+class PhaseSquares:
+    """What one square on the overview's phase rows says about one note
+    (DES-0004): its bucket, its state, whether it waits on a person, and the
+    item the renderer draws. The overview's stats payload and the worker
+    cards (TASK-0705) both build their squares here, so the same note is the
+    same square on both."""
+
+    def __init__(self, index: Index, staleness_days: int | None = None) -> None:
+        self.index = index
+        self.staleness_days = (
+            _staleness_days(index.docs_root) if staleness_days is None else staleness_days
+        )
+
+    @staticmethod
+    def _is_done(rec: Any) -> bool:
+        return is_done_status(getattr(rec, "note_type", ""), rec.status)
+
+    def bucket(self, rec: Any) -> str:
+        if self._is_done(rec): return "done"
+        if _norm_status(rec.status) in DOING_PHASE_BUCKET: return "in_progress"
+        return "backlog"
+
+    def state(self, rec: Any) -> str | None:
+        """One of delivered / dropped / deferred / doing / unproven, or None
+        for 'not started'. Mutually exclusive by construction: every status
+        belongs to exactly one band in statuses.py.
+
+        `unproven` overlays an otherwise-delivered item — that is the whole
+        point, since the claim being unproven is what the mark says.
+        """
+        status = _norm_status(rec.status)
+        if status == "deferred":
+            return "deferred"
+        if status in statuses.BANDS["archived"]:
+            return "dropped"
+        if self._is_done(rec):
+            return "unproven" if self._is_unproven(rec) else "delivered"
+        if status in DOING_PHASE_BUCKET:
+            return "doing"
+        return None
+
+    def _is_unproven(self, rec: Any) -> bool:
+        """Terminal, but the verification behind it is missing or expired.
+
+        Two sources, both already in the corpus:
+          * a recorded `verification_waiver` — a standing statement that the
+            gate was skipped;
+          * a manual test whose `last_verified` is older than the project's
+            staleness threshold.
+
+        The threshold and its config key are the validator's
+        (`DEFAULT_STALENESS_DAYS`, `SNAPSHOT.yaml verification.staleness_days`),
+        deliberately not a second one — a parallel staleness rule is the defect
+        ISS-0024 and ISS-0069 are both about.
+        """
+        fm = rec.frontmatter or {}
+        if str(fm.get("verification_waiver") or "").strip():
+            return True
+        if (rec.note_type or "").lower() != "test":
+            return False
+        if str(fm.get("command") or "").strip():
+            return False           # executable: the runner stamps it, not a human
+        return _is_stale_verification(fm, self.staleness_days)
+
+    def needs_human(self, rec: Any) -> bool:
+        """DES-0004's dot: a specific human action is outstanding.
+
+        `triage` and `review` are decisions waiting to be made; a `ready` test
+        is defined and never executed. `open` and `deferred` are deliberately
+        excluded — accepted work waiting on capacity, and a decision already
+        taken (owner's call, 2026-07-30).
+
+        Blocked-ness is computed from `depends:`, never read off a status:
+        STATUSES.md is explicit that it is a relationship, no note carries
+        `status: blocked`, and an item can be blocked while still `doing`.
+        """
+        status = _norm_status(rec.status)
+        if status in ("triage", "review"):
+            return True
+        # `failing` was the one legal status with no mark and no dot: it fell
+        # through to plain hollow, so a failing test rendered identically to
+        # unstarted work — on a strip this change had just added tests to,
+        # right after deleting `appendAsyncWaitingRows`, whose `failing` branch
+        # at rank 0 was the overview's only surface for it (ISS-0071).
+        #
+        # The dot rather than a new mark: a failing test IS an outstanding human
+        # action in exactly the sense the dot means, and the `blocked` band it
+        # belongs to (failing / reopened) is the same idea.
+        if status in statuses.BANDS["blocked"]:
+            return True
+        if (rec.note_type or "").lower() == "test" and status == "ready":
+            return True
+        return self._has_unresolved_dependency(rec)
+
+    def _has_unresolved_dependency(self, rec: Any) -> bool:
+        if self._is_done(rec) or _norm_status(rec.status) == "deferred":
+            return False           # its own state settles it; a blocker is moot
+        raw = (rec.frontmatter or {}).get("depends")
+        if not isinstance(raw, list):
+            return False
+        for entry in raw:
+            if not isinstance(entry, str):
+                continue
+            target = _strip_wikilink(entry).strip()
+            if not target:
+                continue
+            path = self.index.by_id(target)
+            blocker = self.index.get(path) if path else None
+            if blocker is None:
+                continue           # dangling target: the validator's problem
+            if not self._is_done(blocker):
+                return True
+        return False
+
+    def item(self, rec: Any, kind: str) -> dict[str, Any]:
+        slim = {
+            "id": rec.note_id,
+            "title": rec.title or rec.note_id or "",
+            "rel": rec.rel_path,
+            "status": rec.status or "",
+            "bucket": self.bucket(rec),
+            "state": self.state(rec),
+            "type": kind,
+        }
+        if self.needs_human(rec):
+            slim["attn"] = True
+        # Issues carry severity so attention surfaces can order by it;
+        # absent severity reads "low", matching the right pane (TASK-0035).
+        if kind == "issue":
+            slim["severity"] = _norm_status(rec.frontmatter.get("severity")) or "low"
+        return slim
+
+
 def stats_payload(
     index: Index, scope: str | None = None
 ) -> dict[str, Any] | None:
@@ -1600,7 +1741,6 @@ def stats_payload(
         "risks":        _mix_buckets(risks, "risk"),
     }
 
-    DOING_PHASE_BUCKET = {"doing", "active", "in_progress"}
     staleness_days = _staleness_days(index.docs_root)
 
     # Include features alongside tasks in the phase progress bars —
@@ -1619,126 +1759,16 @@ def stats_payload(
     # Items in the phase that don't belong to any feature get bundled
     # as "loose" so they still show up.
 
-    def _status_bucket(rec: Any) -> str:
-        if _is_done(rec): return "done"
-        if _norm(rec.status) in DOING_PHASE_BUCKET: return "in_progress"
-        return "backlog"
-
     # ---- DES-0004: the square's state, and whether it needs a human --------
     #
     # `bucket` stays exactly as it was (done / in_progress / backlog) because
     # the mix bars and the phase progress fractions read it. `state` is the
     # finer encoding the squares render, and `attn` composes with any of them.
-
-    def _square_state(rec: Any) -> str | None:
-        """One of delivered / dropped / deferred / doing / unproven, or None
-        for 'not started'. Mutually exclusive by construction: every status
-        belongs to exactly one band in statuses.py.
-
-        `unproven` overlays an otherwise-delivered item — that is the whole
-        point, since the claim being unproven is what the mark says.
-        """
-        status = _norm(rec.status)
-        if status == "deferred":
-            return "deferred"
-        if status in statuses.BANDS["archived"]:
-            return "dropped"
-        if _is_done(rec):
-            return "unproven" if _is_unproven(rec) else "delivered"
-        if status in DOING_PHASE_BUCKET:
-            return "doing"
-        return None
-
-    def _is_unproven(rec: Any) -> bool:
-        """Terminal, but the verification behind it is missing or expired.
-
-        Two sources, both already in the corpus:
-          * a recorded `verification_waiver` — a standing statement that the
-            gate was skipped;
-          * a manual test whose `last_verified` is older than the project's
-            staleness threshold.
-
-        The threshold and its config key are the validator's
-        (`DEFAULT_STALENESS_DAYS`, `SNAPSHOT.yaml verification.staleness_days`),
-        deliberately not a second one — a parallel staleness rule is the defect
-        ISS-0024 and ISS-0069 are both about.
-        """
-        fm = rec.frontmatter or {}
-        if str(fm.get("verification_waiver") or "").strip():
-            return True
-        if (rec.note_type or "").lower() != "test":
-            return False
-        if str(fm.get("command") or "").strip():
-            return False           # executable: the runner stamps it, not a human
-        return _is_stale_verification(fm, staleness_days)
-
-    def _needs_human(rec: Any) -> bool:
-        """DES-0004's dot: a specific human action is outstanding.
-
-        `triage` and `review` are decisions waiting to be made; a `ready` test
-        is defined and never executed. `open` and `deferred` are deliberately
-        excluded — accepted work waiting on capacity, and a decision already
-        taken (owner's call, 2026-07-30).
-
-        Blocked-ness is computed from `depends:`, never read off a status:
-        STATUSES.md is explicit that it is a relationship, no note carries
-        `status: blocked`, and an item can be blocked while still `doing`.
-        """
-        status = _norm(rec.status)
-        if status in ("triage", "review"):
-            return True
-        # `failing` was the one legal status with no mark and no dot: it fell
-        # through to plain hollow, so a failing test rendered identically to
-        # unstarted work — on a strip this change had just added tests to,
-        # right after deleting `appendAsyncWaitingRows`, whose `failing` branch
-        # at rank 0 was the overview's only surface for it (ISS-0071).
-        #
-        # The dot rather than a new mark: a failing test IS an outstanding human
-        # action in exactly the sense the dot means, and the `blocked` band it
-        # belongs to (failing / reopened) is the same idea.
-        if status in statuses.BANDS["blocked"]:
-            return True
-        if (rec.note_type or "").lower() == "test" and status == "ready":
-            return True
-        return _has_unresolved_dependency(rec)
-
-    def _has_unresolved_dependency(rec: Any) -> bool:
-        if _is_done(rec) or _norm(rec.status) == "deferred":
-            return False           # its own state settles it; a blocker is moot
-        raw = (rec.frontmatter or {}).get("depends")
-        if not isinstance(raw, list):
-            return False
-        for entry in raw:
-            if not isinstance(entry, str):
-                continue
-            target = _strip_wikilink(entry).strip()
-            if not target:
-                continue
-            path = index.by_id(target)
-            blocker = index.get(path) if path else None
-            if blocker is None:
-                continue           # dangling target: the validator's problem
-            if not _is_done(blocker):
-                return True
-        return False
-
-    def _slim(rec: Any, kind: str) -> dict[str, Any]:
-        slim = {
-            "id": rec.note_id,
-            "title": rec.title or rec.note_id or "",
-            "rel": rec.rel_path,
-            "status": rec.status or "",
-            "bucket": _status_bucket(rec),
-            "state": _square_state(rec),
-            "type": kind,
-        }
-        if _needs_human(rec):
-            slim["attn"] = True
-        # Issues carry severity so attention surfaces can order by it;
-        # absent severity reads "low", matching the right pane (TASK-0035).
-        if kind == "issue":
-            slim["severity"] = _norm(rec.frontmatter.get("severity")) or "low"
-        return slim
+    # The rules live in `PhaseSquares`, so the worker cards draw the same
+    # square for the same note (TASK-0705).
+    squares = PhaseSquares(index, staleness_days)
+    _status_bucket = squares.bucket
+    _slim = squares.item
 
     # Nest a child under its parent feature only when they share a phase.
     # A child explicitly moved to a different phase (e.g. a deferred task

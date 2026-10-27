@@ -49,10 +49,20 @@ interface WkMeters {
   model?: string | null;
   cache?: object | null;
 }
+/** One square on line 3: a note in the overview's phase-item shape
+ *  (DES-0004), served as `squares` on each worker (TASK-0705). */
+interface WkSquare {
+  id?: string; title: string; rel?: string; status: string;
+  bucket: 'done' | 'in_progress' | 'backlog'; type: string;
+  severity?: string; state?: 'delivered' | 'dropped' | 'deferred' | 'doing' | 'unproven' | null; attn?: boolean;
+}
+/** The note a worker is on, as the sidecar names it (TASK-0705). */
+interface WkOn { id: string; type: string }
 interface WkAgent {
   id: string; type: string; description: string; started: string;
   running?: WkCall | null; tickets?: WkTicket[]; ended?: string;
   meters?: WkMeters;
+  on?: WkOn | null; squares?: WkSquare[];
 }
 /** The session's own cost reading, from the statusline (`AgentCostSnapshot`). */
 interface WkSessionCost { used_percentage?: number; total_cost_usd?: number; context_window_size?: number }
@@ -67,6 +77,7 @@ interface WkSession {
   tickets?: WkTicket[];
   agents?: WkAgent[];
   agents_done?: WkAgent[];
+  on?: WkOn | null; squares?: WkSquare[];
 }
 /** A permission prompt held for a worker (FEAT-0159). No `agent_id` is main's. */
 interface WkHeld { session_id?: string; agent_id?: string; tool: string }
@@ -99,6 +110,11 @@ interface WkCard {
   doing: string;
   doingTitle: string;
   held: boolean;
+  /** Line 3: the tasks of the feature the worker is on, in order; empty
+   *  when the worker is on no note (TASK-0705). */
+  squares: WkSquare[];
+  /** The ID of the note the worker is on, which line 3 rings; '' for none. */
+  on: string;
   /** Line 4: the notes touched last, newest first. */
   notes: WkNoteRow[];
   /** The note the context shows when this card is selected: the newest
@@ -292,6 +308,7 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
     costTitle: "This agent's cost so far, estimated from its transcript's token counts and a price table that drifts.",
     cache: m?.cache ?? null,
     doing: doing.text, doingTitle: doing.title, held: doing.held,
+    squares: a.squares ?? [], on: a.on?.id ?? '',
     notes: noteRows(a.tickets),
     note: newest ? { id: newest.id, rel: newest.rel } : null,
   };
@@ -331,6 +348,7 @@ function workerCards(
     costTitle: "The session's cost so far, as Claude Code's statusline reports it.",
     cache,
     doing: doing.text, doingTitle: doing.title, held: doing.held,
+    squares: session.squares ?? [], on: session.on?.id ?? '',
     notes: noteRows(session.tickets),
     note: null,
   };

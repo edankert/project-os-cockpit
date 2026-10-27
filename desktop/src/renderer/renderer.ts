@@ -15598,6 +15598,9 @@ function attachSidecarEventStream(baseUrl: string): void {
   const es = new EventSource(`${baseUrl}/_events`);
   es.addEventListener('file-changed', () => {
     scheduleSoftReload();
+    // A worker card's squares are its feature's notes (TASK-0705), so a note
+    // edited anywhere, by a session or by hand, redraws them.
+    scheduleAgentSnapshotRefresh();
   });
   // Status transitions (FEAT-0036 / TASK-0162): live-migrate rows in the
   // Active nav mode and flash the changed item.
@@ -16137,6 +16140,17 @@ function buildWorkerNoteRow(row: WkNoteRow): HTMLElement {
   return b;
 }
 
+/** One square on a card's line 3: `makePhaseSquare`, ringed when it is the
+ *  note the worker is on. */
+function buildWorkerSquare(item: WkSquare, card: WkCard): HTMLElement {
+  const sq = makePhaseSquare(item as PhaseItem, item.type === 'feature');
+  if (card.on && item.id === card.on) {
+    sq.classList.add('wk-own');
+    sq.title += `\n${card.main ? 'main' : card.name} is on this note`;
+  }
+  return sq;
+}
+
 /** One worker's card (DES-0017, plate 3). */
 function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): HTMLElement {
   const el = document.createElement('div');
@@ -16186,10 +16200,14 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
   doing.textContent = card.doing;
   doing.title = card.doingTitle;
 
-  // Line 3: the to-do list as squares, which TASK-0705 draws.
+  // Line 3: the tasks of the feature the worker is on, each the overview's
+  // own square (DES-0004), with a ring in the worker's colour on the note it
+  // is on (TASK-0705). A click on a square opens its note, not the card.
   const todo = document.createElement('div');
   todo.className = 'wk-card-todo';
-  todo.hidden = true;
+  for (const item of card.squares) todo.appendChild(buildWorkerSquare(item, card));
+  todo.hidden = card.squares.length === 0;
+  todo.addEventListener('click', (e) => e.stopPropagation());
 
   // Line 4: the notes touched last.
   const notes = document.createElement('div');

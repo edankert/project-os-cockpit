@@ -1839,7 +1839,29 @@ body {
   color: var(--text-muted);
 }
 .wk-card.is-held .wk-card-doing { color: var(--severity-critical); font-weight: 600; }
+/* Line 3: the overview's squares (DES-0004), wrapping when a feature has
+   many tasks (TASK-0705). */
+.wk-card-todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 0 4px;
+}
+/* Room for the ring, so it does not cover the squares beside it. */
+.wk-card-todo .ov-phase-sq.wk-own { margin: 0 3px; }
 .wk-card-todo[hidden] { display: none; }
+/* The note the worker is on: a round ring in the worker's colour, set wider
+   than the square outline that marks `doing` under reduced motion, so the
+   two cannot be read as one another. `::after` is the corner dot. */
+.wk-card-todo .ov-phase-sq.wk-own::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--wc);
+  pointer-events: none;
+}
 .wk-card-notes { display: flex; flex-direction: column; }
 .wk-card-notes:empty { display: none; }
 .wk-note {

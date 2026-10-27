@@ -4002,7 +4002,11 @@ def _make_handler(
             and which agents work in another phase or feature
             (``now_trail.py``, TASK-0691). It is left out of
             ``/api/cockpit/sessions``: it costs index lookups per session,
-            and nothing that reads that list needs it yet.
+            and nothing that reads that list needs it yet. The session and
+            each agent carry ``on``, the note that worker is on, and
+            ``squares``, line 3 of its card: the tasks of that note's feature
+            in the overview's phase-item shape (TASK-0705). They are left
+            out of ``/api/cockpit/sessions`` for the same reason.
             """
             snap = state.snapshot()
             snap.update(tracker.snapshot())
@@ -4031,6 +4035,12 @@ def _make_handler(
             except Exception:  # noqa: BLE001 - the strip reads the rest
                 log.exception("now trail failed")
                 snap["now"] = None
+            # The note each worker is on and line 3's squares, the tasks of
+            # its feature (FEAT-0167 / TASK-0705). A failure leaves them out.
+            try:
+                now_trail.enrich_workers(index, sess, snap.get("now"))
+            except Exception:  # noqa: BLE001 - the cards read the rest
+                log.exception("worker squares failed")
             # Each agent's context, cache and cost, from its own transcript
             # (FEAT-0163 / TASK-0700). A failure leaves the meters out.
             try:
