@@ -151,6 +151,7 @@ Written so the phase can close on a refusal as honestly as on a build.
 - [ ] Whatever is built passes the design's ten-second test on Edwin's real data, recorded as an acceptance check: the person names the next decision, the in-flight item and the release blocker within ten seconds of opening a project, and the first screen loads under 50 KB.
 - [ ] Nothing built adds a status, a write path or a machine-written verdict, and the capability register names every new or changed row.
 - [ ] [[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing|DES-0017]] is built: FEAT-0165 to FEAT-0169 are `done`, each with its acceptance check (TST-0101 to TST-0105) `passing`, and the capability register names every row they added, changed or retired. Added 2026-10-26.
+  - 2026-10-27: **FEAT-0165 is built** ([[CHG-20261027-Needs-You-By-Phase-Is-Built]]): its nine criteria are proved in its Verification section and the register rows are current. It stays `doing` until Edwin walks TST-0101, now `active`, and the independent review is done. FEAT-0166 and FEAT-0167 are in the same state with TST-0102 and TST-0103.
 - [ ] Every row of [[REFERENCE-COCKPIT-LEVELS-INVENTORY]] has a home in the settled design, or a decision recorded that retires it. Nothing is lost by omission.
 
 ## How to refine this
