@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0729-Unopened-Projects-Show-CI-And-Their-Running-Session-From-Start-Up]]"]
-commit: ""
+commit: "4627f7d"
 pr: ""
 impacts: ["desktop/src/ipc/project-facts.ts", "desktop/src/ipc/fleet-health.ts", "desktop/src/renderer/project-health.ts", "src/project_os_cockpit/fleet_validate.py"]
 platforms: []
