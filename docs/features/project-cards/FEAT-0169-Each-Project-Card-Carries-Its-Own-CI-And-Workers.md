@@ -18,6 +18,7 @@ tasks:
   - "[[TASK-0715-Each-Project-Card-Shows-Its-Workers-Since-Line-And-Health]]"
   - "[[TASK-0716-The-Top-Bar-Holds-Only-The-Page-Icons-And-Search]]"
   - "[[TASK-0717-The-Footer-Shows-Usage-And-The-Left-Panes-Usage-Block-Goes]]"
+  - "[[TASK-0724-The-Last-Active-Project-Is-First-And-The-Left-Edge-Is-Straight]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"

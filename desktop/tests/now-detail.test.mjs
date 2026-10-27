@@ -173,7 +173,8 @@ test('the counters, the focus card, the phase section, the Now board and the His
 
 test('the cards sit side by side when two fit and stack at a narrow centre', () => {
   const grid = css.match(/\.nd-cards \{[^}]*\}/)?.[0] ?? '';
-  const m = grid.match(/repeat\(auto-fill, minmax\((\d+)px, 1fr\)\); gap: (\d+)px/);
+  // `auto-fit`, so one card fills the width and two share it (TASK-0722).
+  const m = grid.match(/repeat\(auto-fit, minmax\((\d+)px, 1fr\)\); gap: (\d+)px/);
   assert.ok(m, 'the cards are not a wrapping grid');
   const [min, gap] = [Number(m[1]), Number(m[2])];
   assert.ok(2 * min + gap > 430, 'two cards fit in a 430px centre, so they never stack');

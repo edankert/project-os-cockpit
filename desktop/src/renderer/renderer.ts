@@ -18904,13 +18904,28 @@ function buildPhaseListRow(row: PlRow, kind: 'active' | 'planned' | 'completed')
   el.type = 'button';
   el.className = `pl-phase is-${kind}` + (overviewScope === row.id ? ' current' : '')
     + (whereShownPhases.has(row.id) ? ' is-shown' : '');
-  el.title = `${row.id} ${row.title}`;
+  const onOverview = currentRel === '~overview';
+  el.title = onOverview
+    ? `${row.id} ${row.title}\nClick to show or hide its row in Where the workers are; click the ID to open its page`
+    : `${row.id} ${row.title}`;
   const line1 = document.createElement('span');
   line1.className = 'pl-line';
   const idEl = document.createElement('span');
   idEl.className = 'nav-id mono ov-typed scope-id';
   idEl.dataset.type = 'phase';
   idEl.textContent = shortNoteId(row.id);
+  //: On the overview the row's click adds its row to Where the workers are,
+  //: so the ID is the door to the phase's own page (TASK-0722: Edwin could
+  //: not see how to get there).
+  if (onOverview) {
+    idEl.className += ' pl-open';
+    idEl.title = `Open ${row.id}'s page`;
+    const target = `~overview/${row.id}`;
+    idEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void navigateTo(target);
+    });
+  }
   const name = document.createElement('span');
   name.className = 'scope-name';
   name.textContent = row.title;

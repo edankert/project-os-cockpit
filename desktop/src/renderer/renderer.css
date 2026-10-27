@@ -2112,7 +2112,9 @@ body {
   margin: 0 0 10px; font-size: 11px; font-weight: 700;
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted);
 }
-.nd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.nd-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+/* `auto-fit`, not `auto-fill`: the empty columns collapse, so one card fills
+   the width and two share it (TASK-0722). */
 .nd-card {
   display: flex; flex-direction: column; gap: 6px; min-width: 0;
   padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
@@ -3832,6 +3834,8 @@ li[data-rel].agent-touched {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .scope-id { flex: none; }
+.scope-id.pl-open { cursor: pointer; }
+.scope-id.pl-open:hover { text-decoration: underline; }
 .scope-pct {
   flex: none; width: 34px; text-align: right;
   font-size: 10.5px; color: var(--text-faint);

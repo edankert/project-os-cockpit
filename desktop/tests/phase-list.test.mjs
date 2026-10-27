@@ -383,3 +383,31 @@ test('a change in the review ledger refreshes the badges and the list', () => {
   assert.ok(at > 0, 'nothing listens for a ledger change');
   assert.match(renderer.slice(at, renderer.indexOf('});', at)), /refreshObligationBadges\(\)/);
 });
+
+test('on the overview a click on the ID opens the phase page, and the row says so (TASK-0722)', () => {
+  const wrap = draw();
+  const row = wrap.children.filter((c) => c.className.includes('pl-phase'))[1];
+  const id = row.children[0].children[0];
+  assert.equal(id.textContent, 'PHASE-016');
+  assert.match(id.className, /\bpl-open\b/);
+  assert.equal(id.title, "Open PHASE-016's page");
+  assert.match(row.title, /click the ID to open its page/);
+  ctx.navigated.length = 0;
+  const before = ctx.__t.toggled().length;
+  let stopped = false;
+  id.listeners.click[0]({ stopPropagation: () => { stopped = true; } });
+  assert.deepEqual(ctx.navigated, ['~overview/PHASE-016']);
+  assert.ok(stopped, 'the ID click reached the row and toggled it too');
+  assert.equal(ctx.__t.toggled().length, before);
+});
+
+test('off the overview the ID is not a separate door', () => {
+  ctx.__t.set('currentRel', '~overview/PHASE-046');
+  try {
+    const id = draw().children.filter((c) => c.className.includes('pl-phase'))[1].children[0].children[0];
+    assert.ok(!id.className.includes('pl-open'));
+    assert.equal(id.listeners.click, undefined);
+  } finally {
+    ctx.__t.set('currentRel', '~overview');
+  }
+});

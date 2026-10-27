@@ -21,6 +21,7 @@ tasks:
   - "[[TASK-0706-The-Sidecar-Names-The-Worker-That-Comes-Next]]"
   - "[[TASK-0707-A-Finished-Agent-Fades-And-The-Next-Worker-Has-A-Dashed-Card]]"
   - "[[TASK-0720-The-Sidecar-Stops-Reading-Claudes-To-Do-List]]"
+  - "[[TASK-0723-A-Selected-Card-Shows-It-Is-Selected-While-Its-Prompt-Is-Held]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]"
