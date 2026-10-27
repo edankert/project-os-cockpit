@@ -15865,6 +15865,37 @@ const agentStripDetail = $<HTMLDivElement>('#agent-strip-detail');
 const agentStripDetailBody = $<HTMLDivElement>('#agent-strip-detail-body');
 const attentionPanel = $<HTMLDivElement>('#ws-attention');
 
+/** Hold an element's redraws while the mouse button is down over it, and run
+ *  the last one held just after the release (TASK-0733).
+ *
+ *  A click is a press and a release on the same element. The worker cards are
+ *  rebuilt on every state event, several a second while a worker is busy, and
+ *  a card replaced between the press and the release gets no click: clicking
+ *  main after the reviewer did nothing. The returned function answers whether
+ *  it held `redraw`; the caller then draws nothing now. */
+function pressGuard(el: HTMLElement): (redraw: () => void) => boolean {
+  let pressed = false;
+  let held: (() => void) | null = null;
+  el.addEventListener('pointerdown', () => { pressed = true; });
+  const release = () => {
+    if (!pressed) return;
+    pressed = false;
+    const run = held;
+    held = null;
+    // The click is delivered in the same task as the release; this runs after it.
+    if (run) window.setTimeout(run, 0);
+  };
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
+  return (redraw) => {
+    if (!pressed) return false;
+    held = redraw;
+    return true;
+  };
+}
+const holdWorkerCards = pressGuard(workerCardsEl);
+const holdAttention = pressGuard(attentionPanel);
+
 let stripSession: AgentSessionSlim | null = null;
 let stripActivity: AgentActivity | null = null;
 /** Line 2 ends in how long, "· 7 min", which no event refreshes. */
@@ -15945,6 +15976,7 @@ function showWorkerCards(activity: AgentActivity | null, session: AgentSessionSl
 let activeCardKey = '';
 
 function drawWorkerCards(): void {
+  if (holdWorkerCards(drawWorkerCards)) return;
   const session = stripSession;
   const live = !!session?.live;
   const held = (activeId ? approvalsByWs.get(activeId) : undefined) ?? [];
@@ -17814,6 +17846,8 @@ void cockpitApi.approvals.list().then((all) => {
 }).catch(() => { /* an older main process: no approvals to show */ });
 
 function paintAttention(entries: AttentionEntry[]): void {
+  // Read again at the release: what was asked for may be stale by then.
+  if (holdAttention(() => paintAttention(attentionEntries()))) return;
   const finished = finishedTodayCount();
   const asks = liveApprovalRows();
   if (entries.length === 0 && asks.length === 0 && finished === 0) {

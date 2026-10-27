@@ -90,6 +90,7 @@ before(async () => {
     cacheTemperature: () => 'warm',
     effectiveName: (w) => w.name,
     finishedTodayCount: () => ctx.finished,
+    holdAttention: () => false,   // no press in progress (TASK-0733)
     agentLine: (ws) => `agent line ${ws}`,
     attentionIds: () => [],
     digestFor: () => undefined,
@@ -297,4 +298,35 @@ test('opening a project redraws the Projects panel at once, and again when the o
   assert.ok(first < open.indexOf('await cockpitApi.workspaces.open(id)'), 'the redraw waits for the sidecar');
   const failed = open.slice(open.indexOf('activeId = null;'));
   assert.ok(failed.includes(paint), 'a project that failed to open keeps its outline');
+});
+
+// ---- A click is not lost to a redraw (TASK-0733) ------------------------
+
+test('a redraw during a press is held and runs once, after the release', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const start = renderer.indexOf('function pressGuard(');
+  const src = renderer.slice(start, renderer.indexOf('\n}\n', start) + 3);
+  const listeners = (o) => (o.on = {}, o.addEventListener = (k, fn) => { (o.on[k] ??= []).push(fn); }, o);
+  const el = listeners({}); const doc = listeners({});
+  const timers = [];
+  const box = vm.createContext({ document: doc, window: { setTimeout: (fn) => timers.push(fn) } });
+  vm.runInContext(`${src}\nglobalThis.hold = pressGuard(el);`, Object.assign(box, { el }));
+  const fire = (o, k) => { for (const fn of o.on[k] ?? []) fn({}); };
+  const drawn = [];
+  assert.equal(box.hold(() => drawn.push('a')), false, 'held with no press');
+  fire(el, 'pointerdown');
+  assert.equal(box.hold(() => drawn.push('b')), true);
+  assert.equal(box.hold(() => drawn.push('c')), true);
+  assert.deepEqual(drawn, [], 'drawn during the press');
+  fire(doc, 'pointerup');
+  assert.equal(timers.length, 1, 'the held redraw did not wait for the click');
+  timers.shift()();
+  assert.deepEqual(drawn, ['c'], 'not the last redraw, once');
+  // A cancelled press also lets go.
+  fire(el, 'pointerdown'); box.hold(() => drawn.push('d')); fire(doc, 'pointercancel'); timers.shift()();
+  assert.deepEqual(drawn, ['c', 'd']);
+  assert.equal(box.hold(() => drawn.push('e')), false, 'still held after the release');
+  // Both redraws ask first.
+  assert.match(renderer, /function drawWorkerCards\(\) \{\s*if \(holdWorkerCards\(drawWorkerCards\)\)\s*return;/);
+  assert.match(renderer, /function paintAttention\(entries\) \{[^]*?if \(holdAttention\(\(\) => paintAttention\(attentionEntries\(\)\)\)\)\s*return;\s*const finished/);
 });
