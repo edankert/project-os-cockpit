@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0721-The-Since-You-Looked-Digest-Moves-To-The-History-Page]]", "[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"]
-commit: ""
+commit: "4a2b68d"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts"]
 platforms: []
