@@ -250,3 +250,40 @@ test('a worker at work or a failed CI run earns a project a card, and nothing el
   ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', ahead: 3, dirty: 0, remoteKind: 'backup', facts: facts({ session: SESSION }) });
   assert.deepEqual(ids(), [['ws2', 'publish']]);
 });
+
+test('the last active project comes first, whatever its kind (TASK-0724)', () => {
+  reset();
+  const saved = { workspaces: ctx.workspaces, attentionIds: ctx.attentionIds, attentionAgentCopy: ctx.attentionAgentCopy };
+  try {
+    vm.runInContext('workspaces = ['
+      + '{ id: "ws1", name: "project-os-cockpit", lastOpened: "2026-10-27T12:00:00Z" },'
+      + '{ id: "ws2", name: "your-trainer", lastOpened: null },'
+      + '{ id: "ws3", name: "your-health", lastOpened: "2026-10-27T13:00:00Z" }];', ctx);
+    ctx.attentionIds = () => ['ws2'];
+    ctx.attentionAgentCopy = () => ({ message: 'waiting', pendingMessage: '' });
+    ctx.fleetHealth.set('ws1', { workspaceId: 'ws1', ahead: 2, dirty: 0, remoteKind: 'backup', facts: facts() });
+    ctx.fleetHealth.set('ws3', { workspaceId: 'ws3', ahead: 0, dirty: 0, remoteKind: 'backup', facts: facts({ session: SESSION }) });
+    // ws2 was never opened here, but its session waited on a reply at 11:00.
+    ctx.agentStates.set('ws2', { state: 'waiting', ts: '2026-10-27T11:00:00Z' });
+    const order = () => [...ctx.__t.attentionEntries()].map((e) => `${e.workspaceId} ${e.kind}`);
+    // By kind alone this was ws2 waiting, ws1 publish, ws3 project.
+    assert.deepEqual(order(), ['ws3 project', 'ws1 publish', 'ws2 waiting']);
+    // A session's later turn moves its project up.
+    ctx.agentStates.set('ws2', { state: 'waiting', ts: '2026-10-27T14:00:00Z' });
+    assert.deepEqual(order(), ['ws2 waiting', 'ws3 project', 'ws1 publish']);
+  } finally {
+    ctx.workspaces = saved.workspaces; ctx.attentionIds = saved.attentionIds; ctx.attentionAgentCopy = saved.attentionAgentCopy;
+    reset();
+  }
+});
+
+test('opening a project marks it active at once, and the red edge is straight (TASK-0724)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const open = renderer.slice(renderer.indexOf('async function openWorkspace('), renderer.indexOf('\n}\n', renderer.indexOf('async function openWorkspace(')));
+  assert.match(open, /ws\.lastOpened = new Date\(\)\.toISOString\(\)/);
+  const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
+  const rule = css.match(/\.ws-attention-row\.ci-failed \{[^}]*\}/)[0];
+  assert.match(rule, /border-top-left-radius: 0/);
+  assert.match(rule, /border-bottom-left-radius: 0/);
+  assert.match(rule, /box-shadow: inset 3px 0 0 var\(--severity-critical\)/);
+});

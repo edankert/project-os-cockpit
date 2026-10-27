@@ -993,6 +993,9 @@ async function openWorkspace(id: string): Promise<void> {
   // can suppress notifications about the one the user is on (TASK-0087).
   cockpitApi.workspaces.notifyActiveChanged(id);
   const ws = workspaces.find((w) => w.id === id);
+  //: Main records the opening too (`markOpened`); this copy is what the
+  //: Projects panel sorts by, so it moves the project up at once (TASK-0724).
+  if (ws) ws.lastOpened = new Date().toISOString();
   if (ws) setProjectHeader(ws);
   // If the terminal pane is open, swap the xterm to the new
   // workspace's PTY (FEAT-0015 / TASK-0104).
@@ -17000,11 +17003,6 @@ function attentionEntries(): AttentionEntry[] {
     });
   }
 
-  // needs-input above waiting above publish above record: act now, then
-  // review, then publish, then read. A record card is never urgent — nothing
-  // in it arrived while you watched — and publishing is deliberate, so it
-  // sits below the two that are waiting on a reply.
-  //
   // The since-line is assigned HERE, after every card exists, rather than
   // beside the loop that mints the first of them. Assigned earlier it reached
   // only the cards that happened to be built by then, so a publish-only card
@@ -17025,9 +17023,15 @@ function attentionEntries(): AttentionEntry[] {
   pruneDismissedAlerts(live);
   const kept = out.filter((e) => !isAlertDismissed(e.workspaceId, e.dismissKey as string));
 
+  // The last active project first (TASK-0724, Edwin: "can we move the last
+  // active project to the top?"), then the old order by kind: act now, then
+  // review, then publish, then read. A waiting project elsewhere no longer
+  // jumps the queue; its card still says it waits, in red.
   const rank = (k: string) => (
     k === 'needs-input' ? 0 : k === 'waiting' ? 1 : k === 'publish' ? 2 : 3);
-  kept.sort((a, b) => rank(a.kind) - rank(b.kind) || (a.ts < b.ts ? 1 : -1));
+  const activeAt = (e: AttentionEntry) =>
+    projectActiveMs(workspaces.find((w) => w.id === e.workspaceId)?.lastOpened, e.kind, e.ts);
+  kept.sort((a, b) => activeAt(b) - activeAt(a) || rank(a.kind) - rank(b.kind) || (a.ts < b.ts ? 1 : -1));
   return kept;
 }
 

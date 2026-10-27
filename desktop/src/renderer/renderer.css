@@ -3569,7 +3569,13 @@ a.ov-phase-title:hover {
 .ws-attention-since { cursor: pointer; }
 .ws-attention-since:hover { color: var(--accent-link); text-decoration: underline; }
 /* A failed CI run is the red left edge; the open project the blue outline. */
-.ws-attention-row.ci-failed { box-shadow: inset 3px 0 0 var(--severity-critical); }
+.ws-attention-row.ci-failed {
+  /* A straight bar the card's full height (TASK-0724): with the card's
+     rounded corners on that side, the red line bent at both ends. */
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: inset 3px 0 0 var(--severity-critical);
+}
 .ws-attention-row.is-open { outline: 1px solid var(--accent-link); outline-offset: -1px; }
 .ws-attention-dismiss { align-self: flex-start; height: 26px; }
 /* A permission prompt's first line: the worker, what it wants, how long. */

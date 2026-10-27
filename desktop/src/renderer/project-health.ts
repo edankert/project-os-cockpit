@@ -197,3 +197,14 @@ function waitedText(ts: string | undefined, nowMs: number): string {
   if (s < 3600) return `${Math.floor(s / 60)} min`;
   return `${Math.floor(s / 3600)} h`;
 }
+
+/** When a project was last active, in ms, for the Projects panel's order
+ *  (TASK-0724): the later of when it was last opened and, for a card about a
+ *  session waiting on a reply, when that session last did something. Other
+ *  cards' times are not activity (a record card's is when its digest was
+ *  computed), so they count only the opening. 0 when neither is known. */
+function projectActiveMs(lastOpened: string | null | undefined, kind: string, ts: string | null | undefined): number {
+  const opened = Date.parse(lastOpened || '') || 0;
+  const acted = kind === 'needs-input' || kind === 'waiting' ? Date.parse(ts || '') || 0 : 0;
+  return Math.max(opened, acted);
+}
