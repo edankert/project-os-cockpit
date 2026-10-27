@@ -4471,18 +4471,6 @@ function handleStatusChange(c: { id?: string; to?: string; from?: string; ts?: s
   if (currentNavMode === 'active' && sidecarBaseUrl) {
     void loadWsNav().then(() => { if (c.id) flashNavItem(c.id); });
   }
-  // Phase-less Now board live-migration (TASK-0165).
-  const board = docView.querySelector<HTMLElement>('.now-board');
-  if (board && currentRel && currentRel.startsWith('~overview')) {
-    void fillNowBoard(board).then(() => {
-      if (!c.id) return;
-      const card = board.querySelector<HTMLElement>(`.now-card-item[data-id="${CSS.escape(c.id)}"]`);
-      if (card) {
-        card.classList.add('now-card-flash');
-        window.setTimeout(() => card.classList.remove('now-card-flash'), 1600);
-      }
-    });
-  }
   noteWorkTransition(c);  // session "work" tab (TASK-0163)
 }
 
@@ -4951,38 +4939,138 @@ async function renderOverviewPage(scope: string | null): Promise<boolean> {
   return true;
 }
 
-function renderProjectOverview(data: StatsPayload): void {
+function renderProjectOverview(_data: StatsPayload): void {
   docView.classList.add('overview-pane');
   clearDocPageClasses();
-  // Phase-less projects get a live Now board instead of an empty phase
-  // grid (TASK-0165) — the same in-flight data as the Active nav mode.
-  const middle = data.phases.length === 0
-    ? buildNowBoard()
-    : buildPhaseSection(data.phases);
-  // State above the fold, history below it (REQ-0022): focus → counts →
-  // phases → what's waiting on a human; activity and commits last.
-  const parts: HTMLElement[] = [];
-  const focus = data.focus ? buildFocusBand(data.focus) : null;
-  if (focus) parts.push(focus);
-  parts.push(
-    buildStatTiles(data),
-    middle,
-    // One History surface (FEAT-0052). It replaced three tiles that
-    // answered the same question three ways — a weekly edit count, the
-    // change notes, and the git log with notes as chips — all of which
-    // read git or the filesystem as the subject. Here the row is a
-    // note's status transition and the commit is a divider.
-    buildHistoryTile(data),
-  );
-  docView.replaceChildren(...parts);
+  // DES-0017's centre (FEAT-0168): what each worker is doing comes first.
+  // The six lifetime counters, the static focus card, the phase section and
+  // the History tile's long commit lines left with TASK-0710; the History
+  // page (`~history`) keeps the commits and the Push button until "Since the
+  // last push" (TASK-0713) brings them back here. Where the workers are
+  // (TASK-0711) and Since the last push follow this section.
+  docView.replaceChildren(buildNowDetail());
   docView.hidden = false;
   placeholder.hidden = true;
   refreshFooterPath();
-  // The digest band goes at the TOP, above the focus band, when the watermark
-  // is behind (TASK-0314). Mounted after the paint because it needs a fetch,
-  // and prepended rather than inserted into `parts` so a slow sidecar delays
-  // the band and never the overview.
+  // The digest band goes at the TOP when the watermark is behind (TASK-0314).
+  // Kept for now: its Caught up button is the only thing that moves the
+  // "since you looked" mark the project cards read, and no part of DES-0017's
+  // build takes it over (FEAT-0168 open question 1). Mounted after the paint
+  // because it needs a fetch, and prepended so a slow sidecar delays the band
+  // and never the overview.
   void mountDigestBand();
+}
+
+/** The worker cards as last drawn, for the overview's Now, in detail, and the
+ *  key of what that section last drew (TASK-0710). */
+let nowDetailWorkerCards: WkCard[] = [];
+let nowDetailDrawnKey = '';
+
+/** Now, in detail (FEAT-0168 / TASK-0710, DES-0017 plate 1): one card per
+ *  worker that is on a note, with the tasks of its feature as a checklist. */
+function buildNowDetail(): HTMLElement {
+  const cards = nowDetailCards(nowDetailWorkerCards);
+  nowDetailDrawnKey = nowDetailKey(cards);
+  const wrap = document.createElement('section');
+  wrap.className = 'ov-section nd-section';
+  const h = document.createElement('h3');
+  h.className = 'nd-heading';
+  h.textContent = 'Now, in detail';
+  wrap.appendChild(h);
+  if (cards.length === 0) {
+    const none = document.createElement('p');
+    none.className = 'meta nd-none';
+    none.textContent = 'No worker is on a note.';
+    wrap.appendChild(none);
+    return wrap;
+  }
+  const grid = document.createElement('div');
+  grid.className = 'nd-cards';
+  const byKey = new Map(nowDetailWorkerCards.map((c) => [c.key, c]));
+  for (const card of cards) grid.appendChild(buildNowDetailCard(card, byKey.get(card.key)!));
+  wrap.appendChild(grid);
+  return wrap;
+}
+
+function buildNowDetailCard(card: NdCard, worker: WkCard): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'nd-card';
+  el.dataset.colour = card.colour;
+  const head = document.createElement('div');
+  head.className = 'nd-head';
+  const dot = document.createElement('span');
+  dot.className = 'nd-dot';
+  dot.dataset.colour = card.colour;
+  dot.setAttribute('aria-hidden', 'true');
+  const name = document.createElement('span');
+  name.className = 'nd-name';
+  name.textContent = card.name;
+  const id = document.createElement('span');
+  id.className = 'nav-id mono ov-typed nd-on';
+  id.dataset.type = card.onType;
+  id.textContent = shortNoteId(card.on);
+  id.title = card.on;
+  head.append(dot, name, id);
+  const count = nowDetailCount(card);
+  if (count) {
+    const c = document.createElement('span');
+    c.className = 'nd-count';
+    c.textContent = count;
+    head.appendChild(c);
+  }
+  el.appendChild(head);
+
+  const title = document.createElement('div');
+  title.className = 'nd-title';
+  title.textContent = card.onTitle || card.on;
+  if (card.heldOnTitle) {
+    const held = document.createElement('span');
+    held.className = 'nd-held';
+    held.textContent = ` · ${ND_HELD_TEXT}`;
+    title.appendChild(held);
+  }
+  if (card.onRel) {
+    const rel = card.onRel;
+    title.classList.add('is-link');
+    title.addEventListener('click', () => { void navigateTo(rel); });
+  }
+  el.appendChild(title);
+
+  const list = document.createElement('ul');
+  list.className = 'nd-list';
+  for (const row of card.rows) {
+    const li = document.createElement('li');
+    li.className = 'nd-row' + (row.own ? ' is-own' : '') + (row.held ? ' is-held' : '');
+    const rid = document.createElement('span');
+    rid.className = 'nav-id mono ov-typed';
+    rid.dataset.type = row.type;
+    rid.textContent = shortNoteId(row.id);
+    const rt = document.createElement('span');
+    rt.className = 'nd-row-title';
+    rt.textContent = row.title;
+    if (row.held) {
+      const held = document.createElement('span');
+      held.className = 'nd-held';
+      held.textContent = ` · ${ND_HELD_TEXT}`;
+      rt.appendChild(held);
+    }
+    li.append(buildWorkerSquare(row.square, worker), rid, rt);
+    if (row.rel) {
+      const rel = row.rel;
+      li.addEventListener('click', () => { void navigateTo(rel); });
+    }
+    list.appendChild(li);
+  }
+  el.appendChild(list);
+  return el;
+}
+
+/** Redraw Now, in detail when the worker cards would draw it differently. */
+function refreshNowDetail(cards: WkCard[]): void {
+  nowDetailWorkerCards = cards;
+  if (nowDetailKey(nowDetailCards(cards)) === nowDetailDrawnKey) return;
+  const at = docView.querySelector('.nd-section');
+  if (at) at.replaceWith(buildNowDetail());
 }
 
 // ----- FEAT-0098's band is retired (TASK-0418) --------------------------
@@ -11514,76 +11602,7 @@ async function navigateToId(target: string): Promise<void> {
 const FOCUS_ORDER: Array<'phase' | 'feature' | 'requirement' | 'issue' | 'task'> =
   ['phase', 'feature', 'requirement', 'issue', 'task'];
 
-function buildFocusBand(focus: FocusBlock): HTMLElement | null {
-  const slots = FOCUS_ORDER
-    .map((k) => focus.items?.[k])
-    .filter((it): it is FocusItem => !!it && !!it.id);
-  if (slots.length === 0 && !focus.note) return null;
 
-  const band = document.createElement('section');
-  band.className = 'ov-focus';
-  const label = document.createElement('span');
-  label.className = 'ov-focus-label';
-  const live = slots.some((s) => isActiveStatus(s.status));
-  band.classList.toggle('is-live', live);
-  label.textContent = live ? 'NOW' : 'FOCUS';
-  band.appendChild(label);
-
-  slots.forEach((slot, i) => {
-    if (i > 0) {
-      const sep = document.createElement('span');
-      sep.className = 'ov-focus-sep';
-      sep.textContent = '▸';
-      band.appendChild(sep);
-    }
-    band.appendChild(buildFocusChip(slot));
-  });
-
-  if (focus.note_date) {
-    const age = document.createElement('span');
-    age.className = 'ov-focus-age';
-    const days = daysSince(focus.note_date);
-    age.textContent = days === null ? focus.note_date
-      : days <= 0 ? 'note today'
-      : `note ${days}d old`;
-    age.title = focus.note;
-    if (days !== null && days >= 7) age.classList.add('is-stale');
-    band.appendChild(age);
-  }
-  return band;
-}
-
-function buildFocusChip(slot: FocusItem): HTMLElement {
-  const chip = document.createElement('button');
-  chip.type = 'button';
-  chip.className = 'ov-focus-chip';
-  if (isActiveStatus(slot.status)) {
-    const pulse = document.createElement('span');
-    pulse.className = 'ov-focus-pulse';
-    chip.appendChild(pulse);
-  }
-  const id = document.createElement('span');
-  id.className = 'ov-focus-id mono ov-typed';
-  id.textContent = shortNoteId(slot.id);
-  id.title = slot.id;
-  if (slot.type) id.dataset.type = slot.type;
-  chip.appendChild(id);
-  if (slot.title) {
-    const title = document.createElement('span');
-    title.className = 'ov-focus-title';
-    title.textContent = slot.title;
-    chip.appendChild(title);
-  }
-  appendIf(chip, statusChip(slot.status));
-  if (slot.rel) {
-    chip.addEventListener('click', () => void navigateTo(slot.rel!));
-  } else {
-    chip.classList.add('is-dangling');
-    chip.title = `${slot.id} — no note resolves for this id`;
-    chip.disabled = true;
-  }
-  return chip;
-}
 
 function isActiveStatus(status?: string): boolean {
   const s = (status || '').toLowerCase().trim();
@@ -11591,81 +11610,8 @@ function isActiveStatus(status?: string): boolean {
     || s === 'active' || s === 'review';
 }
 
-function daysSince(isoDate: string): number | null {
-  const then = Date.parse(`${isoDate}T00:00:00`);
-  if (Number.isNaN(then)) return null;
-  const today = new Date();
-  const midnight = new Date(
-    today.getFullYear(), today.getMonth(), today.getDate(),
-  ).getTime();
-  return Math.round((midnight - then) / 86_400_000);
-}
 
-// Now board (TASK-0165): Doing / Next / Done-today columns rendered
-// from the Active-mode data, live-migrating on status transitions.
-function buildNowBoard(): HTMLElement {
-  const wrap = document.createElement('section');
-  wrap.className = 'ov-section ov-now-board';
-  const h = document.createElement('h3');
-  h.textContent = 'Now — work in flight';
-  wrap.appendChild(h);
-  const board = document.createElement('div');
-  board.className = 'now-board';
-  wrap.appendChild(board);
-  void fillNowBoard(board);
-  return wrap;
-}
 
-async function fillNowBoard(board: HTMLElement): Promise<void> {
-  if (!sidecarBaseUrl) return;
-  try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/nav?mode=active`);
-    if (!resp.ok) return;
-    const data = await resp.json() as { groups: NavGroupData[] };
-    board.replaceChildren();
-    if (data.groups.length === 0) {
-      const empty = document.createElement('p');
-      empty.className = 'meta';
-      empty.textContent = 'Nothing in flight right now — work appears here while its status is doing.';
-      board.appendChild(empty);
-      return;
-    }
-    for (const g of data.groups) {
-      const items = g.items ?? [];
-      const col = document.createElement('div');
-      col.className = 'now-col';
-      const head = document.createElement('div');
-      head.className = 'now-col-head';
-      head.textContent = `${g.label} · ${items.length}`;
-      col.appendChild(head);
-      for (const it of items) {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'now-card-item';
-        if (it.id) card.dataset.id = String(it.id);
-        appendIf(card, typeIcon(it.type));
-        const idl = document.createElement('span');
-        idl.className = 'now-card-id mono';
-        // Found by the enumerating guard, not by looking (ISS-0099): the
-        // FIFTH surface rendering a raw id, and one nobody had reported.
-        idl.textContent = shortNoteId(it.id || '');
-        if (it.id) idl.title = String(it.id);
-        card.appendChild(idl);
-        if (it.id && sessionTouchedIds.has(it.id)) {
-          const chip = document.createElement('span');
-          chip.className = 'nav-agent-chip';
-          chip.textContent = 'agent';
-          card.appendChild(chip);
-        }
-        appendIf(card, statusChip(it.status));
-        const rel = extractRel(it.url);
-        if (rel) card.addEventListener('click', () => void navigateTo(rel));
-        col.appendChild(card);
-      }
-      board.appendChild(col);
-    }
-  } catch { /* transient — ignore */ }
-}
 
 // ----- Stat tiles (TASK-0200) -------------------------------------------
 // Six counts, each with the status composition inline. This is what
@@ -11718,100 +11664,7 @@ function buildMixBar(
   return bar;
 }
 
-function buildStatTile(
-  label: string, value: string, sub: string,
-  buckets: MixBuckets | undefined, raw: Record<string, number> | undefined,
-  navMode?: NavMode,
-): HTMLElement {
-  const tile = document.createElement(navMode ? 'button' : 'div');
-  tile.className = 'ov-stat';
-  if (navMode) {
-    (tile as HTMLButtonElement).type = 'button';
-    tile.addEventListener('click', () => setNavMode(navMode));
-  }
-  const head = document.createElement('div');
-  head.className = 'ov-stat-label';
-  head.textContent = label;
-  const val = document.createElement('div');
-  val.className = 'ov-stat-value num';
-  val.textContent = value;
-  if (sub) {
-    const small = document.createElement('small');
-    small.textContent = ` ${sub}`;
-    val.appendChild(small);
-  }
-  tile.append(head, val, buildMixBar(buckets, raw));
-  return tile;
-}
 
-function buildStatTiles(data: StatsPayload): HTMLElement {
-  const wrap = document.createElement('section');
-  wrap.className = 'ov-section ov-stats';
-  const strip = document.createElement('div');
-  strip.className = 'ov-stat-strip';
-  const hero = data.hero;
-  const mix = data.status_mix || {};
-  const buckets = data.status_buckets || {};
-
-  strip.append(
-    buildStatTile('Features', String(hero.features.done),
-      `/${hero.features.total}`, buckets.features, mix.features, 'features'),
-    buildStatTile('Tasks', String(hero.tasks.done),
-      // TASK-0368: was 'tasks'. Retiring a mode is exactly how a live tile
-      // becomes a dead click (ISS-0063), and tasks live under Features now.
-      `/${hero.tasks.total}`, buckets.tasks, mix.tasks, 'features'),
-  );
-  // Requirements were computed by the sidecar all along and never
-  // rendered — the tile strip is where they finally show (TASK-0200).
-  if (hero.requirements) {
-    strip.appendChild(buildStatTile(
-      'Reqs', String(hero.requirements.done),
-      `/${hero.requirements.total}`, buckets.requirements, mix.requirements,
-    ));
-  }
-  // Tests and Risks were passed no navMode until PHASE-010, so they
-  // rendered as divs: a count that looks like a control and does nothing
-  // (ISS-0063). They were dead because the types had no page. Both have one
-  // now — Tests its own view (FEAT-0086), risks the constraints view.
-  //
-  // Reqs stays deliberately dead: requirements nest under features, so
-  // the tile has no single destination. Recorded as a decision in
-  // PHASE-010's Out of Scope, and asserted by TST-0022 so it does not
-  // read as an oversight.
-  // TASK-0371 repointed two of these, and both were dead clicks by the time
-  // it looked. Tests went to `review` because the desk register was the only
-  // list of tests anywhere; there is a Tests view now. Risks went to `issues`
-  // — and risks left that navigator earlier the same day for the constraints
-  // view (ISS-0128), so the tile had spent a commit sending people to a pane
-  // with no risks in it. That is ISS-0063 verbatim, re-created by moving a
-  // type without re-checking who pointed at it, which is why
-  // `test_every_stat_tile_lands_where_its_type_lives` now asserts the
-  // PROPERTY — the destination contains the type — against the real corpus,
-  // rather than the mode string a reader has to verify by hand.
-  strip.append(
-    buildStatTile('Tests', String(hero.tests.passing),
-      `/${hero.tests.total}`, buckets.tests, mix.tests, 'tests'),
-    buildStatTile('Issues', String(hero.issues.open),
-      `open /${hero.issues.total}`, buckets.issues, mix.issues, 'issues'),
-    buildStatTile('Risks', String(hero.risks.open),
-      // The Risks tile lands on Intent, where ISS-0128 moved risks. The
-      // argument is a nav MODE, so it moved with the rename (TASK-0385).
-      `open /${hero.risks.total}`, buckets.risks, mix.risks, 'intent'),
-  );
-  wrap.appendChild(strip);
-
-  const key = document.createElement('div');
-  key.className = 'ov-mix-key';
-  for (const k of ['done', 'doing', 'attention', 'backlog'] as MixKey[]) {
-    const item = document.createElement('span');
-    const swatch = document.createElement('i');
-    swatch.dataset.seg = k;
-    item.append(swatch, document.createTextNode(MIX_LABEL[k]));
-    key.appendChild(item);
-  }
-  wrap.appendChild(key);
-  return wrap;
-}
 
 // ----- Phase section (TASK-0201) ----------------------------------------
 // Live phases lead and carry their metadata on the row; finished phases
@@ -11826,22 +11679,6 @@ function buildStatTiles(data: StatsPayload): HTMLElement {
 
 const phaseOpenState = new Map<string, boolean>();
 
-function phaseIsComplete(p: StatsPhase): boolean {
-  // The phase's own status wins when it is terminal. `superseded` is the case
-  // that made this necessary: your-trainer's PHASE-012 (iOS Launch) was
-  // superseded by PHASE-019 (iOS Parity), and a purely count-based predicate
-  // would call it live again the moment any child was reopened — the authored
-  // decision "this phase was replaced" outranks arithmetic over its tasks.
-  //
-  // COMPLETED_STATUSES is the shared vocabulary (statuses.py -> cockpit.js ->
-  // here), so `done`, `superseded` and `cancelled` all resolve without this
-  // function keeping its own list. `deferred` is deliberately NOT in it: parked
-  // work is still wanted (ADR-0005).
-  if (isCompletedStatus(p.status ?? undefined)) return true;
-  const t = p.tasks;
-  const total = t.done + t.in_progress + t.backlog;
-  return total > 0 && t.done === total;
-}
 
 // Live phases sort active-first: an `active` phase is where work is happening,
 // and burying it under `planned` ones ordered by `order:` is the same "shouting
@@ -11854,282 +11691,15 @@ const PHASE_LIVE_RANK: Record<string, number> = {
   planned: 1, backlog: 1, draft: 1,
 };
 
-function phaseLiveRank(p: StatsPhase): number {
-  if (phaseIsActiveStatus(p.status)) return 0;
-  return PHASE_LIVE_RANK[(p.status ?? '').toLowerCase()] ?? 2;
-}
 
-function sortLivePhases(phases: StatsPhase[]): StatsPhase[] {
-  return phases
-    .map((p, i) => ({ p, i }))                    // keep `order:` as the tiebreak
-    .sort((a, b) => {
-      const ra = phaseLiveRank(a.p);
-      const rb = phaseLiveRank(b.p);
-      return ra !== rb ? ra - rb : a.i - b.i;
-    })
-    .map((x) => x.p);
-}
 
-function phaseIsOpen(p: StatsPhase, complete: boolean): boolean {
-  const stored = phaseOpenState.get(p.key);
-  // A stored value always wins: the default describes the FIRST render, and
-  // an SSE re-render must never re-collapse a phase the reader opened.
-  //
-  // The rule itself lives in `completed-work.ts` (ISS-0103) so it can be
-  // tested as a truth table rather than grepped out of a DOM function.
-  // `countInFlight(p)` is what the row prints as `16 in flight`, so the
-  // number you can see is the number that decides — reading
-  // `p.tasks.in_progress` here would be a second definition of in-flight.
-  return stored === undefined
-    ? phaseOpensByDefault(p.status, countInFlight(p), complete)
-    : stored;
-}
 
-function buildPhaseSection(phases: StatsPhase[]): HTMLElement {
-  const wrap = document.createElement('section');
-  wrap.className = 'ov-section';
-  const heading = document.createElement('h3');
-  heading.textContent = 'Phases';
-  wrap.appendChild(heading);
-
-  const live = sortLivePhases(phases.filter((p) => !phaseIsComplete(p)));
-  const complete = phases.filter((p) => phaseIsComplete(p));
-
-  for (const p of live) wrap.appendChild(buildPhaseRow(p, false));
-
-  if (complete.length > 0) {
-    const items = complete.reduce(
-      (n, p) => n + p.tasks.done + p.tasks.in_progress + p.tasks.backlog, 0,
-    );
-    const band = document.createElement('div');
-    band.className = 'ov-completed-head';
-    const chev = document.createElement('span');
-    chev.className = 'ov-chev';
-    const label = document.createElement('span');
-    label.textContent = `Completed · ${complete.length} phase${complete.length === 1 ? '' : 's'} · ${items} items`;
-    const rule = document.createElement('span');
-    rule.className = 'ov-rule';
-    band.append(chev, label, rule);
-
-    const body = document.createElement('div');
-    body.className = 'ov-completed-body';
-    for (const p of complete) body.appendChild(buildPhaseRow(p, true));
-
-    const open = completedBandOpen;
-    band.classList.toggle('is-open', open);
-    body.hidden = !open;
-    band.addEventListener('click', () => {
-      completedBandOpen = !completedBandOpen;
-      band.classList.toggle('is-open', completedBandOpen);
-      body.hidden = !completedBandOpen;
-    });
-    wrap.append(band, body);
-  }
-  return wrap;
-}
 
 let completedBandOpen = false;
 
-function buildPhaseRow(p: StatsPhase, complete: boolean): HTMLElement {
-  const t = p.tasks;
-  const total = t.done + t.in_progress + t.backlog;
-  const pct = total > 0 ? Math.round((t.done / total) * 100) : 0;
-  const open = phaseIsOpen(p, complete);
 
-  const row = document.createElement('div');
-  row.className = 'ov-phase' + (complete ? ' is-complete' : '');
-  row.classList.toggle('is-open', open);
 
-  const head = document.createElement('div');
-  head.className = 'ov-phase-head';
 
-  const chev = document.createElement('button');
-  chev.type = 'button';
-  chev.className = 'ov-chev';
-  chev.setAttribute('aria-expanded', String(open));
-  chev.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${p.title}`);
-
-  const title = document.createElement('span');
-  title.className = 'ov-phase-title';
-  title.textContent = p.title;
-
-  head.append(chev);
-  // The ID, beside the title (ISS-0076). `p.key` was already here — it
-  // routes the title click to `~overview/<key>` — and was never shown.
-  //
-  // It matters more than a label usually would: everything that refers
-  // to a phase refers to it by ID (`focus.phase`, every note's
-  // frontmatter, docs/PHASES.md), so this section is the one surface
-  // listing every phase and the only one that could not be matched
-  // against any of them. The focus band above already shows it.
-  //
-  // Guarded on the same shape the drill-in guards on: a non-`PHASE-*`
-  // key is a bucket, not a phase, and has nothing to name.
-  if (/^PHASE-/i.test(p.key)) {
-    const id = document.createElement('span');
-    id.className = 'ov-phase-id mono';
-    id.textContent = p.key;
-    head.appendChild(id);
-  }
-  head.appendChild(title);
-  appendIf(head, statusChip(p.status || undefined));
-
-  // ISS-0101: progress is ONE field. `24/51`, `47%` and `10 in flight` are
-  // three readings of the same fact — how far this phase has got — and they
-  // sat in three columns with an unrelated pill between them.
-  const inFlight = countInFlight(p);
-  const frac = document.createElement('span');
-  frac.className = 'ov-phase-count num';
-  frac.textContent = total > 0
-    ? `${t.done}/${total} · ${pct}%${inFlight > 0 ? ` · ${inFlight} in flight` : ''}`
-    : '(no items)';
-  if (inFlight > 0) frac.title = `${inFlight} item${inFlight === 1 ? '' : 's'} being worked now`;
-  // ISS-0102: attention sits INLINE, right after `in flight`, in the same
-  // font and a different colour.
-  //
-  // It was a right-aligned pill until Edwin asked where it took him. The
-  // honest answer was nowhere — and making it navigate would only have
-  // repeated what clicking the row already does. A number that leads
-  // nowhere should not be dressed as a control; it is one more reading of
-  // the same phase, so it reads on the same line as the others.
-  if (p.waiting && p.waiting > 0) {
-    const attn = document.createElement('span');
-    attn.className = 'ov-phase-attn-inline';
-    attn.textContent = ` · ${p.waiting} attention`;
-    attn.title = attentionBreakdown(p)
-      || `${p.waiting} item${p.waiting === 1 ? '' : 's'} here need a decision or a run`;
-    frac.appendChild(attn);
-  }
-  head.appendChild(frac);
-
-  // DES-0004's phase-header markers: the two things no square can carry.
-  //
-  // `unclosed` is a property of the phase, so nothing with a square can hold
-  // it — and it is the only row in the retired Waiting-on-you list that
-  // nothing else on the page could tell you.
-  if (p.unclosed) {
-    const pill = document.createElement('span');
-    pill.className = 'ov-phase-pill is-unclosed';
-    pill.textContent = 'close out';
-    pill.title = 'Every item here is resolved and the phase is not closed';
-    head.appendChild(pill);
-  }
-  // ISS-0101: ONE attention field, and named for what it means.
-  //
-  // It read `15 waiting`, and three columns later the row itemised part of
-  // the SAME set as `2 triage · 1 in review` — the aggregate and a subset of
-  // its own members, on one line. Edwin could not say what `waiting` meant,
-  // which is the correct response to a number that is partly repeated
-  // beside itself under a different name.
-  //
-  const meta = buildPhaseMeta(p, complete);
-  if (meta) head.appendChild(meta);
-  row.appendChild(head);
-
-  if (!complete && total > 0) {
-    const under = document.createElement('div');
-    under.className = 'ov-phase-under';
-    const fill = document.createElement('i');
-    fill.style.width = `${pct}%`;
-    under.appendChild(fill);
-    row.appendChild(under);
-  }
-
-  const bar = document.createElement('div');
-  bar.className = 'ov-phase-bar';
-  bar.title = `${t.done} done · ${t.in_progress} in progress · ${t.backlog} backlog`;
-  for (const feat of p.features) bar.appendChild(buildPhaseFeatureGroup(feat));
-  if (p.loose.length > 0) bar.appendChild(buildPhaseLooseGroup(p.loose));
-  if (p.features.length === 0 && p.loose.length === 0) {
-    const empty = document.createElement('span');
-    empty.className = 'ov-phase-empty';
-    empty.textContent = 'No features or issues in this phase yet — add one with a `phase:` naming it.';
-    bar.appendChild(empty);
-  }
-  bar.hidden = !open;
-  row.appendChild(bar);
-
-  const toggle = (): void => {
-    const next = !row.classList.contains('is-open');
-    phaseOpenState.set(p.key, next);
-    row.classList.toggle('is-open', next);
-    bar.hidden = !next;
-    chev.setAttribute('aria-expanded', String(next));
-  };
-  chev.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
-
-  // The title drills into the scoped dashboard (FEAT-0023); the chevron
-  // expands in place. Two affordances, two outcomes, both discoverable.
-  if (/^PHASE-/i.test(p.key)) {
-    title.classList.add('is-link');
-    title.addEventListener('click', (e) => {
-      e.stopPropagation();
-      void navigateTo(`~overview/${p.key}`);
-    });
-    head.addEventListener('click', toggle);
-    head.style.cursor = 'pointer';
-  }
-  return row;
-}
-
-// Row-level metadata: what is live here, and what wants a human. Both
-// derived from the children the payload already carries.
-function buildPhaseMeta(p: StatsPhase, complete: boolean): HTMLElement | null {
-  const children: PhaseItem[] = [];
-  for (const feature of p.features) children.push(feature, ...feature.children);
-  children.push(...p.loose);
-
-  // ISS-0101: this used to carry `N in flight` and an itemised attention
-  // list. Both moved: in-flight into the progress field it belongs to, and
-  // the itemisation into the `needs you` tooltip, because it was a subset
-  // of that pill's own count sitting three columns away from it.
-  //
-  // What is left is the one thing neither field can say — that a phase is
-  // finished and nobody closed it.
-  const t = p.tasks;
-  const total = t.done + t.in_progress + t.backlog;
-  const unclosed = total > 0 && t.done === total
-    && (p.status || '').toLowerCase() !== 'done';
-  if (!unclosed || complete) return null;
-
-  const meta = document.createElement('span');
-  meta.className = 'ov-phase-rowmeta';
-  const el = document.createElement('span');
-  el.className = 'ov-phase-attention';
-  el.textContent = 'awaiting close-out';
-  meta.appendChild(el);
-  return meta;
-}
-
-/** Items being worked right now, across a phase's features and loose items. */
-function countInFlight(p: StatsPhase): number {
-  const children: PhaseItem[] = [];
-  for (const feature of p.features) children.push(feature, ...feature.children);
-  children.push(...p.loose);
-  return children.filter((c) => isActiveStatus(c.status)).length;
-}
-
-/** What the `needs you` count is made of — for its tooltip, not the row.
- *
- *  A total that wants explaining explains itself on hover; itemising it in
- *  a column beside itself was the double-count ISS-0101 removed. */
-function attentionBreakdown(p: StatsPhase): string {
-  const children: PhaseItem[] = [];
-  for (const feature of p.features) children.push(feature, ...feature.children);
-  children.push(...p.loose);
-  const n = (pred: (c: PhaseItem) => boolean): number => children.filter(pred).length;
-  const st = (c: PhaseItem): string => (c.status || '').toLowerCase();
-  const parts: string[] = [];
-  const triage = n((c) => st(c) === 'triage');
-  const review = n((c) => st(c) === 'review');
-  const ready = n((c) => c.type === 'test' && st(c) === 'ready');
-  const failing = n((c) => c.type === 'test' && st(c) === 'failing');
-  if (failing) parts.push(`${failing} failing test${failing === 1 ? '' : 's'}`);
-  if (triage) parts.push(`${triage} awaiting triage`);
-  if (review) parts.push(`${review} awaiting review`);
-  if (ready) parts.push(`${ready} test${ready === 1 ? '' : 's'} never run`);
-  return parts.length ? `Needs a decision or a run:\n· ${parts.join('\n· ')}` : '';
-}
 
 function makePhaseSquare(item: PhaseItem, isFeature: boolean): HTMLElement {
   const sq = document.createElement('span');
@@ -12164,22 +11734,7 @@ function makePhaseSquare(item: PhaseItem, isFeature: boolean): HTMLElement {
   return sq;
 }
 
-function buildPhaseFeatureGroup(feat: PhaseFeature): HTMLElement {
-  const g = document.createElement('span');
-  g.className = 'ov-phase-group';
-  g.title = `${feat.id ?? ''} ${feat.title}`.trim();
-  g.appendChild(makePhaseSquare(feat, true));
-  for (const c of feat.children) g.appendChild(makePhaseSquare(c, false));
-  return g;
-}
 
-function buildPhaseLooseGroup(loose: PhaseItem[]): HTMLElement {
-  const g = document.createElement('span');
-  g.className = 'ov-phase-group ov-phase-group-loose';
-  g.title = `${loose.length} item${loose.length === 1 ? '' : 's'} without a parent feature`;
-  for (const c of loose) g.appendChild(makePhaseSquare(c, false));
-  return g;
-}
 
 const STATUS_COLOR_BY_KEY: Record<string, string> = {
   // Done family (`implemented` is terminal since ADR-0007)
@@ -12314,11 +11869,6 @@ interface HistoryPayload {
     rel: string | null; path: string; status: string | null; code: string;
   }>;
 }
-
-/** How many commits the overview's short version shows. The full view
- *  (`~history`) shows the rest — this is the "what happened lately"
- *  answer, not the archive. */
-const HISTORY_TILE_COMMITS = 6;
 
 /** The full history view (TASK-0257).
  *
@@ -12514,29 +12064,6 @@ async function goToHistoryDate(date: string): Promise<void> {
   }, 300);
 }
 
-function buildHistoryTile(_data: StatsPayload): HTMLElement {
-  const wrap = document.createElement('section');
-  wrap.className = 'ov-section ov-tile ov-history';
-  const h = document.createElement('h3');
-  h.textContent = 'History';
-
-  wrap.appendChild(h);
-
-  // The contribution grid replaces the 13-week sparkline (FEAT-0053).
-  // Same question at far higher resolution, and — unlike the sparkline
-  // — every cell is a destination. A cell that does not navigate is the
-  // ornament this replaced, at higher resolution.
-  const grid = document.createElement('div');
-  grid.className = 'ov-grid-mount';
-  wrap.appendChild(grid);
-  void fillContributionGrid(grid);
-
-  const body = document.createElement('div');
-  body.className = 'ov-history-body';
-  wrap.appendChild(body);
-  void fillHistory(wrap, body, HISTORY_TILE_COMMITS, true);
-  return wrap;
-}
 
 async function fillHistory(
   wrap: HTMLElement, body: HTMLElement, limit: number, short: boolean,
@@ -16134,6 +15661,8 @@ function drawWorkerCards(): void {
   // The overview's phase list draws a dot for each worker on a phase
   // (TASK-0709); redrawn only when a worker moves.
   phaseListWorkers = cards.map((c) => ({ name: c.name, colour: c.colour, done: c.done, phase: c.phase }));
+  // …and the overview's Now, in detail draws a card per worker (TASK-0710).
+  refreshNowDetail(cards);
   const dotsKey = phaseDotsKey(phaseListWorkers);
   if (dotsKey !== phaseListWorkersKey) {
     phaseListWorkersKey = dotsKey;

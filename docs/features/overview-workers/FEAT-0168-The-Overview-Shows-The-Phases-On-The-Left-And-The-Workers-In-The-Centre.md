@@ -120,10 +120,13 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 ## Open questions
 
 1. **Do the Since you looked digest and the history tile leave the overview?** DES-0017 lists exactly three centre sections and says the counters, the focus card and the long commit lines leave; it does not name the digest or the history tile. Default: both leave, because the since-line is on the project card and history has its own page. TASK-0710 builds the default.
+   - **Found 2026-10-27 (TASK-0710): the digest holds the only Caught up button.** Caught up is the one thing that moves the "since you looked" mark, and the project cards' since-line reads that mark (FEAT-0169 keeps the line). No task in DES-0017's build takes the button over, so removing the digest would leave every since-line growing for good. TASK-0710 removed the history tile and **kept the digest** until Edwin decides. Options: (a) keep the digest at the top of the overview while the mark is behind, as now; (b) move the digest and its Caught up button to the top of the History page, and let the project card's since-line open it; (c) make the since-line on the project card itself the Caught up control. Recommendation: (b), because the History page is where what happened is read, and the overview keeps DES-0017's three sections.
 
 ## Verification
 
 [[TASK-0709]] (2026-10-27, [[CHG-20261027-The-Overviews-Left-Pane-Lists-The-Active-Phases]]) built criterion 1 and criterion 2: the active phases in two lines with their workers' dots, bars and hints, then the folded Planned and Completed lines. Criterion 9 holds for the phase list. Proved by `desktop/tests/phase-list.test.mjs`. The centre's sections (criteria 3 to 7 and 10) and the click's row (criterion 5) are TASK-0710 to TASK-0713's.
+
+[[TASK-0710]] (2026-10-27, [[CHG-20261027-The-Overviews-Centre-Opens-On-Now-In-Detail]]) built criterion 4, the first of criterion 3's sections: one card per worker on a note, its feature's tasks as a checklist, its own item ringed and a held prompt in red. Criterion 7 is met: the counters, the focus card, the phase section and the History tile's long commit lines are gone. The Since you looked digest stays until open question 1 is answered. Proved by `desktop/tests/now-detail.test.mjs`.
 
 ## Links
 

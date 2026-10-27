@@ -572,12 +572,12 @@ test('Activity, Changes and Commits are gone as separate tiles', async () => {
                       'function buildChangesTile', 'async function fillCommits']) {
     assert.ok(!js.includes(gone), `${gone} is back — the overview has two history surfaces`);
   }
-  assert.ok(js.includes('function buildHistoryTile'), 'History tile is missing');
-  // …and the overview actually mounts it.
-  const build = js.slice(js.indexOf('function buildOverviewParts'),
-                         js.indexOf('function buildOverviewParts') + 4000);
-  assert.ok(build.includes('buildHistoryTile') || js.includes('buildHistoryTile(data)'),
-    'the History tile is defined but never mounted');
+  // The History tile left the overview too (TASK-0710, DES-0017): the
+  // commits are drawn on the History page, which still fills from the same
+  // payload, and Since the last push (TASK-0713) brings the count back.
+  assert.ok(!js.includes('function buildHistoryTile'), 'the History tile is back on the overview');
+  const page = js.slice(js.indexOf('async function renderHistoryPage('));
+  assert.match(page.slice(0, page.indexOf('\n}\n')), /fillHistory\(/, 'the History page no longer draws the commits');
 });
 
 test('the commit divider keeps the undocumented flag', async () => {
@@ -745,22 +745,21 @@ test('intensity is monotonic and no step shrinks the cell (ISS-0075)', async () 
 });
 
 test('every phase row renders its phase ID beside the title (ISS-0076)', async () => {
-  // `p.key` was always in `buildPhaseRow` — it routes the title click to
-  // `~overview/<key>` — and was never shown. Everything that refers to a
-  // phase refers to it by ID (focus.phase, every note's frontmatter,
-  // docs/PHASES.md), so the one surface listing every phase was the only
-  // one that could not be matched against any of them.
+  // Everything that refers to a phase refers to it by ID (focus.phase, every
+  // note's frontmatter, docs/PHASES.md), so a list of phases that showed only
+  // titles could not be matched against any of them. The overview's phase
+  // section left with TASK-0710; the left pane's phase list draws every
+  // phase now.
   const js = await fs.readFile(
     path.join(here, '..', 'dist', 'renderer', 'renderer.js'), 'utf-8');
-  const i = js.indexOf('ov-phase-title');
-  assert.notEqual(i, -1, 'the phase row builder was renamed');
-  const around = js.slice(Math.max(0, i - 1500), i + 1500);
-  assert.ok(around.includes('ov-phase-id'),
-    'the phase row no longer renders its ID beside the title');
-  // Guarded on the same shape the drill-in guards on: a bucket key is
-  // not a phase and has nothing to name.
-  assert.ok(around.includes('/^PHASE-/i') || around.includes('PHASE-'),
-    'the ID is rendered without checking the key is a PHASE-*');
+  const start = js.indexOf('function buildPhaseListRow(');
+  assert.notEqual(start, -1, 'the phase list row builder was renamed');
+  const row = js.slice(start, js.indexOf('\n}\n', start));
+  assert.match(row, /idEl\.textContent = shortNoteId\(row\.id\)/, 'the phase row no longer renders its ID');
+  // Guarded on the same shape the drill-in guards on: a bucket key is not a
+  // phase and has nothing to name.
+  const model = await fs.readFile(path.join(here, '..', 'dist', 'renderer', 'phase-list.js'), 'utf-8');
+  assert.ok(model.includes('/^PHASE-/i'), 'a key that is not a PHASE-* is listed as a phase');
 });
 
 // ---- clipboard (FEAT-0054) -------------------------------------------
@@ -944,7 +943,7 @@ before(async () => {
   cw = new Function(`${src}
     return { openFirst, groupIsSettled, foldGroup, completionRank, contextGroupRows,
              uniformStatus, groupHeadSummary, shortNoteId,
-             phaseOpensByDefault, phaseIsActiveStatus };`)();
+             phaseIsActiveStatus };`)();
 });
 
 test('open work sorts above completed work', () => {
@@ -1169,54 +1168,15 @@ test('shortening never produces an empty or partial handle', () => {
   assert.equal(cw.shortNoteId('CHANGES-README'), 'CHANGES-README');
 });
 
-// ---- which phases expand on first paint (ISS-0103) -------------------
+// ---- what counts as an active phase --------------------------------------
 
-test('a phase opens by default only when it is active AND has work in flight', () => {
-  // Both conditions, never either. The whole truth table, because "or"
-  // is the plausible mis-edit and it is one character away: it would
-  // re-open five of your-health's six phases.
-  const cases = [
-    // status,    inFlight, complete, opens
-    ['active',    3,        false,    true ],
-    ['doing',     1,        false,    true ],
-    ['active',    0,        false,    false],  // nobody is actually in it
-    ['planned',   10,       false,    false],  // work started ahead of its phase
-    ['planned',   0,        false,    false],
-    ['backlog',   4,        false,    false],
-    ['draft',     0,        false,    false],
-    ['deferred',  2,        false,    false],
-    ['active',    9,        true,     false],  // completed always closes
-  ];
-  for (const [status, inFlight, complete, opens] of cases) {
-    assert.equal(cw.phaseOpensByDefault(status, inFlight, complete), opens,
-      `${status} / ${inFlight} in flight / complete=${complete}`);
-  }
-});
-
-test('completed wins over everything, and an unknown status never opens', () => {
-  // The default is quiet-first: a status nobody has taught this function
-  // about is not evidence that someone is in the phase. This is the
-  // OPPOSITE of completionRank's unknown-ranks-open rule, and deliberately
-  // so — there, an unknown status must not be buried; here, an unknown
-  // status must not shout.
-  for (const status of ['wat', '', null, undefined, 'ACTIVE-ish', 'reactivated']) {
-    assert.equal(cw.phaseOpensByDefault(status, 5, false), false,
-      `unrecognised status ${String(status)} should not open`);
+test('an active phase is active or doing, whatever the case, and nothing else', () => {
+  // ISS-0103's rule for which phases opened on first paint went with the
+  // overview's phase section (TASK-0710). The set it read is the one the
+  // phase list places phases by, and an unknown status is not active.
+  for (const status of ['wat', '', null, undefined, 'ACTIVE-ish', 'reactivated', 'planned']) {
+    assert.equal(cw.phaseIsActiveStatus(status), false, `${String(status)} counted as active`);
   }
   assert.equal(cw.phaseIsActiveStatus('ACTIVE'), true, 'case must not matter');
   assert.equal(cw.phaseIsActiveStatus('Doing'), true);
-  assert.equal(cw.phaseIsActiveStatus('planned'), false);
-});
-
-test('a missing or nonsense in-flight count closes the phase', () => {
-  // `inFlight > 0` rather than a truthiness test: NaN is what a broken
-  // payload produces, and `if (inFlight)` on NaN is false but on -0 is
-  // also false while `-0 > 0` is false too — the comparison is the one
-  // that stays correct for every input rather than for the ones we pass.
-  for (const n of [0, -1, NaN, -0]) {
-    assert.equal(cw.phaseOpensByDefault('active', n, false), false,
-      `in-flight ${String(n)} should not open the phase`);
-  }
-  assert.equal(cw.phaseOpensByDefault('active', 0.5, false), true,
-    'any positive count is work in flight');
 });

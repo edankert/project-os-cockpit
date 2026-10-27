@@ -334,7 +334,7 @@ test('the ring is on the worker\'s own note and nowhere else, and hover says who
   assert.doesNotMatch(drawn[0].title, /is on this note/);
   // The ring is the worker's colour, round, and set off further than the
   // square outline that marks doing under reduced motion.
-  const ring = css.match(/\.wk-card-todo \.ov-phase-sq\.wk-own::before \{[^}]*\}/)?.[0] ?? '';
+  const ring = css.match(/\.wk-card-todo \.ov-phase-sq\.wk-own::before(?:,\n[^{]*)? \{[^}]*\}/)?.[0] ?? '';
   assert.match(ring, /border: 1\.5px solid var\(--wc\)/);
   assert.match(ring, /border-radius: 50%/);
   assert.match(ring, /inset: -4px/);

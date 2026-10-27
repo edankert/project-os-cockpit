@@ -1114,9 +1114,9 @@ def test_the_doing_column_names_only_work_somebody_is_doing(repo_index: Index) -
     and `plan`, against one feature, one task and one phase anybody was working
     — and 44:1 noise when the issue was filed. After: three items, all work.
 
-    This matters where nobody looks: `active` lost its top-bar button, but
-    `buildNowBoard` — the overview for a phase-less project — is built from it,
-    so the defect is latent here and live in any repo without phases.
+    This matters where nobody looks: `active` lost its top-bar button, and
+    `buildNowBoard`, the overview for a phase-less project, was built from it
+    until TASK-0710 removed it; the mode is still served.
     """
     groups = {g["label"]: g for g in cockpit.nav_payload(repo_index, mode="active")["groups"]}
     for label in ("Doing", "Next"):

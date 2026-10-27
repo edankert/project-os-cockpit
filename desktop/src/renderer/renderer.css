@@ -1872,12 +1872,14 @@ body {
   padding: 5px 0 4px;
 }
 /* Room for the ring, so it does not cover the squares beside it. */
-.wk-card-todo .ov-phase-sq.wk-own { margin: 0 3px; }
+.wk-card-todo .ov-phase-sq.wk-own,
+.nd-row .ov-phase-sq.wk-own { margin: 0 3px; }
 .wk-card-todo[hidden] { display: none; }
 /* The note the worker is on: a round ring in the worker's colour, set wider
    than the square outline that marks `doing` under reduced motion, so the
    two cannot be read as one another. `::after` is the corner dot. */
-.wk-card-todo .ov-phase-sq.wk-own::before {
+.wk-card-todo .ov-phase-sq.wk-own::before,
+.nd-row .ov-phase-sq.wk-own::before {
   content: '';
   position: absolute;
   inset: -4px;
@@ -2087,119 +2089,35 @@ body {
 }
 .doc-design-item:hover { border-color: var(--accent-link); color: var(--text); }
 .doc-design-icon { color: var(--type-reference); }
-/* Focus band (TASK-0200) — the SNAPSHOT focus chain. Quiet by default;
-   `is-live` only when a slot is genuinely in flight. */
-.ov-focus {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 9px 12px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--text-faint);
-  border-radius: 6px;
-  min-width: 0;
+/* The overview's Now, in detail (FEAT-0168 / TASK-0710, DES-0017 plate 1):
+   one card per worker on a note. Side by side while two fit, stacked at a
+   narrow centre: two 300px cards need about 612px, and the centre is about
+   430px at a 1100px window and about 760px at a 1440px one. */
+.nd-heading {
+  margin: 0 0 10px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted);
 }
-.ov-focus.is-live { border-left-color: var(--status-active); }
-.ov-focus-label {
-  flex: none;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  color: var(--text-faint);
+.nd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.nd-card {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
 }
-.ov-focus.is-live .ov-focus-label { color: var(--status-active); }
-.ov-focus-sep { color: var(--text-faint); flex: none; }
-.ov-focus-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 30ch;
-  padding: 2px 9px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  min-width: 0;
-}
-.ov-focus-chip:hover:not(:disabled) { border-color: var(--accent-link); }
-.ov-focus-chip:disabled { cursor: default; opacity: 0.7; }
-.ov-focus-chip.is-dangling { border-style: dashed; }
-.ov-focus-id { color: var(--text-muted); flex: none; }
-.ov-focus-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.ov-focus-pulse {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--status-active);
-  animation: prog-pulse 1.6s ease-in-out infinite;
-}
-.ov-focus-age {
-  margin-left: auto;
-  flex: none;
-  font-size: 11.5px;
-  color: var(--text-faint);
-}
-.ov-focus-age.is-stale { color: var(--severity-medium); }
-@media (prefers-reduced-motion: reduce) {
-  .ov-focus-pulse { animation: none; }
-}
-/* Stat tiles (TASK-0200) — counts with their status composition inline.
-   These retire the donut row: same numbers, stated where they're read. */
-.ov-stat-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: 10px;
-}
-.ov-stat {
-  display: flex;
-  flex-direction: column;
-  /* Chromium's UA stylesheet sets `align-items: center` on <button>. The cross
-     axis of a column flex container is horizontal, so that centres children to
-     their content width -- and the clickable tiles (Features/Tasks/Issues) are
-     buttons while the rest are divs, which is why only those three had a mix bar
-     narrower than the tile (ISS-0027). Stretch explicitly so the tile looks the
-     same whether or not it happens to be clickable. */
-  align-items: stretch;
-  gap: 5px;
-  padding: 9px 11px 10px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  min-width: 0;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-}
-button.ov-stat { cursor: pointer; }
-button.ov-stat:hover { border-color: var(--accent-link); }
-.ov-stat-label {
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-faint);
-}
-.ov-stat-value {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--text);
-}
-.ov-stat-value small {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-faint);
-}
+.nd-head { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+.nd-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--wc, var(--text-faint)); }
+.nd-name { font-weight: 600; color: var(--wc, var(--text)); }
+.nd-count { margin-left: auto; font-size: 11px; color: var(--text-faint); white-space: nowrap; }
+.nd-title { font-size: 13px; color: var(--text); }
+.nd-title.is-link { cursor: pointer; }
+.nd-title.is-link:hover { text-decoration: underline; }
+.nd-list { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.nd-row { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; color: var(--text-muted); cursor: pointer; }
+.nd-row .nav-id { flex: none; }
+.nd-row-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nd-row:hover .nd-row-title { color: var(--text); }
+.nd-row.is-own .nd-row-title { color: var(--text); font-weight: 600; }
+.nd-held { color: var(--severity-critical); font-weight: 600; }
+.nd-row.is-held .nd-row-title { color: var(--severity-critical); white-space: normal; }
+/* A status composition bar (TASK-0200): the counts' segments inline. */
 .ov-mixbar {
   display: flex;
   gap: 2px;
@@ -2219,26 +2137,6 @@ button.ov-stat:hover { border-color: var(--accent-link); }
 .ov-mixbar > i[data-seg="doing"] { background: var(--accent-link); }
 .ov-mixbar > i[data-seg="attention"] { background: var(--severity-high); }
 .ov-mixbar > i[data-seg="backlog"] { background: var(--text-faint); opacity: 0.5; }
-.ov-mix-key {
-  display: flex;
-  gap: 14px;
-  justify-content: flex-end;
-  margin-top: 6px;
-  font-size: 10px;
-  color: var(--text-faint);
-}
-.ov-mix-key i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  margin-right: 4px;
-  transform: translateY(0.5px);
-}
-.ov-mix-key i[data-seg="done"] { background: var(--status-done); }
-.ov-mix-key i[data-seg="doing"] { background: var(--accent-link); }
-.ov-mix-key i[data-seg="attention"] { background: var(--severity-high); }
-.ov-mix-key i[data-seg="backlog"] { background: var(--text-faint); opacity: 0.5; }
 /* Shared tile shell for the stage's lower sections. */
 .doc-view.overview-pane .ov-tile {
   background: var(--bg-elevated);
@@ -2372,7 +2270,6 @@ button.ov-stat:hover { border-color: var(--accent-link); }
   transform-origin: 25% 50%;
 }
 .ov-phase.is-open > .ov-phase-head .ov-chev::before,
-.ov-completed-head.is-open .ov-chev::before,
 .scoped-disclosure.is-open .ov-chev::before,
 .ctx-disclosure.is-open .ov-chev::before { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .ov-chev::before { transition: none; } }
@@ -2380,7 +2277,6 @@ button.ov-stat:hover { border-color: var(--accent-link); }
    carrying `display:` outranks the UA stylesheet's `[hidden]{display:none}`
    — without this the chevron would rotate while the content stayed put. */
 .ov-phase-bar[hidden],
-.ov-completed-body[hidden],
 .ov-section [hidden],
 .ctx-card [hidden],
 .ctx-graph [hidden] { display: none; }
@@ -2497,23 +2393,6 @@ button.ov-stat:hover { border-color: var(--accent-link); }
 }
 .ov-phase-under > i { display: block; height: 100%; background: var(--accent-link); }
 .ov-phase.is-complete .ov-phase-bar { margin-top: 8px; }
-.ov-completed-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 14px 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  cursor: pointer;
-}
-.ov-completed-head:hover { color: var(--text-muted); }
-.ov-completed-head .ov-rule {
-  flex: 1;
-  border-top: 1px solid var(--border);
-}
 /* Scoped health band (TASK-0202) — replaces the repeated hero. */
 .ov-health {
   display: flex;
@@ -3784,52 +3663,6 @@ li[data-rel].agent-touched {
   flex: none;
 }
 /* Terminal context menu (FEAT-0037 / TASK-0167). */
-/* Phase-less Now board (TASK-0165). */
-.ov-now-board { }
-.now-board {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-.now-col {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.now-col-head {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  padding: 2px 4px 4px;
-}
-.now-card-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 6px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  text-align: left;
-  color: var(--text);
-  min-width: 0;
-}
-.now-card-item:hover { border-color: var(--accent-link); }
-.now-card-id { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.now-card-item .status-chip { margin-left: auto; }
-@keyframes now-card-flash { 0% { background: var(--accent-soft); } 100% { background: var(--bg); } }
-.now-card-item.now-card-flash { animation: now-card-flash 1.6s ease-out; }
-@media (prefers-reduced-motion: reduce) { .now-card-item.now-card-flash { animation: none; } }
-@media (max-width: 900px) { .now-board { grid-template-columns: 1fr; } }
 /* Agent chip on nav rows a live session is touching (TASK-0164). */
 .nav-agent-chip {
   padding: 0 5px;

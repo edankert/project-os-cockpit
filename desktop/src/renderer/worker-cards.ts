@@ -56,9 +56,10 @@ interface WkSquare {
   bucket: 'done' | 'in_progress' | 'backlog'; type: string;
   severity?: string; state?: 'delivered' | 'dropped' | 'deferred' | 'doing' | 'unproven' | null; attn?: boolean;
 }
-/** The note a worker is on, as the sidecar names it (TASK-0705), and the
- *  phase that note belongs to, '' for none (TASK-0709). */
-interface WkOn { id: string; type: string; phase?: string }
+/** The note a worker is on, as the sidecar names it (TASK-0705), the phase
+ *  that note belongs to, '' for none (TASK-0709), and its title and path for
+ *  the overview's Now, in detail (TASK-0710). */
+interface WkOn { id: string; type: string; phase?: string; title?: string; rel?: string | null }
 interface WkAgent {
   id: string; type: string; description: string; started: string;
   running?: WkCall | null; tickets?: WkTicket[]; ended?: string;
@@ -116,6 +117,11 @@ interface WkCard {
   squares: WkSquare[];
   /** The ID of the note the worker is on, which line 3 rings; '' for none. */
   on: string;
+  /** That note's kind, title and path, which the overview's Now, in detail
+   *  heads its card with (TASK-0710); '' and null when unknown. */
+  onType: string;
+  onTitle: string;
+  onRel: string | null;
   /** The phase that note belongs to, where the overview's phase list puts
    *  this worker's dot; '' for none (TASK-0709). */
   phase: string;
@@ -333,6 +339,7 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
     cache: m?.cache ?? null,
     doing: doing.text, doingTitle: doing.title, held: doing.held,
     squares: a.squares ?? [], on: a.on?.id ?? '', phase: a.on?.phase ?? '',
+    onType: a.on?.type ?? '', onTitle: a.on?.title ?? '', onRel: a.on?.rel ?? null,
     notes: noteRows(a.tickets),
     note: newest ? { id: newest.id, rel: newest.rel } : null,
   };
@@ -373,6 +380,7 @@ function workerCards(
     cache,
     doing: doing.text, doingTitle: doing.title, held: doing.held,
     squares: session.squares ?? [], on: session.on?.id ?? '', phase: session.on?.phase ?? '',
+    onType: session.on?.type ?? '', onTitle: session.on?.title ?? '', onRel: session.on?.rel ?? null,
     notes: noteRows(session.tickets),
     note: null,
   };

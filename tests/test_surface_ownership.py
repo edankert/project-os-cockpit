@@ -594,97 +594,15 @@ def _renderer_code() -> str:
     return "\n".join(out)
 
 
-def _stat_tile_call(label: str) -> str:
-    """The `buildStatTile('<label>', …)` call, up to its closing paren.
+def test_the_stat_tiles_are_gone_from_the_overview() -> None:
+    """The six lifetime counters left the overview with TASK-0710 (DES-0017).
 
-    Tolerant of a newline between the paren and the label — the Reqs tile
-    is written that way, and a matcher that missed it would have reported
-    "no such tile" rather than "tile has no destination".
-    """
-    src = RENDERER.read_text(encoding="utf-8")
-    match = re.search(rf"buildStatTile\(\s*'{label}'", src)
-    assert match is not None, f"no buildStatTile call for {label!r}"
-    start = match.start()
-    depth = 0
-    for i in range(start, len(src)):
-        if src[i] == "(":
-            depth += 1
-        elif src[i] == ")":
-            depth -= 1
-            if depth == 0:
-                return src[start:i + 1]
-    raise AssertionError(f"unbalanced parens in the {label} tile call")
-
-
-def test_every_stat_tile_has_a_destination() -> None:
-    """`buildStatTile` renders a <button> only when passed a navMode.
-    Risks and Tests were passed none, so they showed a count and
-    navigated nowhere (ISS-0063) — indistinguishable on inspection from
-    the three that worked, and only detectable by clicking.
-
-    Reqs is the one deliberate exception and has its own assertion below
-    (`test_the_reqs_tile_stays_dead_on_purpose`), so it is not repeated here.
-    """
-    for label in ("Features", "Tasks", "Tests", "Issues", "Risks"):
-        call = _stat_tile_call(label)
-        assert re.search(r",\s*'(\w+)'\s*\)\s*$", call), (
-            f"the {label} tile has no navMode and so navigates nowhere:\n{call}"
-        )
-
-
-#: The type each stat tile counts. `Tasks` is the one row where the tile's
-#: destination does not carry its own type as a top-level item — tasks hang
-#: under their feature since TASK-0366 — so it names `feature` and the
-#: reachability of tasks themselves is asserted in `test_design_bench.py`.
-_TILE_TYPES: tuple[tuple[str, str], ...] = (
-    ("Features", "feature"),
-    ("Tasks", "feature"),
-    ("Tests", "test"),
-    ("Issues", "issue"),
-    ("Risks", "risk"),
-)
-
-
-@pytest.mark.parametrize(("label", "note_type"), _TILE_TYPES)
-def test_every_stat_tile_lands_where_its_type_lives(
-    label: str, note_type: str,
-) -> None:
-    """A tile's destination must be a view that actually holds its type.
-
-    ISS-0063 was three tiles that navigated nowhere. The subtler version is a
-    tile that navigates *somewhere wrong*, and TASK-0371 found two at once:
-    Tests still pointed at the review desk, and Risks pointed at Issues —
-    which risks had left that morning for the constraints view (ISS-0128). The
-    Risks one had been live for a commit.
-
-    Asserting the mode *string* would not have caught it: `'issues'` was
-    exactly what the old test demanded. So this asserts the property instead,
-    against the real corpus — render the mode the tile points at, and require
-    the type to be in it. A test that checks the mechanism goes stale when the
-    mechanism moves; one that checks the property does not (TASK-0368).
-    """
-    call = _stat_tile_call(label)
-    mode = re.search(r",\s*'(\w+)'\s*\)\s*$", call).group(1)
-    # The renderer's mode names are the server's, except `design`, which
-    # serves the constraints view. `overview` has no nav payload at all.
-    index = Index.build(REPO_DOCS)
-    groups = nav_payload(index, mode=mode)["groups"]
-
-    def types_in(items: list) -> set[str]:
-        out: set[str] = set()
-        for item in items:
-            out.add(str(item.get("type") or ""))
-            out |= types_in(item.get("children") or [])
-        return out
-
-    found: set[str] = set()
-    for group in groups:
-        found |= types_in(group.get("items") or [])
-    assert note_type in found, (
-        f"the {label} tile sends you to mode {mode!r}, which contains no "
-        f"{note_type} rows — a dead click of the ISS-0063 kind. Types there: "
-        f"{sorted(found)}"
-    )
+    ISS-0063, TASK-0368 and TASK-0371 asserted where each tile led, because a
+    tile that counted and went nowhere looked the same as one that worked.
+    With the tiles gone, what can regress is their return: the counts are on
+    the pages that list the notes."""
+    code = _renderer_code()
+    assert "buildStatTile" not in code and "buildStatTiles" not in code
 
 
 # ---- desk section order and naming (ISS-0064) -------------------------
@@ -760,14 +678,6 @@ def test_the_desk_pane_order_is_queue_reviewed_tests() -> None:
     assert (positions["buildQueueRow"]
             < positions["buildReviewedRegister"]
             < positions["buildTestsRegister"]), positions
-
-
-def test_the_reqs_tile_stays_dead_on_purpose() -> None:
-    """Out of scope for PHASE-010 and recorded as such: requirements nest
-    under features, so the tile has no single destination. Asserted so
-    the omission reads as a decision rather than an oversight."""
-    call = _stat_tile_call("Reqs")
-    assert not re.search(r",\s*'[a-z]+'\s*\)$", call.strip()), call
 
 
 # ---- PHASE-012 / DES-0004: the square encoding -------------------------------
@@ -931,29 +841,20 @@ def test_the_waiting_on_you_list_is_gone() -> None:
     assert ".ov-waiting" not in css, "the retired section's CSS is back"
 
 
-def test_the_phase_header_carries_what_squares_cannot(attention_index: Index) -> None:
-    """A collapsed phase renders its squares with `offsetParent: null`, so
-    without a header count the encoding LOSES what the list showed. And
-    "all resolved, not closed" is a property of the phase, so no square holds it.
-    """
+def test_the_phase_list_carries_what_squares_cannot(attention_index: Index) -> None:
+    """A phase's squares cannot say that something in it waits on you, or that
+    it is resolved but not closed. DES-0004 put both on the phase header; the
+    phase section that drew it left the overview with TASK-0710. On the
+    overview's left pane each phase now lists what waits on you under it
+    (TASK-0698) and says "close out" (TASK-0709)."""
     data = cockpit.stats_payload(attention_index)
     assert all("waiting" in ph and "unclosed" in ph for ph in data["phases"])
     assert any(ph["waiting"] for ph in data["phases"]), "no phase reports waiting"
 
-    code = _renderer_code()
-    # The FACT is what DES-0004 requires, not the widget carrying it.
-    # ISS-0102 moved the attention count out of a boxed pill and inline into
-    # the progress field — same number, same source, in the page's own
-    # `attention` vocabulary and its amber. Asserting the pill class would
-    # have made this guard a test of the markup rather than of the encoding
-    # it exists to protect.
-    assert "ov-phase-attn-inline" in code, (
-        "the phase header no longer reports its attention count — a collapsed "
-        "phase renders its squares with offsetParent null, so the header is "
-        "the only place that fact survives"
-    )
-    assert "${p.waiting}" in code, "the header count is not read from the payload"
-    assert "ov-phase-pill is-unclosed" in code
+    phase_list = (RENDERER.parent / "phase-list.ts").read_text(encoding="utf-8")
+    assert "if (left === 0) return 'close out';" in phase_list
+    assert "home.waiting.push(waitRow(it, false));" in phase_list
+    assert "buildPhaseWaitRow(w)" in _renderer_code()
 
 
 def test_unclosed_uses_the_validators_own_gate() -> None:

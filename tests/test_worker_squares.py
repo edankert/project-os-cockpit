@@ -92,9 +92,22 @@ def _ids(worker: dict) -> list[str]:
     return [sq["id"] for sq in worker["squares"]]
 
 
+def _where(on: dict) -> dict:
+    """The note's ID, kind and phase, less its title and path."""
+    return {k: v for k, v in on.items() if k not in ("title", "rel")}
+
+
+def test_on_names_the_notes_title_and_path(tmp_path: Path) -> None:
+    """The overview's Now, in detail heads each card with the note's title
+    (TASK-0710)."""
+    session = _enrich(Index.build(_docs(tmp_path)), _session(_ticket("TASK-0001")))
+    assert session["on"]["title"] == "First"
+    assert session["on"]["rel"] == "features/f/plan/tasks/TASK-0001-First.md"
+
+
 def test_a_worker_on_a_task_gets_its_features_tasks_in_order(tmp_path: Path) -> None:
     session = _enrich(Index.build(_docs(tmp_path)), _session(_ticket("TASK-0001")))
-    assert session["on"] == {"id": "TASK-0001", "type": "task", "phase": "PHASE-0001"}
+    assert _where(session["on"]) == {"id": "TASK-0001", "type": "task", "phase": "PHASE-0001"}
     # The `tasks:` order, then the task the list misses.
     assert _ids(session) == ["TASK-0002", "TASK-0001", "TASK-0003"]
 
@@ -128,7 +141,7 @@ def test_an_agent_is_on_its_own_ticket_not_mains(tmp_path: Path) -> None:
         _session(_ticket("TASK-0001"), agents=[_agent("a1", _ticket("TASK-0004"))]),
     )
     (agent,) = session["agents"]
-    assert agent["on"] == {"id": "TASK-0004", "type": "task", "phase": "PHASE-0001"}
+    assert _where(agent["on"]) == {"id": "TASK-0004", "type": "task", "phase": "PHASE-0001"}
     assert _ids(agent) == ["TASK-0004"]
     assert session["on"]["id"] == "TASK-0001"
 
@@ -156,7 +169,7 @@ def test_an_agent_that_only_read_is_on_the_note_it_read_most(tmp_path: Path) -> 
         _ticket("FEAT-0002", how="read", at=AFTER, count=3),
     )
     session = _enrich(Index.build(_docs(tmp_path)), _session(agents=[agent]))
-    assert session["agents"][0]["on"] == {"id": "FEAT-0002", "type": "feature", "phase": "PHASE-0001"}
+    assert _where(session["agents"][0]["on"]) == {"id": "FEAT-0002", "type": "feature", "phase": "PHASE-0001"}
     assert _ids(session["agents"][0]) == ["TASK-0004"]
 
 
@@ -183,12 +196,12 @@ def test_on_names_the_phase_the_note_belongs_to(tmp_path: Path) -> None:
     # Its own `phase:`.
     assert _enrich(index, _session(_ticket("ISS-0001")))["on"]["phase"] == "PHASE-0001"
     # A feature, by its own `phase:`.
-    assert _enrich(index, _session())["on"] == {"id": "FEAT-0001", "type": "feature", "phase": "PHASE-0001"}
+    assert _where(_enrich(index, _session())["on"]) == {"id": "FEAT-0001", "type": "feature", "phase": "PHASE-0001"}
     # No phase anywhere.
     assert _enrich(index, _session(_ticket("ISS-0002")))["on"]["phase"] == ""
     # An agent on a phase note is on that phase.
     session = _enrich(index, _session(_ticket("TASK-0001"), agents=[_agent("a1", _ticket("PHASE-0001"))]))
-    assert session["agents"][0]["on"] == {"id": "PHASE-0001", "type": "phase", "phase": "PHASE-0001"}
+    assert _where(session["agents"][0]["on"]) == {"id": "PHASE-0001", "type": "phase", "phase": "PHASE-0001"}
 
 
 def test_a_worker_on_no_note_has_neither_key(tmp_path: Path) -> None:
@@ -234,10 +247,10 @@ def test_the_state_route_serves_each_workers_squares(tmp_path: Path) -> None:
              tool_input={"file_path": str(docs / "features/g/FEAT-0002-Other.md")})
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/cockpit/state", timeout=3) as resp:
             sess = json.loads(resp.read())["session"]
-        assert sess["on"] == {"id": "TASK-0001", "type": "task", "phase": "PHASE-0001"}
+        assert _where(sess["on"]) == {"id": "TASK-0001", "type": "task", "phase": "PHASE-0001"}
         assert [sq["id"] for sq in sess["squares"]] == ["TASK-0002", "TASK-0001", "TASK-0003"]
         (agent,) = sess["agents"]
-        assert agent["on"] == {"id": "FEAT-0002", "type": "feature", "phase": "PHASE-0001"}
+        assert _where(agent["on"]) == {"id": "FEAT-0002", "type": "feature", "phase": "PHASE-0001"}
         assert [sq["id"] for sq in agent["squares"]] == ["TASK-0004"]
     finally:
         httpd.shutdown()
