@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0168
 aliases: ["FEAT-0168"]
 title: "The overview lists the active phases in the left pane and shows in its centre what each worker is doing, where the workers are in the project, and the commits since the last push grouped by feature"
-status: planned
+status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
@@ -123,7 +123,7 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 
 ## Verification
 
-Not started.
+[[TASK-0709]] (2026-10-27, [[CHG-20261027-The-Overviews-Left-Pane-Lists-The-Active-Phases]]) built criterion 1 and criterion 2: the active phases in two lines with their workers' dots, bars and hints, then the folded Planned and Completed lines. Criterion 9 holds for the phase list. Proved by `desktop/tests/phase-list.test.mjs`. The centre's sections (criteria 3 to 7 and 10) and the click's row (criterion 5) are TASK-0710 to TASK-0713's.
 
 ## Links
 

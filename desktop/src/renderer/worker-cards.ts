@@ -56,8 +56,9 @@ interface WkSquare {
   bucket: 'done' | 'in_progress' | 'backlog'; type: string;
   severity?: string; state?: 'delivered' | 'dropped' | 'deferred' | 'doing' | 'unproven' | null; attn?: boolean;
 }
-/** The note a worker is on, as the sidecar names it (TASK-0705). */
-interface WkOn { id: string; type: string }
+/** The note a worker is on, as the sidecar names it (TASK-0705), and the
+ *  phase that note belongs to, '' for none (TASK-0709). */
+interface WkOn { id: string; type: string; phase?: string }
 interface WkAgent {
   id: string; type: string; description: string; started: string;
   running?: WkCall | null; tickets?: WkTicket[]; ended?: string;
@@ -115,6 +116,9 @@ interface WkCard {
   squares: WkSquare[];
   /** The ID of the note the worker is on, which line 3 rings; '' for none. */
   on: string;
+  /** The phase that note belongs to, where the overview's phase list puts
+   *  this worker's dot; '' for none (TASK-0709). */
+  phase: string;
   /** Line 4: the notes touched last, newest first. */
   notes: WkNoteRow[];
   /** The note the context shows when this card is selected: the newest
@@ -328,7 +332,7 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
     costTitle: "This agent's cost so far, estimated from its transcript's token counts and a price table that drifts.",
     cache: m?.cache ?? null,
     doing: doing.text, doingTitle: doing.title, held: doing.held,
-    squares: a.squares ?? [], on: a.on?.id ?? '',
+    squares: a.squares ?? [], on: a.on?.id ?? '', phase: a.on?.phase ?? '',
     notes: noteRows(a.tickets),
     note: newest ? { id: newest.id, rel: newest.rel } : null,
   };
@@ -368,7 +372,7 @@ function workerCards(
     costTitle: "The session's cost so far, as Claude Code's statusline reports it.",
     cache,
     doing: doing.text, doingTitle: doing.title, held: doing.held,
-    squares: session.squares ?? [], on: session.on?.id ?? '',
+    squares: session.squares ?? [], on: session.on?.id ?? '', phase: session.on?.phase ?? '',
     notes: noteRows(session.tickets),
     note: null,
   };

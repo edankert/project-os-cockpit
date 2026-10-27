@@ -12,6 +12,8 @@ Line 3 shows the tasks of the feature the worker is on, read from the notes
 - a worker on an item with no feature gets its phase's features and loose
   items; with no phase either, the note alone;
 - a worker on no note gets neither `on` nor `squares`;
+- `on.phase` is the phase the note belongs to: its own `phase:`, else its
+  parent's, the note itself when it is a phase, else '' (TASK-0709);
 - a square is the overview's square for the same note;
 - a task note written mid-session appears;
 - `/api/cockpit/state` serves it.
@@ -92,7 +94,7 @@ def _ids(worker: dict) -> list[str]:
 
 def test_a_worker_on_a_task_gets_its_features_tasks_in_order(tmp_path: Path) -> None:
     session = _enrich(Index.build(_docs(tmp_path)), _session(_ticket("TASK-0001")))
-    assert session["on"] == {"id": "TASK-0001", "type": "task"}
+    assert session["on"] == {"id": "TASK-0001", "type": "task", "phase": "PHASE-0001"}
     # The `tasks:` order, then the task the list misses.
     assert _ids(session) == ["TASK-0002", "TASK-0001", "TASK-0003"]
 
@@ -126,7 +128,7 @@ def test_an_agent_is_on_its_own_ticket_not_mains(tmp_path: Path) -> None:
         _session(_ticket("TASK-0001"), agents=[_agent("a1", _ticket("TASK-0004"))]),
     )
     (agent,) = session["agents"]
-    assert agent["on"] == {"id": "TASK-0004", "type": "task"}
+    assert agent["on"] == {"id": "TASK-0004", "type": "task", "phase": "PHASE-0001"}
     assert _ids(agent) == ["TASK-0004"]
     assert session["on"]["id"] == "TASK-0001"
 
@@ -154,7 +156,7 @@ def test_an_agent_that_only_read_is_on_the_note_it_read_most(tmp_path: Path) -> 
         _ticket("FEAT-0002", how="read", at=AFTER, count=3),
     )
     session = _enrich(Index.build(_docs(tmp_path)), _session(agents=[agent]))
-    assert session["agents"][0]["on"] == {"id": "FEAT-0002", "type": "feature"}
+    assert session["agents"][0]["on"] == {"id": "FEAT-0002", "type": "feature", "phase": "PHASE-0001"}
     assert _ids(session["agents"][0]) == ["TASK-0004"]
 
 
@@ -172,6 +174,21 @@ def test_a_worker_on_a_note_with_no_feature_or_phase_gets_the_note_alone(tmp_pat
     session = _enrich(Index.build(_docs(tmp_path)), _session(_ticket("ISS-0002")))
     assert _ids(session) == ["ISS-0002"]
     assert session["squares"][0].get("attn") is True     # triage waits on a person
+
+
+def test_on_names_the_phase_the_note_belongs_to(tmp_path: Path) -> None:
+    index = Index.build(_docs(tmp_path))
+    # Through the parent: a task has no `phase:`, its feature does.
+    assert _enrich(index, _session(_ticket("TASK-0001")))["on"]["phase"] == "PHASE-0001"
+    # Its own `phase:`.
+    assert _enrich(index, _session(_ticket("ISS-0001")))["on"]["phase"] == "PHASE-0001"
+    # A feature, by its own `phase:`.
+    assert _enrich(index, _session())["on"] == {"id": "FEAT-0001", "type": "feature", "phase": "PHASE-0001"}
+    # No phase anywhere.
+    assert _enrich(index, _session(_ticket("ISS-0002")))["on"]["phase"] == ""
+    # An agent on a phase note is on that phase.
+    session = _enrich(index, _session(_ticket("TASK-0001"), agents=[_agent("a1", _ticket("PHASE-0001"))]))
+    assert session["agents"][0]["on"] == {"id": "PHASE-0001", "type": "phase", "phase": "PHASE-0001"}
 
 
 def test_a_worker_on_no_note_has_neither_key(tmp_path: Path) -> None:
@@ -217,10 +234,10 @@ def test_the_state_route_serves_each_workers_squares(tmp_path: Path) -> None:
              tool_input={"file_path": str(docs / "features/g/FEAT-0002-Other.md")})
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/cockpit/state", timeout=3) as resp:
             sess = json.loads(resp.read())["session"]
-        assert sess["on"] == {"id": "TASK-0001", "type": "task"}
+        assert sess["on"] == {"id": "TASK-0001", "type": "task", "phase": "PHASE-0001"}
         assert [sq["id"] for sq in sess["squares"]] == ["TASK-0002", "TASK-0001", "TASK-0003"]
         (agent,) = sess["agents"]
-        assert agent["on"] == {"id": "FEAT-0002", "type": "feature"}
+        assert agent["on"] == {"id": "FEAT-0002", "type": "feature", "phase": "PHASE-0001"}
         assert [sq["id"] for sq in agent["squares"]] == ["TASK-0004"]
     finally:
         httpd.shutdown()

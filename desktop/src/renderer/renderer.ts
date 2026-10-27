@@ -4864,6 +4864,17 @@ let scopeCompletedOpen = (() => {
   catch { return false; }
 })();
 let scopePhaseList: StatsPhase[] | null = null;
+// The Planned line starts closed too (TASK-0709): planned phases are not
+// being worked, and their decisions do not count (ADR-0044).
+let scopePlannedOpen = (() => {
+  try { return localStorage.getItem('cockpit:scope-planned-open') === '1'; }
+  catch { return false; }
+})();
+// The workers the phase list draws dots for, from the last worker cards, and
+// the key of their phases, so a worker moving redraws the pane and a clock
+// tick does not.
+let phaseListWorkers: PlWorker[] = [];
+let phaseListWorkersKey = '';
 
 async function renderOverviewPage(scope: string | null): Promise<boolean> {
   if (!sidecarBaseUrl) return false;
@@ -16066,6 +16077,14 @@ function drawWorkerCards(): void {
   const held = (activeId ? approvalsByWs.get(activeId) : undefined) ?? [];
   const cards = workerCards(sessionForCards(session, stripActivity), held, lastAgentSnap?.cache ?? null);
   workerColourByName = new Map([['main', 'main'], ...cards.map((c): [string, string] => [c.name, c.colour])]);
+  // The overview's phase list draws a dot for each worker on a phase
+  // (TASK-0709); redrawn only when a worker moves.
+  phaseListWorkers = cards.map((c) => ({ name: c.name, colour: c.colour, done: c.done, phase: c.phase }));
+  const dotsKey = phaseDotsKey(phaseListWorkers);
+  if (dotsKey !== phaseListWorkersKey) {
+    phaseListWorkersKey = dotsKey;
+    if (scopePhaseList) renderOverviewScopePane();
+  }
 
   // The selected worker's note follows the worker; a worker that left hands
   // the context back to main.
@@ -19140,55 +19159,103 @@ function buildFleetRow(r: FleetRow): HTMLElement {
 
 // ----- Left pane: scope list -------------------------------------------
 
-function buildScopeRow(
-  label: string, target: string, current: boolean,
-  pct: number | null, doneCount?: number, id?: string | null,
-): HTMLElement {
-  const row = document.createElement('button');
-  row.type = 'button';
-  row.className = 'scope-row' + (current ? ' current' : '');
-  // The scope pane was the one surface with no IDs on it — 24 phase rows
-  // reading `MVP`, `Downstream pilot`, and nothing to tie them to the
-  // PHASE-nnn everything else names them by (Edwin, 2026-08-02). Same
-  // `nav-id mono ov-typed` grammar as every other row, so the type colour
-  // and the ISS-0084 shortening come along for free.
-  if (id) {
-    const idEl = document.createElement('span');
-    idEl.className = 'nav-id mono ov-typed scope-id';
-    idEl.dataset.type = 'phase';
-    idEl.textContent = shortNoteId(id);
-    idEl.title = id;
-    row.appendChild(idEl);
-  }
+/** One phase of the overview's phase list (TASK-0709). An active phase takes
+ *  two lines, its ID, title and worker dots, then its bar and percentage,
+ *  and its hint below; a folded line's phase takes one line, with a tick
+ *  and its item count once it is completed. */
+function buildPhaseListRow(row: PlRow, kind: 'active' | 'planned' | 'completed'): HTMLElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = `pl-phase is-${kind}` + (overviewScope === row.id ? ' current' : '');
+  el.title = `${row.id} ${row.title}`;
+  const line1 = document.createElement('span');
+  line1.className = 'pl-line';
+  const idEl = document.createElement('span');
+  idEl.className = 'nav-id mono ov-typed scope-id';
+  idEl.dataset.type = 'phase';
+  idEl.textContent = shortNoteId(row.id);
   const name = document.createElement('span');
   name.className = 'scope-name';
-  name.textContent = label;
-  name.title = label;
-  row.appendChild(name);
-  // Completed phases carry a tick + item count instead of a 100% bar (dossier
-  // plate C, pin 9): a full progress bar on five finished phases is exactly the
-  // "shouting as loudly as the live one" the redesign set out to stop.
-  if (doneCount != null) {
+  name.textContent = row.title;
+  line1.append(idEl, name);
+  if (row.dots.length > 0) {
+    const dots = document.createElement('span');
+    dots.className = 'pl-dots';
+    for (const dot of row.dots) {
+      const d = document.createElement('span');
+      d.className = 'pl-dot';
+      d.dataset.colour = dot.colour;
+      d.title = phaseDotTitle(dot, row.id);
+      dots.appendChild(d);
+    }
+    line1.appendChild(dots);
+  }
+  if (kind === 'completed') {
     const tick = document.createElement('span');
     tick.className = 'scope-done';
-    tick.textContent = `✓ ${doneCount}`;
-    row.appendChild(tick);
-  } else if (pct != null) {
-    const bar = document.createElement('span');
-    bar.className = 'scope-bar';
-    const fill = document.createElement('span');
-    fill.style.width = `${Math.round(pct)}%`;
-    bar.appendChild(fill);
-    const pctEl = document.createElement('span');
-    pctEl.className = 'scope-pct';
-    pctEl.textContent = `${Math.round(pct)}%`;
-    row.append(bar, pctEl);
+    tick.textContent = `✓ ${row.total}`;
+    line1.appendChild(tick);
   }
-  row.addEventListener('click', () => {
-    if (currentRel === target) return;
-    void navigateTo(target);
+  el.appendChild(line1);
+  if (kind === 'active') {
+    const line2 = document.createElement('span');
+    line2.className = 'pl-line pl-progress';
+    const bar = document.createElement('span');
+    bar.className = 'pl-bar';
+    const fill = document.createElement('span');
+    fill.style.width = `${row.pct}%`;
+    bar.appendChild(fill);
+    const pct = document.createElement('span');
+    pct.className = 'scope-pct';
+    pct.textContent = `${row.pct}%`;
+    pct.title = `${row.total - row.left} of ${row.total} items done`;
+    line2.append(bar, pct);
+    el.appendChild(line2);
+    if (row.hint) {
+      const hint = document.createElement('span');
+      hint.className = 'pl-hint';
+      hint.textContent = row.hint;
+      el.appendChild(hint);
+    }
+  }
+  el.addEventListener('click', () => {
+    // The event is the centre's to use: TASK-0711 adds the phase's row to
+    // "Where the workers are". Until then the click also opens the phase's
+    // overview, as the scope pane's rows did.
+    document.dispatchEvent(new CustomEvent('cockpit:phase-click', { detail: { id: row.id } }));
+    const target = `~overview/${row.id}`;
+    if (currentRel !== target) void navigateTo(target);
   });
-  return row;
+  return el;
+}
+
+/** A folded line, Planned or Completed: today's arrow, the uppercase name and
+ *  a count; opened, one row per phase. */
+function buildPhaseListFold(
+  name: 'Planned' | 'Completed', rows: PlRow[], open: boolean, onToggle: (open: boolean) => void,
+): HTMLElement {
+  const fold = document.createElement('details');
+  fold.className = `pl-fold is-${name.toLowerCase()}`;
+  fold.open = open;
+  const head = document.createElement('summary');
+  head.className = 'pl-fold-head';
+  const chev = document.createElement('span');
+  chev.className = 'ov-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  label.className = 'pl-fold-name';
+  label.textContent = name;
+  const count = document.createElement('span');
+  count.className = 'pl-fold-count';
+  count.textContent = String(rows.length);
+  head.append(chev, label, count);
+  const body = document.createElement('div');
+  body.className = 'pl-fold-body';
+  const kind = name === 'Planned' ? 'planned' : 'completed';
+  for (const row of rows) body.appendChild(buildPhaseListRow(row, kind));
+  fold.append(head, body);
+  fold.addEventListener('toggle', () => onToggle(fold.open));
+  return fold;
 }
 
 /** The Overview's left pane without its page (ISS-0296): the project's
@@ -19215,70 +19282,30 @@ function renderOverviewScopePane(): void {
   wsNavPlaceholder.hidden = true;
   wsNavContent.hidden = false;
   const wrap = document.createElement('div');
-  wrap.className = 'scope-pane';
-  const h = document.createElement('h4');
-  h.className = 'scope-heading';
-  h.textContent = 'Scope';
-  wrap.appendChild(h);
-  wrap.appendChild(buildScopeRow('⌂ Project', '~overview', overviewScope === null, null));
-
-  // Plate C, pin 9: live phases lead under "In flight"; finished ones collapse
-  // into a "Completed · N" band. `phaseIsComplete` is shared with the centre
-  // pane's accordion deliberately — two panes disagreeing about which phase is
-  // finished is the drift this codebase keeps paying for.
-  const phases = (scopePhaseList || []).filter((p) => /^PHASE-/i.test(p.key));
-  const live = sortLivePhases(phases.filter((p) => !phaseIsComplete(p)));
-  const complete = phases.filter((p) => phaseIsComplete(p));
-
-  if (live.length > 0) {
-    const ph = document.createElement('h4');
-    ph.className = 'scope-heading';
-    ph.textContent = 'In flight';
-    wrap.appendChild(ph);
-    for (const p of live) {
-      const total = p.tasks.done + p.tasks.in_progress + p.tasks.backlog;
-      const pct = total > 0 ? (p.tasks.done / total) * 100 : 0;
-      wrap.appendChild(buildScopeRow(
-        p.title, `~overview/${p.key}`, overviewScope === p.key, pct,
-        undefined, p.key,
-      ));
-    }
+  wrap.className = 'scope-pane phase-list';
+  // The active phases first, then Planned and Completed folded (DES-0017,
+  // "The left pane, top"). The status decides the set, never the counts: an
+  // active phase with every item done still says "close out".
+  const model = phaseListModel(scopePhaseList, phaseListWorkers,
+    (status) => isCompletedStatus(status ?? undefined));
+  if (model.active.length > 0) {
+    const h = document.createElement('h4');
+    h.className = 'scope-heading';
+    h.textContent = 'Active phases';
+    wrap.appendChild(h);
+    for (const row of model.active) wrap.appendChild(buildPhaseListRow(row, 'active'));
   }
-
-  if (complete.length > 0) {
-    const head = document.createElement('button');
-    head.type = 'button';
-    head.className = 'scope-heading scope-band'
-      + (scopeCompletedOpen ? ' is-open' : '');
-    const chev = document.createElement('span');
-    chev.className = 'scope-chev';
-    const label = document.createElement('span');
-    label.textContent = `Completed · ${complete.length}`;
-    head.append(chev, label);
-    const body = document.createElement('div');
-    body.className = 'scope-band-body';
-    body.hidden = !scopeCompletedOpen;
-    for (const p of complete) {
-      const items = p.tasks.done + p.tasks.in_progress + p.tasks.backlog;
-      body.appendChild(buildScopeRow(
-        p.title, `~overview/${p.key}`, overviewScope === p.key, null, items,
-        p.key,
-      ));
-    }
-    head.addEventListener('click', () => {
-      scopeCompletedOpen = !scopeCompletedOpen;
-      try { localStorage.setItem('cockpit:scope-completed-open', scopeCompletedOpen ? '1' : '0'); }
-      catch { /* ignore */ }
-      head.classList.toggle('is-open', scopeCompletedOpen);
-      body.hidden = !scopeCompletedOpen;
-    });
-    // ISS-0089: the card contains its rows. The frame used to sit on the
-    // heading button alone, with the 22 phase rows as a sibling outside
-    // it — so the card counted phases it did not enclose.
-    const card = document.createElement('div');
-    card.className = 'scope-band-card';
-    card.append(head, body);
-    wrap.appendChild(card);
+  if (model.planned.length > 0) {
+    wrap.appendChild(buildPhaseListFold('Planned', model.planned, scopePlannedOpen, (open) => {
+      scopePlannedOpen = open;
+      try { localStorage.setItem('cockpit:scope-planned-open', open ? '1' : '0'); } catch { /* ignore */ }
+    }));
+  }
+  if (model.completed.length > 0) {
+    wrap.appendChild(buildPhaseListFold('Completed', model.completed, scopeCompletedOpen, (open) => {
+      scopeCompletedOpen = open;
+      try { localStorage.setItem('cockpit:scope-completed-open', open ? '1' : '0'); } catch { /* ignore */ }
+    }));
   }
   wsNavContent.replaceChildren(wrap);
 }

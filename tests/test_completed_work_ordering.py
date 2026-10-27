@@ -944,8 +944,10 @@ def test_both_surfaces_call_the_band_completed() -> None:
     assert '"Completed \\u00b7 " + settledGroups.length' in js, (
         "cockpit.js does not say Completed · N"
     )
-    # …and the overview, which is the surface both are aligning to.
-    assert "`Completed · ${complete.length}`" in ts, (
+    # …and the overview, which is the surface both are aligning to. Since
+    # TASK-0709 it draws the name and the count apart, "COMPLETED 38" as
+    # DES-0017 plate 1 shows it, so the name is what must match.
+    assert "buildPhaseListFold('Completed', model.completed," in ts, (
         "the overview's own wording changed — the three must move together"
     )
 
@@ -973,22 +975,19 @@ def test_the_scope_row_carries_its_phase_id() -> None:
     """The overview's scope pane was the one surface with no IDs on it —
     24 rows reading `MVP`, `Downstream pilot`, with nothing tying them to
     the PHASE-nnn every other surface names them by (Edwin, 2026-08-02).
+
+    Since TASK-0709 the pane is the phase list, and every one of its rows,
+    active or folded, is built by `buildPhaseListRow`.
     """
     ts = (REPO_ROOT / "desktop" / "src" / "renderer" / "renderer.ts").read_text(encoding="utf-8")
-    fn = re.search(r"function buildScopeRow\((.*?)\n\}", ts, re.DOTALL)
-    assert fn, "buildScopeRow not found"
+    fn = re.search(r"function buildPhaseListRow\((.*?)\n\}", ts, re.DOTALL)
+    assert fn, "buildPhaseListRow not found"
     body = fn.group(1)
-    assert "shortNoteId(id)" in body, "the scope row does not render its ID"
-    assert "ov-typed" in body, (
-        "the scope row's ID does not use the shared type-coloured grammar"
+    assert "shortNoteId(row.id)" in body, "the phase row does not render its ID"
+    assert "ov-typed" in body and "dataset.type = 'phase'" in body, (
+        "the phase row's ID does not use the shared type-coloured grammar"
     )
-    # …and both call sites pass one.
-    assert ts.count("`~overview/${p.key}`, overviewScope === p.key") == 2
-    for call in re.findall(r"buildScopeRow\((?:.|\n)*?\)\);", ts):
-        if "~overview/${p.key}" in call:
-            assert "p.key,\n" in call or "p.key," in call.split("overviewScope")[1], (
-                f"a scope row is built without its phase id: {call[:90]}"
-            )
+    assert "function buildScopeRow(" not in ts, "a second row builder is back"
 
 
 def test_the_scope_name_is_not_capped_below_the_row() -> None:
@@ -1004,10 +1003,8 @@ def test_the_scope_name_is_not_capped_below_the_row() -> None:
         "the scope name is capped again — it must take the row's slack"
     )
     assert "flex: 1 1 auto" in rule.group(1), "the scope name does not grow"
-    bar = re.search(r"\.scope-bar \{(.*?)\}", css, re.DOTALL)
-    assert bar and "flex: 0 0" in bar.group(1), (
-        "the progress bar grows again, which starves the name it shares a row with"
-    )
+    # Since TASK-0709 the bar has its own line, so it cannot starve the name.
+    assert ".pl-progress .pl-bar" in css, "the phase list's bar has no line of its own"
 
 
 def test_the_nav_group_head_shares_the_context_head_box() -> None:
@@ -1421,22 +1418,20 @@ def test_a_thing_head_is_framed_like_every_other_group() -> None:
 
 def test_the_overview_completed_card_contains_its_rows() -> None:
     """The frame sat on the heading button alone, with the 22 phase rows
-    as a sibling outside it — a card counting phases it did not enclose."""
+    as a sibling outside it — a card counting phases it did not enclose.
+
+    Since TASK-0709 each folded line is one `<details>`: its summary is the
+    line with the count, and the rows it counts are inside it."""
     ts = (REPO_ROOT / "desktop" / "src" / "renderer" / "renderer.ts").read_text(encoding="utf-8")
-    # Scoped to the function: `card.append(head, body)` appears twice in
-    # this file, so an unscoped check passed while the overview's own call
-    # was mutated away. Caught by mutation, not by reading.
     fn = re.search(
-        r"function renderOverviewScopePane\(\): void \{(?:.|\n)*?\n\}", ts,
+        r"function buildPhaseListFold\((?:.|\n)*?\n\}", ts,
     )
-    assert fn, "renderOverviewScopePane not found"
-    assert "card.append(head, body);" in fn.group(0), (
-        "the overview's completed card no longer contains its rows"
+    assert fn, "buildPhaseListFold not found"
+    assert "fold.append(head, body);" in fn.group(0), (
+        "the folded line no longer contains its rows"
     )
-    css = (REPO_ROOT / "desktop" / "src" / "renderer" / "renderer.css").read_text(encoding="utf-8")
-    band = re.search(r"\.scope-band \{(.*?)\}", css, re.DOTALL)
-    assert band and "border: 0" in band.group(1), (
-        "the frame is back on the heading rather than on the card"
+    assert "count.textContent = String(rows.length);" in fn.group(0), (
+        "the folded line's count is not the number of rows it holds"
     )
 
 

@@ -308,7 +308,12 @@ def enrich_workers(
 ) -> None:
     """Add `on` and `squares` to the main session and to every agent, in
     place. Main is on the Now item, so the card and the context's first line
-    name the same note. A worker on no note gets neither key."""
+    name the same note. A worker on no note gets neither key.
+
+    `on.phase` is the phase that note belongs to: the note's own `phase:`,
+    else its parent's, or the note itself when it is a phase, else ''. The
+    overview's phase list puts the worker's dot on it (FEAT-0168 decision 2,
+    TASK-0709)."""
     if not isinstance(session, dict):
         return
     squares = cockpit.PhaseSquares(index)
@@ -321,7 +326,14 @@ def enrich_workers(
     for worker, record in workers:
         if record is None:
             continue
-        worker["on"] = {"id": record.note_id or "", "type": _kind(record)}
+        if (record.note_type or "").lower() == "phase":
+            phase = record
+        else:
+            phase = _phase(index, record, _parent(index, record))
+        worker["on"] = {
+            "id": record.note_id or "", "type": _kind(record),
+            "phase": (phase.note_id or "") if phase is not None else "",
+        }
         worker["squares"] = worker_squares(index, record, squares)
 
 

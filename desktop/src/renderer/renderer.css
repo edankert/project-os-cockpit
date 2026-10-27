@@ -4036,43 +4036,6 @@ li[data-rel].agent-touched {
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-faint);
 }
 .scope-pane .scope-heading:first-child { margin-top: 2px; }
-.scope-row {
-  display: flex; align-items: center; gap: 7px;
-  padding: 5px 8px; border: none; border-radius: 6px;
-  background: transparent; color: var(--text-muted);
-  font-size: 12.5px; text-align: left; cursor: pointer; width: 100%;
-}
-.scope-row:hover { background: var(--bg-hover, rgba(125, 166, 255, 0.08)); color: var(--text); }
-/* Completed band in the scope pane (dossier plate C, pin 9). Mirrors the
-   centre-pane accordion: finished phases are history until asked for. */
-.scope-band {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  width: 100%;
-  background: none;
-  border: 0;
-  /* font-family, NOT the `font` shorthand: `font: inherit` also resets
-     font-size and font-weight, and this rule is declared after
-     .scope-heading, so the shorthand silently undid the heading's
-     10px/700 and the band rendered in body type. */
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  color: var(--text-faint);
-}
-.scope-band:hover { color: var(--text); }
-.scope-chev {
-  width: 0; height: 0;
-  border-left: 4px solid currentColor;
-  border-top: 3.5px solid transparent;
-  border-bottom: 3.5px solid transparent;
-  transition: transform 90ms ease;
-  flex: none;
-}
-.scope-band.is-open .scope-chev { transform: rotate(90deg); }
-.scope-band-body { display: flex; flex-direction: column; gap: 1px; }
-.scope-band-body[hidden] { display: none; }
 .scope-done {
   margin-left: auto;
   font-size: 10.5px;
@@ -4080,43 +4043,58 @@ li[data-rel].agent-touched {
   font-variant-numeric: tabular-nums;
   flex: none;
 }
-.scope-row.current { background: var(--accent-soft); color: var(--accent-link); font-weight: 600; }
 /* The name takes the slack. It was `flex: none; max-width: 55%` — a cap
    that exists to leave room for the progress bar, applied to every row
    including the completed ones that carry no bar. Measured: a 437px pane,
    a 424px row, the name clamped to 224px, and 13 of 24 rows truncated
-   with ~200px unused (Edwin, 2026-08-02). */
-/* The overview's completed band takes the same card look (ISS-0088), so
-   the three surfaces stop describing one idea three ways. */
-/* The frame belongs to the CARD, which contains both the heading and the
-   rows it counts — it used to sit on the heading button alone, with the
-   rows outside it (ISS-0089). */
-.scope-band-card {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-elevated);
-  padding: 4px 6px;
-  margin-top: 8px;
-}
-.scope-band { background: none; border: 0; padding: 0; width: 100%; }
-.scope-band-body { padding-top: 2px; }
-
+   with ~200px unused (Edwin, 2026-08-02). Since TASK-0709 the bar has a
+   line of its own, so nothing shares the name's line but the dots. */
 .scope-name {
   flex: 1 1 auto; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .scope-id { flex: none; }
-/* The bar gets a fixed share instead, so it cannot starve the name. */
-.scope-bar {
-  flex: 0 0 64px; height: 4px; border-radius: 2px;
-  background: var(--border); overflow: hidden;
-}
-.scope-bar > span { display: block; height: 100%; background: var(--accent-link); }
 .scope-pct {
   flex: none; width: 34px; text-align: right;
   font-size: 10.5px; color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
+/* The overview's phase list (FEAT-0168 / TASK-0709, DES-0017 plate 1). An
+   active phase takes two lines: ID, title and worker dots, then a bar and
+   the percentage. Planned and Completed are folded lines with a count. */
+.pl-phase {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 5px 8px; border: none; border-radius: 6px;
+  background: transparent; color: var(--text-muted);
+  font-family: inherit; font-size: 12.5px; text-align: left; cursor: pointer; width: 100%;
+}
+.pl-phase:hover { background: var(--bg-hover, rgba(125, 166, 255, 0.08)); color: var(--text); }
+.pl-phase.current { background: var(--accent-soft); color: var(--text); }
+.pl-line { display: flex; align-items: center; gap: 7px; min-width: 0; width: 100%; }
+.pl-dots { flex: none; display: inline-flex; gap: 3px; margin-left: auto; }
+.pl-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wc, var(--text-faint)); }
+.pl-progress .pl-bar {
+  flex: 1 1 auto; height: 4px; border-radius: 2px;
+  background: var(--border); overflow: hidden;
+}
+.pl-progress .pl-bar > span { display: block; height: 100%; background: var(--status-done); }
+.pl-hint { font-size: 11px; color: var(--warn-fg); }
+.pl-fold { margin-top: 6px; }
+.pl-fold > .pl-fold-head {
+  display: flex; align-items: center; gap: 6px;
+  padding: 3px 8px; cursor: pointer; list-style: none;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--text-faint);
+}
+.pl-fold > .pl-fold-head::-webkit-details-marker { display: none; }
+.pl-fold > .pl-fold-head:hover { color: var(--text-muted); }
+.pl-fold[open] > .pl-fold-head .ov-chev::before { transform: rotate(90deg); }
+.pl-fold-count {
+  margin-left: auto; font-weight: 400; letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pl-fold-body { display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
+
 /* Scoped dashboard header */
 .scoped-head {
   display: flex; align-items: baseline; gap: 10px;
