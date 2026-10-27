@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0733-A-Click-On-A-Worker-Card-Is-Not-Lost-To-A-Redraw]]"]
-commit: ""
+commit: "7d9c329"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts"]
 platforms: []
