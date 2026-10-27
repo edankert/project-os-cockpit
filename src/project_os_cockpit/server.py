@@ -44,6 +44,7 @@ from . import (
     terminal_proxy,
 )
 from .agent_actions import load_actions
+from .claude_processes import running_claude_sessions
 from .agent_hooks import AgentSessionTracker
 from .status_diff import StatusTracker
 from .agent_hooks import MAX_BODY_BYTES as _AGENT_HOOK_MAX_BYTES
@@ -507,6 +508,8 @@ class DocsServer:
         self.agent_tracker: AgentSessionTracker = AgentSessionTracker(
             docs_root=self.docs_root,
             sessions_path=self.docs_root.parent / ".cockpit" / "sessions.json",
+            # A Claude session waiting for you is still running (TASK-0732).
+            running=running_claude_sessions,
         )
 
         def _tracker_file_event(ev) -> None:

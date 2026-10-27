@@ -41,7 +41,7 @@ import subprocess
 import threading
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from . import session_cache
 from .events import relative_to_ci
@@ -346,9 +346,14 @@ class AgentSessionTracker:
     """
 
     def __init__(
-        self, *, docs_root: Path, sessions_path: Path | None = None
+        self, *, docs_root: Path, sessions_path: Path | None = None,
+        running: Callable[[], frozenset[str]] | None = None,
     ) -> None:
         self._lock = threading.Lock()
+        # The session ids whose Claude process is running (TASK-0732). A
+        # session waiting for you sends no hooks; this says it is still there.
+        # None, as in the tests, leaves only the ten-minute rule.
+        self._running = running
         self._docs_root = docs_root.resolve()
         self._sessions_path = sessions_path
         self._sessions: dict[str, dict[str, Any]] = {}
@@ -389,23 +394,46 @@ class AgentSessionTracker:
             data.get("sessions"), list
         ):
             return
+        running = self._running_now()
         for rec in data["sessions"]:
             if not isinstance(rec, dict):
                 continue
             sid = rec.get("session_id")
             if not isinstance(sid, str) or not sid:
                 continue
-            if rec.get("ended") is None:
+            # Unless its Claude process is still running (TASK-0732): a cockpit
+            # restart must not end a session that is waiting for you.
+            if rec.get("ended") is None and sid not in running:
                 rec["ended"] = rec.get("last_event") or _utc_now_iso()
             self._sessions[sid] = rec
             self._order.append(sid)
         for rec in data.get("deliveries") or []:
             if isinstance(rec, dict) and isinstance(rec.get("did"), str):
                 self._deliveries.append(rec)
-        # Every session was just marked ended, so nothing addressed to one
-        # can still be submitted.
+        # Every session was just marked ended, bar the running ones, so
+        # nothing addressed to one of the others can still be submitted.
         for sid in list(self._sessions):
-            self._hold_deliveries_locked(sid, DELIVERY_REASON_ENDED, _utc_now_iso())
+            if self._sessions[sid].get("ended") is not None:
+                self._hold_deliveries_locked(sid, DELIVERY_REASON_ENDED, _utc_now_iso())
+
+    def _running_now(self) -> frozenset[str]:
+        """The running Claude sessions, or none when nothing can say."""
+        if self._running is None:
+            return frozenset()
+        try:
+            return self._running()
+        except Exception:   # a reader that fails says nothing, never "dead"
+            return frozenset()
+
+    def _is_live_locked(
+        self, sess: dict[str, Any], now: float, running: frozenset[str],
+    ) -> bool:
+        """Not ended, and either heard from in the last ten minutes or its
+        Claude process is running (TASK-0732)."""
+        if sess.get("ended") is not None:
+            return False
+        return (now - _parse_iso(sess["last_event"]) <= self._live_ttl
+                or sess.get("session_id") in running)
 
     def _persist_locked(self, *, force: bool = False) -> None:
         """Atomic (temp+rename) mirror of the session index. Called
@@ -1383,15 +1411,14 @@ class AgentSessionTracker:
         out: list[dict[str, Any]] = []
         with self._lock:
             now = _dt.datetime.now(_dt.timezone.utc).timestamp()
+            running = self._running_now()
             for d in reversed(self._pending_dispatches):
                 if d["id"] == note_id:
                     out.append({**d, "session_id": None, "live": False,
                                 "pending": True})
             for sid in reversed(self._order):
                 sess = self._sessions[sid]
-                is_live = sess.get("ended") is None and (
-                    now - _parse_iso(sess["last_event"]) <= self._live_ttl
-                )
+                is_live = self._is_live_locked(sess, now, running)
                 for d in reversed(sess.get("dispatches") or []):
                     if d["id"] == note_id:
                         # A cancelled dispatch never reached the session, so
@@ -1486,11 +1513,10 @@ class AgentSessionTracker:
     ) -> dict[str, Any] | None:
         if now is None:
             now = _dt.datetime.now(_dt.timezone.utc).timestamp()
+        running = self._running_now()
         candidates = [
             self._sessions[sid] for sid in self._order
-            if self._sessions[sid].get("ended") is None
-            and now - _parse_iso(self._sessions[sid]["last_event"])
-            <= self._live_ttl
+            if self._is_live_locked(self._sessions[sid], now, running)
         ]
         if not candidates:
             return None
@@ -1684,12 +1710,11 @@ class AgentSessionTracker:
         (TASK-0123). Prompts are included in full (clipped at ingest)."""
         with self._lock:
             now = _dt.datetime.now(_dt.timezone.utc).timestamp()
+            running = self._running_now()
             out: list[dict[str, Any]] = []
             for sid in reversed(self._order):
                 sess = self._sessions[sid]
-                is_live = sess.get("ended") is None and (
-                    now - _parse_iso(sess["last_event"]) <= self._live_ttl
-                )
+                is_live = self._is_live_locked(sess, now, running)
                 slim = self._slim(sess, live=is_live)
                 slim["prompts"] = [dict(p) for p in sess.get("prompts") or []]
                 out.append(slim)
