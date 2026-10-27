@@ -24,6 +24,7 @@ tasks:
   - "[[TASK-0729-Unopened-Projects-Show-CI-And-Their-Running-Session-From-Start-Up]]"
   - "[[TASK-0730-Opening-A-Project-Redraws-The-Projects-Panel-At-Once]]"
   - "[[TASK-0735-Projects-Are-Ordered-By-Their-Last-Change-Not-By-Being-Opened]]"
+  - "[[TASK-0736-A-Project-Seen-Before-Its-Session-State-Is-Still-Placed-By-Its-Session]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"

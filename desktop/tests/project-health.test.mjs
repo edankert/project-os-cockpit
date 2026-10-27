@@ -251,3 +251,16 @@ test('only a change in the project itself is a change, never a fact arriving or 
   // ...and when it comes back different, that is a change: what was known is kept.
   assert.equal(ph.stampProjectChange(gone, key({ ...row(), ahead: 5 }), NOW + 3, 0).at, NOW + 3);
 });
+
+test('a session state arriving after the other facts places the project by its session (TASK-0736)', () => {
+  const row = { dirty: 0, ahead: 2, facts: live() };
+  const early = ph.stampProjectChange(undefined, ph.projectChangeKey(row, undefined), NOW, 0);
+  assert.equal(early.at, 0);
+  const placed = ph.stampProjectChange(early, ph.projectChangeKey(row, 'busy'), NOW + 5, NOW - 60_000);
+  assert.equal(placed.at, NOW - 60_000, 'a working project stayed at the bottom');
+  // An older session time never moves a project down.
+  const later = ph.stampProjectChange({ ...early, at: NOW }, ph.projectChangeKey(row, 'busy'), NOW + 5, NOW - 60_000);
+  assert.equal(later.at, NOW);
+  // Once known, the same state moves nothing, whatever its time.
+  assert.equal(ph.stampProjectChange(placed, ph.projectChangeKey(row, 'busy'), NOW + 9, NOW + 8).at, NOW - 60_000);
+});

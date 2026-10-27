@@ -239,14 +239,17 @@ function projectChangeKey(row: PhRow | null | undefined, agentState: string | un
 /** The stamp after a new reading. A fact known before and now, and
  *  different, is a change at `now`; a fact arriving for the first time is
  *  not. A project seen for the first time takes `firstAt`, when its session
- *  last did something. */
+ *  last did something, and so does one whose session state arrives after its
+ *  other facts, as it often does at start-up (TASK-0736). */
 function stampProjectChange(
   prev: ProjectChangeStamp | undefined, key: ProjectChange, now: number, firstAt: number,
 ): ProjectChangeStamp {
   if (!prev) return { key, at: firstAt };
   const fields = Object.keys(key) as Array<keyof ProjectChange>;
   const changed = fields.some((f) => f in prev.key && prev.key[f] !== key[f]);
-  return { key: { ...prev.key, ...key }, at: changed ? now : prev.at };
+  const stateArrived = key.state !== undefined && !('state' in prev.key);
+  const at = changed ? now : stateArrived ? Math.max(prev.at, firstAt) : prev.at;
+  return { key: { ...prev.key, ...key }, at };
 }
 
 /** "last seen just now", "last seen 25 min ago", "last seen 3 h ago". */
