@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0727
 aliases: ["TASK-0727"]
 title: "The overview lists the acceptance walks and independent reviews that wait on the person, one row per feature in an active phase, counted on no badge"
-status: backlog
+status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-27
