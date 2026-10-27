@@ -13,7 +13,14 @@
 // - a phase is placed by its status, and a finished worker has no dot;
 // - a click raises `cockpit:phase-click` with the phase's ID;
 // - the pane draws nothing on any page but the overview, and the navigator
-//   draws the other pages as before.
+//   draws the other pages as before;
+// - what waits on you sits under its active phase, a red verb, the ID in its
+//   type's colour and the title, and a click opens the note (TASK-0698);
+// - a counted item with no active phase sits on a "No phase" line after the
+//   active phases;
+// - an item resting for a planned phase sits under it in grey, and the
+//   Planned line says "N waiting, not counted";
+// - the heading's total is the badges' total.
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +56,7 @@ before(async () => {
   const completed = await fs.readFile(path.join(dist, 'completed-work.js'), 'utf-8');
   const phaseList = await fs.readFile(path.join(dist, 'phase-list.js'), 'utf-8');
   const workers = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');
-  pl = new Function(`${completed}\n${phaseList}\nreturn { phaseListModel, phaseHint, phaseDotsKey };`)();
+  pl = new Function(`${completed}\n${phaseList}\nreturn { phaseListModel, phaseHint, phaseDotsKey, phaseItemsKey };`)();
   wc = new Function(`${workers}\nreturn { workerCards };`)();
   const fn = (name) => {
     const start = renderer.indexOf(`function ${name}(`);
@@ -59,6 +66,7 @@ before(async () => {
   ctx = vm.createContext({
     document: {
       createElement: (tag) => new FakeEl(tag),
+      createTextNode: (s) => { const n = new FakeEl('#text'); n.textContent = s; return n; },
       dispatchEvent: (e) => { ctx.events.push(e); return true; },
     },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
@@ -69,9 +77,10 @@ before(async () => {
   vm.runInContext(`${completed}\n${phaseList}\n`
     + 'var currentNavMode = "overview"; var overviewScope = null; var currentRel = "~overview";\n'
     + 'var scopePhaseList = null; var phaseListWorkers = []; var scopePlannedOpen = false; var scopeCompletedOpen = false;\n'
+    + 'var phaseListItems = []; var phaseListTotal = 0;\n'
     + 'var wsNavPlaceholder = { hidden: false }; var wsNavContent = document.createElement("div");\n'
     + 'var COMPLETED_STATUSES = new Set(["done", "superseded", "cancelled"]);\n'
-    + ['isCompletedStatus', 'renderOverviewScopePane', 'buildPhaseListRow', 'buildPhaseListFold'].map(fn).join('\n')
+    + ['isCompletedStatus', 'renderOverviewScopePane', 'buildPhaseListRow', 'buildPhaseListFold', 'buildPhaseWaitRow'].map(fn).join('\n')
     + '\nglobalThis.__t = { renderOverviewScopePane, set: (k, v) => { eval(k + " = v"); }, pane: () => wsNavContent };', ctx);
 });
 
@@ -95,11 +104,13 @@ const WORKERS = [
 ];
 const isClosed = (s) => ['done', 'superseded', 'cancelled'].includes(String(s));
 
-function draw(phases = PHASES, workers = WORKERS) {
+function draw(phases = PHASES, workers = WORKERS, items = [], total = 0) {
   ctx.events.length = 0; ctx.navigated.length = 0;
   ctx.__t.set('currentNavMode', 'overview');
   ctx.__t.set('scopePhaseList', phases);
   ctx.__t.set('phaseListWorkers', workers);
+  ctx.__t.set('phaseListItems', items);
+  ctx.__t.set('phaseListTotal', total);
   ctx.__t.renderOverviewScopePane();
   const [wrap] = ctx.__t.pane().children;
   return wrap;
@@ -138,7 +149,7 @@ test('one or two items left says so, and none left says close out', () => {
 
 test('each active phase is drawn in two lines, with its dots and its hint', () => {
   const wrap = draw();
-  assert.equal(wrap.find('scope-heading')[0].textContent, 'Active phases');
+  assert.equal(wrap.find('scope-heading')[0].text(), 'Active phases', 'nothing waits, so no total');
   const rows = wrap.children.filter((c) => c.className.includes('pl-phase'));
   assert.equal(rows.length, 3, 'only the active phases sit above the folded lines');
   const [first, second, third] = rows;
@@ -231,4 +242,91 @@ test('the phase list is loaded before the renderer, and its styles exist', async
   assert.match(css, /\.pl-dot \{[^}]*background: var\(--wc/);
   assert.match(css, /\.pl-fold\[open\] > \.pl-fold-head \.ov-chev::before \{ transform: rotate\(90deg\); \}/);
   assert.match(css, /\.pl-fold > \.pl-fold-head \{[^}]*text-transform: uppercase/);
+});
+
+// The obligations payload's rows (TASK-0697): two counted under PHASE-016,
+// one counted ADR with no phase, one counted under a closed phase, two
+// resting for PHASE-029, and one ADR-0028 rests, which this list leaves out.
+const item = (id, type, verb, group, counted, reason = '') =>
+  ({ id, title: `${id} title`, rel: `x/${id}.md`, type, verb, group, counted, resting: !counted, reason, view: 'intent' });
+const ITEMS = [
+  item('REQ-0041', 'requirement', 'Approve', 'PHASE-016', true),
+  item('DES-0017', 'design', 'Accept', 'PHASE-016', true),
+  item('ADR-0026', 'decision', 'Decide', 'none', true),
+  item('ISS-0300', 'issue', 'Triage', 'PHASE-007', true),
+  item('REQ-0032', 'requirement', 'Approve', 'PHASE-029', false, 'waiting for a later phase'),
+  item('REQ-0034', 'requirement', 'Approve', 'PHASE-029', false, 'waiting for a later phase'),
+  item('REQ-0035', 'requirement', 'Approve', 'PHASE-033', false, 'no feature in flight'),
+];
+const rowText = (r) => r.children.map((c) => c.textContent);
+
+test('what waits on you sits under its active phase: the red verb, the typed ID, the title', () => {
+  const m = pl.phaseListModel(PHASES, WORKERS, isClosed, ITEMS);
+  assert.deepEqual(m.active[1].waiting.map((w) => w.id), ['REQ-0041', 'DES-0017']);
+  assert.deepEqual(m.active[0].waiting, []);
+  const wrap = draw(PHASES, WORKERS, ITEMS, 4);
+  const kids = wrap.children;
+  const at = kids.findIndex((c) => c.className.includes('pl-phase') && c.children[0].children[0].textContent === 'PHASE-016');
+  const [a, b] = kids.slice(at + 1, at + 3);
+  assert.equal(a.tag, 'button');
+  assert.ok(a.className.includes('pl-wait') && !a.className.includes('is-resting'));
+  assert.deepEqual(rowText(a), ['Approve', 'REQ-0041', 'REQ-0041 title']);
+  assert.equal(a.children[0].className, 'pl-verb');
+  assert.ok(a.children[1].className.includes('ov-typed'), 'the ID is not in its type colour');
+  assert.equal(a.children[1].dataset.type, 'requirement');
+  assert.deepEqual(rowText(b), ['Accept', 'DES-0017', 'DES-0017 title']);
+  a.listeners.click[0]();
+  assert.deepEqual(ctx.navigated, ['x/REQ-0041.md'], 'a click does not open the note');
+  // No row is drawn in link blue: nothing here carries the link class.
+  assert.equal(wrap.all().filter((c) => /\b(nav-link|accent-link|wikilink)\b/.test(c.className)).length, 0);
+});
+
+test('a counted item with no active phase sits on the No phase line, after the active phases', () => {
+  const m = pl.phaseListModel(PHASES, WORKERS, isClosed, ITEMS);
+  assert.deepEqual(m.noPhase.map((w) => w.id), ['ADR-0026', 'ISS-0300'], 'a phase this list does not show still counts');
+  const kids = draw(PHASES, WORKERS, ITEMS, 4).children;
+  const line = kids.findIndex((c) => c.className === 'pl-nophase');
+  assert.ok(line > 0, 'no No phase line');
+  assert.equal(kids[line].textContent, 'No phase');
+  const lastActive = kids.map((c) => c.className.includes('is-active')).lastIndexOf(true);
+  assert.ok(line > lastActive, 'the No phase line is not after the active phases');
+  assert.deepEqual(kids.slice(line + 1, line + 3).map((r) => rowText(r)[1]), ['ADR-0026', 'ISS-0300']);
+  assert.ok(kids[line + 3].className.includes('pl-fold'), 'the Planned line does not follow');
+  // Nothing without a phase: no line.
+  assert.equal(draw(PHASES, WORKERS, ITEMS.slice(0, 2), 2).children.filter((c) => c.className === 'pl-nophase').length, 0);
+});
+
+test('a planned phase lists its resting items in grey, and the Planned line says how many', () => {
+  const m = pl.phaseListModel(PHASES, WORKERS, isClosed, ITEMS);
+  assert.equal(m.plannedWaiting, 2, 'an item ADR-0028 rests is not waiting for its phase');
+  assert.deepEqual(m.planned[0].waiting.map((w) => [w.id, w.resting]), [['REQ-0032', true], ['REQ-0034', true]]);
+  assert.deepEqual(m.planned[1].waiting, []);
+  const planned = draw(PHASES, WORKERS, ITEMS, 4).find('pl-fold')[0];
+  const head = planned.children[0];
+  assert.equal(head.find('pl-fold-note')[0].textContent, '2 waiting, not counted');
+  assert.equal(head.find('pl-fold-count')[0].textContent, '2', 'the count is still the phases');
+  const body = planned.children[1].children;
+  assert.deepEqual(body.map((c) => (c.className.includes('pl-wait') ? `  ${rowText(c)[1]}` : c.children[0].children[0].textContent)),
+    ['PHASE-029', '  REQ-0032', '  REQ-0034', 'PHASE-033']);
+  assert.ok(body[1].className.includes('is-resting'), 'a resting row is not grey');
+  assert.match(body[1].title, /Not counted/);
+  // Nothing waiting: no note.
+  assert.equal(draw(PHASES, WORKERS, ITEMS.slice(0, 4), 4).find('pl-fold')[0].children[0].find('pl-fold-note').length, 0);
+});
+
+test('the heading shows the badges\' total, and the list redraws only when the rows change', () => {
+  const heading = draw(PHASES, WORKERS, ITEMS, 4).find('scope-heading')[0];
+  assert.equal(heading.find('mode-badge')[0].textContent, '4');
+  assert.equal(heading.text(), 'Active phases4 waiting on you');
+  // The total drawn is the payload's, the badges' own number, not a count
+  // of the rows drawn here.
+  assert.equal(draw(PHASES, WORKERS, ITEMS, 9).find('mode-badge')[0].textContent, '9');
+  assert.equal(pl.phaseItemsKey(ITEMS), pl.phaseItemsKey(ITEMS.map((i) => ({ ...i }))));
+  assert.notEqual(pl.phaseItemsKey(ITEMS), pl.phaseItemsKey(ITEMS.map((i, n) => (n === 0 ? { ...i, group: 'none' } : i))));
+  // The badge refresh hands the list the same rows and total it counts.
+  const refresh = renderer.slice(renderer.indexOf('async function refreshObligationBadges('));
+  const body = refresh.slice(0, refresh.indexOf('\n}\n'));
+  assert.match(body, /phaseListItems = payload\.items \?\? \[\];/);
+  assert.match(body, /phaseListTotal = payload\.total \?\? 0;/);
+  assert.match(body, /if \(scopePhaseList\)\s+renderOverviewScopePane\(\);/);
 });

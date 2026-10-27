@@ -10,6 +10,15 @@
 // active phase with every item resolved says "close out" (FEAT-0168,
 // decision 4). Planned and Completed follow as two folded lines with a count.
 //
+// What waits on you sits under its phase (FEAT-0165 / TASK-0698): one row
+// per item, its verb in red, its ID in its type's colour and its title. The
+// rows are the obligations payload's `items` (TASK-0697), placed by their
+// `group`. A counted item sits under its active phase, or on the "No phase"
+// line after the active phases. An item resting because its phases are all
+// planned sits under its planned phase, in grey, and the folded Planned line
+// says how many: "3 waiting, not counted". An item ADR-0028 rests is not
+// drawn here; each page's Quiet group lists it.
+//
 // A worker is on a phase when the note it works on now belongs to it
 // (FEAT-0168, decision 2). The sidecar names that phase as `on.phase`, and
 // `workerCards` carries it on each card as `phase`, with the worker's colour.
@@ -38,8 +47,23 @@ interface PlRow {
   /** "1 item left · close out", "close out", or '' (active phases only). */
   hint: string;
   dots: PlDot[];
+  /** What waits on you in this phase; grey under a planned phase. */
+  waiting: PlWait[];
 }
-interface PlModel { active: PlRow[]; planned: PlRow[]; completed: PlRow[] }
+interface PlModel {
+  active: PlRow[]; planned: PlRow[]; completed: PlRow[];
+  /** Counted items with no active phase to sit under: the "No phase" line. */
+  noPhase: PlWait[];
+  /** Items resting under a planned phase, for "N waiting, not counted". */
+  plannedWaiting: number;
+}
+/** An item as the obligations payload serves it, the fields this list reads. */
+interface PlItem {
+  id: string; title: string; rel?: string; url?: string; type: string; verb: string;
+  group?: string; counted?: boolean; reason?: string;
+}
+/** One waiting row: what the person does, and where clicking takes them. */
+interface PlWait { id: string; title: string; type: string; verb: string; target: string; resting: boolean }
 
 /** A phase with this many items left, or fewer, is nearly done (FEAT-0168,
  *  decision 4). */
@@ -51,6 +75,18 @@ function phaseHint(left: number, total: number): string {
   if (left === 0) return 'close out';
   if (left <= PHASE_NEARLY_DONE) return `${left} item${left === 1 ? '' : 's'} left · close out`;
   return '';
+}
+
+/** The reason the sidecar gives an item resting for its phase (ADR-0044). */
+const PHASE_REST_REASON = 'waiting for a later phase';
+
+function waitRow(it: PlItem, resting: boolean): PlWait {
+  return {
+    id: it.id, title: it.title || it.id, type: it.type, verb: it.verb,
+    // A standing document carries its own route; every other item opens
+    // its note.
+    target: it.rel || it.url || '', resting,
+  };
 }
 
 /** The phase list's rows, in the stats payload's order (`order:`).
@@ -65,8 +101,9 @@ function phaseListModel(
   phases: readonly PlPhase[] | null | undefined,
   workers: readonly PlWorker[] | null | undefined,
   isClosed: (status: string | null) => boolean,
+  items: readonly PlItem[] | null | undefined = [],
 ): PlModel {
-  const out: PlModel = { active: [], planned: [], completed: [] };
+  const out: PlModel = { active: [], planned: [], completed: [], noPhase: [], plannedWaiting: 0 };
   for (const p of phases ?? []) {
     if (!/^PHASE-/i.test(p.key)) continue;
     const t = p.tasks;
@@ -78,12 +115,38 @@ function phaseListModel(
       total, left, hint: '',
       dots: (workers ?? []).filter((w) => !w.done && w.phase === p.key)
         .map((w) => ({ name: w.name, colour: w.colour })),
+      waiting: [],
     };
     if (isClosed(p.status)) out.completed.push(row);
     else if (phaseIsActiveStatus(p.status)) out.active.push({ ...row, hint: phaseHint(left, total) });
     else out.planned.push(row);
   }
+  const active = new Map(out.active.map((r) => [r.id, r]));
+  const planned = new Map(out.planned.map((r) => [r.id, r]));
+  for (const it of items ?? []) {
+    if (it.counted) {
+      // A counted item's group is an active phase or `none`; one whose
+      // phase this list does not show still counts, so it goes to No phase.
+      const home = active.get(it.group ?? '');
+      if (home) home.waiting.push(waitRow(it, false));
+      else out.noPhase.push(waitRow(it, false));
+    } else if (it.reason === PHASE_REST_REASON) {
+      const home = planned.get(it.group ?? '');
+      if (home) { home.waiting.push(waitRow(it, true)); out.plannedWaiting += 1; }
+    }
+  }
   return out;
+}
+
+/** The Planned line's note: "3 waiting, not counted", or '' for none. */
+function plannedWaitingText(n: number): string {
+  return n > 0 ? `${n} waiting, not counted` : '';
+}
+
+/** A string that changes when any waiting row changes, so the pane is
+ *  redrawn when the obligations do and not on every badge refresh. */
+function phaseItemsKey(items: readonly PlItem[] | null | undefined): string {
+  return (items ?? []).map((it) => `${it.id}:${it.group ?? ''}:${it.counted ? 1 : 0}:${it.verb}:${it.title}`).join('|');
 }
 
 /** What a worker dot says on hover: "main is on PHASE-045". */

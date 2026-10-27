@@ -2927,6 +2927,67 @@ _VIEWS_THAT_ALREADY_GATHER: frozenset[str] = frozenset(
 )
 
 
+#: Views whose navigator is a tree of phases. Their waiting rows sit under
+#: their phase rather than in a leading `Needs you` group (DES-0017, "On
+#: another page it keeps today's navigator"; TASK-0698). Every other view
+#: keeps its leading group (FEAT-0165 open question 2's default).
+_VIEWS_WITH_A_PHASE_TREE: frozenset[str] = frozenset({"features"})
+
+
+def _waiting_under_phases(
+    index: Index, view: str, groups: list[dict[str, Any]],
+    needs_you: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Put each of this view's waiting rows at the top of its phase's group
+    (FEAT-0165 / TASK-0698), in place, and return what is left of the
+    leading `Needs you` group and the IDs moved.
+
+    A counted row goes under its active phase. A row resting because its
+    phases are all planned goes under its planned phase, marked
+    `suppressed`, so it is drawn in grey and counted nowhere. A counted row
+    with no phase group in this tree (`none`, or a phase the tree does not
+    draw) stays in the leading group, so nothing the badge counts leaves the
+    page. Each row also stays in its structural place, marked (ADR-0025).
+    """
+    by_key = {str(g.get("key")): g for g in groups}
+    moved: set[str] = set()
+    placed: dict[str, list[dict[str, Any]]] = {}
+    counted = _obligations.owed_items(index).get(view, [])
+    resting = [
+        r for r in _obligations.suppressed_items(index).get(view, [])
+        if r.get("reason") == "waiting for a later phase"
+    ]
+    for row, is_counted in [*((r, True) for r in counted), *((r, False) for r in resting)]:
+        home = str(row.get("group") or "")
+        if home not in by_key or not row.get("rel"):
+            continue
+        item: dict[str, Any] = {
+            "id": row["id"],
+            "title": row["title"],
+            "url": f"/docs/{row['rel']}",
+            "status": row["status"],
+            "type": row["type"],
+            "owed_verb": row["verb"],
+            "waiting": True,
+        }
+        if is_counted:
+            item["owed"] = True
+            if row.get("action"):
+                item["action"] = row["action"]
+        else:
+            item["suppressed"] = True
+        placed.setdefault(home, []).append(item)
+        moved.add(str(row["id"]))
+    for key, items in placed.items():
+        by_key[key]["items"] = items + list(by_key[key].get("items") or [])
+    left: list[dict[str, Any]] = []
+    for group in needs_you:
+        rest = [i for i in group.get("items") or [] if str(i.get("id")) not in moved]
+        if rest:
+            left.append({**group, "items": rest})
+    return left, moved
+
+
 def _needs_you_group(index: Index, view: str) -> list[dict[str, Any]]:
     """The leading `Needs you` group for a view (FEAT-0094 / TASK-0393).
 
@@ -2980,7 +3041,9 @@ def _needs_you_group(index: Index, view: str) -> list[dict[str, Any]]:
     }]
 
 
-def suppressed_group(index: Index, view: str) -> list[dict[str, Any]]:
+def suppressed_group(
+    index: Index, view: str, leave_out: "set[str] | frozenset[str]" = frozenset(),
+) -> list[dict[str, Any]]:
     """What the in-flight rule quieted, as one collapsed group (TASK-0425).
 
     **Not owed, and not gone.** [[ADR-0028]] stops an obligation asking while
@@ -3000,7 +3063,10 @@ def suppressed_group(index: Index, view: str) -> list[dict[str, Any]]:
 
     Absent at zero, like every other group here.
     """
-    rows = _obligations.suppressed_items(index).get(view, [])
+    rows = [
+        r for r in _obligations.suppressed_items(index).get(view, [])
+        if r["id"] not in leave_out
+    ]
     if not rows:
         return []
     phases: list[str] = []
@@ -3258,14 +3324,19 @@ def nav_payload(
     # gather it (FEAT-0094 / ADR-0025). Prepended here rather than inside each
     # builder so the four views cannot drift into four answers, which is the
     # state this replaces.
-    groups = _needs_you_group(index, m) + groups
+    needs_you = _needs_you_group(index, m)
+    moved: set[str] = set()
+    if m in _VIEWS_WITH_A_PHASE_TREE:
+        needs_you, moved = _waiting_under_phases(index, m, groups, needs_you)
+    groups = needs_you + groups
     # …and what the in-flight rule quieted, LAST (TASK-0425). Appended rather
     # than prepended: it is the one group that is explicitly not asking, and
     # putting it at the top would give the quiet the position the obligations
     # hold. `tests` builds its own — see `_tests_groups` — because that view
     # gathers instead of receiving a `Needs you`.
     if m not in _VIEWS_THAT_ALREADY_GATHER:
-        groups = groups + suppressed_group(index, m)
+        # A row drawn under its planned phase is not listed again here.
+        groups = groups + suppressed_group(index, m, leave_out=moved)
 
     return {
         "schema_version": SCHEMA_VERSION,

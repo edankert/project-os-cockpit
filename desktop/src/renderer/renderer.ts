@@ -4337,6 +4337,13 @@ interface NavItem {
    *  before FEAT-0103 — the verb was displayed nowhere and the action had to
    *  be found. */
   action?: string;
+  /** This row is one of the page's waiting items, drawn at the top of its
+   *  phase's group with its verb first (FEAT-0165 / TASK-0698). The same
+   *  note also keeps its own place further down the tree. */
+  waiting?: boolean;
+  /** A row the record owes but the badge does not count: here, a waiting
+   *  item whose phases are all planned (ADR-0044). Drawn in grey. */
+  suppressed?: boolean;
 }
 
 interface NavGroupData {
@@ -4704,11 +4711,22 @@ async function refreshObligationBadges(): Promise<void> {
       breakdown?: Record<string, Record<string, number>>;
       verbs?: Record<string, string>;
       nouns?: Record<string, string[]>;
+      items?: PlItem[];
+      total?: number;
     };
     views = payload.views ?? {};
     breakdown = payload.breakdown ?? {};
     verbs = payload.verbs ?? {};
     nouns = payload.nouns ?? {};
+    // The same rows and total the badges count, for the overview's phase
+    // list (TASK-0698); redrawn only when they change.
+    phaseListItems = payload.items ?? [];
+    phaseListTotal = payload.total ?? 0;
+    const itemsKey = `${phaseListTotal}#${phaseItemsKey(phaseListItems)}`;
+    if (itemsKey !== phaseListItemsKey) {
+      phaseListItemsKey = itemsKey;
+      if (scopePhaseList) renderOverviewScopePane();
+    }
   } catch { return; }
 
   // The registry's view names are the server's; the buttons' `data-mode`
@@ -4875,6 +4893,12 @@ let scopePlannedOpen = (() => {
 // tick does not.
 let phaseListWorkers: PlWorker[] = [];
 let phaseListWorkersKey = '';
+// What waits on you, from the obligations payload the badges read
+// (TASK-0697), for the phase list's rows (TASK-0698); and the badges' total,
+// which the list's heading repeats.
+let phaseListItems: PlItem[] = [];
+let phaseListItemsKey = '';
+let phaseListTotal = 0;
 
 async function renderOverviewPage(scope: string | null): Promise<boolean> {
   if (!sidecarBaseUrl) return false;
@@ -13554,6 +13578,28 @@ function buildNavRow(item: NavItem, extraClass?: string): HTMLLIElement {
   // The type is the handle in that case — `PLAN` — which is what an id is
   // for a note that has no number of its own.
   const handle = item.id || (item.type ? item.type.toUpperCase() : '');
+  // A waiting row leads with its verb (TASK-0698, DES-0017 plate 2): red
+  // when it counts, grey while its phase has not started. A counted row
+  // the registry can route makes the verb its button.
+  if (item.waiting && item.owed_verb) {
+    li.classList.add('nav-row-waiting');
+    if (item.suppressed) li.classList.add('is-resting');
+    const route = item.owed ? item.action : undefined;
+    const verb = document.createElement(route ? 'button' : 'span');
+    verb.className = 'nav-wait-verb';
+    verb.textContent = item.owed_verb;
+    verb.title = item.suppressed
+      ? `${item.owed_verb}. Not counted: its phase has not started.`
+      : `${item.owed_verb} — ${item.title || ''}`;
+    if (route) {
+      (verb as HTMLButtonElement).type = 'button';
+      verb.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        void navigateTo(route);
+      });
+    }
+    line.appendChild(verb);
+  }
   if (handle) {
     const idSpan = document.createElement('span');
     idSpan.className = 'nav-id mono ov-typed' + (item.id ? '' : ' is-typeless');
@@ -13600,7 +13646,7 @@ function buildNavRow(item: NavItem, extraClass?: string): HTMLLIElement {
   // up stranded on a group header. Only rows the registry can route get a
   // button; the rest keep their verb as a label, which is still more than the
   // nothing they showed before.
-  if (item.owed && item.owed_verb) {
+  if (item.owed && item.owed_verb && !item.waiting) {
     if (item.action) {
       const act = document.createElement('button');
       act.type = 'button';
@@ -14108,7 +14154,9 @@ function renderNavGroup(group: NavGroupData, mode: NavMode): HTMLElement | null 
   // form — `✓ 8` for a finished phase, a plain count for a live one
   // (ISS-0090). It said `2 · done` beside a `done` pill, inside a band
   // headed `Completed`: the same word three times.
-  const items = group.items || [];
+  // The waiting rows at the top are not members of the group; the count is
+  // what it held before they were added (TASK-0698).
+  const items = (group.items || []).filter((i) => !i.waiting);
   let summaryText: string;
   if (!groupLabelIsCategory(mode)) {
     summaryText = items.length ? (settledGroup ? `✓ ${items.length}` : String(items.length)) : '';
@@ -19229,10 +19277,38 @@ function buildPhaseListRow(row: PlRow, kind: 'active' | 'planned' | 'completed')
   return el;
 }
 
+/** One waiting row (TASK-0698): the verb in red, or grey while it rests for a
+ *  planned phase, the note's ID in its type's colour and its title. A click
+ *  opens the note. */
+function buildPhaseWaitRow(w: PlWait): HTMLElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'pl-wait' + (w.resting ? ' is-resting' : '');
+  el.title = w.resting
+    ? `${w.verb} ${w.id} ${w.title}. Not counted: its phase has not started.`
+    : `${w.verb} ${w.id} ${w.title}`;
+  const verb = document.createElement('span');
+  verb.className = 'pl-verb';
+  verb.textContent = w.verb;
+  const idEl = document.createElement('span');
+  idEl.className = 'nav-id mono ov-typed';
+  idEl.dataset.type = w.type;
+  idEl.textContent = shortNoteId(w.id);
+  const name = document.createElement('span');
+  name.className = 'scope-name';
+  name.textContent = w.title;
+  el.append(verb, idEl, name);
+  el.addEventListener('click', () => {
+    if (w.target && currentRel !== w.target) void navigateTo(w.target);
+  });
+  return el;
+}
+
 /** A folded line, Planned or Completed: today's arrow, the uppercase name and
- *  a count; opened, one row per phase. */
+ *  a count; opened, one row per phase, each with its waiting rows. */
 function buildPhaseListFold(
   name: 'Planned' | 'Completed', rows: PlRow[], open: boolean, onToggle: (open: boolean) => void,
+  note: string = '',
 ): HTMLElement {
   const fold = document.createElement('details');
   fold.className = `pl-fold is-${name.toLowerCase()}`;
@@ -19245,14 +19321,24 @@ function buildPhaseListFold(
   const label = document.createElement('span');
   label.className = 'pl-fold-name';
   label.textContent = name;
+  head.append(chev, label);
+  if (note) {
+    const noteEl = document.createElement('span');
+    noteEl.className = 'pl-fold-note';
+    noteEl.textContent = note;
+    head.appendChild(noteEl);
+  }
   const count = document.createElement('span');
   count.className = 'pl-fold-count';
   count.textContent = String(rows.length);
-  head.append(chev, label, count);
+  head.appendChild(count);
   const body = document.createElement('div');
   body.className = 'pl-fold-body';
   const kind = name === 'Planned' ? 'planned' : 'completed';
-  for (const row of rows) body.appendChild(buildPhaseListRow(row, kind));
+  for (const row of rows) {
+    body.appendChild(buildPhaseListRow(row, kind));
+    for (const w of row.waiting) body.appendChild(buildPhaseWaitRow(w));
+  }
   fold.append(head, body);
   fold.addEventListener('toggle', () => onToggle(fold.open));
   return fold;
@@ -19287,19 +19373,44 @@ function renderOverviewScopePane(): void {
   // "The left pane, top"). The status decides the set, never the counts: an
   // active phase with every item done still says "close out".
   const model = phaseListModel(scopePhaseList, phaseListWorkers,
-    (status) => isCompletedStatus(status ?? undefined));
-  if (model.active.length > 0) {
+    (status) => isCompletedStatus(status ?? undefined), phaseListItems);
+  if (model.active.length > 0 || model.noPhase.length > 0) {
     const h = document.createElement('h4');
-    h.className = 'scope-heading';
-    h.textContent = 'Active phases';
+    h.className = 'scope-heading pl-heading';
+    const label = document.createElement('span');
+    label.textContent = 'Active phases';
+    h.appendChild(label);
+    // The badges' own total, in the badge's shape, so the list says these
+    // are the items the buttons count (FEAT-0165 criterion 8).
+    if (phaseListTotal > 0) {
+      const total = document.createElement('span');
+      total.className = 'pl-total';
+      const n = document.createElement('span');
+      n.className = 'mode-badge';
+      n.textContent = String(phaseListTotal);
+      total.append(n, document.createTextNode(' waiting on you'));
+      h.appendChild(total);
+    }
     wrap.appendChild(h);
-    for (const row of model.active) wrap.appendChild(buildPhaseListRow(row, 'active'));
+    for (const row of model.active) {
+      wrap.appendChild(buildPhaseListRow(row, 'active'));
+      for (const w of row.waiting) wrap.appendChild(buildPhaseWaitRow(w));
+    }
+    // After the active phases: what counts and has no active phase to sit
+    // under (ADRs without a phase, triage, closed phases).
+    if (model.noPhase.length > 0) {
+      const line = document.createElement('div');
+      line.className = 'pl-nophase';
+      line.textContent = 'No phase';
+      wrap.appendChild(line);
+      for (const w of model.noPhase) wrap.appendChild(buildPhaseWaitRow(w));
+    }
   }
   if (model.planned.length > 0) {
     wrap.appendChild(buildPhaseListFold('Planned', model.planned, scopePlannedOpen, (open) => {
       scopePlannedOpen = open;
       try { localStorage.setItem('cockpit:scope-planned-open', open ? '1' : '0'); } catch { /* ignore */ }
-    }));
+    }, plannedWaitingText(model.plannedWaiting)));
   }
   if (model.completed.length > 0) {
     wrap.appendChild(buildPhaseListFold('Completed', model.completed, scopeCompletedOpen, (open) => {

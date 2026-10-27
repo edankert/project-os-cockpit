@@ -121,6 +121,8 @@ No trigger applies: no dependency, environment variable, path, long-running step
 
 [[TASK-0697]] (2026-10-27, [[CHG-20261027-A-Decision-For-A-Planned-Phase-Stops-Counting-And-Commits-Not-Pushed-Leave-The-Badges]]) built the sidecar's half. The rule is applied in `obligations.py`, every served row carries its phase group, and commits not pushed leave the badges. Criteria 5, 7 and 8's count are met there, with tests in `tests/test_decision_phases.py` and `tests/test_view_landings.py`. The drawing under each phase (criteria 1 to 4, 6 and 9) is [[TASK-0698]]'s.
 
+[[TASK-0698]] (2026-10-27, [[CHG-20261027-What-Waits-On-You-Sits-Under-Its-Phase]]) drew it. On the overview each active phase lists its waiting rows, a "No phase" line follows, and the folded Planned line says "N waiting, not counted" and lists each planned phase's rows in grey. The heading shows the badges' total. On the features page each waiting row sits at the top of its phase's group (criterion 9); every other page keeps its leading Needs you group, the default for open question 2. Criteria 1 to 4 and 9 are met there. Criterion 6 needs no drawing of its own: the rows are redrawn when the obligations change. Proved by `desktop/tests/phase-list.test.mjs`, `desktop/tests/needs-you-by-phase.test.mjs` and `tests/test_needs_you_by_phase.py`.
+
 The total on this repo is 5, not the 7 criterion 8 names: Intent 2, Issues 3. DES-0017's two Tests rows are not owed on the 2026-10-26 notes under the old code either; the change note has the measurement.
 
 ## Links

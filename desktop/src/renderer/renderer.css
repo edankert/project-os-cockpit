@@ -4094,6 +4094,28 @@ li[data-rel].agent-touched {
   font-variant-numeric: tabular-nums;
 }
 .pl-fold-body { display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
+/* What waits on you under its phase (FEAT-0165 / TASK-0698): the verb in
+   red, the ID in its type's colour, the title. Grey while it rests for a
+   planned phase, and not counted. */
+.pl-heading { display: flex; align-items: center; gap: 8px; }
+.pl-total {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--status-blocked);
+}
+.pl-total .mode-badge { position: static; }
+.pl-wait {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 2px 8px 2px 22px; border: none; border-radius: 6px;
+  background: transparent; color: var(--text-muted);
+  font-family: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.pl-wait:hover { background: var(--bg-hover, rgba(125, 166, 255, 0.08)); color: var(--text); }
+.pl-verb { flex: none; width: 52px; font-size: 11px; font-weight: 600; color: var(--status-blocked); }
+.pl-wait .nav-id { flex: none; }
+.pl-wait.is-resting, .pl-wait.is-resting .pl-verb { color: var(--text-faint); }
+.pl-wait.is-resting .nav-id { opacity: 0.7; }
+.pl-nophase { padding: 6px 8px 2px; font-size: 12px; color: var(--text-muted); }
+.pl-fold-note { font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 11px; color: var(--text-faint); }
 
 /* Scoped dashboard header */
 .scoped-head {
@@ -5922,6 +5944,17 @@ div.tr-row:hover { background: transparent; }
   flex: none; margin-left: 6px; font-size: 10px; color: var(--text-muted);
   text-transform: uppercase; letter-spacing: 0.04em;
 }
+/* A waiting row at the top of its phase's group (TASK-0698): the verb
+   first, red when it counts, grey while its phase has not started. */
+.nav-wait-verb {
+  flex: none; width: 52px; padding: 0; border: none; background: transparent;
+  font: inherit; font-size: 11px; font-weight: 600; text-align: left;
+  color: var(--status-blocked);
+}
+button.nav-wait-verb { cursor: pointer; }
+button.nav-wait-verb:hover { text-decoration: underline; }
+.nav-row-waiting.is-resting .nav-wait-verb,
+.nav-row-waiting.is-resting .nav-title { color: var(--text-faint); }
 
 /* The in-page input that replaced window.prompt (ISS-0176). Electron removed
    prompt() in v3; five controls across four shipped features were dead in the
