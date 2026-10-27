@@ -249,7 +249,9 @@ test('the band above the terminal is gone, and the session\'s flags moved under 
   for (const id of ['agent-strip-queue', 'agent-strip-undoc', 'agent-strip-expand']) {
     assert.ok(pane.includes(`id="${id}"`), `${id} has no place under the cards`);
   }
-  assert.ok(html.indexOf('id="agent-strip-detail"') < html.indexOf('id="terminal-pane"'), 'the details panel opens above the terminal');
+  // The details panel opens in the workers section, under its button (TASK-0731).
+  assert.ok(pane.indexOf('id="agent-strip-detail"') > pane.indexOf('id="agent-strip-expand"'), 'the details panel does not open under the workers');
+  assert.ok(!/id="agent-strip-detail"[\s\S]*id="terminal-pane"/.test(html), 'the details panel is still above the terminal');
   assert.ok(html.indexOf('<script src="./worker-cards.js">') > 0
     && html.indexOf('<script src="./worker-cards.js">') < html.indexOf('<script src="./renderer.js">'));
 });

@@ -226,12 +226,6 @@
         <article id="doc-view" class="doc-view cockpit-centre" hidden aria-label="Note"></article>
         <div id="status-bar" class="status-bar" hidden></div>
       </div>
-      <!-- The ▾ panel: the session's validator errors, work and files. Opened
-           from "Session details" under the worker cards in the right pane
-           (TASK-0703, which removed the band that held its button). -->
-      <div id="agent-strip-detail" class="agent-strip-detail" hidden>
-        <div id="agent-strip-detail-body"></div>
-      </div>
       <div id="terminal-pane" class="terminal-pane" hidden>
         <div id="terminal-divider" class="terminal-divider" title="Drag to resize"></div>
         <div id="terminal-mount" class="terminal-mount"></div>
@@ -295,6 +289,12 @@
               <path d="M2 3.5 L8 3.5 L5 7.5 Z" fill="currentColor"></path>
             </svg>
           </button>
+        </div>
+        <!-- The ▾ panel: the session's validator errors, work and files. It
+             opens here, under the button that opens it (TASK-0731); TASK-0703
+             had left it above the terminal. -->
+        <div id="agent-strip-detail" class="agent-strip-detail" hidden>
+          <div id="agent-strip-detail-body"></div>
         </div>
       </section>
     </aside>

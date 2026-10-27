@@ -3258,14 +3258,13 @@ a.ov-phase-title:hover {
 }
 @keyframes prog-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 .prog-more { font-size: 10px; color: var(--text-faint); flex: none; }
+/* Under the worker cards in the right pane (TASK-0731): the pane's width,
+   and no cap of its own, since the right pane scrolls. */
 .agent-strip-detail {
   border-top: 1px solid var(--border);
-  background: var(--bg-elevated);
-  padding: 6px 12px 10px;
+  margin-top: 6px;
+  padding: 6px 0 4px;
   font-size: 12px;
-  max-height: 180px;
-  overflow-y: auto;
-  flex: none;
 }
 .agent-detail-head { color: var(--text-faint); margin-bottom: 4px; }
 .agent-detail-files { list-style: none; margin: 0; padding: 0; }
