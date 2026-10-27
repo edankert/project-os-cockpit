@@ -196,12 +196,12 @@ test('the since-line opens that project\'s History, not the card\'s own place', 
   assert.deepEqual(ctx.log, ['open ws2', 'nav ~overview']);
 });
 
-test('a failed CI run is the red bar, the open project the blue outline', async () => {
+test('a failed CI run is the red ✕ on the health line, with no left edge; the open project the blue outline (TASK-0728)', async () => {
   reset();
   ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ ci: { state: 'failed', glyph: '✕', text: 'CI link-check · 6 h', bad: true, url: 'https://github.com/x' } }) });
   const red = ctx.__t.buildAttentionRow(card());
-  assert.ok(red.classList.contains('status-red'));
-  assert.match(red.children[0].title, /\nRed: the latest CI run failed$/);
+  assert.ok(!/ci-failed|status-/.test(red.className), 'a coloured left edge is back');
+  assert.equal(red.children[0].children[0].className, 'ws-attention-dot', 'the dot is not back');
   assert.ok(!red.classList.contains('is-open'));
   const ci = red.find('ws-health-ci')[0];
   assert.equal(ci.className, 'ws-health-ci is-bad');
@@ -210,7 +210,6 @@ test('a failed CI run is the red bar, the open project the blue outline', async 
   ctx.fleetHealth.set('ws1', { workspaceId: 'ws1', facts: facts() });
   const open = ctx.__t.buildAttentionRow(card({ workspaceId: 'ws1', name: 'project-os-cockpit' }));
   assert.ok(open.classList.contains('is-open'));
-  assert.ok(!open.className.includes('status-'), 'a quiet project drew a bar');
 
   // The open project's card reads the right pane's session, not the fleet's older one.
   vm.runInContext('stripSession = ' + JSON.stringify(SESSION), ctx);
@@ -278,42 +277,11 @@ test('the last active project comes first, whatever its kind (TASK-0724)', () =>
   }
 });
 
-test('opening a project marks it active at once, and the red edge is straight (TASK-0724)', async () => {
+test('opening a project marks it active at once, and no rule draws a left edge (TASK-0724, TASK-0728)', async () => {
   const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
   const open = renderer.slice(renderer.indexOf('async function openWorkspace('), renderer.indexOf('\n}\n', renderer.indexOf('async function openWorkspace(')));
   assert.match(open, /ws\.lastOpened = new Date\(\)\.toISOString\(\)/);
   const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
-  const rule = css.match(/\.ws-attention-row\.status-red,\s*\.ws-attention-row\.status-blue \{[^}]*\}/)[0];
-  assert.match(rule, /border-top-left-radius: 0/);
-  assert.match(rule, /border-bottom-left-radius: 0/);
-  assert.match(css, /\.ws-attention-row\.status-red \{ box-shadow: inset 3px 0 0 var\(--severity-critical\); \}/);
-  assert.match(css, /\.ws-attention-row\.status-blue \{ box-shadow: inset 3px 0 0 var\(--accent-focus\); \}/);
-});
-
-test('the left bar is red for what waits on you or failed, blue for work, none when quiet (TASK-0726)', () => {
-  reset();
-  const bar = (over, kind = 'project', state) => {
-    ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts(over) });
-    if (state) ctx.agentStates.set('ws2', { state }); else ctx.agentStates.delete('ws2');
-    const row = ctx.__t.buildAttentionRow(card({ kind }));
-    const tone = (row.className.match(/\bstatus-(\w+)/) || [])[1] ?? '';
-    const reason = row.children[0].title.split('\n')[1] ?? '';
-    return [tone, reason];
-  };
-  assert.deepEqual(bar({}), ['', '']);
-  assert.deepEqual(bar({ session: SESSION }), ['blue', 'Blue: 2 workers at work']);
-  assert.deepEqual(bar({}, 'project', 'busy'), ['blue', 'Blue: a session is at work']);
-  assert.deepEqual(bar({ tests: { state: 'failing', glyph: '✕', text: 'tests 1 failing', bad: true } }), ['red', 'Red: tests are failing']);
-  assert.deepEqual(bar({}, 'waiting'), ['red', 'Red: a turn finished and waits for your review']);
-  assert.deepEqual(bar({}, 'needs-input'), ['red', 'Red: a session is waiting for your answer']);
-  assert.deepEqual(bar({}, 'project', 'error'), ['red', 'Red: the session stopped with an error']);
-  // Red wins over blue, and every reason is named.
-  assert.deepEqual(bar({ session: SESSION, ci: { state: 'failed', glyph: '✕', text: 'CI x', bad: true }, tests: { state: 'failing', glyph: '✕', text: 'tests 1 failing', bad: true } }),
-    ['red', 'Red: the latest CI run failed; tests are failing']);
-  // A held prompt names its worker.
-  ctx.approvalsByWs.set('ws2', [{ session_id: SESSION.session_id, tool: 'Bash', ts: new Date().toISOString() }]);
-  assert.match(bar({ session: SESSION })[1], /^Red: \w+ is waiting for your permission$/);
-  // The round dot is gone.
-  assert.equal(ctx.__t.buildAttentionRow(card()).find('ws-attention-dot').length, 0);
-  reset();
+  assert.ok(!/\.ws-attention-row\.(ci-failed|status-)/.test(css), 'a left-edge rule is back');
+  assert.ok(!/\.ws-attention-row[^{]*\{[^}]*inset 3px/.test(css), 'a card draws an inset edge');
 });

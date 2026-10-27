@@ -20,6 +20,8 @@ tasks:
   - "[[TASK-0717-The-Footer-Shows-Usage-And-The-Left-Panes-Usage-Block-Goes]]"
   - "[[TASK-0724-The-Last-Active-Project-Is-First-And-The-Left-Edge-Is-Straight]]"
   - "[[TASK-0726-Each-Project-Card-Has-A-Status-Bar-On-Its-Left-Edge]]"
+  - "[[TASK-0728-The-Project-Cards-Lose-The-Left-Bar-And-Get-The-Dot-Back]]"
+  - "[[TASK-0729-Unopened-Projects-Show-CI-And-Their-Running-Session-From-Start-Up]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"

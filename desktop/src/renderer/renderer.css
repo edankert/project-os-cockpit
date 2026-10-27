@@ -3568,17 +3568,7 @@ a.ov-phase-title:hover {
 /* The since-line opens History (TASK-0721's answer b). */
 .ws-attention-since { cursor: pointer; }
 .ws-attention-since:hover { color: var(--accent-link); text-decoration: underline; }
-/* A failed CI run is the red left edge; the open project the blue outline. */
-/* The project's status on the left edge (TASK-0726): a straight bar the
-   card's full height, square on that side (TASK-0724), red when something
-   waits on you or failed, blue while a worker is at work. */
-.ws-attention-row.status-red,
-.ws-attention-row.status-blue {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-.ws-attention-row.status-red { box-shadow: inset 3px 0 0 var(--severity-critical); }
-.ws-attention-row.status-blue { box-shadow: inset 3px 0 0 var(--accent-focus); }
+/* The open project has the blue outline. No coloured left edge (TASK-0728). */
 .ws-attention-row.is-open { outline: 1px solid var(--accent-link); outline-offset: -1px; }
 .ws-attention-dismiss { align-self: flex-start; height: 26px; }
 /* A permission prompt's first line: the worker, what it wants, how long. */

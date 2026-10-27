@@ -45,7 +45,7 @@ interface ProjectHealth {
   /** The worker a held permission prompt names, or ''. */
   heldBy: string;
   health: PhPart[];
-  /** The latest CI run failed: the card's red left edge. */
+  /** The latest CI run failed, which earns the project a card. */
   ciFailed: boolean;
 }
 
@@ -207,25 +207,4 @@ function projectActiveMs(lastOpened: string | null | undefined, kind: string, ts
   const opened = Date.parse(lastOpened || '') || 0;
   const acted = kind === 'needs-input' || kind === 'waiting' ? Date.parse(ts || '') || 0 : 0;
   return Math.max(opened, acted);
-}
-
-/** A project card's left edge (TASK-0726): one straight bar for the
- *  project's status, replacing the failed-CI line and the round dot, which
- *  said related things in two unexplained marks. Red when something waits on
- *  you or failed, blue while a worker is at work, none when quiet; red wins.
- *  `kind` is the card's kind; `agent` the session's live state, or ''. The
- *  title names every reason, for the card's tooltip. */
-function projectStatusBar(kind: string, h: ProjectHealth, agent: string = ''): { tone: '' | 'red' | 'blue'; title: string } {
-  const red: string[] = [];
-  if (h.heldBy) red.push(`${h.heldBy} is waiting for your permission`);
-  if (kind === 'needs-input') red.push('a session is waiting for your answer');
-  else if (kind === 'waiting') red.push('a turn finished and waits for your review');
-  if (agent === 'error') red.push('the session stopped with an error');
-  if (h.ciFailed) red.push('the latest CI run failed');
-  if (h.health.some((p) => p.kind === 'tests' && p.bad)) red.push('tests are failing');
-  if (red.length) return { tone: 'red', title: `Red: ${red.join('; ')}` };
-  const n = h.workers.length;
-  if (n > 0) return { tone: 'blue', title: `Blue: ${phPlural(n, 'worker', 'workers')} at work` };
-  if (agent === 'busy') return { tone: 'blue', title: 'Blue: a session is at work' };
-  return { tone: '', title: '' };
 }

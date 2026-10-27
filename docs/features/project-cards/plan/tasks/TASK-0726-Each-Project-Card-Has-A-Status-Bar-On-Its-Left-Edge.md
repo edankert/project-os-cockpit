@@ -23,6 +23,8 @@ tests: []
 
 A project card had two marks on its left: a red line when its latest CI run failed, and a round dot for its session's state (blue working, green finished, pulsing red waiting on you). Neither was explained. Edwin agreed on 2026-10-27 to replace both with one bar.
 
+**Undone the same day by [[TASK-0728]].** Edwin, seeing the bar: it tried to show two different things, both already on the card. The dot came back and the card has no coloured left edge.
+
 ## Definition of Done
 
 - [x] Every card in the Projects panel has a straight bar on its left edge, its full height, with square corners, when its project has a status: *Evidence:* `projectStatusBar` in `project-health.ts` decides the tone; `buildAttentionRow` sets `status-red` or `status-blue`; both rules square the left corners. Blue is `--accent-focus`, not the open project's link blue. A live session's `busy` and `error` states count too.

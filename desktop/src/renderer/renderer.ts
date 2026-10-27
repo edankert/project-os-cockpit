@@ -17174,9 +17174,9 @@ function cardHealth(wsId: string): ProjectHealth {
 function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   const row = document.createElement('div');
   row.className = `ws-attention-row kind-${entry.kind}`;
-  // The live agent state as a second class: what the project is DOING
-  // rather than why the card was minted. It feeds the status bar below
-  // (TASK-0726), which replaced the round dot it used to colour.
+  // The live agent state as a second class, so the dot reads as what the
+  // project is DOING rather than as why the card was minted. A record card
+  // over a running turn was a grey dot beside the word "working…".
   const liveState = agentStates.get(entry.workspaceId);
   if (liveState?.state && !liveState.decayed_from
       && cacheTemperature(liveState, Date.now()) !== 'cold') {
@@ -17188,10 +17188,9 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   const dismissKey = entry.dismissKey ?? entry.ts;
   if (isAlertAcked(entry.workspaceId, entry.ts)) row.classList.add('acked');
   const h = cardHealth(entry.workspaceId);
-  // The left edge is the project's status (TASK-0726); the open project has
-  // the blue outline.
-  const bar = projectStatusBar(entry.kind, h, liveState?.state && !liveState.decayed_from ? liveState.state : '');
-  if (bar.tone) row.classList.add(`status-${bar.tone}`);
+  // No coloured left edge (TASK-0728, Edwin: it showed two things the card
+  // already says). A failed CI run is the red ✕ on the health line; the dot
+  // is the session's state. The open project has the blue outline.
   if (entry.workspaceId === activeId) row.classList.add('is-open');
   const main = document.createElement('button');
   main.type = 'button';
@@ -17200,6 +17199,8 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
     : entry.kind === 'publish' ? 'Open the history and see what is unpublished'
     : entry.kind === 'project' ? 'Open the project'
     : 'Review';
+  const dot = document.createElement('span');
+  dot.className = 'ws-attention-dot';
   const body = document.createElement('span');
   body.className = 'ws-attention-body';
 
@@ -17270,8 +17271,7 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
     }
     body.appendChild(line);
   }
-  main.append(body);
-  if (bar.title) main.title += `\n${bar.title}`;
+  main.append(dot, body);
   main.addEventListener('click', () => {
     void (async () => {
       if (activeId !== entry.workspaceId) await openWorkspace(entry.workspaceId);
