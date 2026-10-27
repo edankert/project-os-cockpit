@@ -1096,6 +1096,23 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .right-pane-group.ctx-card[open] > .ctx-card-head .ov-chev::before { transform: rotate(90deg); }
+/* A mixed card's finished rows, folded into one line at its foot (TASK-0708):
+   "▸ N done" and one overview square each. Opening it shows the rows. */
+.ctx-fold > .ctx-fold-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  cursor: pointer;
+  list-style: none;
+  padding: 3px 2px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.ctx-fold > .ctx-fold-head::-webkit-details-marker { display: none; }
+.ctx-fold > .ctx-fold-head:hover { color: var(--text-muted); }
+.ctx-fold[open] > .ctx-fold-head .ov-chev::before { transform: rotate(90deg); }
+.ctx-fold-squares { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
 
 /* The review desk's completed band (TASK-0277) — the same cards the
    context pane uses, so the desk stops being the odd one out. */

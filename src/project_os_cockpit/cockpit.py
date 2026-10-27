@@ -6748,11 +6748,12 @@ def _grouped_items(
         groups,
         key=lambda t: (_TYPE_RANK.get(t, len(TYPE_ORDER)), t),
     )
+    squares = PhaseSquares(index)
     return [
         {
             "type": key,
             "items": [
-                _context_item(index, r)
+                {**_context_item(index, r), "square": _context_square(squares, r)}
                 for r in sorted(
                     groups[key], key=lambda x: (x.note_id or "", x.rel_path)
                 )
@@ -6760,6 +6761,15 @@ def _grouped_items(
         }
         for key in ordered_keys
     ]
+
+
+def _context_square(squares: PhaseSquares, record: NoteRecord) -> dict[str, Any]:
+    """The overview's square for a context row (DES-0004): its bucket, its
+    state and whether it waits on a person. A context card draws it when its
+    finished rows fold into one line (TASK-0708), so the renderer never
+    decides what a status means (ISS-0023)."""
+    item = squares.item(record, (record.note_type or "task").lower())
+    return {"bucket": item["bucket"], "state": item["state"], "attn": bool(item.get("attn"))}
 
 
 # ---------------------------------------------------------------------------

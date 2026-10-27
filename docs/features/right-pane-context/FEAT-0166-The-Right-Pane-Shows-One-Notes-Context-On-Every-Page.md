@@ -73,7 +73,7 @@ Edwin cannot tell from the cockpit which note the work is about. Today the right
 2. On the overview, the right pane shows the context of main's note, with "main's note" on its first line, and the record column is gone.
 3. Every note ID in the pane is in its type's colour from `cockpit.css`; none is link blue.
 4. The context scrolls on its own, and its bottom edge fades.
-5. In a card mixing open and finished rows, the finished rows are one line "▸ N done" with N green squares; a click opens them; hovering a square names its row. A card whose rows are all finished stays closed, as today.
+5. In a card mixing open and finished rows, the finished rows are one line "▸ N done" with N squares, each the overview's square in its note's type colour; a click opens them; hovering a square names its row. A card whose rows are all finished stays closed, as today. *(Amended 2026-10-27, TASK-0708: "N green squares" became the overview's square in each note's type colour. A finished task's square is green, but a finished test's or issue's is not, and Edwin asked on 2026-10-27 for one colour code for squares, the overview's.)*
 6. No row anywhere in the context has a square or mark in front of it.
 
 ## Findings
@@ -97,7 +97,18 @@ No trigger applies: no dependency, environment variable, path, long-running step
 
 ## Verification
 
-Not started.
+TASK-0702 (2026-10-26, [[CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page]]) built criteria 1 to 4 and 6. TASK-0708 (2026-10-27, [[CHG-20261027-A-Context-Cards-Finished-Rows-Fold-Into-One-Line]]) built criterion 5. Every task is done.
+
+Each criterion and what proves it. These are automated tests; the walk on screen is [[TST-0102-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page|TST-0102]], which Edwin has not run yet.
+
+- [x] 1. On a page with a note open, the first line names it with "the open note", and the cards follow: `desktop/tests/context-pane.test.mjs`, "a page with a note open shows that note" and "a virtual page about one note shows that note".
+- [x] 2. On the overview, main's note's context, with "main's note", and no record column: `desktop/tests/context-pane.test.mjs`, "the overview shows main's note", "with no live session main's note is the focus item" and "the record column is gone from the overview".
+- [x] 3. Every note ID in its type's colour, none link blue: `desktop/tests/context-pane.test.mjs`, "the first line's ID is in its type's colour".
+- [x] 4. The context scrolls on its own and its bottom edge fades: `desktop/tests/context-pane.test.mjs`, "the context scrolls on its own and its bottom edge fades".
+- [x] 5. A mixed card's finished rows fold into "▸ N done" and the overview's squares; a click opens them; hover names a row; an all-finished card stays closed: `desktop/tests/context-fold.test.mjs`, all five tests, running the built `renderContextGroup`; `tests/test_context_squares.py`, the sidecar's `square` equal to the overview's.
+- [x] 6. No row has a square or mark in front of it: `desktop/tests/context-pane.test.mjs`, "no context row has a square or any other mark in front of it" (narrowed on 2026-10-27 to the drawing calls, since the fold's squares sit on their own line), and `desktop/tests/context-fold.test.mjs`, which checks every square is on the fold's line.
+
+FEAT-0166 stays `doing` until Edwin walks TST-0102 after restarting the app, and until its independent review.
 
 ## Links
 

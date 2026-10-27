@@ -152,9 +152,18 @@ test('the context scrolls on its own and its bottom edge fades', () => {
 test('no context row has a square or any other mark in front of it', () => {
   // Rows are the navigator's own `navItem` rows (TASK-0099), unchanged; the
   // first line is the only new element, and its dot names a worker.
-  for (const name of ['renderContextGroup', 'renderContextSection', 'buildContextHead']) {
+  for (const name of ['renderContextSection', 'buildContextHead']) {
     const body = fnBody(name);
     assert.ok(!/\bsq\b|square|ctx-sq|ctx-mark/.test(body), `${name} draws a mark`);
   }
-  assert.match(fnBody('renderContextGroup'), /ul\.appendChild\(navItem\(enriched\)\)/);
+  // TASK-0708: a mixed card's finished rows fold into a line of squares at
+  // its foot. Those squares are on the fold's own line, never in front of a
+  // row, so this checks the drawing calls rather than the comment's words;
+  // context-fold.test.mjs checks the drawn rows hold no square.
+  const group = fnBody('renderContextGroup');
+  assert.ok(!/makePhaseSquare|\bsq\b|ctx-sq|ctx-mark/.test(group), 'renderContextGroup draws a mark');
+  assert.match(group, /ul\.appendChild\(navItem\(enriched\)\)/);
+  const fold = fnBody('buildContextFold');
+  assert.match(fold, /squares\.appendChild\(makePhaseSquare\(/);
+  assert.match(fold, /ul\.appendChild\(navItem\(\{ \.\.\.row,/, 'a folded row is the navigator\'s row, unchanged');
 });

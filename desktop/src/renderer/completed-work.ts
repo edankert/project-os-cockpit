@@ -149,6 +149,22 @@ function contextGroupRows<T extends StatefulItem>(
   return foldGroup(items, limit, false);
 }
 
+/** A context card's rows split for its fold (DES-0017, TASK-0708): the open
+ *  rows, then the finished ones, or null when the card is not mixed.
+ *
+ *  Only a card holding both folds. One whose rows are all finished is
+ *  already closed (TASK-0274) and one with none finished has nothing to
+ *  fold, so both render as before. `open.length + finished.length` always
+ *  equals `items.length`: the fold moves rows, it never drops one. */
+function contextCardFold<T extends StatefulItem>(
+  items: readonly T[] | null | undefined,
+): { open: T[]; finished: T[] } | null {
+  const all = items ?? [];
+  const open = all.filter((it) => completionRank(it) === 0);
+  const finished = all.filter((it) => completionRank(it) === 1);
+  return open.length && finished.length ? { open, finished } : null;
+}
+
 /** What a group's head should say about its items' status (TASK-0272).
  *
  *  `null` means "the statuses vary — leave the per-row chips alone",

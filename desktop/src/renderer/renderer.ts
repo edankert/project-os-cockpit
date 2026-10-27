@@ -14224,6 +14224,8 @@ interface ContextItem {
   status?: string;
   url?: string;
   type?: string;
+  /** The overview's square for this note, from the sidecar (TASK-0708). */
+  square?: { bucket: 'done' | 'in_progress' | 'backlog'; state?: PhaseItem['state']; attn?: boolean };
 }
 
 interface ContextGroup {
@@ -14540,7 +14542,17 @@ function renderContextGroup(group: ContextGroup): HTMLElement | null {
   // a 79-item backlinks group. The wall is real, so the length rule
   // applies here exactly as it does on the left — which is the point of
   // its being a length rule.
-  const folded = contextGroupRows(group.items || [], CONTEXT_GROUP_FOLD_LIMIT);
+  //
+  // TASK-0708 adds one more fold, and it is not TASK-0269's filter either.
+  // In a card that mixes open and finished rows, the finished ones move into
+  // a line at the card's foot, "▸ N done", with one overview square each. The
+  // line names how many there are and each square names its row on hover; a
+  // click opens them in place. The rows stay in the page inside a <details>,
+  // so the active row is still found and its fold opened
+  // (`openGroupsContaining`). No setting, toggle or page state removes one.
+  const fold = contextCardFold(group.items);
+  const rowsAbove = fold ? fold.open : (group.items || []);
+  const folded = contextGroupRows(rowsAbove, CONTEXT_GROUP_FOLD_LIMIT);
   const visible = folded.head;
   if (visible.length === 0 && folded.hidden === 0) return null;
   // TASK-0274: a record card — a head naming the type with its count and
@@ -14597,7 +14609,7 @@ function renderContextGroup(group: ContextGroup): HTMLElement | null {
     btn.title = 'Show the rest of this group';
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      const all = openFirst(group.items || []);
+      const all = openFirst(rowsAbove);
       ul.replaceChildren(...all.map(
         (it) => navItem({ ...it, type: it.type || group.type, chipSuppressed })));
     });
@@ -14605,7 +14617,48 @@ function renderContextGroup(group: ContextGroup): HTMLElement | null {
     ul.appendChild(li);
   }
   div.appendChild(ul);
+  if (fold) div.appendChild(buildContextFold(fold.finished, group.type, chipSuppressed));
   return div;
+}
+
+/** A mixed context card's finished rows, folded into one line at its foot
+ *  (DES-0017, TASK-0708): "▸ N done", then the overview's own square for
+ *  each row (DES-0004), and the rows themselves when it is opened. */
+function buildContextFold(rows: ContextItem[], type: string | undefined, chipSuppressed: boolean): HTMLElement {
+  const fold = document.createElement('details');
+  fold.className = 'ctx-fold';
+  const head = document.createElement('summary');
+  head.className = 'ctx-fold-head';
+  const chev = document.createElement('span');
+  chev.className = 'ov-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  label.className = 'ctx-fold-label';
+  label.textContent = `${rows.length} done`;
+  const squares = document.createElement('span');
+  squares.className = 'ctx-fold-squares';
+  // No `rel`, so a square has no click of its own: a click anywhere on the
+  // line opens the rows, and the row opens its note.
+  for (const row of rows) squares.appendChild(makePhaseSquare(contextSquareItem(row, type), false));
+  head.append(chev, label, squares);
+  const ul = document.createElement('ul');
+  ul.className = 'nav-items';
+  for (const row of rows) ul.appendChild(navItem({ ...row, type: row.type || type, chipSuppressed }));
+  fold.append(head, ul);
+  return fold;
+}
+
+/** A context row as `makePhaseSquare` draws it. The bucket and state are
+ *  the sidecar's; a sidecar older than TASK-0708 sends none, and a finished
+ *  row is then drawn done. */
+function contextSquareItem(row: ContextItem, type: string | undefined): PhaseItem {
+  return {
+    id: row.id, title: row.title || row.id || '', status: row.status || '',
+    type: row.type || type || '',
+    bucket: row.square?.bucket ?? 'done',
+    state: row.square ? row.square.state ?? null : 'delivered',
+    attn: !!row.square?.attn,
+  };
 }
 
 function pluralizeType(t: string | undefined): string {
