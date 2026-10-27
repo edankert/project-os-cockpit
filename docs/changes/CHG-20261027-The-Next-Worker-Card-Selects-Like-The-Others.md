@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0734-The-Next-Worker-Card-Selects-Like-The-Others]]"]
-commit: ""
+commit: "0a1d64f"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/worker-cards.ts"]
 platforms: []
