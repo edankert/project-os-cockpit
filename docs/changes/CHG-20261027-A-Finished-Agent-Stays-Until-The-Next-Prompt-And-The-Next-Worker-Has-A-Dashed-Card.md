@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0707-A-Finished-Agent-Fades-And-The-Next-Worker-Has-A-Dashed-Card]]", "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "54dbe2c"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py", "src/project_os_cockpit/next_worker.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/worker-cards.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
