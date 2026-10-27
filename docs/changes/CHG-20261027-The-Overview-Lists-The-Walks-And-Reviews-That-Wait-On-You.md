@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0727-The-Overview-Lists-The-Walks-And-Reviews-That-Wait-On-You]]"]
-commit: ""
+commit: "3bd6449"
 pr: ""
 impacts: ["src/project_os_cockpit/verification_owed.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
