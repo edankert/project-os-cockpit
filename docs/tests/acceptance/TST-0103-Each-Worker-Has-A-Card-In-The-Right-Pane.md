@@ -56,7 +56,7 @@ Confirms what FEAT-0167 promises: one card per worker, four lines each, the to-d
 - Step 2: line 1 has a context ring, the name, the model and the cost.
 - Step 2: line 2 says what the worker does and for how long.
 - Step 2: line 3 shows its to-do list as squares, matching the terminal's list within a few seconds.
-- Step 2: line 3's squares look like the overview's squares: coloured by type, solid when done, an inverted pulsing fill when in progress, hollow when not started, and the same size.
+- Step 2: line 3's squares match the overview's: type colour, solid done, pulsing inverted in progress, hollow not started, same size.
 - Step 2: line 4 shows the last two or three notes, each with read, edited or created, the ID, the title and the age.
 - Step 2: the cards are the same on both pages.
 - Step 2: the terminal sits directly under the centre, with no band above it.
