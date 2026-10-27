@@ -312,7 +312,7 @@ def health_fact(project_root: Path, *, now: datetime, host: str | None = None,
     ``None`` only when it cannot be read. And the latest test run stays
     however old it is, because the card has no other place for it.
 
-    Each fact is ``{"state", "mark", "text", "bad"}``; ``mark`` is drawn
+    Each fact is ``{"state", "glyph", "text", "bad"}``; ``glyph`` is drawn
     before the text, and ``bad`` is what turns it red. CI's also carries the
     failing run's ``url``.
     """
@@ -350,11 +350,11 @@ def _ci_health(project_root: Path, *, now: datetime) -> dict[str, Any] | None:
         url = ""
     if red:
         text = "CI " + ", ".join(red) + (f" · {_age((now - red_at).total_seconds())}" if red_at else "")
-        return {"state": "failed", "mark": "✕", "text": text, "bad": True, "url": url}
+        return {"state": "failed", "glyph": "✕", "text": text, "bad": True, "url": url}
     if running:
-        return {"state": "running", "mark": "▶", "text": "CI " + ", ".join(running), "bad": False, "url": ""}
+        return {"state": "running", "glyph": "▶", "text": "CI " + ", ".join(running), "bad": False, "url": ""}
     if finished:
-        return {"state": "passed", "mark": "✓", "text": "CI", "bad": False, "url": ""}
+        return {"state": "passed", "glyph": "✓", "text": "CI", "bad": False, "url": ""}
     return None
 
 
@@ -372,14 +372,14 @@ def _tests_health(project_root: Path, *, now: datetime, host: str | None,
         finished = sum(1 for c in commands if c.get("state") not in ("waiting", "running"))
         pct = round(100 * finished / total) if total else 0
         text = f"tests running {pct}%" + (f" · {bad} failing" if bad else "")
-        return {"state": state, "mark": "●", "text": text, "bad": bool(bad)}
+        return {"state": state, "glyph": "●", "text": text, "bad": bool(bad)}
     if state == "passing":
-        return {"state": state, "mark": "✓", "text": f"tests {total}/{total}", "bad": False}
+        return {"state": state, "glyph": "✓", "text": f"tests {total}/{total}", "bad": False}
     if state == "failing":
-        return {"state": state, "mark": "✕", "text": f"tests {bad} failing", "bad": True}
+        return {"state": state, "glyph": "✕", "text": f"tests {bad} failing", "bad": True}
     if state in ("stopped", "interrupted"):
         finished = sum(1 for c in commands if c.get("state") not in ("waiting", "running", "interrupted"))
-        return {"state": "stopped", "mark": "■", "text": f"tests stopped {finished}/{total}", "bad": False}
+        return {"state": "stopped", "glyph": "■", "text": f"tests stopped {finished}/{total}", "bad": False}
     return None
 
 

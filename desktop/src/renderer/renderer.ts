@@ -15839,6 +15839,8 @@ function showWorkerCards(activity: AgentActivity | null, session: AgentSessionSl
   drawWorkerCards();
 }
 
+let activeCardKey = '';
+
 function drawWorkerCards(): void {
   const session = stripSession;
   const live = !!session?.live;
@@ -15850,6 +15852,13 @@ function drawWorkerCards(): void {
   phaseListWorkers = cards.map((c) => ({ name: c.name, colour: c.colour, done: c.done, phase: c.phase }));
   // …and the overview's Now, in detail draws a card per worker (TASK-0710).
   refreshNowDetail(cards);
+  // The open project's card reads the same session (TASK-0715); repainted
+  // only when what it shows changes.
+  if (activeId) {
+    const h = cardHealth(activeId);
+    const key = `${h.workers.map((w) => w.name).join(',')}|${h.cost}|${h.summary}`;
+    if (key !== activeCardKey) { activeCardKey = key; paintAttention(attentionEntries()); }
+  }
   const dotsKey = phaseDotsKey(phaseListWorkers);
   if (dotsKey !== phaseListWorkersKey) {
     phaseListWorkersKey = dotsKey;
@@ -16540,7 +16549,9 @@ interface AttentionEntry {
   /** `publish` is FEAT-0100's card: work committed and not sent. Its own kind
    *  rather than a `record` card, because it is the only one carrying an
    *  ACTION that publishes, and because the record cards count notes. */
-  kind: 'needs-input' | 'waiting' | 'record' | 'publish';
+  /** `project` is FEAT-0169's: a project with a worker at work or a failed
+   *  CI run, which nothing else gave a card. */
+  kind: 'needs-input' | 'waiting' | 'record' | 'publish' | 'project';
   message: string;
   /** A different session still needs review while the headline names
    *  the agent currently working in this project. */
@@ -16638,42 +16649,6 @@ function sinceLine(d: DigestSummary | undefined): string {
   if (d.needsYou > 0) bits.push(`${d.needsYou} need you`);
   // `since first run` alone says nothing once its two clauses are gone.
   return bits.length > 1 ? bits.join(' · ') : '';
-}
-
-/** How a project's unpublished work reads, on a card (TASK-0418).
- *
- *  Written once because it was briefly written twice, and the two disagreed:
- *  `your-applications.com` carried the headline *"34 commits not pushed"* over
- *  the line *"34 commits not deployed"* — the same fact, contradicting itself,
- *  on one card. The remote kind decides the verb and nothing else may.
- */
-function publicationText(
-  ahead: number | null, remoteKind: 'backup' | 'deploy' | 'none',
-): string {
-  if (remoteKind === 'none') return '';
-  // An unknown count keeps its own sentence, in History's words, because it is
-  // the same fact on a second surface (TASK-0421). Before this it was coerced
-  // to `0` by the caller and the whole card was dropped — the count nobody
-  // could take rendering exactly like nothing owed, which is the one reading
-  // ADR-0027's fourth admission test forbids.
-  if (ahead === null) return 'No upstream set — nothing can say what is unpublished';
-  if (ahead <= 0) return '';
-  const plural = ahead === 1 ? '' : 's';
-  return remoteKind === 'deploy'
-    ? `${ahead} commit${plural} not deployed`
-    : `${ahead} commit${plural} not pushed`;
-}
-
-/** Work in flight, for the card's git line (TASK-0418).
- *
- *  Scoped to the record — `docs/` and `SNAPSHOT.yaml` — because History's
- *  uncommitted band counts exactly that, and two numbers behind one word on
- *  two surfaces describing one project is the defect this feature keeps
- *  finding. The wording follows that band's too: *not committed*.
- */
-function uncommittedText(dirty: number): string {
-  if (dirty <= 0) return '';
-  return `${dirty} not committed`;
 }
 
 /** The agent line: what the LLM is doing, how long it has been doing it, and
@@ -16796,6 +16771,9 @@ function attentionFingerprint(e: AttentionEntry, d: DigestSummary | undefined): 
     e.publish ? (e.publish.ahead === null ? 'unknown' : e.publish.ahead) : '',
     e.publish ? e.publish.remoteKind : '',
     e.publish ? e.publish.dirty : '',
+    // The workers and the health marks (TASK-0715), without the texts that
+    // move on their own, such as a test run's percentage.
+    projectHealthKey(cardHealth(e.workspaceId)),
   ].join('|');
 }
 
@@ -17033,6 +17011,22 @@ function attentionEntries(): AttentionEntry[] {
     });
   }
 
+  // A project with a worker at work, or whose CI failed, earns a card too
+  // (FEAT-0169 / TASK-0715): its card is where another project's workers and
+  // CI are seen at all.
+  const carded2 = new Set(out.map((e) => e.workspaceId));
+  for (const wsId of fleetHealth.keys()) {
+    if (carded2.has(wsId) || !projectEarnsCard(cardHealth(wsId))) continue;
+    const ws = workspaces.find((w) => w.id === wsId);
+    out.push({
+      workspaceId: wsId,
+      name: ws ? effectiveName(ws) : wsId,
+      kind: 'project',
+      message: agentLine(wsId),
+      ts: '',
+    });
+  }
+
   // needs-input above waiting above publish above record: act now, then
   // review, then publish, then read. A record card is never urgent — nothing
   // in it arrived while you watched — and publishing is deliberate, so it
@@ -17064,6 +17058,20 @@ function attentionEntries(): AttentionEntry[] {
   return kept;
 }
 
+/** The fleet row a project card reads (TASK-0715). The open project's
+ *  session is the right pane's own reading, so its card and its worker cards
+ *  agree without waiting for the fleet pass. */
+function cardRow(wsId: string): FleetHealthRow | undefined {
+  const row = fleetHealth.get(wsId);
+  if (wsId !== activeId || !row?.facts) return row;
+  const session = sessionForCards(stripSession, stripActivity);
+  return { ...row, facts: { ...row.facts, session: session?.live ? session : null } };
+}
+
+function cardHealth(wsId: string): ProjectHealth {
+  return projectHealth(cardRow(wsId), approvalsByWs.get(wsId) ?? []);
+}
+
 function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   const row = document.createElement('div');
   row.className = `ws-attention-row kind-${entry.kind}`;
@@ -17080,60 +17088,88 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   row.dataset.wsId = entry.workspaceId;
   const dismissKey = entry.dismissKey ?? entry.ts;
   if (isAlertAcked(entry.workspaceId, entry.ts)) row.classList.add('acked');
+  const h = cardHealth(entry.workspaceId);
+  // A failed CI run is the red left edge; the open project the blue outline.
+  if (h.ciFailed) row.classList.add('ci-failed');
+  if (entry.workspaceId === activeId) row.classList.add('is-open');
   const main = document.createElement('button');
   main.type = 'button';
   main.className = 'ws-attention-main';
   main.title = entry.kind === 'needs-input' ? 'Respond'
     : entry.kind === 'publish' ? 'Open the history and see what is unpublished'
+    : entry.kind === 'project' ? 'Open the project'
     : 'Review';
   const dot = document.createElement('span');
   dot.className = 'ws-attention-dot';
   const body = document.createElement('span');
   body.className = 'ws-attention-body';
+
+  // Line 1: the name, a dot per worker in its colour, and their total cost.
+  const top = document.createElement('span');
+  top.className = 'ws-attention-top';
   const name = document.createElement('span');
   name.className = 'ws-attention-name';
   name.textContent = entry.name;
+  top.appendChild(name);
+  if (h.workers.length) {
+    const dots = document.createElement('span');
+    dots.className = 'ws-card-dots';
+    for (const w of h.workers) {
+      const d = document.createElement('span');
+      d.className = 'ws-card-dot';
+      d.dataset.colour = w.colour;
+      d.title = w.name;
+      dots.appendChild(d);
+    }
+    top.appendChild(dots);
+  }
+  if (h.cost) {
+    const cost = document.createElement('span');
+    cost.className = 'ws-card-cost';
+    cost.textContent = h.cost;
+    cost.title = "The workers' cost so far: main's statusline reading plus each agent's estimate.";
+    top.appendChild(cost);
+  }
+
+  // Line 2: the workers' summary, or the agent state with no workers.
   const msg = document.createElement('span');
   msg.className = 'ws-attention-msg';
-  msg.textContent = entry.message;
-  body.append(name, msg);
+  msg.textContent = h.summary || entry.message;
+  body.append(top, msg);
   if (entry.pendingMessage) {
     const pending = document.createElement('span');
     pending.className = 'ws-attention-pending';
     pending.textContent = entry.pendingMessage;
     body.appendChild(pending);
   }
+  // Line 3: the since-line, which opens History, where the Since you looked
+  // digest and its Caught up button are (FEAT-0168 question 1, answer b).
   if (entry.since) {
     const since = document.createElement('span');
     since.className = 'ws-attention-since';
     since.textContent = entry.since;
+    since.title = 'Open History: what happened since you looked, and Caught up';
+    since.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void (async () => {
+        if (activeId !== entry.workspaceId) await openWorkspace(entry.workspaceId);
+        void navigateTo('~history');
+      })();
+    });
     body.appendChild(since);
   }
-  // Publication as a line, not a second card and not a button (Edwin,
-  // 2026-08-13). Rendered whenever the headline is not already saying it —
-  // which it is only on a publish card with no live agent, since a running
-  // turn takes the headline and pushes this down here.
-  if (entry.publish) {
-    const { ahead, remoteKind, dirty } = entry.publish;
+  // Line 4: the health line (TASK-0714), in DES-0017's order.
+  if (h.health.length) {
     const line = document.createElement('span');
-    line.className = 'ws-attention-git';
-    // In flight first, then saved-but-unsent: the order those things happen,
-    // the same order History draws them down the page.
-    const flight = uncommittedText(dirty);
-    if (flight) {
+    line.className = 'ws-attention-health';
+    for (const p of h.health) {
       const el = document.createElement('span');
-      el.className = 'ws-attention-dirty';
-      el.textContent = flight;
+      el.className = `ws-health-${p.kind}${p.bad ? ' is-bad' : ''}`;
+      el.textContent = p.glyph ? `${p.glyph} ${p.text}` : p.text;
+      if (p.url) el.title = p.url;
       line.appendChild(el);
     }
-    const unsent = publicationText(ahead, remoteKind);
-    if (unsent && unsent !== entry.message) {
-      const el = document.createElement('span');
-      el.className = 'ws-attention-publish';
-      el.textContent = unsent;
-      line.appendChild(el);
-    }
-    if (line.childElementCount > 0) body.appendChild(line);
+    body.appendChild(line);
   }
   main.append(dot, body);
   main.addEventListener('click', () => {
@@ -17143,7 +17179,7 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
       // card opens the terminal, where the agent is. Sending both to the
       // terminal is what made these cards "know only about waiting
       // terminals" in the first place.
-      if (entry.kind === 'record') void navigateTo('~overview');
+      if (entry.kind === 'record' || entry.kind === 'project') void navigateTo('~overview');
       // A publish card opens History, where its subjects are (ADR-0020): the
       // commits themselves, marked, with the push beside them.
       else if (entry.kind === 'publish') void navigateTo('~history');
@@ -17647,13 +17683,19 @@ function buildApprovalRow(wsId: string, a: ApprovalView): HTMLElement {
   head.title = 'Open this project\'s terminal';
   const dot = document.createElement('span');
   dot.className = 'ws-attention-dot';
+  // The worker, what it wants and how long it has waited, then the project
+  // (DES-0017): a prompt shows whichever project is open.
+  const title = document.createElement('span');
+  title.className = 'ws-approval-title';
+  title.textContent = approvalHeadline(a, cardRow(wsId)?.facts?.session);
+  title.title = text.title;
+  const waited = document.createElement('span');
+  waited.className = 'ws-approval-waited';
+  waited.textContent = waitedText(a.ts, Date.now());
+  head.append(dot, title, waited);
   const name = document.createElement('span');
   name.className = 'ws-approval-name';
   name.textContent = ws ? effectiveName(ws) : wsId;
-  const title = document.createElement('span');
-  title.className = 'ws-approval-title';
-  title.textContent = text.title;
-  head.append(dot, name, title);
   head.addEventListener('click', () => {
     void (async () => {
       if (activeId !== wsId) await openWorkspace(wsId);
@@ -17674,7 +17716,7 @@ function buildApprovalRow(wsId: string, a: ApprovalView): HTMLElement {
   const meta = document.createElement('div');
   meta.className = 'ws-approval-meta';
   meta.appendChild(session);
-  row.append(head, command, meta);
+  row.append(head, name, command, meta);
   if (text.actionable) {
     const actions = document.createElement('span');
     actions.className = 'ws-approval-actions';
@@ -17733,7 +17775,9 @@ function paintAttention(entries: AttentionEntry[]): void {
   if (entries.length > 0 || asks.length > 0) {
     const head = document.createElement('div');
     head.className = 'ws-attention-head';
-    head.textContent = 'Needs you';
+    // Not "Needs you": that is the waiting list at the top of the left pane
+    // (FEAT-0169, decision 3). DES-0017 calls this the projects panel.
+    head.textContent = 'Projects';
     scroll.appendChild(head);
     // Permission prompts first: one of them is the only thing on this panel
     // that will stop waiting for you on its own.

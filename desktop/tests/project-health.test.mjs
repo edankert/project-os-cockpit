@@ -50,8 +50,8 @@ const SESSION = {
 const ROW = {
   schema_version: 1,
   health: {
-    ci: { state: 'failed', mark: '✕', text: 'CI link-check · 6 h', bad: true, url: 'https://github.com/x/y/actions/runs/1' },
-    tests: { state: 'passing', mark: '✓', text: 'tests 5/5', bad: false },
+    ci: { state: 'failed', glyph: '✕', text: 'CI link-check · 6 h', bad: true, url: 'https://github.com/x/y/actions/runs/1' },
+    tests: { state: 'passing', glyph: '✓', text: 'tests 5/5', bad: false },
   },
 };
 const fetcher = (answers) => async (url) => {
@@ -79,7 +79,7 @@ test('a sidecar older than its code says restart to update', async () => {
   const f = await pf.readProjectFacts('http://x', fetcher({ ...ALL, '/api/cockpit/runtime': { sidecar_stale: true } }), NOW);
   assert.equal(f.sidecarStale, true);
   const h = ph.projectHealth({ facts: f }, [], NOW);
-  assert.deepEqual(h.health.at(-1), { kind: 'restart', mark: '↻', text: 'restart to update', bad: false });
+  assert.deepEqual(h.health.at(-1), { kind: 'restart', glyph: '↻', text: 'restart to update', bad: false });
   const fresh = ph.projectHealth({ facts: { ...f, sidecarStale: false } }, [], NOW);
   assert.ok(!fresh.health.some((p) => p.kind === 'restart'));
 });
@@ -99,7 +99,7 @@ test('no sidecar, or one that does not answer, gives unknowns, never zeros', asy
   assert.equal((await pf.readProjectFacts('http://x', fetcher({ ...ALL, '/api/cockpit/runtime': {} }), NOW)).sidecarStale, null);
 
   // The card says only what git said; nothing unknown is drawn as 0.
-  const h = ph.projectHealth({ dirty: 0, ahead: null, remoteKind: 'backup', facts: pf.unknownFacts(NOW) }, [], NOW);
+  const h = ph.projectHealth({ dirty: 0, ahead: 0, remoteKind: 'backup', facts: pf.unknownFacts(NOW) }, [], NOW);
   assert.deepEqual(h, { workers: [], cost: '', summary: '', heldBy: '', health: [], ciFailed: false });
   assert.deepEqual(ph.projectHealth(undefined, [], NOW).health, []);
 });
@@ -112,15 +112,20 @@ test('a record from fixtures: workers, cost, summary and the health line in orde
   // 44.10 + 3.10 + 0.05: the numbers the worker cards print.
   assert.equal(h.cost, '$47.25');
   assert.match(h.summary, /^2 workers · /);
-  assert.deepEqual(h.health.map((p) => [p.kind, p.mark, p.text, p.bad]), [
+  assert.deepEqual(h.health.map((p) => [p.kind, p.glyph, p.text, p.bad]), [
     ['ci', '✕', 'CI link-check · 6 h', true],
     ['tests', '✓', 'tests 5/5', false],
     ['dirty', '', '2 not committed', false],
-    ['ahead', '', '25 not pushed', false],
+    ['ahead', '', '25 commits not pushed', false],
   ]);
   assert.equal(h.health[0].url, ROW.health.ci.url);
   assert.equal(h.ciFailed, true);
-  assert.equal(ph.projectHealth({ ahead: 3, remoteKind: 'deploy' }, [], NOW).health[0].text, '3 not deployed');
+  assert.equal(ph.projectHealth({ ahead: 3, remoteKind: 'deploy' }, [], NOW).health[0].text, '3 commits not deployed');
+  // The git words are the card's own, publicationText's (TASK-0715): a remote
+  // with no upstream says so, and a row with no git reading yet says nothing.
+  assert.equal(ph.projectHealth({ ahead: null, remoteKind: 'backup' }, [], NOW).health[0].text, 'No upstream set — nothing can say what is unpublished');
+  assert.deepEqual(ph.projectHealth({ remoteKind: 'backup' }, [], NOW).health, []);
+  assert.deepEqual(ph.projectHealth({ ahead: null, remoteKind: 'none' }, [], NOW).health, []);
 });
 
 test('a held permission prompt names its worker in the summary', async () => {

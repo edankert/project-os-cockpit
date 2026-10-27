@@ -132,14 +132,14 @@ def test_the_health_line_names_red_ci_with_its_age_and_says_green(tmp_path: Path
     ci = _health(root)["ci"]
     # Red workflows by name; the newest failure finished at 11:02, 23 minutes
     # before NOW.
-    assert ci["state"] == "failed" and ci["bad"] and ci["mark"] == "✕"
+    assert ci["state"] == "failed" and ci["bad"] and ci["glyph"] == "✕"
     assert ci["text"] == "CI android-tests, validate-docs, lint · 23 min"
     assert ci["url"].startswith("https://github.com/")
     data = _ci()
     data["workflows"] = [data["workflows"][2]]
     _write_ci(root, data)
     # Green is said, unlike the strip's ci_fact, which leaves it out.
-    assert _health(root)["ci"] == {"state": "passed", "mark": "✓", "text": "CI", "bad": False, "url": ""}
+    assert _health(root)["ci"] == {"state": "passed", "glyph": "✓", "text": "CI", "bad": False, "url": ""}
     assert project_row.ci_fact(root, now=NOW) is None
 
 
@@ -149,7 +149,7 @@ def test_a_running_workflow_with_nothing_red_reads_as_running(tmp_path: Path) ->
     green = data["workflows"][2]["last_finished"]
     data["workflows"] = [{"name": "validate-docs", "latest": data["workflows"][1]["latest"], "last_finished": green}]
     _write_ci(root, data)
-    assert _health(root)["ci"] == {"state": "running", "mark": "▶", "text": "CI validate-docs", "bad": False, "url": ""}
+    assert _health(root)["ci"] == {"state": "running", "glyph": "▶", "text": "CI validate-docs", "bad": False, "url": ""}
 
 
 def test_unknown_ci_and_no_test_run_are_none_never_green(tmp_path: Path) -> None:
@@ -167,7 +167,7 @@ def test_the_latest_test_run_stays_on_the_card_however_old(tmp_path: Path) -> No
     root = _repo(tmp_path)
     _write_run(root, _run())
     # Three of five finished: 60%, two of them bad.
-    assert _health(root)["tests"] == {"state": "running", "mark": "●", "text": "tests running 60% · 2 failing", "bad": True}
+    assert _health(root)["tests"] == {"state": "running", "glyph": "●", "text": "tests running 60% · 2 failing", "bad": True}
     assert _health(root, alive=lambda pid: False)["tests"]["text"] == "tests stopped 3/5"
     failed = _run(state="failing", finished="2026-10-22T11:25:03Z")
     _write_run(root, failed)
@@ -177,7 +177,7 @@ def test_the_latest_test_run_stays_on_the_card_however_old(tmp_path: Path) -> No
     passed = _run(state="passing", finished="2026-10-22T11:25:03Z")
     passed["commands"] = [dict(c, state="passing") for c in passed["commands"]]
     _write_run(root, passed)
-    assert _health(root, now=later)["tests"] == {"state": "passing", "mark": "✓", "text": "tests 5/5", "bad": False}
+    assert _health(root, now=later)["tests"] == {"state": "passing", "glyph": "✓", "text": "tests 5/5", "bad": False}
 
 
 # ---- the validator ----------------------------------------------------------

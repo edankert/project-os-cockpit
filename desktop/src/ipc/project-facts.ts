@@ -25,7 +25,7 @@
 /** One worded fact from `project_row.health_fact`. */
 export interface HealthFact {
   state: string;
-  mark: string;
+  glyph: string;
   text: string;
   bad: boolean;
   url?: string;
@@ -78,7 +78,7 @@ function fact(v: unknown): HealthFact | null {
   if (typeof f.text !== 'string' || typeof f.state !== 'string') return null;
   return {
     state: f.state, text: f.text,
-    mark: typeof f.mark === 'string' ? f.mark : '',
+    glyph: typeof f.glyph === 'string' ? f.glyph : '',
     bad: f.bad === true,
     ...(typeof f.url === 'string' && f.url ? { url: f.url } : {}),
   };

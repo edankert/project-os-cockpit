@@ -3549,33 +3549,52 @@ button.project-row-part:hover { color: var(--text); text-decoration: underline; 
  * workspace carded only for this gets the message as its own. */
 /* The git line: work in flight, then work saved but not published — the order
  * those things happen, and the order History draws them down the page. */
-.ws-attention-git {
+/* Line 4 of a project card, the health line (FEAT-0169 / TASK-0715): CI, the
+ * test run, files not committed, commits not pushed, restart to update. */
+.ws-attention-health {
   display: flex;
-  gap: 6px;
-  font-size: 10px;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-muted);
   min-width: 0;
 }
-.ws-attention-git > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.ws-attention-health > span { white-space: nowrap; }
+.ws-attention-health .ws-health-ci:not(.is-bad),
+.ws-attention-health .ws-health-tests:not(.is-bad) { color: var(--status-done); }
+.ws-attention-health .is-bad { color: var(--severity-critical); }
+.ws-attention-health .ws-health-restart { color: var(--severity-medium); }
 /* Amber, not red (Edwin, 2026-08-13). Uncommitted work is a normal state of
  * working, one rung below "committed and not sent" — and grey was the other
  * candidate but is already the colour of the meta and since lines on this
  * card, which would have made a live state read as metadata. */
-.ws-attention-dirty { color: var(--severity-medium); }
-.ws-attention-publish { color: var(--status-blocked); }
-/* `·` between the two halves, the same separator the agent and since lines
- * already use on this card — and in neither half's colour, because it belongs
- * to the line rather than to either state. Present only when both halves are:
- * the adjacent-sibling selector makes that structural rather than a condition
- * somebody has to remember. */
-.ws-attention-dirty + .ws-attention-publish::before {
-  content: '·';
-  margin-right: 6px;
-  color: var(--text-faint);
+.ws-attention-health .ws-health-dirty { color: var(--severity-medium); }
+.ws-attention-health .ws-health-ahead { color: var(--status-blocked); }
+/* Line 1: the name, a dot per worker in its colour, and the workers' cost. */
+.ws-attention-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
+.ws-card-dots { display: inline-flex; gap: 3px; flex: none; }
+.ws-card-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wc, var(--text-faint)); }
+.ws-card-cost {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+/* The since-line opens History (TASK-0721's answer b). */
+.ws-attention-since { cursor: pointer; }
+.ws-attention-since:hover { color: var(--accent-link); text-decoration: underline; }
+/* A failed CI run is the red left edge; the open project the blue outline. */
+.ws-attention-row.ci-failed { box-shadow: inset 3px 0 0 var(--severity-critical); }
+.ws-attention-row.is-open { outline: 1px solid var(--accent-link); outline-offset: -1px; }
+.ws-attention-dismiss { align-self: flex-start; height: 26px; }
+/* A permission prompt's first line: the worker, what it wants, how long. */
+.ws-approval-waited { margin-left: auto; font-size: 10.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; flex: none; }
 /* Publication is not an alert: no pulse, no urgency colour on the dot. It has
  * been true for however long it has been true, and nothing about it arrived
  * while you were watching. */

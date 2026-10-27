@@ -229,7 +229,10 @@ def test_the_renderer_never_turns_an_unknown_count_into_a_zero() -> None:
     assert "publish?: { ahead: number | null;" in code, (
         "the card's publication type must carry the unknown, not a number"
     )
-    fn = code.split("function publicationText(")[1].split("\n}")[0]
+    # The card's words moved to project-health.ts with the health line
+    # (TASK-0715); it is still the one place a count becomes words.
+    words = (REPO_ROOT / "desktop" / "src" / "renderer" / "project-health.ts").read_text(encoding="utf-8")
+    fn = words.split("function publicationText(")[1].split("\n}")[0]
     assert "ahead === null" in fn, (
         "publicationText must have a sentence for the count nobody can take; "
         "it is the one place a count becomes words"

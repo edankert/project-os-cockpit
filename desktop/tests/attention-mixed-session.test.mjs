@@ -45,6 +45,8 @@ async function entriesFor(state, digest, approvals = []) {
     pruneDismissedAlerts: () => {},
     isAlertDismissed: () => false,
     approvalsByWs: approvals.length ? new Map([['ws', approvals]]) : new Map(),
+    projectEarnsCard: () => false,
+    cardHealth: () => null,
   };
   const names = Object.keys(deps);
   const run = new Function(...names, `${label}\n${line}\n${copy}\n${entries}\nreturn attentionEntries();`);
@@ -91,7 +93,7 @@ test('a record card names Codex when no agent request is pending', async () => {
 test('elapsed working time does not undo dismissal, but a new request does', async () => {
   const source = await extractFunction('attentionFingerprint');
   const agentStates = new Map([['ws', { state: 'busy', ts: '2026-09-16T17:00:00Z' }]]);
-  const fingerprint = new Function('agentStates', `${source}\nreturn attentionFingerprint;`)(agentStates);
+  const fingerprint = new Function('agentStates', 'projectHealthKey', 'cardHealth', `${source}\nreturn attentionFingerprint;`)(agentStates, () => '', () => null);
   const card = {
     workspaceId: 'ws', kind: 'waiting', ts: '2026-09-16T16:00:00Z',
     message: 'Codex · working… · 1m', pendingMessage: 'Claude is waiting for your input',

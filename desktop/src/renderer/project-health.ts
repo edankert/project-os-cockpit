@@ -16,7 +16,7 @@
 // is loaded as a plain <script>, so this is loaded the same way, before it,
 // and these are globals.
 
-interface PhFact { state: string; mark: string; text: string; bad: boolean; url?: string }
+interface PhFact { state: string; glyph: string; text: string; bad: boolean; url?: string }
 interface PhFacts {
   live: boolean;
   ci: PhFact | null;
@@ -33,7 +33,7 @@ interface PhRow {
   facts?: PhFacts;
 }
 /** One part of the health line. `kind` names it for the card's styles. */
-interface PhPart { kind: 'ci' | 'tests' | 'dirty' | 'ahead' | 'restart'; mark: string; text: string; bad: boolean; url?: string }
+interface PhPart { kind: 'ci' | 'tests' | 'dirty' | 'ahead' | 'restart'; glyph: string; text: string; bad: boolean; url?: string }
 interface ProjectHealth {
   /** The workers still at work, main first, each with its colour slot. */
   workers: Array<{ name: string; colour: string }>;
@@ -47,6 +47,45 @@ interface ProjectHealth {
   health: PhPart[];
   /** The latest CI run failed: the card's red left edge. */
   ciFailed: boolean;
+}
+
+// The git words are the card's own since TASK-0418, moved here from
+// renderer.ts so the health line says them once (TASK-0715).
+
+/** How a project's unpublished work reads, on a card (TASK-0418).
+ *
+ *  Written once because it was briefly written twice, and the two disagreed:
+ *  `your-applications.com` carried the headline *"34 commits not pushed"* over
+ *  the line *"34 commits not deployed"* — the same fact, contradicting itself,
+ *  on one card. The remote kind decides the verb and nothing else may.
+ */
+function publicationText(
+  ahead: number | null, remoteKind: 'backup' | 'deploy' | 'none',
+): string {
+  if (remoteKind === 'none') return '';
+  // An unknown count keeps its own sentence, in History's words, because it is
+  // the same fact on a second surface (TASK-0421). Before this it was coerced
+  // to `0` by the caller and the whole card was dropped — the count nobody
+  // could take rendering exactly like nothing owed, which is the one reading
+  // ADR-0027's fourth admission test forbids.
+  if (ahead === null) return 'No upstream set — nothing can say what is unpublished';
+  if (ahead <= 0) return '';
+  const plural = ahead === 1 ? '' : 's';
+  return remoteKind === 'deploy'
+    ? `${ahead} commit${plural} not deployed`
+    : `${ahead} commit${plural} not pushed`;
+}
+
+/** Work in flight, for the card's git line (TASK-0418).
+ *
+ *  Scoped to the record — `docs/` and `SNAPSHOT.yaml` — because History's
+ *  uncommitted band counts exactly that, and two numbers behind one word on
+ *  two surfaces describing one project is the defect this feature keeps
+ *  finding. The wording follows that band's too: *not committed*.
+ */
+function uncommittedText(dirty: number): string {
+  if (dirty <= 0) return '';
+  return `${dirty} not committed`;
 }
 
 function phPlural(n: number, one: string, many: string): string {
@@ -89,16 +128,20 @@ function projectHealth(
   }
 
   const health: PhPart[] = [];
-  if (facts?.ci) health.push({ kind: 'ci', mark: facts.ci.mark, text: facts.ci.text, bad: facts.ci.bad, ...(facts.ci.url ? { url: facts.ci.url } : {}) });
-  if (facts?.tests) health.push({ kind: 'tests', mark: facts.tests.mark, text: facts.tests.text, bad: facts.tests.bad });
-  if (typeof row?.dirty === 'number' && row.dirty > 0) {
-    health.push({ kind: 'dirty', mark: '', text: `${row.dirty} not committed`, bad: false });
-  }
-  if (typeof row?.ahead === 'number' && row.ahead > 0) {
-    health.push({ kind: 'ahead', mark: '', text: `${row.ahead} not ${row.remoteKind === 'deploy' ? 'deployed' : 'pushed'}`, bad: false });
+  if (facts?.ci) health.push({ kind: 'ci', glyph: facts.ci.glyph, text: facts.ci.text, bad: facts.ci.bad, ...(facts.ci.url ? { url: facts.ci.url } : {}) });
+  if (facts?.tests) health.push({ kind: 'tests', glyph: facts.tests.glyph, text: facts.tests.text, bad: facts.tests.bad });
+  // Git in the card's own words: work in flight, then work not sent, the
+  // order History draws them. A row with no git reading yet (`ahead`
+  // absent) makes no claim; a reading with no upstream (`ahead: null`) says
+  // so, because nothing else on screen will.
+  const flight = uncommittedText(typeof row?.dirty === 'number' ? row.dirty : 0);
+  if (flight) health.push({ kind: 'dirty', glyph: '', text: flight, bad: false });
+  if (row && row.ahead !== undefined) {
+    const unsent = publicationText(row.ahead, row.remoteKind ?? 'none');
+    if (unsent) health.push({ kind: 'ahead', glyph: '', text: unsent, bad: false });
   }
   if (facts?.sidecarStale === true) {
-    health.push({ kind: 'restart', mark: '↻', text: 'restart to update', bad: false });
+    health.push({ kind: 'restart', glyph: '↻', text: 'restart to update', bad: false });
   }
 
   return {
@@ -109,4 +152,48 @@ function projectHealth(
     health,
     ciFailed: facts?.ci?.state === 'failed',
   };
+}
+
+/** Whether a project earns a card for its workers or its CI, when nothing
+ *  else has given it one: a worker at work, or a failed CI run. */
+function projectEarnsCard(h: ProjectHealth): boolean {
+  return h.workers.length > 0 || h.ciFailed;
+}
+
+/** What a dismiss remembers about the card's workers and health (TASK-0420's
+ *  fingerprint). Glyphs, not texts: "tests running 41%" becoming 42% must not
+ *  bring a dismissed card back, a run finishing must. The git counts are in
+ *  the fingerprint already. */
+function projectHealthKey(h: ProjectHealth): string {
+  return [
+    h.workers.map((w) => w.name).join(','),
+    ...h.health.filter((p) => p.kind === 'ci' || p.kind === 'tests' || p.kind === 'restart')
+      .map((p) => `${p.kind}:${p.glyph}`),
+  ].join(';');
+}
+
+/** The worker a permission prompt holds, as its worker card names it: `main`
+ *  for the session itself, else the agent's kind from the session, else "a
+ *  subagent" while the session has not listed it yet. */
+function approvalWorker(a: { agent_id?: string }, session: WkSession | null | undefined): string {
+  if (!a.agent_id) return 'main';
+  const all = [...(session?.agents ?? []), ...(session?.agents_done ?? [])];
+  const agent = all.find((x) => x.id === a.agent_id);
+  return agent?.type || 'a subagent';
+}
+
+/** The prompt card's first line: "planner wants to run", "main wants to use Write". */
+function approvalHeadline(a: { agent_id?: string; tool: string }, session: WkSession | null | undefined): string {
+  const what = a.tool === 'Bash' ? 'run' : `use ${a.tool}`;
+  return `${approvalWorker(a, session)} wants to ${what}`;
+}
+
+/** How long a prompt has waited: "40 s", "3 min", "2 h"; '' with no time. */
+function waitedText(ts: string | undefined, nowMs: number): string {
+  const at = ts ? Date.parse(ts) : NaN;
+  if (!Number.isFinite(at)) return '';
+  const s = Math.max(0, Math.round((nowMs - at) / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  return `${Math.floor(s / 3600)} h`;
 }
