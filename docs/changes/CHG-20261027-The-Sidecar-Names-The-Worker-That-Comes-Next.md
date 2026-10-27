@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-27
 updated: 2026-10-27
 source: ["[[TASK-0706-The-Sidecar-Names-The-Worker-That-Comes-Next]]", "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]", "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
-commit: ""
+commit: "aeeb762"
 pr: ""
 impacts: ["src/project_os_cockpit/next_worker.py", "src/project_os_cockpit/server.py"]
 platforms: []
