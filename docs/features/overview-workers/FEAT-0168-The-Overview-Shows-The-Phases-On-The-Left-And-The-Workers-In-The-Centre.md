@@ -20,6 +20,7 @@ tasks:
   - "[[TASK-0711-The-Overview-Shows-Where-The-Workers-Are]]"
   - "[[TASK-0712-The-Sidecar-Groups-The-Commits-Since-The-Last-Push-By-Feature]]"
   - "[[TASK-0713-The-Overview-Shows-The-Commits-Since-The-Last-Push-By-Feature]]"
+  - "[[TASK-0721-The-Since-You-Looked-Digest-Moves-To-The-History-Page]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"
@@ -121,6 +122,7 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 
 1. **Do the Since you looked digest and the history tile leave the overview?** DES-0017 lists exactly three centre sections and says the counters, the focus card and the long commit lines leave; it does not name the digest or the history tile. Default: both leave, because the since-line is on the project card and history has its own page. TASK-0710 builds the default.
    - **Found 2026-10-27 (TASK-0710): the digest holds the only Caught up button.** Caught up is the one thing that moves the "since you looked" mark, and the project cards' since-line reads that mark (FEAT-0169 keeps the line). No task in DES-0017's build takes the button over, so removing the digest would leave every since-line growing for good. TASK-0710 removed the history tile and **kept the digest** until Edwin decides. Options: (a) keep the digest at the top of the overview while the mark is behind, as now; (b) move the digest and its Caught up button to the top of the History page, and let the project card's since-line open it; (c) make the since-line on the project card itself the Caught up control. Recommendation: (b), because the History page is where what happened is read, and the overview keeps DES-0017's three sections.
+   - **Answered 2026-10-27 by Edwin: (b).** The digest and Caught up move to the top of the History page ([[TASK-0721]]), and the project card's since-line opens it ([[TASK-0715]]).
 
 ## Verification
 
@@ -138,7 +140,7 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 
 1. **The active phases in two lines.** `desktop/tests/phase-list.test.mjs`, "each active phase is drawn in two lines, with its dots and its hint", "one or two items left says so, and none left says close out" and "a worker on a phase has a dot there".
 2. **Planned and Completed folded, with counts.** `desktop/tests/phase-list.test.mjs`, "Planned and Completed are folded lines with a count, listing their phases when opened".
-3. **Three centre sections, in order.** `desktop/tests/since-push.test.mjs`, "the section ends the centre", asserts `docView.replaceChildren(buildNowDetail(), buildWhereWorkers(), buildSinceLastPush())`; `now-detail.test.mjs` and `where-workers.test.mjs` assert the same line. The Since you looked digest still sits above them, by open question 1.
+3. **Three centre sections, in order.** `desktop/tests/since-push.test.mjs`, "the section ends the centre", asserts `docView.replaceChildren(buildNowDetail(), buildWhereWorkers(), buildSinceLastPush())`; `now-detail.test.mjs` and `where-workers.test.mjs` assert the same line. Since [[TASK-0721]] nothing sits above them: the Since you looked digest moved to the History page.
 4. **Now, in detail.** `desktop/tests/now-detail.test.mjs`: one card per worker on a note, the head, title and checklist, the own item ringed, the held prompt in red on its row or the title.
 5. **Where the workers are.** `desktop/tests/where-workers.test.mjs`: one row per phase a worker is on, the rings, the click that adds and removes a row; `phase-list.test.mjs`, the click on the overview toggles rather than navigating.
 6. **Since the last push.** `desktop/tests/since-push.test.mjs`: the count, the Push button, one row per feature and no feature last; a deploy remote never offered, with the reason on the section; a failed push said on the section. The grouping is `tests/test_unpushed_by_feature.py`.
@@ -148,6 +150,8 @@ No trigger applies. The commit grouping reads `git log` against the upstream, wh
 10. **A project with no phase notes.** `desktop/tests/where-workers.test.mjs`, "a project with no phase notes shows the workers' notes as squares", including the wording that mentions no phase; `phase-list.test.mjs`, "a project with no phases draws no headings".
 
 **Looked at 2026-10-27** on this repository, your-sudoku and obsidian-supernote-sync (no phase notes), in the live harness against each repository's own sidecar, in a separate Electron instance. All three drew the three sections from real data: this repository 65 commits not pushed in 11 groups, your-sudoku 68 in 12, obsidian-supernote-sync 38, all no feature. The harness has no Claude session, so the two worker sections showed their empty text; their drawn state is covered by the tests and a mock against the built stylesheet. The phase-less repository first read "No worker is on a phase" and told the reader to click a phase on the left; both texts were fixed before this commit.
+
+[[TASK-0721]] (2026-10-27, [[CHG-20261027-The-Since-You-Looked-Digest-Moves-To-The-History-Page]]) carried out Edwin's answer to open question 1: the digest and Caught up moved to the top of the History page. Proved by `desktop/tests/digest-on-history.test.mjs`.
 
 FEAT-0168 stays `doing` until Edwin walks [[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|TST-0104]] and the independent review is done.
 

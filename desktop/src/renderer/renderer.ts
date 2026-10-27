@@ -4952,13 +4952,10 @@ function renderProjectOverview(_data: StatsPayload): void {
   docView.hidden = false;
   placeholder.hidden = true;
   refreshFooterPath();
-  // The digest band goes at the TOP when the watermark is behind (TASK-0314).
-  // Kept for now: its Caught up button is the only thing that moves the
-  // "since you looked" mark the project cards read, and no part of DES-0017's
-  // build takes it over (FEAT-0168 open question 1). Mounted after the paint
-  // because it needs a fetch, and prepended so a slow sidecar delays the band
-  // and never the overview.
-  void mountDigestBand();
+  // The Since you looked digest is not here: it moved to the top of the
+  // History page with its Caught up button (Edwin, FEAT-0168 open question 1,
+  // TASK-0721), so the centre holds DES-0017's three sections and nothing
+  // above them.
 }
 
 /** The worker cards as last drawn, for the overview's Now, in detail, and the
@@ -5270,6 +5267,11 @@ function buildWhereRow(row: WwRow): HTMLElement {
 // The button is at the bottom for that reason and no other. In the header it
 // would be a dismiss control, and a dismiss control on a digest is a way to
 // mark unread things read.
+//
+// Since 2026-10-27 the band sits atop the History page, not the overview
+// (Edwin's answer to FEAT-0168 open question 1, TASK-0721). The overview's
+// centre is DES-0017's three sections, and History is where what happened is
+// read.
 
 interface DigestPayload {
   available?: boolean;
@@ -5307,8 +5309,10 @@ async function mountDigestBand(): Promise<void> {
     d = (await resp.json()) as DigestPayload;
   } catch { return; }
   // Overtaken: a later mount is in flight with fresher data, and two winners
-  // is exactly the bug.
+  // is exactly the bug. Or the History page was left while the fetch ran, and
+  // the band would land on whatever page is showing now.
   if (generation !== digestBandGeneration) return;
+  if (!docView.classList.contains('history-page')) return;
   // Cleared only now that there is an answer to replace it with — which also
   // stops the band blinking out and back on every refresh.
   docView.querySelector('.digest-band')?.remove();
@@ -5395,7 +5399,10 @@ async function mountDigestBand(): Promise<void> {
   foot.appendChild(btn);
   band.appendChild(foot);
 
-  docView.prepend(band);
+  // Under the page's heading, above the contribution grid (TASK-0721).
+  const pageHead = docView.querySelector(':scope > .agents-head');
+  if (pageHead) pageHead.after(band);
+  else docView.prepend(band);
 }
 
 /** How many rows of each half the band shows before saying how many more.
@@ -5416,7 +5423,7 @@ function digestMore(total: number): HTMLElement {
   const el = document.createElement('div');
   el.className = 'digest-more';
   el.textContent = total > DIGEST_ROW_LIMIT
-    ? `+ ${total - DIGEST_ROW_LIMIT} more — open History for the rest` : '';
+    ? `+ ${total - DIGEST_ROW_LIMIT} more in the history below` : '';
   el.hidden = total <= DIGEST_ROW_LIMIT;
   return el;
 }
@@ -12094,6 +12101,12 @@ async function renderHistoryPage(at: string | null = null): Promise<boolean> {
   docView.hidden = false;
   placeholder.hidden = true;
   docView.scrollTop = 0;
+  // The Since you looked digest, under the heading while the mark is behind
+  // (TASK-0721). Not on a dated page: the band arriving after the paint would
+  // push the date the page opened at out of view. Mounted after the paint
+  // because it needs a fetch, so a slow sidecar delays the band and never the
+  // page.
+  if (!at) void mountDigestBand();
   return true;
 }
 

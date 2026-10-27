@@ -166,8 +166,9 @@ test('the counters, the focus card, the phase section, the Now board and the His
   for (const style of ['.ov-stat', '.ov-focus', '.now-board', '.now-card-item']) {
     assert.ok(!css.includes(style), `${style} is still styled`);
   }
-  // The digest band stays until Edwin says where Caught up goes.
-  assert.match(body, /void mountDigestBand\(\);/);
+  // The digest moved to the History page (Edwin, FEAT-0168 open question 1;
+  // TASK-0721), so nothing sits above the three sections.
+  assert.ok(!body.includes('mountDigestBand'), 'the overview draws the Since you looked digest again');
 });
 
 test('the cards sit side by side when two fit and stack at a narrow centre', () => {

@@ -57,7 +57,7 @@ Confirms what FEAT-0168 promises, against DES-0017's plate 1.
 - Step 1: the second section, Where the workers are, has square rows with each worker's ring.
 - Step 1: the third section, Since the last push, has the count, a Push button, one row per feature and a no-feature row.
 - Step 1: no lifetime counters, no focus card and no long commit lines.
-- Step 1: Since you looked stays above the centre while the mark is behind, until FEAT-0168 open question 1 is answered.
+- Step 1: nothing sits above the three sections; Since you looked and Caught up are at the top of the History page.
 - Step 2: that phase's square row is added to Where the workers are, and its line on the left is shaded.
 - Step 2: the page stays on the overview; the second click takes the row away; the row's phase ID opens the phase's page.
 - Step 3: the button reads "deploy remote" and cannot be clicked, and the section says the remote is a deployment target.
