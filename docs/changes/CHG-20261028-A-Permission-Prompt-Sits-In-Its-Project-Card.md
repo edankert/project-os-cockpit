@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0739-A-Permission-Prompt-Sits-In-Its-Project-Card-Under-Its-Worker]]"]
-commit: ""
+commit: "526657c"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
