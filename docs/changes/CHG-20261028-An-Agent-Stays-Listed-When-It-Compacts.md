@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0748-An-Agent-Stays-Listed-When-It-Compacts-And-A-Missing-One-Is-Added-Back]]", "[[ISS-0328]]"]
-commit: ""
+commit: "fd06538"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py", "src/project_os_cockpit/server.py"]
 platforms: []
