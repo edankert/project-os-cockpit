@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0750-A-Stop-From-An-Agent-Nobody-Saw-Start-Draws-No-Card]]"]
-commit: ""
+commit: "ed6180e"
 pr: ""
 impacts: ["src/project_os_cockpit/agent_hooks.py"]
 platforms: []
