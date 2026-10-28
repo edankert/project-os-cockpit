@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0745-A-Cards-Dot-Pulses-While-Its-Session-Waits-For-You]]"]
-commit: ""
+commit: "8a102c2"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
