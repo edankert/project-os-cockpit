@@ -3388,8 +3388,6 @@ a.ov-phase-title:hover {
   border-radius: 50%;
   background: var(--text-faint);
 }
-/* Workers from an old reading (TASK-0741): the same grey, as an open ring. */
-.ws-attention-dot.is-kept { box-sizing: border-box; background: transparent; border: 1.5px solid var(--text-faint); }
 .kind-needs-input .ws-attention-dot {
   background: var(--severity-critical);
   animation: ws-needs-input-pulse 0.9s ease-in-out infinite;

@@ -17299,15 +17299,21 @@ function cardPart(el: HTMLElement, wsId: string, title: string, go: () => void):
 function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HTMLElement {
   const row = document.createElement('div');
   row.className = `ws-attention-row kind-${entry.kind}`;
-  // The live agent state as a second class, so the dot reads as what the
+  // The agent state as a second class, so the dot reads as what the
   // project is DOING rather than as why the card was minted. A record card
   // over a running turn was a grey dot beside the word "working…".
-  // With no live session the dot is empty (TASK-0737): it no longer also
-  // says why the card exists.
+  // A session at work, waiting for you or needing you keeps its colour
+  // however long it has waited; a finished turn or an error only while warm
+  // (TASK-0743). Grey otherwise. An old state can outlive its Claude process,
+  // so a running sidecar that says no session is live overrules it; a warm
+  // one is newer than the sidecar's last reading.
   const liveState = agentStates.get(entry.workspaceId);
   const live = !!liveState?.state && !liveState.decayed_from
     && cacheTemperature(liveState, Date.now()) !== 'cold';
-  if (live && liveState) row.classList.add(`agent-${liveState.state}`);
+  const facts = cardRow(entry.workspaceId)?.facts;
+  const sidecarSaysNone = !!facts?.live && facts.sessionKnown && !facts.session;
+  const atWork = ['busy', 'waiting', 'needs-input'].includes(liveState?.state ?? '');
+  if (liveState && (live || (atWork && !sidecarSaysNone))) row.classList.add(`agent-${liveState.state}`);
   // Read back by tickTemperatures to compare wanted rows against shown
   // rows — the panel's own DOM is the truth, not a cached decision.
   row.dataset.wsId = entry.workspaceId;
@@ -17336,13 +17342,6 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
     : 'Review';
   const dot = document.createElement('span');
   dot.className = 'ws-attention-dot';
-  // Workers from an old reading, with no live state to say otherwise: an open
-  // grey ring, and when it was read on hover. It replaced the "seen 25 min
-  // ago" line, which came and went (TASK-0741, Edwin's idea).
-  if (h.seen && !live && entry.kind !== 'needs-input' && entry.kind !== 'waiting') {
-    dot.classList.add('is-kept');
-    dot.title = `Read ${h.seen.replace(/^seen /, '')}, when this project last had a sidecar. Nothing has been heard from its session since.`;
-  }
   const body = document.createElement('span');
   body.className = 'ws-attention-body';
 

@@ -265,29 +265,56 @@ test('a card has its lines: name and cost; each worker; health on one line; sinc
   assert.equal(ctx.__t.buildAttentionRow(card()).find('ws-attention-health').length, 0);
 });
 
-test('workers from an old reading give an open grey ring, with no seen line (TASK-0741)', async () => {
+test('the dot follows the session however long it has waited; no seen line and no ring (TASK-0743, TASK-0741)', async () => {
   reset();
+  const dotOf = (over = {}, kind) => {
+    const row = ctx.__t.buildAttentionRow(card(kind ? { kind } : {}));
+    const m = row.className.match(/agent-[a-z-]+/)?.[0];
+    return !m || m === 'agent-idle' ? 'grey' : m;   // idle has no colour of its own
+  };
+  // No sidecar: the workers from the last reading, and no seen line.
   ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ live: false, readAt: Date.now() - 25 * 60_000, session: SESSION }) });
-  const row = ctx.__t.buildAttentionRow(card());
-  assert.equal(row.find('ws-card-seen').length, 0, 'the seen line is back');
-  assert.doesNotMatch(row.text(), /seen/);
-  const dot = row.find('ws-attention-dot')[0];
-  assert.ok(dot.classList.contains('is-kept'));
-  assert.match(dot.title, /^Read 25 min ago, when this project last had a sidecar\./);
-  // A live reading, a live session state, or a card waiting for you: no ring.
-  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ session: SESSION }) });
-  assert.ok(!ctx.__t.buildAttentionRow(card()).find('ws-attention-dot')[0].classList.contains('is-kept'));
-  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ live: false, readAt: Date.now() - 25 * 60_000, session: SESSION }) });
-  ctx.agentStates.set('ws2', { state: 'busy', ts: new Date().toISOString() });
-  assert.ok(!ctx.__t.buildAttentionRow(card()).find('ws-attention-dot')[0].classList.contains('is-kept'));
-  ctx.agentStates.clear();
-  for (const kind of ['waiting', 'needs-input']) {
-    assert.ok(!ctx.__t.buildAttentionRow(card({ kind })).find('ws-attention-dot')[0].classList.contains('is-kept'), kind);
+  const kept = ctx.__t.buildAttentionRow(card());
+  assert.equal(kept.find('ws-card-seen').length, 0, 'the seen line is back');
+  assert.doesNotMatch(kept.text(), /seen/);
+  assert.ok(!kept.find('ws-attention-dot')[0].classList.contains('is-kept'), 'the ring is back');
+  const saved = ctx.cacheTemperature;
+  try {
+    for (const temp of ['warm', 'cold']) {
+      ctx.cacheTemperature = () => temp;
+      for (const state of ['busy', 'waiting', 'needs-input']) {
+        ctx.agentStates.set('ws2', { state, ts: new Date().toISOString() });
+        assert.equal(dotOf(), `agent-${state}`, `${state} while ${temp}`);
+      }
+      for (const state of ['done', 'error']) {
+        ctx.agentStates.set('ws2', { state, ts: new Date().toISOString() });
+        assert.equal(dotOf(), temp === 'warm' ? `agent-${state}` : 'grey', `${state} while ${temp}`);
+      }
+      ctx.agentStates.set('ws2', { state: 'idle', ts: new Date().toISOString() });
+      assert.equal(dotOf(), 'grey', `idle while ${temp}`);
+    }
+    // A busy state that decayed is idle: grey.
+    ctx.agentStates.set('ws2', { state: 'idle', decayed_from: 'busy', ts: new Date().toISOString() });
+    assert.equal(dotOf(), 'grey');
+    // A running sidecar that says no session is live wins over an old state…
+    ctx.agentStates.set('ws2', { state: 'waiting', ts: new Date().toISOString() });
+    ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ session: null }) });
+    assert.equal(dotOf(), 'grey', 'a dead session\'s state file coloured the dot');
+    // …not over a warm one, newer than its last reading.
+    ctx.cacheTemperature = () => 'warm';
+    assert.equal(dotOf(), 'agent-waiting');
+    ctx.cacheTemperature = () => 'cold';
+    // …but not one that could not read the session.
+    ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ session: null, sessionKnown: false }) });
+    assert.equal(dotOf(), 'agent-waiting');
+    ctx.agentStates.clear();
+    assert.equal(dotOf(), 'grey');
+  } finally {
+    ctx.cacheTemperature = saved;
   }
-  // The ring is the filled dot's grey, open.
   const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
-  assert.match(css, /\.ws-attention-dot\.is-kept \{ box-sizing: border-box; background: transparent; border: 1\.5px solid var\(--text-faint\); \}/);
   assert.ok(!css.includes('.ws-card-seen'));
+  assert.ok(!css.includes('is-kept'), 'the ring rule is back');
 });
 
 const clickOn = async (el) => { const stopped = el.fire('click'); await tick(); await tick(); return stopped; };
