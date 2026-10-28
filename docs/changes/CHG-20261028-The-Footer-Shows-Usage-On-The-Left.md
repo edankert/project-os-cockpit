@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0746-The-Footer-Shows-Usage-On-The-Left-And-The-Server-Only-When-It-Is-Not-Ready]]"]
-commit: ""
+commit: "09e5aaa"
 pr: ""
 impacts: ["desktop/src/renderer/index.html", "desktop/src/renderer/renderer.css", "desktop/src/renderer/renderer.ts"]
 platforms: []
