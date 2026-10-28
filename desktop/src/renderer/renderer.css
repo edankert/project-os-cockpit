@@ -3377,15 +3377,16 @@ a.ov-phase-title:hover {
   color: var(--text);
 }
 .ws-attention-main:focus-visible { outline: 2px solid var(--accent-link); outline-offset: -2px; border-radius: 8px; }
-/* The session's state and nothing else (TASK-0737): empty with no live
- * session, so a quiet project's card has no dot to explain. */
+/* The session's state and nothing else (TASK-0737). Grey with no active
+ * session, the grey of the rail icon's dot (TASK-0740, Edwin: a card with
+ * no dot looked as if it had no anchor); the agent-* rules colour a live one. */
 .ws-attention-dot {
   flex: none;
   width: 8px;
   height: 8px;
   margin-top: 4px;
   border-radius: 50%;
-  background: transparent;
+  background: var(--text-faint);
 }
 .kind-needs-input .ws-attention-dot {
   background: var(--severity-critical);

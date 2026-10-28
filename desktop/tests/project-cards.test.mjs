@@ -344,6 +344,17 @@ test('a failed CI run is the red ✕ on the health line, with no left edge; the 
   assert.equal(ctx.__t.cardRow('ws2').facts.session, null, 'another project borrowed the open one\'s session');
 });
 
+test('a card with no active session has the rail icon\'s grey dot; a live one keeps its colour (TASK-0740)', async () => {
+  const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
+  const rule = (sel) => css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.*-]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`))?.[1] ?? '';
+  const grey = rule('.ws-square .ws-dot').match(/background: ([^;]+);/)?.[1];
+  assert.equal(grey, 'var(--text-faint)');
+  assert.match(rule('.ws-attention-dot'), new RegExp(`background: ${grey.replace(/[()-]/g, (c) => `\\${c}`)};`));
+  for (const [state, colour] of [['busy', '--accent-link'], ['waiting', '--severity-medium'], ['needs-input', '--severity-critical'], ['done', '--status-done']]) {
+    assert.match(css, new RegExp(`\\.ws-attention-row\\.agent-${state} \\.ws-attention-dot \\{ background: var\\(${colour}\\); \\}`), state);
+  }
+});
+
 test('a dismiss lasts until a worker starts or a glyph changes, not while a run counts up', async () => {
   reset();
   const fp = () => ctx.__t.attentionFingerprint(card(), undefined);
