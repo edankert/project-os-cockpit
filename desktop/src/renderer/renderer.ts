@@ -17341,6 +17341,8 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
   const sidecarSaysNone = !!facts?.live && facts.sessionKnown && !facts.session;
   const atWork = ['busy', 'waiting', 'needs-input'].includes(liveState?.state ?? '');
   if (liveState && (live || (atWork && !sidecarSaysNone))) row.classList.add(`agent-${liveState.state}`);
+  // Warm: under about an hour since the session last moved. An amber dot pulses only then (TASK-0745).
+  if (live) row.classList.add('agent-warm');
   // Read back by tickTemperatures to compare wanted rows against shown
   // rows — the panel's own DOM is the truth, not a cached decision.
   row.dataset.wsId = entry.workspaceId;

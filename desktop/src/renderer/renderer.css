@@ -3187,7 +3187,6 @@ a.ov-phase-title:hover {
   box-shadow: 0 0 0 2px var(--bg-elevated),
               0 0 0 4px var(--severity-critical);
 }
-.ws-attention-row.acked .ws-attention-dot { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .ws-square.state-needs-input {
     animation: none;
@@ -3615,6 +3614,12 @@ a.ov-phase-title:hover {
 /* A live session waiting or asking, on a card minted for another reason. */
 .ws-attention-row.agent-waiting .ws-attention-dot { background: var(--severity-medium); }
 .ws-attention-row.agent-needs-input .ws-attention-dot { background: var(--severity-critical); }
+/* Amber pulses in the session's first hour of waiting for you, then is steady;
+ * red, needing you, pulses however long it has waited. Looking at the
+ * project's terminal does not stop either (TASK-0745, Edwin: "amber should
+ * not pulse at any age, just do this for the hour period"). Blue is steady. */
+.ws-attention-row.agent-waiting.agent-warm .ws-attention-dot { animation: ws-waiting-pulse 1.4s ease-in-out infinite; }
+.ws-attention-row.agent-needs-input .ws-attention-dot { animation: ws-needs-input-pulse 0.9s ease-in-out infinite; }
 .ws-attention-finished {
   display: flex;
   align-items: center;

@@ -33,6 +33,7 @@ tasks:
   - "[[TASK-0742-A-Project-Card-Keeps-Its-Size-When-A-Project-Is-Opened]]"
   - "[[TASK-0743-A-Project-Cards-Dot-Shows-A-Waiting-Session-However-Long-It-Has-Waited]]"
   - "[[TASK-0744-The-Since-Line-Stays-When-A-Project-Is-Opened-And-At-Start-Up]]"
+  - "[[TASK-0745-A-Cards-Dot-Pulses-While-Its-Session-Waits-For-You]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"

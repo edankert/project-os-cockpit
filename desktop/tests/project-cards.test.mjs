@@ -285,6 +285,8 @@ test('the dot follows the session however long it has waited; no seen line and n
       for (const state of ['busy', 'waiting', 'needs-input']) {
         ctx.agentStates.set('ws2', { state, ts: new Date().toISOString() });
         assert.equal(dotOf(), `agent-${state}`, `${state} while ${temp}`);
+        // Marked warm, so an amber dot pulses, exactly while the session is warm (TASK-0745).
+        assert.equal(ctx.__t.buildAttentionRow(card()).classList.contains('agent-warm'), temp === 'warm', `${state} warm while ${temp}`);
       }
       for (const state of ['done', 'error']) {
         ctx.agentStates.set('ws2', { state, ts: new Date().toISOString() });
@@ -296,6 +298,9 @@ test('the dot follows the session however long it has waited; no seen line and n
     // A busy state that decayed is idle: grey.
     ctx.agentStates.set('ws2', { state: 'idle', decayed_from: 'busy', ts: new Date().toISOString() });
     assert.equal(dotOf(), 'grey');
+    ctx.cacheTemperature = () => 'warm';
+    assert.ok(!ctx.__t.buildAttentionRow(card()).classList.contains('agent-warm'), 'a decayed state is warm');
+    ctx.cacheTemperature = () => 'cold';
     // A running sidecar that says no session is live wins over an old state…
     ctx.agentStates.set('ws2', { state: 'waiting', ts: new Date().toISOString() });
     ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ session: null }) });
@@ -473,6 +478,22 @@ test('a session reading that lands after a switch is not shown as the new projec
   const src = renderer.slice(start, renderer.indexOf('\n}\n', start));
   assert.match(src, /const ws = activeId;[\s\S]*const snap = await resp\.json\(\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(activeId !== ws\)\s*return;\s*lastAgentSnap = snap;/);
   assert.match(renderer, /stripSession = session;\s*stripActivity = activity;\s*stripSessionWs = session \? activeId : null;/);
+});
+
+test('amber pulses in the first hour of waiting, red at any age, seen or not; blue is steady (TASK-0745)', async () => {
+  const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
+  // Every rule for the selector, joined: the colour and the pulse are separate rules.
+  const rule = (sel) => Array.from(css.matchAll(new RegExp(`(?:^|\\n)${sel.replace(/[.*-]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`, 'g')), (m) => m[1]).join(' ');
+  assert.match(rule('.ws-attention-row.agent-waiting.agent-warm .ws-attention-dot'), /animation: ws-waiting-pulse 1\.4s ease-in-out infinite;/);
+  assert.doesNotMatch(rule('.ws-attention-row.agent-waiting .ws-attention-dot'), /animation/, 'amber pulses at any age');
+  assert.match(rule('.ws-attention-row.agent-needs-input .ws-attention-dot'), /animation: ws-needs-input-pulse 0\.9s ease-in-out infinite;/);
+  assert.doesNotMatch(css, /\.ws-attention-row\.agent-needs-input\.agent-warm/, 'red pulses only while warm');
+  assert.doesNotMatch(css, /\.ws-attention-row\.agent-busy[^{]*\.ws-attention-dot \{[^}]*animation/, 'blue pulses');
+  // Looking at the project's terminal no longer stops a card's pulse; the rail keeps its own rule.
+  assert.ok(!/\.ws-attention-row\.acked \.ws-attention-dot/.test(css), 'a seen card stops pulsing');
+  assert.match(css, /\.ws-square\.acked \.ws-dot \{ animation: none !important; \}/);
+  // Reduce motion stops them all.
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.ws-attention-dot \{ animation: none !important; \}/);
 });
 
 test('a dismiss lasts until a worker starts or a glyph changes, not while a run counts up', async () => {
