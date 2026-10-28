@@ -15895,6 +15895,8 @@ const holdAttention = pressGuard(attentionPanel);
 
 let stripSession: AgentSessionSlim | null = null;
 let stripActivity: AgentActivity | null = null;
+/** The project `stripSession` was read for, or null with none (TASK-0742). */
+let stripSessionWs: string | null = null;
 /** Line 2 ends in how long, "· 7 min", which no event refreshes. */
 let workerClockTimer: number | null = null;
 const WORKER_CLOCK_MS = 30_000;
@@ -15958,6 +15960,7 @@ function sessionForCards(session: AgentSessionSlim | null, activity: AgentActivi
 function showWorkerCards(activity: AgentActivity | null, session: AgentSessionSlim | null): void {
   stripSession = session;
   stripActivity = activity;
+  stripSessionWs = session ? activeId : null;
   // Rate-limit budgets are account-wide and drawn in the left pane
   // (FEAT-0035 / TASK-0160); the session's reading is one sample of them.
   const cost = sessionForCards(session, activity)?.cost as AgentCostSnapshot | null | undefined;
@@ -16629,10 +16632,15 @@ let agentSnapTimer: number | null = null;
 
 async function refreshAgentSnapshot(): Promise<void> {
   if (!sidecarBaseUrl) return;
+  const ws = activeId;
   try {
     const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/state`);
     if (!resp.ok) return;
-    lastAgentSnap = await resp.json() as AgentSnap;
+    const snap = await resp.json() as AgentSnap;
+    // A reading for the project that was open when it was asked for: one
+    // landing after a switch would be shown as the new project's (TASK-0742).
+    if (activeId !== ws) return;
+    lastAgentSnap = snap;
     // Account-global usage: adopt the freshest reading across all of
     // this workspace's sessions (TASK-0171), through the adopt-if-newer
     // gate — so the real reading isn't masked by a later session that
@@ -16765,6 +16773,9 @@ async function refreshDigests(force = false): Promise<void> {
         available?: boolean; transition_count?: number; needs_you_count?: number;
         seen_at?: string; computed_at?: string;
       };
+      // Unavailable (its `git log` failed or timed out) has no counts; read as
+      // zero, the since-line lost them until the next read (TASK-0742).
+      if (d.available === false) return;
       digests.set(wsId, {
         transitions: d.transition_count ?? 0,
         needsYou: d.needs_you_count ?? 0,
@@ -17258,7 +17269,10 @@ function noteProjectChanges(): void {
  *  agree without waiting for the fleet pass. */
 function cardRow(wsId: string): FleetHealthRow | undefined {
   const row = fleetHealth.get(wsId);
-  if (wsId !== activeId || !row?.facts) return row;
+  // Only once the right pane holds this project's own session: just after a
+  // project is opened it holds the previous one, then nothing, and the card
+  // changed size twice (TASK-0742). Until then, the fleet's row.
+  if (wsId !== activeId || stripSessionWs !== wsId || !row?.facts) return row;
   const session = sessionForCards(stripSession, stripActivity);
   return { ...row, facts: { ...row.facts, session: session?.live ? session : null } };
 }

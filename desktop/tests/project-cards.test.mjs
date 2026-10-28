@@ -111,7 +111,7 @@ before(async () => {
     log: [], finished: 0,
   });
   vm.runInContext(`${workers}\n${health}\n`
-    + 'var activeId = "ws1"; var stripSession = null; var stripActivity = null;\n'
+    + 'var activeId = "ws1"; var stripSession = null; var stripActivity = null; var stripSessionWs = null;\n'
     + 'var workspaces = [{ id: "ws1", name: "project-os-cockpit" }, { id: "ws2", name: "your-trainer" }];\n'
     + 'var agentStates = new Map(); var fleetHealth = new Map(); var approvalsByWs = new Map();\n'
     + 'var projectChanges = new Map(); var saved = 0; function saveProjectChanges() { saved += 1; }\n'
@@ -125,7 +125,7 @@ before(async () => {
 function reset() {
   ctx.log.length = 0;
   ctx.finished = 0;
-  vm.runInContext('activeId = "ws1"; stripSession = null; fleetHealth.clear(); approvalsByWs.clear(); agentStates.clear(); projectChanges.clear(); contextSelection = { worker: "main", note: null }; workerPick = null;', ctx);
+  vm.runInContext('activeId = "ws1"; stripSession = null; stripSessionWs = null; fleetHealth.clear(); approvalsByWs.clear(); agentStates.clear(); projectChanges.clear(); contextSelection = { worker: "main", note: null }; workerPick = null;', ctx);
 }
 const card = (over = {}) => ({ workspaceId: 'ws2', name: 'your-trainer', kind: 'project', message: 'Codex · turn finished — review · 6m', ts: '', ...over });
 
@@ -356,8 +356,15 @@ test('a failed CI run is the red ✕ on the health line, with no left edge; the 
   assert.ok(open.classList.contains('is-open'));
 
   // The open project's card reads the right pane's session, not the fleet's older one.
-  vm.runInContext('stripSession = ' + JSON.stringify(SESSION), ctx);
+  vm.runInContext('stripSession = ' + JSON.stringify(SESSION) + '; stripSessionWs = "ws1";', ctx);
   assert.equal(ctx.__t.buildAttentionRow(card({ workspaceId: 'ws1' })).find('ws-card-dot').length, 2);
+  // Not while the right pane still holds another project's session, just
+  // after this one was opened: the fleet's row, which has none (TASK-0742).
+  vm.runInContext('stripSessionWs = "ws2";', ctx);
+  assert.equal(ctx.__t.buildAttentionRow(card({ workspaceId: 'ws1' })).find('ws-card-dot').length, 0, 'the open card showed the previous project\'s session');
+  vm.runInContext('stripSessionWs = null;', ctx);
+  assert.equal(ctx.__t.buildAttentionRow(card({ workspaceId: 'ws1' })).find('ws-card-dot').length, 0);
+  vm.runInContext('stripSessionWs = "ws1";', ctx);
   assert.equal(ctx.__t.cardRow('ws2').facts.session, null, 'another project borrowed the open one\'s session');
 });
 
@@ -370,6 +377,34 @@ test('a card with no active session has the rail icon\'s grey dot; a live one ke
   for (const [state, colour] of [['busy', '--accent-link'], ['waiting', '--severity-medium'], ['needs-input', '--severity-critical'], ['done', '--status-done']]) {
     assert.match(css, new RegExp(`\\.ws-attention-row\\.agent-${state} \\.ws-attention-dot \\{ background: var\\(${colour}\\); \\}`), state);
   }
+});
+
+test('a digest the sidecar reports as unavailable keeps the last since-line (TASK-0742)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const start = renderer.indexOf('async function refreshDigests(');
+  const src = renderer.slice(start, renderer.indexOf('\n}\n', start) + 3);
+  let answer;
+  const box = vm.createContext({
+    digests: new Map([['ws1', { transitions: 144, needsYou: 3, seenAt: 's', computedAt: 'c' }]]),
+    sidecarUrls: new Map([['ws1', 'http://x']]),
+    digestFetchAt: 0, DIGEST_MIN_INTERVAL_MS: 30_000, Date,
+    fetch: async () => ({ ok: true, json: async () => answer }),
+  });
+  vm.runInContext(`${src}\nglobalThis.refresh = refreshDigests;`, box);
+  answer = { available: false };
+  await box.refresh(true);
+  assert.deepEqual({ ...box.digests.get('ws1') }, { transitions: 144, needsYou: 3, seenAt: 's', computedAt: 'c' }, 'an unavailable digest wiped the counts');
+  answer = { available: true, transition_count: 145, needs_you_count: 2, seen_at: 's', computed_at: 'd' };
+  await box.refresh(true);
+  assert.equal(box.digests.get('ws1').transitions, 145);
+});
+
+test('a session reading that lands after a switch is not shown as the new project\'s (TASK-0742)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const start = renderer.indexOf('async function refreshAgentSnapshot(');
+  const src = renderer.slice(start, renderer.indexOf('\n}\n', start));
+  assert.match(src, /const ws = activeId;[\s\S]*const snap = await resp\.json\(\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(activeId !== ws\)\s*return;\s*lastAgentSnap = snap;/);
+  assert.match(renderer, /stripSession = session;\s*stripActivity = activity;\s*stripSessionWs = session \? activeId : null;/);
 });
 
 test('a dismiss lasts until a worker starts or a glyph changes, not while a run counts up', async () => {
