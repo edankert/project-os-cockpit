@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0744-The-Since-Line-Stays-When-A-Project-Is-Opened-And-At-Start-Up]]"]
-commit: ""
+commit: "1fcc8c0"
 pr: ""
 impacts: ["desktop/src/ipc/fleet-health.ts", "desktop/src/renderer/renderer.ts"]
 platforms: []
