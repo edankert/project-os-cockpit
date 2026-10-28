@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0749-A-Phases-Bar-Sits-Under-Its-Title]]"]
-commit: ""
+commit: "eced964"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.css"]
 platforms: []
