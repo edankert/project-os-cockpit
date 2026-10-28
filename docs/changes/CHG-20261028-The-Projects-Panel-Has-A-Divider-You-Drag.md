@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0747-The-Projects-Panel-Has-A-Divider-You-Drag-Up-And-Down]]"]
-commit: ""
+commit: "a816934"
 pr: ""
 impacts: ["desktop/src/renderer/index.html", "desktop/src/renderer/renderer.css", "desktop/src/renderer/renderer.ts"]
 platforms: []
