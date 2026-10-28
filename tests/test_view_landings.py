@@ -1351,10 +1351,12 @@ def test_a_live_digest_beats_the_cold_one_and_absence_beats_neither() -> None:
         "the cold pass is being consulted before the live sidecar; the fresher "
         "answer must win"
     )
-    # The live one returns immediately — not merged with, not overridden by,
-    # the cold row underneath it.
-    assert re.search(r"if \(live\) return live;", body), body
+    # The live one is taken whole — not merged with, not overridden by, the
+    # cold row underneath it.
+    assert re.search(r"const d = live \?\? \(cold \? \{", body), body
     # And no digest at all stays absent rather than becoming zeroes: a card
     # claiming `0 transitions` for a repo nobody measured is the absent-never-
-    # zero rule this project has been bitten by twice.
-    assert re.search(r"if \(!cold\) return undefined;", body), body
+    # zero rule this project has been bitten by twice. Since TASK-0744 the
+    # fallback is the card's last real reading, kept across a restart, and
+    # only that: nothing is made up.
+    assert re.search(r"if \(!d\) return savedDigests\.get\(wsId\);", body), body

@@ -30,6 +30,7 @@ CLIs cannot break ingestion.
 
 from __future__ import annotations
 
+import collections
 import datetime as _dt
 import glob as _glob
 import json
@@ -68,6 +69,12 @@ MESSAGE_CLIP = 300     # chars kept for notification/stop messages
 #: answered, the agents it started, and the `Agent` calls whose agent has not
 #: started yet, each kept to this many.
 WORK_MAX = 20
+#: The hook events the sidecar keeps for `/api/cockpit/hook-log`: enough to
+#: see which event dropped a worker (ISS-0328 / TASK-0748).
+HOOK_LOG_MAX = 200
+#: An agent id as Claude Code writes it into a file name. Anything else is not
+#: looked up on disk.
+_AGENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 RUNNING_CLIP = 200     # chars kept of a running call's first words
 #: The tickets each worker reads, writes and creates (FEAT-0163 / TASK-0690),
 #: kept per worker. An agent that stopped is served, marked done, until the
@@ -371,6 +378,8 @@ class AgentSessionTracker:
         # Dedup window for the terminal+external double-capture
         # (TASK-0152): {(sid, event, digest): monotonic-ish ts}.
         self._recent_events: dict[tuple[str, str, int], float] = {}
+        # The last hook events, oldest first (ISS-0328 / TASK-0748).
+        self._hook_log: collections.deque[dict[str, Any]] = collections.deque(maxlen=HOOK_LOG_MAX)
         self._live_ttl = float(
             os.environ.get("COCKPIT_AGENT_SESSION_TTL_SECONDS", "600")
         )
@@ -740,6 +749,13 @@ class AgentSessionTracker:
         ignored = False
 
         with self._lock:
+            raw_child = body.get("agent_id")
+            raw_source = body.get("source")
+            self._hook_log.append({
+                "ts": ts, "event": event[:64], "session_id": sid[:128],
+                "agent_id": raw_child[:128] if isinstance(raw_child, str) and raw_child else None,
+                "source": raw_source[:32] if isinstance(raw_source, str) and raw_source else None,
+            })
             # Drop the terminal+external double-capture (TASK-0152):
             # identical payload for the same session/event within the
             # dedup window. Never persisted, no state/activity fan-out.
@@ -907,9 +923,12 @@ class AgentSessionTracker:
                     message = _clip(raw_msg.strip(), MESSAGE_CLIP)
                 state = "waiting"
             elif event == "SessionEnd":
-                sess["ended"] = ts
-                state = "idle"
-                self._hold_deliveries_locked(sid, DELIVERY_REASON_ENDED, ts)
+                # One that names an agent is the agent's, not the session's
+                # (ISS-0328): the session goes on.
+                if not (isinstance(raw_child, str) and raw_child):
+                    sess["ended"] = ts
+                    state = "idle"
+                    self._hold_deliveries_locked(sid, DELIVERY_REASON_ENDED, ts)
             elif event == "Statusline":
                 cost = body.get("cost")
                 ctx = body.get("context_window")
@@ -1028,6 +1047,15 @@ class AgentSessionTracker:
         tuid = tuid[:128] if isinstance(tuid, str) and tuid else None
 
         if event in ("SessionStart", "SessionEnd"):
+            # An agent compacting fires `SessionStart` with its parent's id,
+            # and compacting stops nothing: both keep what the session runs
+            # (ISS-0328). The agent is listed if it was missing.
+            if agent_id is not None:
+                if event == "SessionStart":
+                    AgentSessionTracker._adopt_agent_locked(sess, agent_id, body, ts)
+                return
+            if event == "SessionStart" and body.get("source") == "compact":
+                return
             # A resumed session reuses its id; what it ran before is over.
             calls.clear()
             agents.clear()
@@ -1056,6 +1084,10 @@ class AgentSessionTracker:
             }
             while len(calls) > WORK_MAX:
                 del calls[next(iter(calls))]
+            # An agent at work that the sidecar does not list, because its
+            # `SubagentStart` was lost or cleared, is listed again (ISS-0328).
+            if agent_id is not None:
+                AgentSessionTracker._adopt_agent_locked(sess, agent_id, body, ts)
             if tool in ("Agent", "Task"):
                 kind = tool_input.get("subagent_type")
                 described = tool_input.get("description")
@@ -1070,23 +1102,27 @@ class AgentSessionTracker:
         elif event == "SubagentStart" and agent_id:
             kind = body.get("agent_type")
             kind = kind if isinstance(kind, str) else ""
-            # The oldest `Agent` call for this kind of agent is the one that
-            # started it. Two of one kind started together may swap
-            # descriptions; both are still listed.
-            description = ""
-            for i, req in enumerate(requests):
-                if req.get("type") == kind:
-                    description = req.get("description") or ""
-                    del requests[i]
-                    break
+            known = agents.get(agent_id)
+            if known is not None:
+                # Its first call arrived first and listed it (ISS-0328).
+                if not known.get("type"):
+                    known["type"] = kind
+                if not known.get("description"):
+                    known["description"] = AgentSessionTracker._take_request(requests, kind)
+                return
             agents[agent_id] = {
                 "id": agent_id, "type": kind,
-                "description": description, "started": ts,
+                "description": AgentSessionTracker._take_request(requests, kind),
+                "started": ts,
             }
             while len(agents) > WORK_MAX:
                 del agents[next(iter(agents))]
         elif event == "SubagentStop" and agent_id:
             stopped = agents.pop(agent_id, None)
+            if stopped is None and agent_id not in AgentSessionTracker._done_ids(sess):
+                # Never listed: its stop is still recorded (ISS-0328).
+                kind, description = AgentSessionTracker._agent_identity(sess, agent_id, body, requests)
+                stopped = {"id": agent_id, "type": kind, "description": description, "started": ts}
             for key in [k for k, c in calls.items() if c.get("agent_id") == agent_id]:
                 del calls[key]
             # Served until the next prompt, marked done, with the tickets it
@@ -1100,6 +1136,87 @@ class AgentSessionTracker:
                 tickets = sess.get("tickets") or {}
                 for worker in [w for w in tickets if w not in keep]:
                     del tickets[worker]
+
+    @staticmethod
+    def _take_request(requests: list[dict[str, Any]], kind: str) -> str:
+        """The description of the oldest `Agent` call for this kind of
+        agent, which is the one that started it; the call is used up. Two of
+        one kind started together may swap descriptions; both are still
+        listed."""
+        for i, req in enumerate(requests):
+            if req.get("type") == kind:
+                del requests[i]
+                return req.get("description") or ""
+        return ""
+
+    @staticmethod
+    def _done_ids(sess: dict[str, Any]) -> set[Any]:
+        return {d.get("id") for d in sess.get("agents_done") or []}
+
+    @staticmethod
+    def _agent_meta(sess: dict[str, Any], agent_id: str) -> dict[str, Any]:
+        """What Claude Code wrote about an agent when it started it:
+        `<session>/subagents/agent-<id>.meta.json` beside the session's
+        transcript, with `agentType` and `description`. Empty when there is
+        no such file or it is not what was expected (RISK-0004: a changed
+        layout costs the name, never the card)."""
+        path = sess.get("transcript_path")
+        if not isinstance(path, str) or not path or not _AGENT_ID_RE.match(agent_id):
+            return {}
+        transcript = Path(path)
+        folder = (transcript.parent if transcript.parent.name == "subagents"
+                  else transcript.with_suffix("") / "subagents")
+        try:
+            with (folder / f"agent-{agent_id}.meta.json").open("rb") as fh:
+                data = json.loads(fh.read(8192))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _agent_identity(
+        sess: dict[str, Any], agent_id: str, body: dict[str, Any],
+        requests: list[dict[str, Any]],
+    ) -> tuple[str, str]:
+        """(kind, description) for an agent the sidecar did not see start:
+        the kind from the event or the meta file, the description from a
+        pending `Agent` call of that kind or the meta file."""
+        meta: dict[str, Any] | None = None
+        kind = body.get("agent_type")
+        if not isinstance(kind, str) or not kind:
+            meta = AgentSessionTracker._agent_meta(sess, agent_id)
+            kind = meta.get("agentType")
+        kind = kind[:128] if isinstance(kind, str) else ""
+        description = AgentSessionTracker._take_request(requests, kind) if kind else ""
+        if not description:
+            if meta is None:
+                meta = AgentSessionTracker._agent_meta(sess, agent_id)
+            described = meta.get("description")
+            description = (_clip(described.strip(), RUNNING_CLIP)
+                           if isinstance(described, str) else "")
+        return kind, description
+
+    @staticmethod
+    def _adopt_agent_locked(
+        sess: dict[str, Any], agent_id: str, body: dict[str, Any], ts: str,
+    ) -> None:
+        """List an agent that is at work but not listed (ISS-0328). One
+        that already stopped is not listed again: a late tool event can
+        arrive after its `SubagentStop`."""
+        agents = sess.setdefault("agents", {})
+        if agent_id in agents or agent_id in AgentSessionTracker._done_ids(sess):
+            return
+        requests = sess.setdefault("agent_requests", [])
+        kind, description = AgentSessionTracker._agent_identity(sess, agent_id, body, requests)
+        agents[agent_id] = {"id": agent_id, "type": kind, "description": description, "started": ts}
+        while len(agents) > WORK_MAX:
+            del agents[next(iter(agents))]
+
+    def hook_log(self) -> list[dict[str, Any]]:
+        """The last hook events, oldest first: time, event, session,
+        agent and `source` (ISS-0328 / TASK-0748)."""
+        with self._lock:
+            return [dict(e) for e in self._hook_log]
 
     @staticmethod
     def _work_view(sess: dict[str, Any], live: bool) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:

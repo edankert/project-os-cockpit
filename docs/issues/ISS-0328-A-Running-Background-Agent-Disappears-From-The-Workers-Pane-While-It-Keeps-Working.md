@@ -3,8 +3,8 @@ type: "[[issue]]"
 id: ISS-0328
 aliases: ["ISS-0328"]
 title: "A background agent that is still working disappears from the workers pane, because the sidecar drops it and nothing brings it back"
-status: triage
-phase: ""
+status: fixed
+phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
@@ -14,7 +14,7 @@ question: ""
 severity: medium
 component: "cockpit-server"
 parent: ""
-related: ["[[ISS-0327]]", "[[FEAT-0167]]", "[[FEAT-0019-Agent-Hook-Ingestion]]"]
+related: ["[[TASK-0748-An-Agent-Stays-Listed-When-It-Compacts-And-A-Missing-One-Is-Added-Back]]", "[[ISS-0327]]", "[[FEAT-0167]]", "[[FEAT-0019-Agent-Hook-Ingestion]]"]
 tests: []
 ---
 
@@ -90,7 +90,20 @@ The agent is not in `agents` while it works. Its stop leaves no trace in `agents
 
 ## Next Actions
 
-- [ ] Log each hook event's name, `session_id`, `agent_id` and `source` in a small ring buffer served by the sidecar. Then the next missing agent shows which path dropped it.
-- [ ] Keep running agents across `SessionStart` (at least `source: compact` and `resume`). Clear them on `SessionEnd`, or when the session's Claude process is gone (TASK-0732's running-process read).
-- [ ] Add an agent the sidecar does not know when an event names its `agent_id`.
-- [ ] Turn the reproduction above into a test in `tests/test_agent_hooks.py` that fails today.
+- [x] Log each hook event's name, `session_id`, `agent_id` and `source` in a small ring buffer served by the sidecar. Then the next missing agent shows which path dropped it.
+- [x] Keep running agents across `SessionStart` (at least `source: compact` and `resume`). Clear them on `SessionEnd`, or when the session's Claude process is gone (TASK-0732's running-process read).
+- [x] Add an agent the sidecar does not know when an event names its `agent_id`.
+- [x] Turn the reproduction above into a test in `tests/test_agent_hooks.py` that fails today.
+
+## Resolution
+
+Fixed 2026-10-28 by [[TASK-0748-An-Agent-Stays-Listed-When-It-Compacts-And-A-Missing-One-Is-Added-Back]] ([[CHG-20261028-An-Agent-Stays-Listed-When-It-Compacts]]).
+
+**The agent compacted its own conversation.** Its transcript, `subagents/agent-a944d7a951eae1ab3.jsonl`, has a `compact_boundary` at 13:34:32 GMT and a `SessionStart:compact` hook right after. A compacting agent fires `SessionStart` with its parent's session id, and the sidecar cleared the session's agents on it. So it was path 2, from the agent rather than the main session, which is why the main transcript showed no compaction.
+
+What changed, against the Next Actions:
+
+- a `SessionStart` from compaction or naming an agent keeps the agents; `resume`, `clear` and `startup` still empty the session. The `SessionEnd` half was narrowed: a `SessionEnd` naming an agent no longer ends the session, and the main session's `SessionEnd` still clears it. Clearing when the Claude process exits was not added: a session that sends no events stops being live after ten minutes, and serves no agents from then on;
+- an agent named by a tool call or a compaction is added back, with its kind and description from the event, the `Agent` call or Claude Code's `.meta.json`, rather than as a bare "agent";
+- `/api/cockpit/hook-log` serves the last 200 events;
+- the reproduction is the first test in `tests/test_agent_survives_compaction.py`, not in `tests/test_agent_hooks.py`, beside eight more.

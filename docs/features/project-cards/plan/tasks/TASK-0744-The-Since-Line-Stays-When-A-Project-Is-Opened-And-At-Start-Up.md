@@ -40,3 +40,7 @@ Now:
 - [x] A sidecar that says it is ready is asked for its counts at once. *Evidence:* the `ready` case of the sidecar event handler calls `refreshDigests(true)` and repaints the panel.
 - [x] Each card's last counts are kept across a restart and shown until a new reading arrives; storage that fails or holds rubbish changes nothing. *Evidence:* `digestFor` remembers each reading with `rememberDigest` in `cockpit.cardDigests` and falls back to `savedDigests`; `loadSavedDigests` drops malformed entries, and both catch storage errors.
 - [x] Tests cover all three; a mutation fails a test. The register has a dated line, and a change note is written. *Evidence:* `fleet-health.test.mjs` "a sidecar taking over a row keeps the background pass's since-line counts"; `project-cards.test.mjs` "each card's last since-line counts survive a restart…". 10 mutations each fail a test. Desktop 359 passed. Register: dated line on `shell.projects.panel`; [[CHG-20261028-The-Since-Line-Stays-When-A-Project-Is-Opened-And-At-Start-Up]].
+
+## After close-out
+
+2026-10-28: the Python guard `tests/test_view_landings.py::test_a_live_digest_beats_the_cold_one_and_absence_beats_neither` read `digestFor`'s old wording and failed; only the desktop tests had been run at close-out. It now matches the new code and keeps both of its promises: a live digest beats the cold one, and no reading falls back only to the card's last real one, never to zeroes.

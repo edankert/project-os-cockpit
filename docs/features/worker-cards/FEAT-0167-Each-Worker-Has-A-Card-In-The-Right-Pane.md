@@ -26,6 +26,7 @@ tasks:
   - "[[TASK-0732-A-Session-Waiting-For-You-Still-Counts-As-Running]]"
   - "[[TASK-0733-A-Click-On-A-Worker-Card-Is-Not-Lost-To-A-Redraw]]"
   - "[[TASK-0734-The-Next-Worker-Card-Selects-Like-The-Others]]"
+  - "[[TASK-0748-An-Agent-Stays-Listed-When-It-Compacts-And-A-Missing-One-Is-Added-Back]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]"

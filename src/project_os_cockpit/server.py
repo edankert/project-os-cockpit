@@ -1442,6 +1442,15 @@ def _make_handler(
                 self._serve_cockpit_session_cache()
                 return
 
+            if path == "/api/cockpit/hook-log":
+                # The last hook events, so a worker that went missing shows
+                # which event dropped it (ISS-0328 / TASK-0748).
+                self._respond_json({
+                    "schema_version": cockpit.SCHEMA_VERSION,
+                    "events": tracker.hook_log(),
+                })
+                return
+
             if path == "/api/cockpit/actions":
                 self._serve_cockpit_actions()
                 return
