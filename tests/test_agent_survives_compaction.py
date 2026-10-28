@@ -147,6 +147,11 @@ def test_the_meta_file_names_an_agent_the_sidecar_did_not_see_start(tmp_path: Pa
     (sub.parent / "leak.meta.json").write_text(json.dumps({"agentType": "escaped"}))
     _work(t, "x/../../leak", "tu4")
     assert _listed(t)[0] == [("general-purpose", "Build navigation redesign tasks"), ("", ""), ("", "")]
+    # A stop the sidecar never saw start is recorded when its meta file names it.
+    _send(t, "SubagentStop", agent_id="a944d7")
+    (sub / "agent-m2.meta.json").write_text(json.dumps({"agentType": "Plan", "description": "Plan it"}))
+    _send(t, "SubagentStop", agent_id="m2")
+    assert _listed(t)[1][:2] == ["m2", "a944d7"]
     # The meta file is found from an agent's own transcript path as well.
     (tmp_path / "t2").mkdir()
     t2 = _tracker(tmp_path / "t2", sub / "agent-a944d7.jsonl")
@@ -165,6 +170,15 @@ def test_a_stopped_agent_is_not_listed_again_and_an_unlisted_stop_is_recorded(tm
     _send(t, "SubagentStop", agent_id="ag5", agent_type="Explore")
     _send(t, "SubagentStop", agent_id="ag5", agent_type="Explore", last_assistant_message="again")
     assert _listed(t) == ([], ["ag5", "ag1"])
+    # One nobody started and nothing names, Claude Code's own every ~32 s,
+    # draws nothing (TASK-0750)…
+    _send(t, "SubagentStop", agent_id="aadacd55f9f672ba7")
+    _send(t, "SubagentStop", agent_id="a0aa73fe232b63560", agent_type="")
+    assert _listed(t) == ([], ["ag5", "ag1"])
+    # …while one listed from its calls, about which nothing is known, still finishes.
+    _work(t, "ag8", "tu8")
+    _send(t, "SubagentStop", agent_id="ag8")
+    assert _listed(t) == ([], ["ag8", "ag5", "ag1"])
 
 
 def test_an_agents_own_session_end_does_not_end_the_session(tmp_path: Path) -> None:
@@ -186,6 +200,14 @@ def test_the_hook_log_serves_the_last_events(tmp_path: Path) -> None:
     assert [e["event"] for e in log] == ["SessionStart", "UserPromptSubmit", "SessionStart"]
     assert log[-1] == {**log[-1], "session_id": SID, "agent_id": "ag1", "source": "compact"}
     assert log[1]["agent_id"] is None and log[1]["source"] is None
+    # The kind and whether a transcript exists tell a real agent from Claude Code's own (TASK-0750).
+    real = tmp_path / "agent-r.jsonl"
+    real.write_text("")
+    _send(t, "SubagentStop", agent_id="r", agent_type="Explore", agent_transcript_path=str(real))
+    _send(t, "SubagentStop", agent_id="x", agent_transcript_path=str(tmp_path / "missing.jsonl"))
+    _send(t, "SubagentStop", agent_id="y")
+    assert [(e["agent_type"], e["has_transcript"]) for e in t.hook_log()[-3:]] == [("Explore", True), (None, False), (None, False)]
+    assert log[0]["agent_type"] is None and log[0]["has_transcript"] is False
     for i in range(HOOK_LOG_MAX + 5):
         _send(t, "Notification", message=f"m{i}")
     assert len(t.hook_log()) == HOOK_LOG_MAX == 200

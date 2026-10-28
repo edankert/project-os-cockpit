@@ -751,10 +751,16 @@ class AgentSessionTracker:
         with self._lock:
             raw_child = body.get("agent_id")
             raw_source = body.get("source")
+            raw_kind = body.get("agent_type")
+            raw_transcript = body.get("agent_transcript_path")
             self._hook_log.append({
                 "ts": ts, "event": event[:64], "session_id": sid[:128],
                 "agent_id": raw_child[:128] if isinstance(raw_child, str) and raw_child else None,
                 "source": raw_source[:32] if isinstance(raw_source, str) and raw_source else None,
+                # What tells a real agent from Claude Code's own (TASK-0750).
+                "agent_type": raw_kind[:128] if isinstance(raw_kind, str) and raw_kind else None,
+                "has_transcript": isinstance(raw_transcript, str) and bool(raw_transcript)
+                and Path(raw_transcript).is_file(),
             })
             # Drop the terminal+external double-capture (TASK-0152):
             # identical payload for the same session/event within the
@@ -1120,9 +1126,14 @@ class AgentSessionTracker:
         elif event == "SubagentStop" and agent_id:
             stopped = agents.pop(agent_id, None)
             if stopped is None and agent_id not in AgentSessionTracker._done_ids(sess):
-                # Never listed: its stop is still recorded (ISS-0328).
+                # Never listed: its stop is recorded when something says what
+                # it was (ISS-0328). Claude Code also stops agents nobody
+                # started, with no kind and no transcript, about every 32 s
+                # while a background agent works; those draw nothing
+                # (TASK-0750).
                 kind, description = AgentSessionTracker._agent_identity(sess, agent_id, body, requests)
-                stopped = {"id": agent_id, "type": kind, "description": description, "started": ts}
+                if kind or description:
+                    stopped = {"id": agent_id, "type": kind, "description": description, "started": ts}
             for key in [k for k, c in calls.items() if c.get("agent_id") == agent_id]:
                 del calls[key]
             # Served until the next prompt, marked done, with the tickets it
