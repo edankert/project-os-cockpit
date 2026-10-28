@@ -17282,7 +17282,7 @@ function cardPart(el: HTMLElement, wsId: string, title: string, go: () => void):
   });
 }
 
-function buildAttentionRow(entry: AttentionEntry): HTMLElement {
+function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HTMLElement {
   const row = document.createElement('div');
   row.className = `ws-attention-row kind-${entry.kind}`;
   // The live agent state as a second class, so the dot reads as what the
@@ -17304,9 +17304,18 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   // already says). A failed CI run is the red ✕ on the health line; the dot
   // is the session's state. The open project has the blue outline.
   if (entry.workspaceId === activeId) row.classList.add('is-open');
-  const main = document.createElement('button');
-  main.type = 'button';
+  // Not a <button>: a prompt's Approve and Deny sit inside it (TASK-0739), and
+  // a browser takes a button out of a button. It still focuses and opens on
+  // Enter or Space.
+  const main = document.createElement('div');
   main.className = 'ws-attention-main';
+  main.setAttribute('role', 'button');
+  main.tabIndex = 0;
+  main.addEventListener('keydown', (e) => {
+    if (e.target !== main || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    main.click();
+  });
   main.title = entry.kind === 'needs-input' ? 'Respond'
     : entry.kind === 'publish' ? 'Open the history and see what is unpublished'
     : entry.kind === 'project' ? 'Open the project'
@@ -17344,10 +17353,21 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
   // two on one line cut both short at 239 px. main opens the terminal; an
   // agent opens the overview with its card selected, so the right pane shows
   // its note. With no workers, a live session's state.
-  if (h.workers.length) {
+  // A worker held by a permission prompt shows the prompt instead of its line
+  // (TASK-0739, Edwin's layout C). A prompt that matches no worker, from
+  // another session or an agent not listed yet, goes under the workers.
+  const promptsOf = (key: string) => asks.filter((a) => (a.agent_id || 'main') === key
+    && (!a.session_id || !h.sessionId || a.session_id === h.sessionId));
+  const placed = new Set<ApprovalView>();
+  if (h.workers.length || asks.length) {
     const line = document.createElement('span');
     line.className = 'ws-attention-workers';
     for (const w of h.workers) {
+      const held = promptsOf(w.key);
+      if (held.length) {
+        for (const a of held) { placed.add(a); line.appendChild(buildApprovalRow(entry.workspaceId, a, true)); }
+        continue;
+      }
       const el = document.createElement('span');
       el.className = 'ws-card-worker';
       const d = document.createElement('span');
@@ -17371,6 +17391,7 @@ function buildAttentionRow(entry: AttentionEntry): HTMLElement {
       });
       line.appendChild(el);
     }
+    for (const a of asks) if (!placed.has(a)) line.appendChild(buildApprovalRow(entry.workspaceId, a, true));
     // When a kept session was read, on a line of its own under its workers.
     if (h.seen) {
       const seen = document.createElement('span');
@@ -17832,7 +17853,7 @@ interface ApprovalView {
 /** What one permission card says. `command` is the request in full: a person
  *  approves exactly what they can read, so nothing here is shortened. */
 function approvalCardText(a: ApprovalView): {
-  title: string; command: string; session: string; actionable: boolean; note: string;
+  title: string; command: string; actionable: boolean; note: string;
 } {
   const who = a.agent_id ? 'A Claude subagent' : 'Claude';
   const what = a.tool === 'Bash' ? 'run a command' : `use ${a.tool}`;
@@ -17841,7 +17862,6 @@ function approvalCardText(a: ApprovalView): {
   return {
     title: `${who} asks to ${what}`,
     command: a.prompt,
-    session: `session ${String(a.session_id || '').slice(0, 8)}${a.agent_id ? ` · subagent ${a.agent_id.slice(0, 8)}` : ''}`,
     actionable,
     note: actionable ? '' : `Answer in the terminal: the cockpit's ${seconds} s wait ran out`,
   };
@@ -17875,22 +17895,27 @@ async function answerApproval(
   }
 }
 
-function buildApprovalRow(wsId: string, a: ApprovalView): HTMLElement {
+/** A permission prompt. `inCard`: drawn inside its project's card, in place
+ *  of its worker's line (TASK-0739), so it does not name the project, and a
+ *  click in it stays in it rather than also opening the card's page. */
+function buildApprovalRow(wsId: string, a: ApprovalView, inCard = false): HTMLElement {
   const text = approvalCardText(a);
   const ws = workspaces.find((w) => w.id === wsId);
   const row = document.createElement('div');
   row.className = `ws-approval-row status-${a.status}`;
   row.dataset.wsId = wsId;
   row.dataset.approvalId = a.approval_id;
+  if (inCard) row.addEventListener('click', (e) => { e.stopPropagation(); });
 
   const head = document.createElement('button');
   head.type = 'button';
   head.className = 'ws-approval-head';
   head.title = 'Open this project\'s terminal';
+  // Its own dot, not the card's: the card's state would colour it otherwise.
   const dot = document.createElement('span');
-  dot.className = 'ws-attention-dot';
+  dot.className = 'ws-approval-dot';
   // The worker, what it wants and how long it has waited, then the project
-  // (DES-0017): a prompt shows whichever project is open.
+  // (DES-0017) when the prompt is not in its project's card.
   const title = document.createElement('span');
   title.className = 'ws-approval-title';
   title.textContent = approvalHeadline(a, cardRow(wsId)?.facts?.session);
@@ -17912,18 +17937,18 @@ function buildApprovalRow(wsId: string, a: ApprovalView): HTMLElement {
   const command = document.createElement('pre');
   command.className = 'ws-approval-cmd';
   command.textContent = text.command;
+  row.append(head);
+  if (!inCard) row.append(name);
+  row.append(command);
 
-  const session = document.createElement('span');
-  session.className = 'ws-approval-session';
-  session.textContent = text.session;
-
-  // The answer is two words at the end of the session line, not two buttons
-  // under the card (TASK-0670, Edwin on the first walk of TST-0096).
-  const meta = document.createElement('div');
-  meta.className = 'ws-approval-meta';
-  meta.appendChild(session);
-  row.append(head, name, command, meta);
+  // The answer is two words at the right of the last line, not two buttons
+  // under the card (TASK-0670, Edwin on the first walk of TST-0096). The
+  // session and subagent IDs that sat at its left are gone (TASK-0739, Edwin:
+  // "they have no meaning to me").
   if (text.actionable) {
+    const meta = document.createElement('div');
+    meta.className = 'ws-approval-meta';
+    row.appendChild(meta);
     const actions = document.createElement('span');
     actions.className = 'ws-approval-actions';
     const approve = document.createElement('button');
@@ -17982,10 +18007,17 @@ function paintAttention(entries: AttentionEntry[]): void {
     // (FEAT-0169, decision 3). DES-0017 calls this the projects panel.
     head.textContent = 'Projects';
     scroll.appendChild(head);
-    // Permission prompts first: one of them is the only thing on this panel
-    // that will stop waiting for you on its own.
-    for (const { wsId, approval } of asks) scroll.appendChild(buildApprovalRow(wsId, approval));
-    for (const entry of entries) scroll.appendChild(buildAttentionRow(entry));
+    // A prompt sits in its project's card (TASK-0739). One whose project has
+    // no card keeps a row of its own, first: a prompt is the only thing on
+    // this panel that stops waiting for you on its own.
+    const carded = new Set(entries.map((e) => e.workspaceId));
+    for (const { wsId, approval } of asks) {
+      if (!carded.has(wsId)) scroll.appendChild(buildApprovalRow(wsId, approval));
+    }
+    for (const entry of entries) {
+      const mine = asks.filter((x) => x.wsId === entry.workspaceId).map((x) => x.approval);
+      scroll.appendChild(buildAttentionRow(entry, mine));
+    }
   }
   if (finished > 0) {
     const foot = document.createElement('button');

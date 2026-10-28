@@ -5,9 +5,11 @@
 // `buildApprovalRow`, `cardRow` and `attentionFingerprint` against a DOM just
 // big enough for them. Each test fails when one promise breaks:
 //
-// - permission prompts come first, each naming the worker, what it wants, how
-//   long it has waited and its project, under a heading that is not
-//   "Needs you", and "N finished today · sessions ›" stays under the cards;
+// - a permission prompt sits in its project's card in place of the line of
+//   the worker that asks, naming the worker, what it wants and how long it
+//   has waited (TASK-0739); one with no card keeps a row of its own first,
+//   with its project; the heading is not "Needs you", and "N finished today ·
+//   sessions ›" stays under the cards;
 // - a card's lines (TASK-0737): the name and the total cost; each worker's
 //   dot and a few words, or a live session's state with no workers; the
 //   health line on one line, git at its right; the since-line, need you
@@ -47,6 +49,7 @@ class FakeEl {
   replaceChildren(...nodes) { this.children = [...nodes]; }
   setAttribute(k, v) { this.attributes[k] = v; }
   addEventListener(kind, fn) { (this.listeners[kind] ??= []).push(fn); }
+  click() { this.fire('click'); }
   fire(kind) {
     let stopped = false;
     for (const fn of this.listeners[kind] ?? []) fn({ stopPropagation: () => { stopped = true; } });
@@ -126,37 +129,89 @@ function reset() {
 }
 const card = (over = {}) => ({ workspaceId: 'ws2', name: 'your-trainer', kind: 'project', message: 'Codex · turn finished — review · 6m', ts: '', ...over });
 
-test('prompts come first with their worker, wait and project, under Projects, and finished today stays', async () => {
+test('a prompt sits in its card in place of its worker, one with no card keeps its own row, and finished today stays (TASK-0739)', async () => {
   reset();
   ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts({ session: SESSION }) });
-  ctx.approvalsByWs.set('ws2', [{
-    approval_id: 'p1', session_id: 's1', agent_id: 'a1', tool: 'Bash', status: 'open',
-    prompt: 'python3 tools/scripts/sync-snapshot.py', ts: new Date(Date.now() - 40_000).toISOString(),
-  }]);
+  ctx.approvalsByWs.set('ws2', [
+    { approval_id: 'p1', session_id: 's1', agent_id: 'a1', tool: 'Bash', status: 'open',
+      prompt: 'python3 tools/scripts/sync-snapshot.py', ts: new Date(Date.now() - 40_000).toISOString() },
+    // Another session in the same project: no worker on this card is it.
+    { approval_id: 'p9', session_id: 's9', tool: 'Write', status: 'handed-to-terminal', prompt: 'lib/x.dart', ts: new Date().toISOString() },
+  ]);
+  // ws1 has no card.
+  ctx.approvalsByWs.set('ws1', [{ approval_id: 'p5', session_id: 's5', tool: 'Bash', status: 'open', prompt: 'ls', ts: new Date().toISOString() }]);
   ctx.finished = 4;
   ctx.__t.paintAttention([card()]);
   const scroll = ctx.attentionPanel.children[0];
-  const [head, prompt, row, foot] = scroll.children;
+  const [head, alone, row, foot] = scroll.children;
+  assert.equal(scroll.children.length, 4);
   assert.equal(head.textContent, 'Projects');
-  assert.ok(prompt.className.includes('ws-approval-row'));
   assert.ok(row.className.includes('ws-attention-row'));
   assert.equal(foot.text(), '4 finished todaysessions ›');
 
+  // The prompt with no card: a row of its own, first, naming its project.
+  assert.ok(alone.className.includes('ws-approval-row'));
+  assert.equal(alone.children[1].className, 'ws-approval-name');
+  assert.equal(alone.children[1].textContent, 'project-os-cockpit');
+
+  // In the card: main's line, then the planner's prompt where its line was,
+  // then the prompt that matches no worker.
+  const lines = row.find('ws-attention-workers')[0].children;
+  assert.deepEqual(lines.map((c) => [c.className, c.dataset.approvalId ?? c.text()]), [
+    ['ws-card-worker ws-card-link', 'main editing FEAT-0163.md'],
+    ['ws-approval-row status-open', 'p1'],
+    ['ws-approval-row status-handed-to-terminal', 'p9'],
+  ]);
+  const prompt = lines[1];
   const headLine = prompt.find('ws-approval-head')[0];
+  assert.equal(headLine.children[0].className, 'ws-approval-dot', 'the prompt took the card\'s dot class');
   assert.equal(headLine.find('ws-approval-title')[0].textContent, 'planner wants to run');
   assert.match(headLine.find('ws-approval-waited')[0].textContent, /^(39|40|41) s$/);
-  // The project on its own line under the worker, then the command whole.
-  assert.equal(prompt.children[1].className, 'ws-approval-name');
-  assert.equal(prompt.children[1].textContent, 'your-trainer');
-  assert.equal(prompt.children[2].textContent, 'python3 tools/scripts/sync-snapshot.py');
+  // No project name in its card, and no IDs: the head, the command whole, the answer.
+  assert.deepEqual(prompt.children.map((c) => c.className), ['ws-approval-head', 'ws-approval-cmd', 'ws-approval-meta']);
+  assert.equal(prompt.children[1].textContent, 'python3 tools/scripts/sync-snapshot.py');
+  assert.doesNotMatch(row.text(), /session|subagent|\bs1\b|\ba1\b/);
   assert.equal(prompt.find('ws-approval-approve').length, 1);
   assert.equal(prompt.find('ws-approval-deny').length, 1);
+  assert.equal(lines[2].find('ws-approval-note').length, 1);
+  // A click in a prompt stays in it; on its own row it has nothing to stop.
+  assert.equal(prompt.fire('click'), true, 'a click in a prompt also opened the card\'s page');
+  assert.equal(alone.fire('click'), false);
 
-  // main's own prompt names main; an agent the session has not listed yet is "a subagent".
-  const main = ctx.__t.buildApprovalRow('ws2', { approval_id: 'p2', session_id: 's1', tool: 'Write', status: 'open', prompt: 'x' });
-  assert.equal(main.find('ws-approval-title')[0].textContent, 'main wants to use Write');
+  // The prompt for main takes main's line; an agent the session has not listed yet is "a subagent".
+  ctx.approvalsByWs.set('ws2', [{ approval_id: 'p2', session_id: 's1', tool: 'Write', status: 'open', prompt: 'x' }]);
+  const mainHeld = ctx.__t.buildAttentionRow(card(), ctx.approvalsByWs.get('ws2')).find('ws-attention-workers')[0].children;
+  assert.deepEqual(mainHeld.map((c) => c.className.split(' ')[0]), ['ws-approval-row', 'ws-card-worker']);
+  assert.equal(mainHeld[0].find('ws-approval-title')[0].textContent, 'main wants to use Write');
   const unknown = ctx.__t.buildApprovalRow('ws2', { approval_id: 'p3', session_id: 's1', agent_id: 'zz', tool: 'Bash', status: 'open', prompt: 'x' });
   assert.equal(unknown.find('ws-approval-title')[0].textContent, 'a subagent wants to run');
+
+  // A card with no workers still carries its prompt.
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts() });
+  const bare = ctx.__t.buildAttentionRow(card(), ctx.approvalsByWs.get('ws2'));
+  assert.equal(bare.find('ws-attention-workers')[0].children[0].dataset.approvalId, 'p2');
+});
+
+test('the card\'s main area is not a button, so a prompt\'s buttons can sit in it, and a key opens it (TASK-0739)', async () => {
+  reset();
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', facts: facts() });
+  const main = ctx.__t.buildAttentionRow(card()).find('ws-attention-main')[0];
+  assert.equal(main.tag, 'div');
+  assert.equal(main.attributes.role, 'button');
+  assert.equal(main.tabIndex, 0);
+  const key = (k, target = main) => { let stopped = false; for (const fn of main.listeners.keydown) fn({ key: k, target, preventDefault: () => { stopped = true; } }); return stopped; };
+  for (const k of ['Enter', ' ']) {
+    ctx.log.length = 0;
+    assert.equal(key(k), true);
+    await tick(); await tick();
+    assert.deepEqual(ctx.log, ['open ws2', 'nav ~overview'], `${JSON.stringify(k)} did not open the card`);
+  }
+  // Another key, or Enter on a button inside the card, is left alone.
+  ctx.log.length = 0;
+  assert.equal(key('a'), false);
+  assert.equal(key('Enter', {}), false);
+  await tick();
+  assert.deepEqual(ctx.log, []);
 });
 
 test('a card has its lines: name and cost; each worker; health on one line; since-line (TASK-0737)', async () => {

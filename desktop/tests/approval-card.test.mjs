@@ -40,7 +40,9 @@ test('an open prompt offers an answer and shows the command whole', () => {
   assert.equal(card.actionable, true);
   assert.equal(card.title, 'Claude asks to run a command');
   assert.equal(card.command, 'rm -rf build');
-  assert.equal(card.session, 'session 9baeb548');
+  // No session or subagent ID (TASK-0739, Edwin: "they have no meaning to me").
+  assert.equal('session' in card, false);
+  assert.doesNotMatch(JSON.stringify(text({ ...open, agent_id: 'agent-12345678' })), /9baeb548|12345678/);
   assert.equal(card.note, '');
 });
 
@@ -55,18 +57,27 @@ test('a long command is not cut', () => {
   assert.doesNotMatch(rule, /ellipsis|nowrap/);
 });
 
-test('a prompt is a plain row with its answer as two words, not a bordered box with buttons', () => {
-  // TASK-0670: Edwin did not want the box or the full-width buttons.
+test('a prompt is a tinted box with no line, with its answer as two words, not buttons', () => {
+  // TASK-0739: Edwin chose the box over TASK-0670's plain row once the cards
+  // had a line; no line of its own, so it is not mistaken for a card. TASK-0670
+  // still holds for the buttons: no full-width buttons.
   const sheet = fs.readFileSync(css, 'utf8');
   const row = sheet.match(/\.ws-approval-row \{[^}]*\}/)?.[0] ?? '';
   assert.notEqual(row, '');
-  assert.doesNotMatch(row, /border:|background:/);
+  assert.match(row, /background: var\(--prompt-tint\)/);
+  assert.match(row, /--prompt-tint: color-mix\(in srgb, var\(--severity-critical\)/);
+  assert.match(row, /border-radius: 6px/);
+  assert.doesNotMatch(row, /border:/);
+  assert.match(sheet, /\.ws-approval-row\.status-handed-to-terminal \{ --prompt-tint: color-mix\(in srgb, var\(--text-faint\)/);
+  // Its own dot, red whatever the card's state.
+  assert.match(sheet, /\.ws-approval-dot \{[^}]*background: var\(--severity-critical\)/);
   const buttons = sheet.match(/\.ws-approval-actions button \{[^}]*\}/)?.[0] ?? '';
   assert.match(buttons, /border: none/);
   assert.doesNotMatch(buttons, /flex: 1/);
   const build = extractFunction('buildApprovalRow');
   assert.match(build.toString(), /meta\.appendChild\(actions\)/,
-    'Approve and Deny sit on the session line');
+    'Approve and Deny sit on the last line');
+  assert.doesNotMatch(build.toString(), /ws-approval-session|text\.session|session_id/, 'the session line is back');
 });
 
 test('a prompt handed to the terminal offers no answer, and says why in its own number', () => {

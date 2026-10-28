@@ -3376,6 +3376,7 @@ a.ov-phase-title:hover {
   text-align: left;
   color: var(--text);
 }
+.ws-attention-main:focus-visible { outline: 2px solid var(--accent-link); outline-offset: -2px; border-radius: 8px; }
 /* The session's state and nothing else (TASK-0737): empty with no live
  * session, so a quiet project's card has no dot to explain. */
 .ws-attention-dot {
@@ -3462,18 +3463,23 @@ a.ov-phase-title:hover {
  * a person approves exactly what they can read, so it wraps and scrolls and
  * is never cut with an ellipsis, unlike every other line on these cards.
  *
- * A row like the list's other rows: no border and no fill of its own, which
- * the first cut had and Edwin did not want (TASK-0670). The red dot says it is
- * urgent. Every line under the head starts where the project name does, 16px
- * in: the dot's 8px plus the head's 8px gap. */
+ * It sits in its project's card, in place of its worker's line (TASK-0739,
+ * Edwin's layout C): a red-tinted box with no line, so it reads as part of the
+ * card and not as a card. TASK-0670's plain row went once the cards had a
+ * line around them; Edwin chose the box over it on 2026-10-28. Every line under
+ * the head starts 16px in: the dot's 8px plus the head's 8px gap. */
 .ws-approval-row {
+  --prompt-tint: color-mix(in srgb, var(--severity-critical) 13%, var(--bg));
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 6px 4px 6px 8px;
+  margin: 2px 0;
+  padding: 6px 8px;
   border-radius: 6px;
+  background: var(--prompt-tint);
+  cursor: default;
 }
-.ws-approval-row:hover { background: var(--row-hover); }
+.ws-approval-row.status-handed-to-terminal { --prompt-tint: color-mix(in srgb, var(--text-faint) 14%, var(--bg)); }
 .ws-approval-row > :not(.ws-approval-head) { margin-left: 16px; }
 .ws-approval-head {
   display: flex;
@@ -3487,8 +3493,8 @@ a.ov-phase-title:hover {
   text-align: left;
   color: var(--text);
 }
-.ws-approval-row .ws-attention-dot { background: var(--severity-critical); align-self: center; margin-top: 0; }
-.ws-approval-row.status-handed-to-terminal .ws-attention-dot { background: var(--text-faint); }
+.ws-approval-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; align-self: center; background: var(--severity-critical); }
+.ws-approval-row.status-handed-to-terminal .ws-approval-dot { background: var(--text-faint); }
 .ws-approval-name { font-weight: 600; font-size: 12px; }
 .ws-approval-title { font-size: 11.5px; color: var(--text-muted); }
 .ws-approval-cmd {
@@ -3504,13 +3510,12 @@ a.ov-phase-title:hover {
   border-left: 2px solid var(--border);
   color: var(--text);
 }
-/* The session on the left, the answer at the right end of the same line. */
+/* The answer, at the right of the last line. */
 .ws-approval-meta {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
-.ws-approval-session { font-size: 10.5px; color: var(--text-faint); }
 .ws-approval-note { font-size: 11px; color: var(--text-muted); }
 .ws-approval-actions {
   margin-left: auto;
