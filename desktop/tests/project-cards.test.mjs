@@ -426,6 +426,47 @@ test('a digest the sidecar reports as unavailable keeps the last since-line (TAS
   assert.equal(box.digests.get('ws1').transitions, 145);
 });
 
+test('each card\'s last since-line counts survive a restart, and bad storage changes nothing (TASK-0744)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const fn = (name) => { const a = renderer.indexOf(`function ${name}(`); return renderer.slice(a, renderer.indexOf('\n}\n', a) + 3); };
+  const store = {};
+  const box = (stored, failing = false) => {
+    if (stored !== undefined) store['cockpit.cardDigests'] = stored;
+    const ctx2 = vm.createContext({
+      localStorage: {
+        getItem: (k) => { if (failing) throw new Error('no'); return store[k] ?? null; },
+        setItem: (k, v) => { if (failing) throw new Error('no'); store[k] = v; },
+      },
+      digests: new Map(), fleetHealth: new Map(), JSON,
+    });
+    vm.runInContext(`${fn('digestFor')}${fn('loadSavedDigests')}${fn('rememberDigest')}`
+      + "const SAVED_DIGESTS_KEY = 'cockpit.cardDigests'; const savedDigests = loadSavedDigests();"
+      + 'globalThis.t = { digestFor, savedDigests };', ctx2);
+    return ctx2;
+  };
+  const d = { transitions: 10, needsYou: 3, seenAt: 's', computedAt: 'c' };
+  // A reading is remembered…
+  const first = box('{}');
+  first.fleetHealth.set('ws1', { digest: d });
+  assert.deepEqual({ ...first.t.digestFor('ws1') }, d);
+  // …and after a restart, with no reading yet, it is what the card shows.
+  const second = box();
+  assert.deepEqual({ ...second.t.digestFor('ws1') }, d, 'the line waited for the first reading');
+  // A live reading wins, and is remembered in its turn.
+  second.digests.set('ws1', { ...d, needsYou: 2 });
+  assert.equal(second.t.digestFor('ws1').needsYou, 2);
+  assert.equal(box().t.digestFor('ws1').needsYou, 2);
+  // Rubbish, or storage that throws: nothing remembered, nothing breaks.
+  assert.equal(box('not json').t.digestFor('ws1'), undefined);
+  assert.equal(box('{"ws1": {"transitions": "x"}}').t.digestFor('ws1'), undefined);
+  const failing = box(undefined, true);
+  failing.fleetHealth.set('ws1', { digest: d });
+  assert.deepEqual({ ...failing.t.digestFor('ws1') }, d);
+  // A sidecar that says it is ready is asked for its counts at once.
+  const ready = renderer.slice(renderer.indexOf("case 'ready': {"), renderer.indexOf("case 'ready': {") + 900);
+  assert.match(ready, /sidecarUrls\.set\(p\.workspaceId, p\.url\);[\s\S]*void refreshDigests\(true\)\.then\(\(\) => paintAttention\(attentionEntries\(\)\)\);[\s\S]*if \(p\.workspaceId !== activeId\)/);
+});
+
 test('a session reading that lands after a switch is not shown as the new project\'s (TASK-0742)', async () => {
   const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
   const start = renderer.indexOf('async function refreshAgentSnapshot(');

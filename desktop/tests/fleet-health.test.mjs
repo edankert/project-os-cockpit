@@ -206,6 +206,28 @@ test('a cockpit:validation event updates the row without a re-fetch', async () =
   await sc.close();
 });
 
+test('a sidecar taking over a row keeps the background pass\'s since-line counts (TASK-0744)', async () => {
+  const root = await workspaceDir('keeps-digest');
+  const sc = await fakeSidecar({ root, report: okReport() });
+  await fs.mkdir(path.join(root, '.cockpit'), { recursive: true });
+  await fs.writeFile(path.join(root, '.cockpit', 'url'), sc.url);
+  mod.__configureFleetHealth(() => [{ id: 'w', name: 'w', root }]);
+  const digest = { seenAt: '2026-08-04T13:55:52Z', transitions: 10, needsYou: 3, computedAt: '2026-10-25T17:03:56Z' };
+  mod.setHealthRow({ workspaceId: 'w', name: 'w', root, state: 'ok', errors: 0, warnings: 0, checkedAt: null, source: 'cold', digest });
+  await mod.refreshLiveWorkspaces();
+  assert.equal(rowFor('w').source, 'live');
+  assert.deepEqual(rowFor('w').digest, digest, 'the sidecar\'s first row dropped the counts');
+  await until(() => sc.clientCount > 0, 3000, 'the SSE client to attach');
+  sc.push(failingReport(2));
+  await until(() => rowFor('w').state === 'failing', 3000, 'the SSE event to arrive');
+  assert.deepEqual(rowFor('w').digest, digest, 'a validation event dropped the counts');
+  // A row with counts of its own keeps them; none before, none after.
+  const fresh = { ...digest, transitions: 11 };
+  assert.equal(mod.keepDigest({ digest }, { digest: fresh }).digest, fresh);
+  assert.equal('digest' in mod.keepDigest(undefined, { state: 'ok' }), false);
+  await sc.close();
+});
+
 test('a dead sidecar degrades to unknown rather than freezing on its last report', async () => {
   const root = await workspaceDir('dies');
   const sc = await fakeSidecar({ root, report: failingReport(5) });

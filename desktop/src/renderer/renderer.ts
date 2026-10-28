@@ -1079,6 +1079,9 @@ cockpitApi.sidecar.onEvent((ev) => {
       // discarding the rest here is why "one line per workspace" looked
       // impossible — the data was arriving and being thrown away.
       sidecarUrls.set(p.workspaceId, p.url);
+      // Its since-line counts at once, not at the next 30-second turn: until
+      // they come the card has only the background pass's (TASK-0744).
+      void refreshDigests(true).then(() => paintAttention(attentionEntries()));
       if (p.workspaceId !== activeId) { void refreshAttention(); return; }
       sidecarBaseUrl = p.url;
       setSidecarStatus('ready');
@@ -17025,15 +17028,39 @@ function finishedTodayCount(): number {
  */
 function digestFor(wsId: string): DigestSummary | undefined {
   const live = digests.get(wsId);
-  if (live) return live;
   const cold = fleetHealth.get(wsId)?.digest;
-  if (!cold) return undefined;
-  return {
+  const d = live ?? (cold ? {
     transitions: cold.transitions,
     needsYou: cold.needsYou,
     seenAt: cold.seenAt,
     computedAt: cold.computedAt,
-  };
+  } : undefined);
+  if (!d) return savedDigests.get(wsId);
+  rememberDigest(wsId, d);
+  return d;
+}
+
+const SAVED_DIGESTS_KEY = 'cockpit.cardDigests';
+/** Each card's last since-line counts, kept in this window's storage so a
+ *  restart shows them until the first reading arrives (TASK-0744). A
+ *  convenience: storage that fails costs only the lines after a restart. */
+const savedDigests = loadSavedDigests();
+
+function loadSavedDigests(): Map<string, DigestSummary> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVED_DIGESTS_KEY) || '{}') as Record<string, DigestSummary>;
+    return new Map(Object.entries(raw).filter(([, d]) => d && typeof d.transitions === 'number'
+      && typeof d.needsYou === 'number' && typeof d.seenAt === 'string'));
+  } catch {
+    return new Map();
+  }
+}
+
+function rememberDigest(wsId: string, d: DigestSummary): void {
+  const prev = savedDigests.get(wsId);
+  if (prev && JSON.stringify(prev) === JSON.stringify(d)) return;
+  savedDigests.set(wsId, d);
+  try { localStorage.setItem(SAVED_DIGESTS_KEY, JSON.stringify(Object.fromEntries(savedDigests))); } catch { /* lines only */ }
 }
 
 /** Keep the project's live work in the headline without losing an older

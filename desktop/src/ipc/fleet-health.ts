@@ -160,6 +160,13 @@ function emptyRow(ws: { id: string; name: string; root: string }): HealthRow {
 }
 
 /** Fold a sidecar's `/api/cockpit/validation` payload into a row. */
+/** A row the sidecar's validation replaces keeps the background pass's
+ *  since-line counts (TASK-0742's sequel, TASK-0744): the validation has none,
+ *  and the card went without its line until the renderer asked the sidecar. */
+export function keepDigest(prev: HealthRow | undefined, next: HealthRow): HealthRow {
+  return prev?.digest && !next.digest ? { ...next, digest: prev.digest } : next;
+}
+
 export function rowFromReport(
   ws: { id: string; name: string; root: string },
   report: Record<string, unknown>,
@@ -286,7 +293,7 @@ function subscribe(ws: { id: string; name: string; root: string }, url: string):
       if (currentEvent === 'cockpit:validation') {
         try {
           const report = JSON.parse(currentData) as Record<string, unknown>;
-          health.set(ws.id, rowFromReport(ws, report, 'live'));
+          health.set(ws.id, keepDigest(health.get(ws.id), rowFromReport(ws, report, 'live')));
           notify?.();
         } catch { /* malformed frame — keep the last good row */ }
       }
@@ -340,7 +347,7 @@ export async function refreshLiveWorkspaces(): Promise<void> {
     // would otherwise sit at `unknown` indefinitely.
     if (fresh) {
       const report = await fetchValidation(url);
-      if (report) { health.set(ws.id, rowFromReport(ws, report, 'live')); notify?.(); }
+      if (report) { health.set(ws.id, keepDigest(health.get(ws.id), rowFromReport(ws, report, 'live'))); notify?.(); }
     }
   }));
   // A workspace removed from the list should not linger.
