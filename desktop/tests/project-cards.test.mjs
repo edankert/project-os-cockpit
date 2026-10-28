@@ -496,6 +496,83 @@ test('amber pulses in the first hour of waiting, red at any age, seen or not; bl
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.ws-attention-dot \{ animation: none !important; \}/);
 });
 
+test('the line above the Projects panel drags it taller and shorter, within limits, and remembers (TASK-0747)', async () => {
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const fn = (name) => { const a = renderer.indexOf(`function ${name}(`); return renderer.slice(a, renderer.indexOf('\n}\n', a) + 3); };
+  const consts = renderer.slice(renderer.indexOf("const PROJECTS_HEIGHT_KEY"), renderer.indexOf('function clampProjectsHeight('));
+  const start = renderer.slice(renderer.indexOf('{\n    const stored = loadStoredWidth(PROJECTS_HEIGHT_KEY'), renderer.indexOf("attachProjectsSplitter($('#splitter-projects'));"));
+  assert.ok(consts.includes('TREE_HEIGHT_MIN') && start.includes('setProjectsHeight(stored)'), 'the start-up block moved');
+  const boot = (stored, failing = false) => {
+    const store = stored === undefined ? {} : { 'cockpit:projects-height': stored };
+    const listeners = {}; const docListeners = {};
+    const classes = new Set(); const props = {};
+    const panel = {
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+      style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } },
+      getBoundingClientRect: () => ({ height: 200 }),
+      parentElement: { getBoundingClientRect: () => ({ height: 700 }) },
+    };
+    const el = { classList: { add() {}, remove() {} }, addEventListener: (k, f) => { listeners[k] = f; } };
+    const ctx2 = vm.createContext({
+      attentionPanel: panel, Math, String, parseInt, Number,
+      localStorage: {
+        getItem: (k) => { if (failing) throw new Error('no'); return store[k] ?? null; },
+        setItem: (k, v) => { if (failing) throw new Error('no'); store[k] = v; },
+        removeItem: (k) => { if (failing) throw new Error('no'); delete store[k]; },
+      },
+      document: { addEventListener: (k, f) => { docListeners[k] = f; }, removeEventListener: (k) => { delete docListeners[k]; } },
+    });
+    vm.runInContext(`${consts}${fn('clampProjectsHeight')}${fn('setProjectsHeight')}${fn('attachProjectsSplitter')}${fn('loadStoredWidth')}${start}attachProjectsSplitter(globalThis.el);`, Object.assign(ctx2, { el }));
+    const drag = (dy) => {
+      listeners.mousedown({ clientY: 500, preventDefault() {} });
+      docListeners.mousemove({ clientY: 500 + dy });
+      docListeners.mouseup();
+      assert.equal(docListeners.mousemove, undefined, 'the drag outlived the release');
+    };
+    return { store, classes, props, drag, dblclick: () => listeners.dblclick() };
+  };
+  // Nothing stored: the panel follows its cards.
+  const a = boot();
+  assert.ok(!a.classes.has('has-height'));
+  // Up 80 px from 200: 280, held and remembered.
+  a.drag(-80);
+  assert.equal(a.props['--projects-height'], '280px');
+  assert.ok(a.classes.has('has-height'));
+  assert.equal(a.store['cockpit:projects-height'], '280');
+  // Down is shorter; never under 60, never leaving the tree under 96 of the pane's 700.
+  a.drag(50); assert.equal(a.props['--projects-height'], '150px');
+  a.drag(1000); assert.equal(a.props['--projects-height'], '60px');
+  a.drag(-1000); assert.equal(a.props['--projects-height'], '604px');
+  // A restart keeps it.
+  const b = boot('604');
+  assert.equal(b.props['--projects-height'], '604px');
+  assert.ok(b.classes.has('has-height'));
+  // A double-click forgets it, and the panel follows its cards again.
+  b.dblclick();
+  assert.ok(!b.classes.has('has-height'));
+  assert.equal(b.props['--projects-height'], undefined);
+  assert.equal(b.store['cockpit:projects-height'], undefined);
+  // Rubbish, a height under the floor, or storage that throws: the panel follows its cards, and a drag still works.
+  for (const bad of ['abc', '12']) assert.ok(!boot(bad).classes.has('has-height'), bad);
+  const c = boot(undefined, true);
+  c.drag(-20);
+  assert.equal(c.props['--projects-height'], '220px');
+});
+
+test('the divider straddles the panel\'s top line, shows only with the panel, and the tree keeps 96 px (TASK-0747)', async () => {
+  const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
+  const html = await fs.readFile(path.join(dist, 'index.html'), 'utf-8');
+  assert.match(html, /<div id="splitter-projects" class="splitter-projects"[^>]*><\/div>\s*<div id="ws-attention"/, 'the divider is not just above the panel');
+  const rule = (sel) => Array.from(css.matchAll(new RegExp(`(?:^|\\n)${sel.replace(/[.*+()-]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`, 'g')), (m) => m[1]).join(' ');
+  assert.match(rule('.splitter-projects'), /cursor: row-resize;[\s\S]*/);
+  assert.match(rule('.splitter-projects'), /margin: -3px 0;/);
+  assert.match(css, /\.splitter-projects:has\(\+ \.ws-attention\[hidden\]\) \{ display: none; \}/);
+  const held = rule('.ws-attention.has-height');
+  assert.match(held, /height: var\(--projects-height\);/);
+  assert.match(held, /min-height: 60px;/);
+  assert.match(held, /max-height: calc\(100% - 96px\);/);
+});
+
 test('a dismiss lasts until a worker starts or a glyph changes, not while a run counts up', async () => {
   reset();
   const fp = () => ctx.__t.attentionFingerprint(card(), undefined);

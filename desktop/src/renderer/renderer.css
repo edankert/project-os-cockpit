@@ -3326,6 +3326,27 @@ a.ov-phase-title:hover {
   gap: 1px;
 }
 .ws-attention[hidden] { display: none !important; }
+/* The divider above the Projects panel (TASK-0747, Edwin: "Can we make the
+ * projects section divider slide up and down?"). It straddles the panel's top
+ * line, 3 px either side, and shows only while the panel does. A dragged
+ * height holds until a double-click; the tree keeps at least 96 px even when
+ * the window is made smaller later. */
+.splitter-projects {
+  flex: none;
+  position: relative;
+  z-index: 5;
+  height: 6px;
+  margin: -3px 0;
+  cursor: row-resize;
+  user-select: none;
+}
+.splitter-projects:hover, .splitter-projects.is-dragging { background: var(--accent-soft); }
+.splitter-projects:has(+ .ws-attention[hidden]) { display: none; }
+.ws-attention.has-height {
+  height: var(--projects-height);
+  min-height: 60px;
+  max-height: calc(100% - 96px);
+}
 /* `min-height: 0` is load-bearing and easy to omit: a flex child defaults to
  * `min-height: auto`, refuses to shrink below its content, and this region
  * would grow the panel instead of scrolling inside it. */

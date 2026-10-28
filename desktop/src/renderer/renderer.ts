@@ -15844,6 +15844,58 @@ const agentStripDetail = $<HTMLDivElement>('#agent-strip-detail');
 const agentStripDetailBody = $<HTMLDivElement>('#agent-strip-detail-body');
 const attentionPanel = $<HTMLDivElement>('#ws-attention');
 
+// The Projects panel's height, set by dragging the line above it (TASK-0747).
+// Unset, the panel follows its cards up to 45% of the pane.
+const PROJECTS_HEIGHT_KEY = 'cockpit:projects-height';
+const PROJECTS_HEIGHT_MIN = 60;
+/** What the note tree above keeps, however far the divider is dragged. */
+const TREE_HEIGHT_MIN = 96;
+
+function clampProjectsHeight(px: number, paneHeight: number): number {
+  return Math.round(Math.max(PROJECTS_HEIGHT_MIN, Math.min(paneHeight - TREE_HEIGHT_MIN, px)));
+}
+
+/** Hold the panel at `px`, or let it follow its cards again with `null`. */
+function setProjectsHeight(px: number | null): void {
+  if (px == null) {
+    attentionPanel.classList.remove('has-height');
+    attentionPanel.style.removeProperty('--projects-height');
+    try { localStorage.removeItem(PROJECTS_HEIGHT_KEY); } catch { /* ignore */ }
+    return;
+  }
+  attentionPanel.style.setProperty('--projects-height', `${px}px`);
+  attentionPanel.classList.add('has-height');
+  try { localStorage.setItem(PROJECTS_HEIGHT_KEY, String(px)); } catch { /* ignore */ }
+}
+
+function attachProjectsSplitter(el: HTMLElement): void {
+  el.addEventListener('mousedown', (downEv) => {
+    downEv.preventDefault();
+    el.classList.add('is-dragging');
+    const startY = downEv.clientY;
+    const startHeight = attentionPanel.getBoundingClientRect().height;
+    const paneHeight = attentionPanel.parentElement?.getBoundingClientRect().height ?? 0;
+    // Up is taller: the panel's top edge is the one being dragged.
+    const onMove = (moveEv: MouseEvent): void => {
+      setProjectsHeight(clampProjectsHeight(startHeight - (moveEv.clientY - startY), paneHeight));
+    };
+    const onUp = (): void => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      el.classList.remove('is-dragging');
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+  el.addEventListener('dblclick', () => setProjectsHeight(null));
+}
+
+{
+  const stored = loadStoredWidth(PROJECTS_HEIGHT_KEY, 0);
+  if (stored >= PROJECTS_HEIGHT_MIN) setProjectsHeight(stored);
+}
+attachProjectsSplitter($<HTMLDivElement>('#splitter-projects'));
+
 /** Hold an element's redraws while the mouse button is down over it, and run
  *  the last one held just after the release (TASK-0733).
  *
