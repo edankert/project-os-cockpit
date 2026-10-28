@@ -32,7 +32,7 @@ import * as path from 'node:path';
 
 import { getAllWorkspaces } from './workspaces';
 import {
-  readProjectFacts, factsDiffer, carryFacts, healthFact, savedFactsJson, loadSavedFacts,
+  readProjectFacts, factsDiffer, carryFacts, holdsLive, healthFact, savedFactsJson, loadSavedFacts,
   type ColdHealth, type ProjectFacts,
 } from './project-facts';
 import { sidecarUrlFor, pythonExecutable } from './sidecar';
@@ -572,10 +572,17 @@ export async function refreshProjectFacts(
   read: (url: string | null) => Promise<ProjectFacts> = (url) => readProjectFacts(url),
 ): Promise<void> {
   const all = getWorkspaces();
-  const read_ = await Promise.all(all.map(async (ws) => [ws.id, await read(sidecarUrlFor(ws.id))] as const));
+  const read_ = await Promise.all(all.map(async (ws) => {
+    const url = sidecarUrlFor(ws.id);
+    return [ws.id, !!url, await read(url)] as const;
+  }));
   const now = Date.now();
   let changed = false;
-  for (const [id, readNow] of read_) {
+  for (const [id, hasSidecar, readNow] of read_) {
+    // One missed read of a running sidecar changes nothing (TASK-0741).
+    const missed = hasSidecar && !readNow.live ? (missedReads.get(id) ?? 0) + 1 : 0;
+    if (missed) missedReads.set(id, missed); else missedReads.delete(id);
+    if (holdsLive(projectFacts.get(id), hasSidecar, missed)) continue;
     // A project with no sidecar keeps its last facts (TASK-0729).
     const facts = carryFacts(projectFacts.get(id), readNow, coldHealth.get(id), now);
     if (factsDiffer(projectFacts.get(id), facts)) changed = true;
@@ -583,13 +590,16 @@ export async function refreshProjectFacts(
   }
   const live = new Set(all.map((ws) => ws.id));
   for (const id of Array.from(projectFacts.keys())) {
-    if (!live.has(id)) { projectFacts.delete(id); coldHealth.delete(id); changed = true; }
+    if (!live.has(id)) { projectFacts.delete(id); coldHealth.delete(id); missedReads.delete(id); changed = true; }
   }
   if (changed) {
     notify?.();
     void saveFacts();
   }
 }
+
+/** Each running sidecar's missed reads in a row (TASK-0741). */
+const missedReads = new Map<string, number>();
 
 // ---- The last facts, saved (TASK-0729) ----------------------------------
 

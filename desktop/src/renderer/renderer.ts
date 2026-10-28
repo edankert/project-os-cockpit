@@ -17322,6 +17322,13 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
     : 'Review';
   const dot = document.createElement('span');
   dot.className = 'ws-attention-dot';
+  // Workers from an old reading, with no live state to say otherwise: an open
+  // grey ring, and when it was read on hover. It replaced the "seen 25 min
+  // ago" line, which came and went (TASK-0741, Edwin's idea).
+  if (h.seen && !live && entry.kind !== 'needs-input' && entry.kind !== 'waiting') {
+    dot.classList.add('is-kept');
+    dot.title = `Read ${h.seen.replace(/^seen /, '')}, when this project last had a sidecar. Nothing has been heard from its session since.`;
+  }
   const body = document.createElement('span');
   body.className = 'ws-attention-body';
 
@@ -17392,14 +17399,6 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
       line.appendChild(el);
     }
     for (const a of asks) if (!placed.has(a)) line.appendChild(buildApprovalRow(entry.workspaceId, a, true));
-    // When a kept session was read, on a line of its own under its workers.
-    if (h.seen) {
-      const seen = document.createElement('span');
-      seen.className = 'ws-card-seen';
-      seen.textContent = h.seen;
-      seen.title = 'This session was read when its project was last open. Nothing has been heard from it since.';
-      line.appendChild(seen);
-    }
     body.appendChild(line);
   } else if (live || entry.kind === 'needs-input' || entry.kind === 'waiting') {
     const msg = document.createElement('span');

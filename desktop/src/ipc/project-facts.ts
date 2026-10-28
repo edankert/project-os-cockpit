@@ -154,6 +154,18 @@ export function carryFacts(
   return out;
 }
 
+/** How many reads in a row a running sidecar may miss before its project's
+ *  facts go to the saved reading (TASK-0741). One read missing the timeout
+ *  showed "seen just now" for 15 s, until the next read. */
+export const MISSES_BEFORE_NOT_LIVE = 2;
+
+/** Whether a missed read leaves the last live facts as they are: the facts
+ *  were live, the project has a sidecar, and it has missed fewer reads in a
+ *  row than `MISSES_BEFORE_NOT_LIVE`. */
+export function holdsLive(prev: ProjectFacts | undefined, hasSidecar: boolean, missed: number): boolean {
+  return !!prev?.live && hasSidecar && missed > 0 && missed < MISSES_BEFORE_NOT_LIVE;
+}
+
 /** The saved form: the version, then each project's facts by workspace id. */
 export function savedFactsJson(facts: Map<string, ProjectFacts>): string {
   return JSON.stringify({ version: 1, facts: Object.fromEntries(facts) });

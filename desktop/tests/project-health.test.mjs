@@ -207,6 +207,20 @@ test('a project with no sidecar keeps its last facts, not live, and a live read 
   assert.equal(pf.carryFacts(undefined, pf.unknownFacts(NOW), undefined, NOW).live, false);
 });
 
+test('a running sidecar\'s facts stay live after one missed read, and go after the second (TASK-0741)', async () => {
+  assert.equal(pf.MISSES_BEFORE_NOT_LIVE, 2);
+  assert.equal(pf.holdsLive(live(), true, 1), true, 'one miss changed the card');
+  assert.equal(pf.holdsLive(live(), true, 2), false, 'two misses kept it live');
+  assert.equal(pf.holdsLive(live(), false, 1), false, 'a project with no sidecar was held');
+  assert.equal(pf.holdsLive(live({ live: false }), true, 1), false, 'a kept reading was held as live');
+  assert.equal(pf.holdsLive(live(), true, 0), false);
+  assert.equal(pf.holdsLive(undefined, true, 1), false);
+  // The refresh counts the misses per project and skips the held ones.
+  const src = await fs.readFile(path.join(here, '..', 'src', 'ipc', 'fleet-health.ts'), 'utf-8');
+  assert.match(src, /const missed = hasSidecar && !readNow\.live \? \(missedReads\.get\(id\) \?\? 0\) \+ 1 : 0;\s+if \(missed\) missedReads\.set\(id, missed\); else missedReads\.delete\(id\);\s+if \(holdsLive\(projectFacts\.get\(id\), hasSidecar, missed\)\) continue;/);
+  assert.match(src, /return \[ws\.id, !!url, await read\(url\)\] as const;/);
+});
+
 test('the cold pass replaces the kept CI and tests, never a live reading', () => {
   const cold = { ci: { state: 'passed', glyph: '✓', text: 'CI', bad: false }, tests: null };
   const kept = pf.carryFacts(live(), pf.unknownFacts(NOW), cold, NOW);

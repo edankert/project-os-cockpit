@@ -29,6 +29,7 @@ tasks:
   - "[[TASK-0738-Each-Project-Card-Has-A-Line-Around-It]]"
   - "[[TASK-0739-A-Permission-Prompt-Sits-In-Its-Project-Card-Under-Its-Worker]]"
   - "[[TASK-0740-A-Project-Card-With-No-Active-Session-Has-A-Grey-Dot]]"
+  - "[[TASK-0741-An-Old-Reading-Is-An-Open-Grey-Dot-And-One-Missed-Read-Changes-Nothing]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"
