@@ -171,6 +171,30 @@ test('each active phase is drawn in two lines, with its dots and its hint', () =
   assert.equal(third.find('pl-hint')[0].textContent, 'close out');
 });
 
+test('an active phase\'s bar starts under its title, 6 px tall, and the phase has room below it (TASK-0749)', async () => {
+  const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
+  const rule = (sel) => Array.from(css.matchAll(new RegExp(`(?:^|\\n)${sel.replace(/[.*+()>-]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`, 'g')), (m) => m[1]).join(' ');
+  const row = rule('.pl-phase.is-active');
+  // The first line's ID, title and dots are the grid's three columns…
+  assert.match(row, /display: grid;/);
+  assert.match(row, /grid-template-columns: auto minmax\(0, 1fr\) auto;/);
+  assert.match(row, /column-gap: 7px; row-gap: 2px;/);
+  assert.match(row, /padding-bottom: 9px;/);
+  assert.match(rule('.pl-phase.is-active > .pl-line:first-child'), /display: contents;/);
+  // …the bar spans the title's and the dots' columns, so it starts where the title starts…
+  assert.match(rule('.pl-phase.is-active > .pl-progress'), /grid-column: 2 \/ -1;/);
+  // …and the hint keeps the left edge.
+  assert.match(rule('.pl-phase.is-active > .pl-hint'), /grid-column: 1 \/ -1;/);
+  const bar = rule('.pl-progress .pl-bar');
+  assert.match(bar, /height: 6px; border-radius: 3px;/);
+  // The folded lines are not laid out this way.
+  assert.doesNotMatch(css, /\.pl-phase\.is-(planned|completed)[^{]*\{[^}]*display: grid/);
+  // And the parts the grid places are the row's first children, in this order.
+  const [first] = draw().children.filter((c) => c.className.includes('pl-phase'));
+  assert.deepEqual(first.children.map((c) => c.className), ['pl-line', 'pl-line pl-progress']);
+  assert.deepEqual(first.children[0].children.map((c) => c.className.split(' ')[0]), ['nav-id', 'scope-name', 'pl-dots']);
+});
+
 test('Planned and Completed are folded lines with a count, listing their phases when opened', () => {
   const wrap = draw();
   const folds = wrap.find('pl-fold');

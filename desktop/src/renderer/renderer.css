@@ -3920,9 +3920,25 @@ li[data-rel].agent-touched {
 .pl-dots { flex: none; display: inline-flex; gap: 3px; margin-left: auto; }
 .pl-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wc, var(--text-faint)); }
 .pl-progress .pl-bar {
-  flex: 1 1 auto; height: 4px; border-radius: 2px;
+  flex: 1 1 auto; height: 6px; border-radius: 3px;
   background: var(--border); overflow: hidden;
 }
+/* An active phase's bar starts under its title, not its ID, 2 px below it,
+   and the phase has 9 px below it, so the bar reads as the phase's and not
+   as a line between two phases (TASK-0749, Edwin: "they look more like a
+   border/line not really connected to the phase"; option B). A grid, so the
+   bar's start follows the ID's real width: the first line's ID, title and
+   dots are its three columns, the bar spans the last two, the hint all three. */
+.pl-phase.is-active {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 7px; row-gap: 2px;
+  align-items: center;
+  padding-bottom: 9px;
+}
+.pl-phase.is-active > .pl-line:first-child { display: contents; }
+.pl-phase.is-active > .pl-progress { grid-column: 2 / -1; }
+.pl-phase.is-active > .pl-hint { grid-column: 1 / -1; }
 .pl-progress .pl-bar > span { display: block; height: 100%; background: var(--status-done); }
 .pl-hint { font-size: 11px; color: var(--warn-fg); }
 .pl-fold { margin-top: 6px; }
