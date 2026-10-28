@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0742-A-Project-Card-Keeps-Its-Size-When-A-Project-Is-Opened]]"]
-commit: ""
+commit: "f4587df"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts"]
 platforms: []
