@@ -373,7 +373,6 @@ const findPrevBtn = $<HTMLButtonElement>('#find-prev');
 const findNextBtn = $<HTMLButtonElement>('#find-next');
 const findCloseBtn = $<HTMLButtonElement>('#find-close');
 const sfSidecar = $<HTMLSpanElement>('#sf-sidecar');
-const sfPath = $<HTMLSpanElement>('#sf-path');
 
 let workspaces: Workspace[] = [];
 let activeId: string | null = null;
@@ -1050,8 +1049,7 @@ async function openWorkspace(id: string): Promise<void> {
   scopePhaseList = null;
   renderCenterTabs();
   currentRel = null;
-  setSidecarStatus('spawning');
-  refreshFooterPath();
+  setSidecarStatus('spawning', 'starting the project…');
   refreshFooterAgent();
   // Said after the spawn line, not before it, or it is overwritten within the
   // same turn and the reader never learns why their link did not open. The
@@ -1148,14 +1146,13 @@ cockpitApi.sidecar.onEvent((ev) => {
       if (p.workspaceId !== activeId) return;
       const tail = p.stderrTail ? `\n${p.stderrTail}` : '';
       showStatus(`Sidecar failed: ${p.reason}${tail}`, 'error');
-      setSidecarStatus('failed', `sidecar: failed (${p.reason})`);
+      setSidecarStatus('failed', `sidecar failed (${p.reason})`);
       placeholder.hidden = false;
       docView.hidden = true;
       sidecarBaseUrl = null;
       clearValidation();  // the report belongs to a repo no longer on screen
       currentRel = null;
       activeId = null;
-      refreshFooterPath();
       refreshFooterAgent();
       renderWorkspaceRail();
       break;
@@ -1165,14 +1162,13 @@ cockpitApi.sidecar.onEvent((ev) => {
       if (p.workspaceId !== activeId) return;
       const detail = p.code === 0 ? 'cleanly' : `code ${p.code ?? 'null'}, signal ${p.signal ?? 'null'}`;
       showStatus(`Sidecar exited ${detail}.`);
-      setSidecarStatus('exited', `sidecar: exited (${detail})`);
+      setSidecarStatus('exited', `sidecar exited (${detail})`);
       placeholder.hidden = false;
       docView.hidden = true;
       sidecarBaseUrl = null;
       clearValidation();  // the report belongs to a repo no longer on screen
       currentRel = null;
       activeId = null;
-      refreshFooterPath();
       refreshFooterAgent();
       renderWorkspaceRail();
       break;
@@ -1386,7 +1382,6 @@ async function navigateToInner(
       currentDispatchHistory = null;
       currentNoteStatus = null;
       pushHistory(target, opts.replace ?? false);
-      refreshFooterPath();
     }
     return;
   }
@@ -1568,7 +1563,6 @@ async function navigateToInner(
       agentsTabOpen = true;   // pin the fleet tab (TASK-0159)
       docTabChanged = false;  // switching to agents clears the doc dot
       pushHistory('~agents', opts.replace ?? false);
-      refreshFooterPath();
       void loadContextPane('~agents');
     }
     return;
@@ -1708,7 +1702,6 @@ async function navigateToInner(
   // accurate (TASK-0086).
   void sendTabState();
   // Update the status footer (TASK-0094).
-  refreshFooterPath();
   // Repaint the star — its filled state depends on currentRel.
   paintStar();
 }
@@ -4970,7 +4963,6 @@ function renderProjectOverview(_data: StatsPayload): void {
   docView.replaceChildren(buildVerificationOwed(), buildNowDetail(), buildWhereWorkers(), buildSinceLastPush());
   docView.hidden = false;
   placeholder.hidden = true;
-  refreshFooterPath();
   void fillVerificationOwed();
   // The Since you looked digest is not here: it moved to the top of the
   // History page with its Caught up button (Edwin, FEAT-0168 open question 1,
@@ -10534,7 +10526,6 @@ function commitVirtualPage(rel: string, opts: { replace?: boolean }): void {
   currentDispatchHistory = null;
   currentNoteStatus = null;
   pushHistory(rel, opts.replace ?? false);
-  refreshFooterPath();
   refreshActiveNavRow();
   void loadContextPane(rel);
 }
@@ -15072,24 +15063,12 @@ function setSidecarStatus(state: SidecarStatus, label?: string): void {
   sfSidecar.querySelector('.sf-label')!.textContent = text;
 }
 
-function refreshFooterPath(): void {
-  sfPath.textContent = currentRel ? currentRel : '';
-}
-
 // The footer no longer carries an agent dot (FEAT-0031 / TASK-0148):
 // agent state already reads from the rail dots, the agent strip, and
 // the attention panel — one surface per scope. The footer keeps only
 // sidecar-process health (#sf-sidecar). This shim keeps the former
 // call sites cheap no-ops.
 function refreshFooterAgent(): void { /* removed — see TASK-0148 */ }
-
-sfPath.addEventListener('click', () => {
-  if (!sfPath.textContent) return;
-  void copyText(sfPath.textContent, 'Path copied');
-  const orig = sfPath.textContent;
-  sfPath.textContent = 'copied';
-  setTimeout(() => { sfPath.textContent = orig; refreshFooterPath(); }, 800);
-});
 
 document.querySelectorAll<HTMLButtonElement>('.sf-theme-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -20066,7 +20045,6 @@ function renderScopedOverview(data: StatsPayload): void {
   docView.replaceChildren(...parts);
   docView.hidden = false;
   placeholder.hidden = true;
-  refreshFooterPath();
 }
 
 // ----- Right pane cards ------------------------------------------------

@@ -1993,20 +1993,15 @@ body {
 .sf-sidecar[data-state="ready"]    .sf-dot { background: var(--status-done); }
 .sf-sidecar[data-state="failed"]   .sf-dot { background: var(--severity-critical); }
 .sf-sidecar[data-state="exited"]   .sf-dot { background: var(--text-faint); }
-.sf-path {
-  font-family: var(--font-mono);
-  color: var(--text-muted);
-  cursor: pointer;
-  max-width: 40vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sf-path:hover { color: var(--text); }
+/* A ready sidecar, or none because no project is open, says nothing: the
+ * footer shows the sidecar only while it starts, has failed or has exited
+ * (TASK-0746, Edwin: "what is this supposed to represent?"). */
+.sf-sidecar[data-state="ready"],
+.sf-sidecar[data-state="idle"] { display: none; }
 /* (footer agent dot removed — FEAT-0031/TASK-0148; agent state reads
    from the rail, strip, and attention panel) */
 
-/* Account usage, right of the spacer (FEAT-0169 / TASK-0717, DES-0017):
+/* Account usage, at the footer's left end (FEAT-0169 / TASK-0717, moved by TASK-0746; DES-0017):
    Claude's 5-hour and 7-day bars and Codex's 7-day bar, each with its
    percentage. Blue for Claude and green for Codex as on the plate; amber
    from 60% and red from 85%, the Usage block's thresholds. */

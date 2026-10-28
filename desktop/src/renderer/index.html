@@ -300,15 +300,15 @@
     </aside>
 
     <footer id="status-footer" class="status-footer" aria-label="Status">
+      <!-- Claude's 5-hour and 7-day usage and Codex's 7-day usage, at the left
+           end (TASK-0717, moved by TASK-0746). -->
+      <span id="sf-usage" class="sf-cell sf-usage" aria-label="Usage"></span>
+      <span class="sf-spacer"></span>
+      <!-- The project's sidecar, only while it is not ready (TASK-0746). -->
       <span id="sf-sidecar" class="sf-cell sf-sidecar" data-state="idle">
         <span class="sf-dot" aria-hidden="true"></span>
         <span class="sf-label">idle</span>
       </span>
-      <span class="sf-sep" aria-hidden="true">·</span>
-      <span id="sf-path" class="sf-cell sf-path" title="Click to copy"></span>
-      <span class="sf-spacer"></span>
-      <!-- Claude's 5-hour and 7-day usage and Codex's 7-day usage (TASK-0717). -->
-      <span id="sf-usage" class="sf-cell sf-usage" aria-label="Usage"></span>
       <span class="sf-cell sf-theme" role="group" aria-label="Theme">
         <button type="button" class="sf-theme-btn" data-theme="system" title="Use system theme">Sys</button>
         <button type="button" class="sf-theme-btn" data-theme="light"  title="Light theme">Lt</button>

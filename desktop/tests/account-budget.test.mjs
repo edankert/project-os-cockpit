@@ -51,15 +51,29 @@ const text = (el) => all(el).map((n) => n.textContent).filter(Boolean).join(' ')
 const bars = (el) => all(el).filter((n) => n.className.startsWith('sf-usage-bar'));
 const groups = (el) => all(el).filter((n) => n.className.startsWith('sf-usage-group'));
 
-test('the footer has the sidecar and route on the left and the usage on the right, and the Usage block is gone', () => {
+test('the footer has the usage on the left and the sidecar and theme on the right, and the Usage block is gone (TASK-0746)', () => {
   const footer = html.slice(html.indexOf('<footer id="status-footer"'), html.indexOf('</footer>'));
-  const order = ['id="sf-sidecar"', 'id="sf-path"', 'class="sf-spacer"', 'id="sf-usage"'].map((s) => footer.indexOf(s));
+  const order = ['id="sf-usage"', 'class="sf-spacer"', 'id="sf-sidecar"', 'class="sf-cell sf-theme"'].map((s) => footer.indexOf(s));
   assert.ok(order.every((i) => i >= 0), 'a footer part is missing');
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'the footer parts are out of order');
   const tag = html.indexOf('<script src="./footer-usage.js">');
   assert.ok(tag > 0 && tag < html.indexOf('<script src="./renderer.js">'), 'footer-usage.js is not loaded before the renderer');
   assert.ok(!source.includes('function buildBudgetBlock('), 'the Usage block is still built');
   assert.ok(!source.includes('ws-budget'));
+});
+
+test('the footer drops the page address and shows the sidecar only while it is not ready (TASK-0746)', async () => {
+  const footer = html.slice(html.indexOf('<footer id="status-footer"'), html.indexOf('</footer>'));
+  assert.ok(!footer.includes('sf-path') && !footer.includes('sf-sep'), 'the page address is back');
+  assert.ok(!source.includes('sfPath') && !source.includes('refreshFooterPath'), 'the address is still filled');
+  const css = await readFile(new URL('../dist/renderer/renderer.css', import.meta.url), 'utf8');
+  const hidden = css.match(/((?:\.sf-sidecar\[data-state="[a-z]+"\],?\s*)+)\{ display: none; \}/)?.[1] ?? '';
+  assert.deepEqual([...hidden.matchAll(/data-state="([a-z]+)"/g)].map((m) => m[1]).sort(), ['idle', 'ready']);
+  assert.ok(!/\.sf-sidecar[^{]*\{[^}]*display: none/.test(css.replace(hidden, '')), 'another state is hidden');
+  // What it says while it is not ready.
+  assert.match(source, /setSidecarStatus\('spawning', 'starting the project…'\);/);
+  assert.match(source, /setSidecarStatus\('failed', `sidecar failed \(\$\{p\.reason\}\)`\);/);
+  assert.match(source, /setSidecarStatus\('exited', `sidecar exited \(\$\{detail\}\)`\);/);
 });
 
 test('no reading is drawn as unknown, and Codex draws without Claude, at the old thresholds', () => {
