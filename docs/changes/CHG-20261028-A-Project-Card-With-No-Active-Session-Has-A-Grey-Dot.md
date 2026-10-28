@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0740-A-Project-Card-With-No-Active-Session-Has-A-Grey-Dot]]"]
-commit: ""
+commit: "212f76a"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.css"]
 platforms: []
