@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-28
 updated: 2026-10-28
 source: ["[[TASK-0743-A-Project-Cards-Dot-Shows-A-Waiting-Session-However-Long-It-Has-Waited]]"]
-commit: "75fceae"
+commit: "5e8a0a8"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css"]
 platforms: []
