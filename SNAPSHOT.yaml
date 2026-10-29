@@ -174,7 +174,7 @@ items:
     FEAT-0175:
       file: "docs/features/checks-in-the-bar/FEAT-0175-A-List-Of-Checks-Is-Walked-In-The-Bar.md"
       title: "A list of checks is walked in the bar one step at a time, with the step highlighted in the test note, writing the same ledger record as the walk page"
-      status: review
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0773, TASK-0774, TASK-0775, TASK-0793, TASK-0796]
@@ -190,7 +190,7 @@ items:
     FEAT-0177:
       file: "docs/features/overview-queue/FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It.md"
       title: "Selecting an overview row puts its item in the bar, answering returns to the list with the next row selected, and a sitting steps through the list with the side panes hidden"
-      status: review
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0779, TASK-0780, TASK-0781, TASK-0791, TASK-0805]
@@ -198,7 +198,7 @@ items:
     FEAT-0178:
       file: "docs/features/question-lapses/FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption.md"
       title: "An agent's question unanswered for 24 hours lapses into the assumption the agent stated; a permission prompt, anything destructive and a judgment reserved for Edwin never lapse"
-      status: review
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0782, TASK-0783, TASK-0788, TASK-0797]
@@ -4457,7 +4457,7 @@ metrics:
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
     features_total: 177
-    features_done: 138
+    features_done: 141
     tasks_total: 797
     tasks_done: 750
     tests_total: 51

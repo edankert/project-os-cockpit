@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0175
 aliases: ["FEAT-0175"]
 title: "A list of checks is walked in the bar one step at a time, with the step highlighted in the test note, writing the same ledger record as the walk page"
-status: review
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: "2026-10-29"
+updated: 2026-10-29
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], round 3 scenario 6, rule 3"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"

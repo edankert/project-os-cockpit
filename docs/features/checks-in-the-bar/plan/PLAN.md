@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: a list of checks is walked in the bar"
-status: draft
+status: done
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29

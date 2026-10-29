@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: an unanswered question lapses into its stated assumption"
-status: draft
+status: done
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29

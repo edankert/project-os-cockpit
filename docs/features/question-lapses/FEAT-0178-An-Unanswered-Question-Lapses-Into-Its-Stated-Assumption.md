@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0178
 aliases: ["FEAT-0178"]
 title: "An agent's question unanswered for 24 hours lapses into the assumption the agent stated; a permission prompt, anything destructive and a judgment reserved for Edwin never lapse"
-status: review
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: "2026-10-29"
+updated: 2026-10-29
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D2 ('Edwin, 2026-10-29: go with the suggestion', recorded as a reading to confirm)"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"

@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: the overview is the queue, and a sitting steps through it"
-status: active
+status: done
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
