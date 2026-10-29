@@ -15,6 +15,7 @@ goal: "After the cockpit restarts, every project whose cockpit terminal still ru
 requirements: []
 tasks:
   - "[[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session]]"
+  - "[[TASK-0784-A-Sidecar-Started-Beside-Another-Never-Takes-Its-Port-Or-Its-Health-Check]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""

@@ -16,6 +16,7 @@ default code path untouched.
 from __future__ import annotations
 
 import json
+import os
 import socket
 import threading
 import urllib.request
@@ -94,6 +95,8 @@ def test_healthz_returns_service_identity(tmp_path: Path, monkeypatch) -> None:
         assert isinstance(body["schema"], int)
         assert body["docs_root"].endswith("docs")
         assert body["desktop_mode"] is False
+        # The shell accepts only the process it started (TASK-0784).
+        assert body["pid"] == os.getpid()
     finally:
         httpd.shutdown()
         httpd.server_close()

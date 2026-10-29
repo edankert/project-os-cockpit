@@ -31,7 +31,7 @@ function workspaceDir() {
   return root;
 }
 
-function load(workspace) {
+function load(workspace, { firstPort } = {}) {
   const spawned = [];
   const events = [];
   const handlers = {};
@@ -58,7 +58,15 @@ function load(workspace) {
       if (name === 'node:fs') return fs;
       if (name === 'node:http') return http;
       if (name === 'node:path') return path;
-      if (name === 'portfinder') return requireFromDesktop('portfinder');
+      if (name === 'portfinder') {
+        const real = requireFromDesktop('portfinder');
+        // TASK-0784: a test can hand the first try a port another process holds.
+        let first = firstPort;
+        return { ...real, getPortPromise: async (o) => {
+          if (first !== undefined) { const p = first; first = undefined; return p; }
+          return real.getPortPromise(o);
+        } };
+      }
       if (name === './workspaces') return { getWorkspace: () => workspace, markOpened: async () => {} };
       if (name === './agent-focus') return { subscribeAgentFocus() {}, unsubscribeAgentFocus() {} };
       if (name === './agent-instrument') return { setSidecarUrl() {} };
@@ -136,4 +144,44 @@ test('the line on stdin carries the wait: no limit unless set, and clamped', () 
   assert.equal(read(120000).approval_wait_ms, 30000);
   assert.equal(read('5000').approval_wait_ms, null, 'not a number: no limit');
   assert.ok(s.shellLine('k', 1).endsWith('\n'));
+});
+
+test('a sidecar given a port another sidecar holds is not fooled by its health check and starts on a new port (TASK-0784)', { timeout: 40000 }, async () => {
+  // The other sidecar: it holds the port and answers /healthz as the cockpit,
+  // with its own process ID, as a sidecar started a moment earlier would.
+  const other = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, service: 'project-os-cockpit', pid: 1 }));
+  });
+  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  const held = other.address().port;
+  const workspace = { id: 'ws-race', root: workspaceDir(), name: 'x', projectId: 'x', lastOpened: null, pinned: false };
+  const s = load(workspace, { firstPort: held });
+  try {
+    await s.open();
+    const ready = await until(() => s.events.find((e) => e.kind === 'ready' || e.kind === 'failed'), 30000);
+    assert.equal(ready.kind, 'ready', JSON.stringify(ready.payload));
+    assert.notEqual(ready.payload.port, held, 'the shell took the other sidecar for its own');
+    assert.equal(s.spawned.length, 2, 'the child that lost the port was not started again');
+    assert.ok(s.spawned[0].args.includes(String(held)));
+    // The sidecar it reports is the one it started: its secret is accepted.
+    const answer = { approval_id: 'none', decision: 'granted', actor: 'user:edwin' };
+    const withIt = await post(`${ready.payload.url}/api/cockpit/approve`, answer, s.sidecarSecretFor(workspace.id));
+    assert.equal(withIt.status, 404, withIt.text);
+  } finally {
+    s.shutdownAllSidecars();
+    other.close();
+  }
+});
+
+test('a health check counts only the process the shell started (TASK-0784)', () => {
+  const { healthOf } = load({ id: 'unused', root: os.tmpdir() });
+  const body = (pid) => JSON.stringify({ ok: true, service: 'project-os-cockpit', pid });
+  assert.equal(healthOf(200, body(42), 42), 'ours');
+  assert.equal(healthOf(200, body(41), 42), 'other');
+  assert.equal(healthOf(200, JSON.stringify({ ok: true, service: 'something-else', pid: 42 }), 42), 'other');
+  assert.equal(healthOf(200, 'not json', 42), 'other');
+  assert.equal(healthOf(200, body(42), undefined), 'other');
+  assert.equal(healthOf(503, body(42), 42), 'none');
+  assert.equal(healthOf(undefined, '', 42), 'none');
 });

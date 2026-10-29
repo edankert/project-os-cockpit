@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0769-A-Proposed-Edit-Is-Drawn-In-The-Note-As-A-Tracked-Change]]", "[[TASK-0770-An-Accepted-Edit-Is-Applied-By-The-Agent-And-The-Card-Closes-When-The-Note-Matches]]", "[[TASK-0771-A-Whole-Item-Is-Accepted-Or-Sent-Back-From-The-Bar]]", "[[TASK-0772-A-Design-Rounds-Board-Is-Chosen-And-Its-Comments-Sent-From-The-Bar]]"]
-commit: ""
+commit: "ef88663"
 pr: ""
 impacts: ["src/project_os_cockpit/card_edit.py", "src/project_os_cockpit/card_item.py", "src/project_os_cockpit/card_design.py", "src/project_os_cockpit/cards.py", "src/project_os_cockpit/note_writes.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/bar-edit.ts", "desktop/src/renderer/bar-item.ts", "desktop/src/renderer/bar-design.ts", "desktop/src/renderer/answer-bar.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html", "tests/test_card_edit.py", "tests/test_card_item.py", "tests/test_card_design.py", "desktop/tests/bar-edit.test.mjs", "desktop/tests/bar-design.test.mjs"]
 platforms: []

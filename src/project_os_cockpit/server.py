@@ -4288,6 +4288,9 @@ def _make_handler(
                 "schema": cockpit.SCHEMA_VERSION,
                 "docs_root": str(docs_root),
                 "desktop_mode": _desktop_mode(),
+                # The shell accepts only the process it started (TASK-0784):
+                # two sidecars started together can be given the same port.
+                "pid": os.getpid(),
             })
 
         def _serve_cockpit_focus(self) -> None:

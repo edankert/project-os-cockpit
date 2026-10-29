@@ -120,30 +120,55 @@ function send(
   window.webContents.send('sidecar:event', ev);
 }
 
-async function pollHealthz(port: number, timeoutMs = 10_000): Promise<boolean> {
+/** What one `/healthz` answer says (TASK-0784): the process the shell
+ *  started (`ours`), some other process on the same port (`other`), or
+ *  nothing yet (`none`). Two sidecars started at the same moment can be given
+ *  the same port, and the one that bound it answers for both until the other
+ *  exits, so a 200 alone does not mean this child is ready. */
+export function healthOf(status: number | undefined, body: string, pid: number | undefined): 'ours' | 'other' | 'none' {
+  if (status !== 200) return 'none';
+  try {
+    const data = JSON.parse(body) as { service?: string; pid?: number };
+    return data?.service === 'project-os-cockpit' && pid !== undefined && data.pid === pid ? 'ours' : 'other';
+  } catch {
+    return 'other';
+  }
+}
+
+/** Wait until `child` answers `/healthz` on `port` as itself. `exited` when
+ *  it died first, which is what losing the port to another process looks
+ *  like; `timeout` after `timeoutMs`. */
+async function pollHealthz(port: number, child: ChildProcess, timeoutMs = 10_000): Promise<'ready' | 'exited' | 'timeout'> {
   const deadline = Date.now() + timeoutMs;
+  const gone = () => child.exitCode != null || child.signalCode != null;
   while (Date.now() < deadline) {
-    const ready = await new Promise<boolean>((resolve) => {
+    if (gone()) return 'exited';
+    const health = await new Promise<'ours' | 'other' | 'none'>((resolve) => {
       const req = http.get(
         { host: '127.0.0.1', port, path: '/healthz', timeout: 1000 },
         (res) => {
-          const ok = res.statusCode === 200;
-          // Drain the body so the socket can close cleanly.
-          res.resume();
-          resolve(ok);
+          let body = '';
+          res.setEncoding('utf-8');
+          res.on('data', (c: string) => { body += c; });
+          res.on('end', () => resolve(healthOf(res.statusCode, body, child.pid)));
+          res.on('error', () => resolve('none'));
         },
       );
-      req.on('error', () => resolve(false));
+      req.on('error', () => resolve('none'));
       req.on('timeout', () => {
         req.destroy();
-        resolve(false);
+        resolve('none');
       });
     });
-    if (ready) return true;
+    if (health === 'ours') return gone() ? 'exited' : 'ready';
     await new Promise((r) => setTimeout(r, 200));
   }
-  return false;
+  return gone() ? 'exited' : 'timeout';
 }
+
+/** How many ports a sidecar is tried on before the shell reports it failed
+ *  (TASK-0784). */
+const SPAWN_TRIES = 3;
 
 function killProcess(proc: ChildProcess): void {
   if (proc.exitCode != null || proc.signalCode != null) return;
@@ -208,93 +233,112 @@ async function spawnSidecar(
   // Drop any dead-but-still-tracked record so we re-spawn cleanly.
   if (existing) sidecars.delete(workspace.id);
 
-  const port = await getPortPromise({ port: 8765, stopPort: 8865 });
   const py = pythonExecutable();
   const docsDir = path.join(workspace.root, 'docs');
   const secret = randomBytes(32).toString('hex');
 
-  const child = spawn(
-    py,
-    [
-      '-m', 'project_os_cockpit',
-      docsDir,
-      '--port', String(port),
-      '--bind', '127.0.0.1',
-      '--no-open',
-      '--secret-stdin',
-      ...(shellAssetsPath() ? ['--shell-assets', shellAssetsPath() as string] : []),
-    ],
-    {
-      cwd: workspace.root,
-      env: {
-        ...process.env,
-        COCKPIT_DESKTOP: '1',
-        PYTHONUNBUFFERED: '1',
+  // Each try picks a port, starts the child and waits for it to answer as
+  // itself. A child that exits first lost its port to another process started
+  // at the same moment, and is started again on a new one (TASK-0784).
+  let child: ChildProcess | null = null;
+  let port = 0;
+  let url = '';
+  let stderrTail: string[] = [];
+  let record: SidecarRecord | null = null;
+  let outcome: 'ready' | 'exited' | 'timeout' = 'timeout';
+  for (let attempt = 1; attempt <= SPAWN_TRIES; attempt++) {
+    port = await getPortPromise({ port: 8765, stopPort: 8865 });
+    const tail: string[] = [];
+    stderrTail = tail;
+    const proc = spawn(
+      py,
+      [
+        '-m', 'project_os_cockpit',
+        docsDir,
+        '--port', String(port),
+        '--bind', '127.0.0.1',
+        '--no-open',
+        '--secret-stdin',
+        ...(shellAssetsPath() ? ['--shell-assets', shellAssetsPath() as string] : []),
+      ],
+      {
+        cwd: workspace.root,
+        env: {
+          ...process.env,
+          COCKPIT_DESKTOP: '1',
+          PYTHONUNBUFFERED: '1',
+        },
+        stdio: ['pipe', 'pipe', 'pipe'],
       },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    },
-  );
-  // One line, then EOF: the secret travels on stdin, never in argv or the
-  // environment, which another process of the same user can read.
-  child.stdin?.on('error', () => { /* the child died first; 'exit' reports it */ });
-  child.stdin?.end(shellLine(secret, workspace.approvalWaitMs));
+    );
+    child = proc;
+    // One line, then EOF: the secret travels on stdin, never in argv or the
+    // environment, which another process of the same user can read.
+    proc.stdin?.on('error', () => { /* the child died first; 'exit' reports it */ });
+    proc.stdin?.end(shellLine(secret, workspace.approvalWaitMs));
 
-  const stderrTail: string[] = [];
-  child.stderr?.on('data', (data: Buffer) => {
-    for (const line of data.toString('utf-8').split('\n')) {
-      if (!line.trim()) continue;
-      stderrTail.push(line);
-      if (stderrTail.length > 50) stderrTail.shift();
+    proc.stderr?.on('data', (data: Buffer) => {
+      for (const line of data.toString('utf-8').split('\n')) {
+        if (!line.trim()) continue;
+        tail.push(line);
+        if (tail.length > 50) tail.shift();
+      }
+    });
+
+    url = `http://127.0.0.1:${port}`;
+    record = {
+      workspaceId: workspace.id,
+      windowId: window.id,
+      process: proc,
+      port,
+      url,
+      stderrTail: tail,
+      secret,
+    };
+    // Register before health check so a window-close during the poll
+    // still tears down the child via shutdownAllSidecars().
+    sidecars.set(workspace.id, record);
+
+    outcome = await pollHealthz(port, proc);
+    // Torn down while it started: nothing more to do.
+    if (sidecars.get(workspace.id) !== record) {
+      killProcess(proc);
+      return;
     }
-  });
+    if (outcome !== 'exited') break;
+  }
+  if (!child || !record) return;
+  const started = child;
+  const live = record;
 
-  const url = `http://127.0.0.1:${port}`;
-  const record: SidecarRecord = {
-    workspaceId: workspace.id,
-    windowId: window.id,
-    process: child,
-    port,
-    url,
-    stderrTail,
-    secret,
-  };
-
-  // Register before health check so a window-close during the poll
-  // still tears down the child via shutdownAllSidecars().
-  sidecars.set(workspace.id, record);
-
-  child.on('exit', (code, signal) => {
-    sidecars.delete(workspace.id);
+  const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
+    if (sidecars.get(workspace.id) === live) sidecars.delete(workspace.id);
     refreshNeedsElsewhere();
     unwatchApprovals(workspace.id);
-    const target = BrowserWindow.fromId(record.windowId);
+    const target = BrowserWindow.fromId(live.windowId);
     const payload: SidecarExitedPayload = {
       workspaceId: workspace.id,
       code,
       signal,
     };
     send(target, { kind: 'exited', payload });
-  });
+  };
+  if (started.exitCode != null || started.signalCode != null) sidecars.delete(workspace.id);
+  else started.on('exit', onExit);
 
-  // If the process dies before becoming healthy, surface that as a
-  // 'failed' rather than a misleading 'exited'.
-  let exitedBeforeReady = false;
-  child.once('exit', () => {
-    exitedBeforeReady = true;
-  });
-
-  const ready = await pollHealthz(port);
-  if (!ready || exitedBeforeReady) {
+  if (outcome !== 'ready') {
+    // If the process died before becoming healthy, surface that as a
+    // 'failed' rather than a misleading 'exited'.
     const payload: SidecarFailedPayload = {
       workspaceId: workspace.id,
-      reason: exitedBeforeReady
-        ? 'sidecar exited before becoming healthy'
+      reason: outcome === 'exited'
+        ? `sidecar exited before becoming healthy, on ${SPAWN_TRIES} ports`
         : 'sidecar did not respond to /healthz within 10s',
       stderrTail: stderrTail.slice(-10).join('\n') || undefined,
     };
     if (opts.background) console.warn(`[sidecar] ${workspace.id}: ${payload.reason}`);
     else send(window, { kind: 'failed', payload });
-    killProcess(child);
+    killProcess(started);
     return;
   }
 
