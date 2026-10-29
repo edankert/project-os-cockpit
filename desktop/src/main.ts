@@ -428,6 +428,16 @@ function buildMenu(): void {
           accelerator: isMac ? 'Cmd+]' : 'Alt+Right',
           click: () => { mainWindow?.webContents.send('menu:forward'); },
         },
+        // ⌘J puts the keyboard in the answer bar (FEAT-0172, TASK-0803). The
+        // renderer's own keydown listener cannot see a key typed inside a
+        // framed page, such as a widget in the bar; a menu shortcut fires
+        // before any page does. No shortcut off macOS: Ctrl+J is a line
+        // feed in a terminal, and the renderer's listener handles it there.
+        {
+          label: 'Answer bar',
+          accelerator: isMac ? 'Cmd+J' : undefined,
+          click: () => { mainWindow?.webContents.send('menu:focus-bar'); },
+        },
         { type: 'separator' },
         {
           label: 'Console History',

@@ -132,6 +132,7 @@ interface CockpitApi {
     onEdit: (cb: (ev: { action: string }) => void) => () => void;
     onBack: (cb: () => void) => () => void;
     onForward: (cb: () => void) => () => void;
+    onFocusBar: (cb: () => void) => () => void;
   };
   agent: {
     onFocus: (cb: (payload: unknown) => void) => () => void;
@@ -639,10 +640,18 @@ function barOnKey(e: KeyboardEvent): void {
     }
   });
 })();
+// ⌘J puts the keyboard in the bar, when the bar is shown. Two routes reach
+// it: this listener, and the app menu's ⌘J for a key typed inside a framed
+// page, which this document never sees (TASK-0803).
+function barTakeFocus(): boolean {
+  const el = barEl();
+  if (!el || el.hidden) return false;
+  el.focus();
+  return true;
+}
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'j') {
-    const el = barEl();
-    if (el && !el.hidden) { e.preventDefault(); el.focus(); }
+    if (barTakeFocus()) e.preventDefault();
   }
 });
 // A widget in the bar may only propose an answer, and only from the bar's
@@ -3737,6 +3746,7 @@ document.addEventListener('mousedown', (e) => {
 
 cockpitApi.menu.onBack(() => back());
 cockpitApi.menu.onForward(() => forward());
+cockpitApi.menu.onFocusBar(() => { barTakeFocus(); });
 
 function mountPlaceholder(missing: string): void {
   docView.innerHTML =

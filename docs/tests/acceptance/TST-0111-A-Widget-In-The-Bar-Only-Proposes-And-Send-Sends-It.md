@@ -56,7 +56,7 @@ Confirms FEAT-0176's five acceptance lines in the running app. An agent's page o
 5. Click "Option A" in the widget, then "Option B". Watch Send as you click.
 6. Before pressing Send, look at the scratch note and at the card's state (`cockpit` CLI, or `GET /api/cockpit/cards`).
 7. Press Send.
-8. Press ⌘J and check that the bar takes keys again.
+8. File a second widget card. Click an option inside its widget, so the keyboard is in the frame. Press ⌘J, then `a`.
 
 ## Expect
 
@@ -67,7 +67,7 @@ Confirms FEAT-0176's five acceptance lines in the running app. An agent's page o
 - Step 5: the text beside Send changes to "Option A", then "Option B". Send is greyed for about half a second after each click. The widget shows "could not read the cockpit" and "could not read the sidecar".
 - Step 6: the scratch note has no Decision record line and no ticked box from the widget. The card is still open.
 - Step 7: the card leaves the bar. The scratch note has a Decision record line ending "Accept — Option B", under Edwin's OS username. The asking session gets the answer as its next prompt, as for a question card (FEAT-0173).
-- Step 8: the bar has focus and its keys work.
+- Step 8: ⌘J moves the keyboard from the widget to the bar, and `a` sends the card. Changed 2026-10-29 ([[TASK-0803]]): the agent pre-walk found that ⌘J did nothing once the keyboard was inside the frame. The step as first written passed only because pressing Send had already left the keyboard in the bar.
 
 ## Not this check
 

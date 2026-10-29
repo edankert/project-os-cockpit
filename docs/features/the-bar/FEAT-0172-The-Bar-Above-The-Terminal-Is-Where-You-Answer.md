@@ -22,6 +22,7 @@ tasks:
   - "[[TASK-0761-Each-Card-Kind-Plugs-Into-The-Bar-In-One-Place]]"
   - "[[TASK-0762-The-Bars-Acceptance-Check-Is-Written-And-Walked]]"
   - "[[TASK-0787-The-Reviews-Findings-Are-Fixed]]"
+  - "[[TASK-0803-Cmd-J-Reaches-The-Bar-From-Inside-A-Framed-Page]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""

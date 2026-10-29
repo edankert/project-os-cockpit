@@ -5,7 +5,8 @@
 // a fake document. Each test fails when one promise breaks:
 //
 // - the bar's keys act only while the bar has focus: a letter typed anywhere
-//   else answers nothing, and ⌘J moves the focus into the bar;
+//   else answers nothing, and ⌘J moves the focus into the bar, also when
+//   the key was typed inside a framed page (the app menu's ⌘J, TASK-0803);
 // - a held permission prompt in the open project is shown before any card,
 //   and while it is shown `a` approves it rather than accepting the card;
 // - with no prompt, `a` accepts the card on screen and a digit picks its
@@ -87,7 +88,7 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; },
   };
   const names = Object.keys(env);
-  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards, barMarkPassage, barMarkQuote, setActive: (v) => { activeId = v; } };`);
+  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards, barMarkPassage, barMarkQuote, barTakeFocus, setActive: (v) => { activeId = v; } };`);
   const api = run(...names.map((n) => env[n]));
   const card = shown ?? { card_id: 'c1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
     title: 'Unlimited puzzles?', options: ['Yes', 'No'], asked_by: 'agent' };
@@ -118,6 +119,30 @@ test("a letter typed outside the bar answers nothing, and ⌘J puts the keyboard
   assert.equal(bar.focused, false);
   key(doc, 'j', { metaKey: true });
   assert.equal(bar.focused, true, '⌘J does not focus the bar');
+});
+
+// A key typed inside a widget or any framed page goes to the frame's own
+// document, so the listener above never sees it. The app menu's ⌘J fires
+// before any page does and sends `menu:focus-bar`; the renderer answers it
+// with the same function (TASK-0803, found by TST-0111's agent pre-walk).
+test("⌘J typed inside a framed page reaches the bar through the app menu", async () => {
+  const main = await fs.readFile(path.join(dist, '..', 'main.js'), 'utf-8');
+  const item = main.slice(main.indexOf("label: 'Answer bar'"), main.indexOf("label: 'Answer bar'") + 300);
+  assert.ok(main.includes("label: 'Answer bar'"), 'the app menu has no Answer bar item');
+  assert.match(item, /accelerator: isMac \? 'Cmd\+J'/, 'the Answer bar item has no ⌘J');
+  assert.match(item, /send\('menu:focus-bar'\)/, 'the Answer bar item does not tell the window');
+  const preload = await fs.readFile(path.join(dist, '..', 'preload.js'), 'utf-8');
+  assert.match(preload, /onFocusBar:[\s\S]{0,200}ipcRenderer\.on\('menu:focus-bar'/, 'the preload does not pass menu:focus-bar on');
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  assert.match(renderer, /cockpitApi\.menu\.onFocusBar\(\(\) => \{ barTakeFocus\(\); \}\)/, 'the renderer does not answer menu:focus-bar');
+
+  const { bar, api } = load();
+  assert.equal(api.barTakeFocus(), true);
+  assert.equal(bar.focused, true, 'the menu route does not focus the bar');
+  const hidden = load();
+  hidden.bar.hidden = true;
+  assert.equal(hidden.api.barTakeFocus(), false, 'a hidden bar took the keyboard');
+  assert.equal(hidden.bar.focused, false);
 });
 
 test('with no prompt, a digit picks an option and `a` accepts the card on screen', async () => {

@@ -39,7 +39,7 @@ window.cockpit = {
   agents: { fleet: async () => [], sessions: async () => [] },
   dispatch: { list: async () => [], execute: async () => ({ ok: true }), clear: async () => ({ ok: true }),
     remove: async () => ({ ok: true }), poke: async () => ({ ok: true }), onDelivered: on, onQueueChanged: on },
-  menu: { onBack: on, onForward: on, onRescan: on, onToggleTerminal: on },
+  menu: { onBack: on, onForward: on, onFocusBar: on, onRescan: on, onToggleTerminal: on },
   deeplink: { onUrl: on },
   settings: { get: async () => ({}), set: async () => ({ ok: true, settings: {} }) },
   terminal: { spawn: async () => ({ ok: false }), attach: async () => ({ ok: false }),

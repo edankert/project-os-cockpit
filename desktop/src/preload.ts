@@ -100,6 +100,12 @@ const api = {
       ipcRenderer.on('menu:forward', handler);
       return () => ipcRenderer.removeListener('menu:forward', handler);
     },
+    // View > Answer bar, ⌘J (TASK-0803).
+    onFocusBar: (cb: () => void): (() => void) => {
+      const handler = (): void => cb();
+      ipcRenderer.on('menu:focus-bar', handler);
+      return () => ipcRenderer.removeListener('menu:focus-bar', handler);
+    },
   },
   agent: {
     onFocus: (cb: (payload: unknown) => void): (() => void) => {
