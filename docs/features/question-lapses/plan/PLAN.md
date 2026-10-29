@@ -13,7 +13,7 @@ related: ["[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"]
 <!-- Plans deliberately carry no `id:` / `aliases:`; see docs/__templates__/plan.md. -->
 # Delivery plan: an unanswered question lapses into its stated assumption
 
-Two tasks. The lapse ships behind a caveat: D2 is a reading Edwin has not confirmed (see each task).
+Two tasks. D2 was a reading until Edwin confirmed it on 2026-10-29 ("yes"); see each task.
 
 ## Delivery sequence
 1. [[TASK-0782-A-Card-With-An-Assumption-Lapses-After-24-Hours|TASK-0782]]: the lapse, its Decision record line, and what never lapses.

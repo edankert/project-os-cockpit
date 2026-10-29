@@ -28,6 +28,8 @@ interface BarCard {
   asked_by?: string;
   assumption?: string;
   changed_since_asked?: boolean;
+  /** Set when the card lapsed into its assumption (FEAT-0178). */
+  lapse?: { assumption?: string; hours?: number; at?: string };
   payload?: Record<string, unknown>;
 }
 interface BarPrompt { approval_id: string; tool: string; prompt: string; agent?: string; status: string; session_id?: string }
@@ -114,12 +116,14 @@ function barWhere(card: BarCard, part?: BarPart): string {
 
 /** The quiet line: nothing waits here; what can be started, with the same
  *  counts the left pane's rows give; prompts waiting in other projects. */
-function barQuietHtml(project: string, starts: BarStart[], elsewhere: number): string {
+function barQuietHtml(project: string, starts: BarStart[], elsewhere: number, lapsed = 0): string {
   const startBtns = starts.filter((s) => s.count > 0)
     .map((s) => `<button type="button" class="bar-start" data-bar-start="${barEsc(s.verb)}">${barEsc(s.verb)} ${s.count}</button>`).join('');
   const other = elsewhere > 0
     ? `<span class="bar-elsewhere">${elsewhere} prompt${elsewhere === 1 ? '' : 's'} in other projects, in their cards on the left</span>` : '';
-  return `<div class="bar-quiet"><span class="bar-quiet-text">Nothing waits on you in ${barEsc(project || 'this project')}.</span>${startBtns}${other}`
+  const lapsedBtn = lapsed > 0
+    ? `<button type="button" class="bar-start bar-lapsed-open" data-bar-act="show-lapsed">${lapsed} lapsed into the agent's assumption</button>` : '';
+  return `<div class="bar-quiet"><span class="bar-quiet-text">Nothing waits on you in ${barEsc(project || 'this project')}.</span>${startBtns}${lapsedBtn}${other}`
     + '<button type="button" class="bar-ask" data-bar-act="ask-agent">Ask the agent…</button></div>';
 }
 
@@ -165,12 +169,15 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
   }).join('');
   const answered = given ? `<ol class="bar-given">${given}</ol>` : '';
   const body = !part && card.body ? `<div class="bar-body">${barEsc(card.body)}</div>` : '';
-  const assume = card.assumption ? `<div class="bar-assume">If you do not answer: ${barEsc(card.assumption)}</div>` : '';
+  const assume = card.lapse
+    ? `<div class="bar-assume bar-lapsed">No answer came in ${barEsc(card.lapse.hours ?? 24)} hours, so the agent went on with: ${barEsc(card.lapse.assumption)}. Answer to overturn it; the lapse stays on the record.</div>`
+    : card.assumption ? `<div class="bar-assume">If you do not answer: ${barEsc(card.assumption)}</div>` : '';
   const kind = barKind(card);
   const opts = kind.body ? '' : options.map((o, k) =>
     `<button type="button" class="bar-opt${chosen === k + 1 ? ' sel' : ''}" data-bar-option="${k + 1}"><kbd>${k + 1}</kbd>${barEsc(o)}</button>`).join('');
   const all = parts.length === 0 || draft.parts.every((p) => p !== null);
-  const offered = kind.answers ? kind.answers(card, draft, answers) : answers;
+  const given2 = kind.answers ? kind.answers(card, draft, answers) : answers;
+  const offered = card.lapse ? given2.filter((a) => a.verb !== 'later') : given2;
   const ans = offered.map((a) => {
     const needsAll = parts.length > 0 && !all && a.verb !== 'later' && a.verb !== 'decline';
     return `<button type="button" class="bar-ans bar-ans-${barEsc(a.verb)}" data-bar-answer="${barEsc(a.verb)}"${busy || needsAll ? ' disabled' : ''}><kbd>${barEsc(a.key)}</kbd>${barEsc(a.label)}</button>`;

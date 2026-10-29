@@ -287,6 +287,10 @@ const barState = {
   /** The card whose note was last opened from the bar, so a re-paint does
    *  not navigate again. */
   opened: '',
+  /** Cards that lapsed into their assumption and are not yet answered
+   *  (FEAT-0178); `showLapsed` swaps the bar to them. */
+  lapsed: [] as BarCard[],
+  showLapsed: false,
 };
 
 function barEl(): HTMLDivElement | null {
@@ -308,12 +312,15 @@ async function refreshBarCards(): Promise<void> {
   try {
     const r = await fetch(`${sidecarBaseUrl}/api/cockpit/cards`);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const data = await r.json() as { cards?: BarCard[]; answers?: BarAnswer[] };
+    const data = await r.json() as { cards?: BarCard[]; answers?: BarAnswer[]; lapsed?: BarCard[] };
     if (ws !== activeId) return;
-    barState.cards = data.cards ?? [];
+    barState.lapsed = data.lapsed ?? [];
+    if (!barState.lapsed.length) barState.showLapsed = false;
+    barState.cards = barState.showLapsed ? barState.lapsed : data.cards ?? [];
     if (data.answers?.length) barState.answers = data.answers;
   } catch {
     barState.cards = [];
+    barState.lapsed = [];
   }
   if (barState.index >= barState.cards.length) barState.index = Math.max(0, barState.cards.length - 1);
   const card = barCurrent();
@@ -348,7 +355,7 @@ function paintBar(): void {
     const ws = workspaces.find((w) => w.id === activeId);
     let elsewhere = 0;
     for (const [id, list] of approvalsByWs) if (id !== activeId) elsewhere += list.length;
-    html = barQuietHtml(ws?.name ?? '', barStarts(phaseListItems), elsewhere);
+    html = barQuietHtml(ws?.name ?? '', barStarts(phaseListItems), elsewhere, barState.lapsed.length);
   }
   const hadFocus = el.contains(document.activeElement);
   el.className = `answer-bar bar-${mode}`;
@@ -500,6 +507,7 @@ function barOnClick(e: MouseEvent): void {
   if (act === 'open-note' && card) { e.preventDefault(); barState.opened = ''; barOpenNote(card); return; }
   if (act === 'send-words' && barState.draft.mode) { void barAnswer(barState.draft.mode); return; }
   // Asking the agent is typing to it: the bar hands the keyboard to the terminal.
+  if (act === 'show-lapsed') { barState.showLapsed = true; void refreshBarCards(); return; }
   if (act === 'ask-agent') { if (!terminalPane.hidden) term?.focus(); return; }
   const start = t.closest<HTMLElement>('[data-bar-start]')?.dataset.barStart;
   if (start) {

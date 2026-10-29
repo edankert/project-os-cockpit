@@ -43,3 +43,11 @@ The space above the terminal now holds the bar. It shows one quiet line when not
 ## Notes
 - FEAT-0172 says opening a card opens its note. The build does that for a card Edwin opens, and for a card that arrives when no note is open. It does not navigate away from a note he is reading. This follows D10's rule that an item which comes to you where you are keeps you there. FEAT-0172 open question 3 asks whether that is right.
 - The permission prompt offers Approve and Deny, not the five answers. FEAT-0172 open question 4 asks whether D1's rename covers it.
+
+## Handoff (2026-10-29)
+
+- **What was done.** The bar is built and committed (1e379d9, e8c0883). It was seen working in a separate Electron instance against a copy of the notes: the passage is highlighted, the keys work, answers land in the note, and it reads in both themes at 1280×700 and 900×700. TST-0114 (5164b1a) is the walk.
+- **What is next.** Edwin restarts the cockpit and walks [[TST-0114-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]. That walk ticks the last box here and in TASK-0758 (whether 35 px taken from the note is acceptable) and TASK-0762.
+- **Why it stops here.** Restarting Edwin's running app is his decision. His "please restart" earlier today was for that moment, not standing permission.
+- **Approaches set aside.** A card that arrives does not take the page from a note Edwin is reading; it waits for o. This is FEAT-0172 open question 3, and the recommendation is to keep it.
+- **Edwin's decisions in his words.** D1: "the five answers". D6: "B" (a card that grows). D10: return to where you came from. TASK-0754: "Record who, refuse nothing".

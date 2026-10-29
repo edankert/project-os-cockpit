@@ -58,7 +58,7 @@ An agent's question that Edwin leaves unanswered for 24 hours does not stall the
 
 ## Open questions
 
-- **Confirm D2 before building.** Edwin's answer was "go with the suggestion", and the note never named one. DES-0018 records the reading above: lapse after 24 hours into the stated assumption, never for prompts, destructive actions or reserved judgments. Edwin accepted round 3 without objecting, but the note keeps it as a reading, so this feature asks him once before it starts.
+- **Confirm D2 before building.** Edwin's answer was "go with the suggestion", and the note never named one. DES-0018 records the reading above: lapse after 24 hours into the stated assumption, never for prompts, destructive actions or reserved judgments. Edwin accepted round 3 without objecting, but the note keeps it as a reading, so this feature asks him once before it starts. **Confirmed 2026-10-29:** Edwin answered "yes" to the reading.
 - Where is the lapse shown: the History page's digest, the overview, or both?
 
 ## Tasks

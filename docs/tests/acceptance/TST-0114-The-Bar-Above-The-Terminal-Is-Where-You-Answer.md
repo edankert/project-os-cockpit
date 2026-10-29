@@ -60,7 +60,7 @@ Confirms FEAT-0172's seven acceptance lines in the running app, one step each. T
 - **Step 4.** Exactly Accept, Change, Reply, Decline and Later, each with its key. The reply lands in the note as a Decision record line naming Edwin's OS username and "asked by …", and the card leaves the bar. A card filed with `curl` names no session, so its answer is not typed into any terminal; delivery to the asking session is FEAT-0173's check, through `cockpit ask`. The second card's Accept is recorded the same way. (`test_an_answer_is_written_into_the_note_as_edwins`, `answer-bar-wiring.test.mjs`; delivery: `test_an_answer_goes_to_the_live_session_that_asked`.)
 - **Step 5.** The prompt shows first in the bar, with Approve and Deny, and on the project card. Answering in either removes it from both within a second. (Approve and Deny are kept for prompts; FEAT-0172 open question 4.)
 - **Step 6.** The status row offers Accept and Decline (no Approve, no Supersede); the review desk offers Accept, Change and Decline, and Reply on a question. Accepting the requirement writes `approved` and a Decision record line saying Accept. (`test_the_status_row_uses_the_five_answers`.)
-- **Step 7.** Each card leaves the bar at l, and comes back: the first after Claude's turn ends, the second when its note is saved, the third after an hour. Nothing is written into a note by Later. (`test_later_*`.)
+- **Step 7.** Each card leaves the bar at l, and comes back: the first after Claude's turn ends, the second when its note is saved, the third after an hour. Nothing is written into a note by Later. (`test_later_puts_a_card_away_and_writes_nothing`, `test_later_comes_back_when_the_note_changes`, `test_later_comes_back_after_an_hour_or_at_the_next_pause`.)
 
 ## Not this check
 

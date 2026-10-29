@@ -12,7 +12,9 @@
 // - several questions are answered one at a time, and the answers that need
 //   every question stay disabled until each has one;
 // - a picked option and the words go into the answer's body;
-// - text from an agent is escaped, never drawn as HTML.
+// - text from an agent is escaped, never drawn as HTML;
+// - a card that lapsed into its assumption says so, is counted on the quiet
+//   line and offers no Later (FEAT-0178).
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -137,4 +139,33 @@ test('a kind with no file is drawn and answered as a question; a registered kind
   assert.deepEqual(JSON.parse(JSON.stringify(bar.barAnswerBody(own, bar.barEmptyDraft(own), 'accept'))),
     { card_id: 'c1', verb: 'accept', payload: { results: ['pass'] } });
   assert.equal(Object.keys(bar.barKind(triage)).length, 0);
+});
+
+// ---- a question that lapsed into its assumption (FEAT-0178, TASK-0783) ----
+
+test('the quiet bar says how many cards lapsed and offers to open them', () => {
+  const none = bar.barQuietHtml('Cockpit', [], 0, 0);
+  assert.ok(!none.includes('lapsed'));
+  const some = bar.barQuietHtml('Cockpit', [], 0, 2);
+  assert.match(some, /2 lapsed into the agent's assumption/);
+  assert.match(some, /data-bar-act="show-lapsed"/);
+});
+
+test('a lapsed card names its assumption and offers no Later', () => {
+  const lapsed = { ...card, assumption: 'keep it', lapse: { assumption: 'keep it', hours: 24 } };
+  const html = bar.barCardHtml(lapsed, 0, 1, bar.barEmptyDraft(lapsed));
+  assert.match(html, /No answer came in 24 hours/);
+  assert.match(html, /went on with: keep it/);
+  assert.doesNotMatch(html, /Unconfirmed/, 'D2 was confirmed on 2026-10-29');
+  assert.ok(!html.includes('data-bar-answer="later"'));
+  assert.match(html, /data-bar-answer="accept"/);
+  const open = bar.barCardHtml({ ...card, assumption: 'keep it' }, 0, 1, bar.barEmptyDraft(card));
+  assert.match(open, /If you do not answer: keep it/);
+  assert.match(open, /data-bar-answer="later"/);
+});
+
+test('the assumption of a lapsed card is escaped', () => {
+  const lapsed = { ...card, lapse: { assumption: '<img src=x onerror=1>', hours: 24 } };
+  const html = bar.barCardHtml(lapsed, 0, 1, bar.barEmptyDraft(lapsed));
+  assert.ok(!html.includes('<img'));
 });

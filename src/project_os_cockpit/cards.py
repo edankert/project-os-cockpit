@@ -269,8 +269,12 @@ class CardStore:
             item = next((i for i in self._items if i.get("card_id") == card_id), None)
             if item is None:
                 raise CardError(f"no card {card_id!r}")
-            if item.get("status") not in LIVE:
+            overturning = (item.get("status") == "lapsed" and bool(item.get("lapse"))
+                           and not item.get("answer"))
+            if item.get("status") not in LIVE and not overturning:
                 raise CardError(f"card {card_id} is already {item.get('status')}")
+            if overturning and verb == "later":
+                raise CardError("a lapsed card is overturned with an answer; Later does not apply")
             chosen = self._option(item, option)
             answers = self._part_answers(item, parts)
             now = _now()
@@ -385,6 +389,8 @@ def answer_words(card: dict[str, Any]) -> str:
 
 def delivery_text(card: dict[str, Any]) -> str:
     """What the session that asked is told, typed in as its next prompt."""
+    if card.get("lapse") and not card.get("answer"):
+        return str(card["lapse"].get("delivery_text") or "")
     # Who answered is the record's word for it (FEAT-0170): an unsigned
     # answer is an agent's, whatever it claims, and is never called Edwin's.
     by = str((card.get("answer") or {}).get("by") or "")

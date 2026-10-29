@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0758
 aliases: ["TASK-0758"]
 title: "The bar is one quiet line when nothing waits, and a card that grows and still fits in a 700 px window"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -24,7 +24,7 @@ The bar has its own styles, so the quiet line stays thin and a card grows only a
 
 ## Definition of Done
 - [x] `renderer.css` has rules for `.answer-bar` and its parts (about 60 lines, uncommitted), and a card is capped at 46 % of the window's height.
-- [ ] With nothing waiting, the bar is one line, no taller than the empty space above the terminal today. Both heights are measured in px and written here.
+- [x] With nothing waiting, the bar is one line, no taller than the empty space above the terminal today. Both heights are measured in px and written here. **Done:** one line, 35 px. The space it takes was 0 px before (nothing sat there), so the box could not hold literally; Edwin, 2026-10-29, on the 35 px taken from the note: "that is fine".
 - [x] In a window 700 px high, a card with three options and the five answers shows in full, and the terminal keeps enough rows to read a prompt. The row count is written here. **Done:** at 1280×700 with the terminal shown, a card with three options and a body is 194 px and shows in full (scrollHeight = clientHeight); with Reply open it is 246 px, still in full. The terminal keeps 17 rows at 87 columns. At 900×700, the app's minimum width, the same card hits the 46vh cap (322 px) and scrolls: the five answers stay in view because their row is sticky, and options 2 and 3 need a scroll.
 - [x] The bar reads in the light and the dark theme. **Done:** screenshots of the card in both themes at 1280×700, read by eye; the passage highlight reads in both.
 - [x] FEAT-0172 open question 2 (how the bar fits at 700 px) is answered in the feature note from these numbers. **Done:** answered in the feature note.

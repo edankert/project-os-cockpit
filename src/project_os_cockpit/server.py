@@ -56,6 +56,7 @@ from .watermark import Watermark
 from . import obligations as _obligations
 from . import review
 from . import approvals as approvals_mod
+from . import card_lapse
 from . import cards as cards_mod
 from .approvals import ApprovalStore
 from . import escalation
@@ -774,6 +775,31 @@ def _make_handler(
         if delivery is None:
             return card_store.update(card["card_id"], delivery={"state": "waiting", "reason": reason})
         return card_store.update(card["card_id"], delivery={"state": "sent", "did": delivery.get("did")})
+
+    def sweep_card_lapses() -> list[dict[str, Any]]:
+        """Lapse the cards that are due (FEAT-0178). A lapse is the
+        cockpit's own act, not a write from outside, so it is delivered as a
+        signed answer would be; `card_lapse` says what it rests on."""
+        def record(c: dict[str, Any], text: str) -> None:
+            note_writes.append_decision(
+                index, c["note_id"], verb=f"Lapsed unanswered, asked by {c.get('asked_by') or 'an agent'}",
+                actor="cockpit", text=text)
+
+        lapsed = card_lapse.sweep(card_store, record=record,
+                                  deliver=lambda c: after_card_answer(c, signed=True))
+        for c in lapsed:
+            bus.publish(ControlEvent("cockpit:card", c))
+        return lapsed
+
+    def _card_lapse_loop() -> None:
+        stop = threading.Event()
+        while not stop.wait(card_lapse.SWEEP_SECONDS):
+            try:
+                sweep_card_lapses()
+            except Exception:  # noqa: BLE001 - a failed sweep must not end the timer
+                pass
+
+    threading.Thread(target=_card_lapse_loop, name="cockpit-card-lapse", daemon=True).start()
     # Lazy-instantiated; ttyd doesn't actually spawn until the first
     # /api/terminal request (the JS client only fetches when the user
     # opens the bottom panel). cockpit_url is propagated into the
@@ -2899,11 +2925,13 @@ def _make_handler(
             if not self._require_loopback("cards"):
                 return
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            sweep_card_lapses()
             if (query.get("all") or [""])[0] == "1":
                 self._respond_json({"cards": card_store.all()})
                 return
             items = card_store.all()
             self._respond_json({
+                "lapsed": card_lapse.unanswered(items),
                 "cards": card_store.showing(note_mtimes=self._card_mtimes(items),
                                             last_pause=last_pause[0]),
                 "answers": [{"verb": v, "label": label, "key": k} for v, label, k in cards_mod.ANSWERS],
@@ -2977,10 +3005,14 @@ def _make_handler(
 
                 def record(c: dict[str, Any]) -> None:
                     asker = c.get("asked_by") or "an agent"
+                    overturn = bool(c.get("lapse"))
                     note_writes.append_decision(
                         index, c["note_id"],
-                        verb=f"Answered in the bar, asked by {asker}", actor=who,
-                        text=f"{c['title']}\n→ {cards_mod.answer_words(c)}")
+                        verb=(f"Answered after the question lapsed, asked by {asker}" if overturn
+                              else f"Answered in the bar, asked by {asker}"), actor=who,
+                        text=f"{c['title']}\n→ {cards_mod.answer_words(c)}"
+                        + (f"\nThe lapse above, into \"{c['lapse'].get('assumption')}\", stays on the record."
+                           if overturn else ""))
 
                 ctx = cards_mod.AnswerContext(
                     index=index, docs_root=docs_root, who=who, signed=signed, record=record,
@@ -2990,7 +3022,8 @@ def _make_handler(
                 try:
                     card = (act(card, ctx) if act else None) or card_store.get(card_id) or card
                 except (note_writes.WriteError, cards_mod.CardError, OSError) as exc:
-                    card_store.update(card_id, status="open", answer=None)
+                    card_store.update(card_id, status="lapsed" if before.get("lapse") else "open",
+                                      answer=None)
                     message = exc.message if isinstance(exc, note_writes.WriteError) else str(exc)
                     self._respond_json(
                         {"ok": False, "error": f"the answer was not written into {card['note_id']}: {message}"},
