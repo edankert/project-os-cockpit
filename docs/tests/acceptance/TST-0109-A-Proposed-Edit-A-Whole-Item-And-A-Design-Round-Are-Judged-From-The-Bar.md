@@ -70,3 +70,23 @@ Confirms FEAT-0174's six acceptance lines in the cockpit window. Three kinds of 
 
 - A click inside the framed page itself pins nothing yet. The frame is sandboxed, and the message from a frame to the cockpit window is FEAT-0176's ADR (ADR-0046). Step 6 pins from the board's Comment button in the bar.
 - An answer reaching the next session when the one that asked has ended: FEAT-0173's check.
+
+## Agent pre-walk, 2026-10-29
+
+This is an agent's walk in the live harness (`desktop/harness/live-harness.html` in a hidden Electron window, over a scratch sidecar on a copy of `docs/` at main 0044f94), not Edwin's. It marks nothing: the status, `last_verified` and the real ledger are unchanged. The harness has no shell secret, so every answer is recorded as `agent` and no answer is typed into a session (`delivery: not-sent, unsigned`); a move that needs Edwin's signature is refused there by design. Screenshots are in the walking session's scratchpad, named `walkB-*.png`.
+
+Fixtures, in the scratch copy only: REQ-9901 and REQ-9902 at `proposed`, ISS-9901 at `triage`, FEAT-9901 at `review` with an empty verdict, and DES-9901 with a `## Revisions` heading and a three-board page.
+
+| Step | Walked | Result | What was seen |
+|---|---|---|---|
+| 1 | Walked | Pass | REQ-9901 opened above the bar. The old sentence was struck through and the new one drawn after it. The bar said "Drawn in the note above as a tracked change" and offered Accept, Change, Decline and Later. The file matched its copy byte for byte. |
+| 2 | Walked, except the terminal | Pass | After `a` the bar said "Accepted, waiting for the edit" and offered only Later. Pressing `a` and `d` then sent nothing. The file was unchanged. Once the new sentence was written into the file, the card closed and the bar went quiet. The terminal part is not walkable in the harness, because an unsigned answer is not delivered. The prompt the card holds names the note, the old text and the new text, and says "The cockpit has not changed the note". |
+| 3 | Walked | Pass | `d` wrote "Declined a proposed edit" under Decision record, quoting the old and new text. The sentence was unchanged. |
+| 4 | Partly | Moves not walkable; the rest pass, with one defect | The issue card offered "Defer → deferred" as option 1, and picking it relabelled Accept as "Defer". Accept and Defer were both refused with "only Edwin's answer, signed by the cockpit window, moves a status (FEAT-0170); this answer was not signed", which is the message the code intends; the issue stayed at `triage`. These moves need the shell's signature and are not walkable in the harness. The feature card offered Accept, Change and Later and said the status stays with the agent; its Accept was refused with the same message. **Defect:** REQ-9902 accepted from its status row moved to `approved` but wrote no Decision record line while the "why" box was empty. With a reason typed, the line was headed "Accept — 2026-10-29 (agent)", the same form the bar writes. |
+| 5 | Walked, except the terminal | Pass | `c` opened a "What to change" box and nothing was sent until ⌘⏎. REQ-9901 stayed `proposed` and gained a Decision record line ending "Change — <the line>". The terminal part is not walkable (unsigned). |
+| 6 | Walked, except the terminal | Pass | The round's page was framed in the centre pane, sandboxed with `allow-scripts` only; no browser opened. Walked in both orders on two rounds. Each time the bar read "Board B chosen · 2 comments", a Comment button never changed the chosen board, and pressing `2` again kept B. Each Send wrote exactly one line under Revisions naming board B and 2 comments. The card's prompt lists both comments, each with its board. The terminal part is not walkable (unsigned). |
+| 7 | Walked | Pass | An edit that drops the sentence's last clause waited after `a`, and closed once the shortened sentence was in the file. |
+
+**The defect in step 4.** The status row writes a Decision record line only when a reason is typed. `_append_decision_record` in `note_writes.py` returns the note unchanged when the reason is empty, which FEAT-0095 chose so that a move with no reason leaves the file as it was. The bar's accept card always passes text, so it always writes the line. Either this step's Expect should say "with a reason typed", or the status row should always write the line; that is Edwin's choice, and it is not code PHASE-047 changed. Not fixed.
+
+Also seen, not in this check's Expect: on a design round, Send is drawn enabled before a board is chosen. Pressing it shows "Send needs a chosen board; pick one, or send the round back with Change" and writes nothing. The refusal for accepting a feature at review says "moves a status", though that answer moves none.

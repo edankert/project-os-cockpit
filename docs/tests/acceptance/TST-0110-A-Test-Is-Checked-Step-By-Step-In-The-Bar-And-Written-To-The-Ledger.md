@@ -57,3 +57,19 @@ Confirms what FEAT-0175 promises. Edwin checks an acceptance test from the bar a
 
 - The release test page and the walk it replaced. Neither changes.
 - The card kinds for questions, edits and widgets (FEAT-0172, FEAT-0174, FEAT-0176).
+
+## Agent pre-walk, 2026-10-29
+
+This is an agent's walk in the live harness (`desktop/harness/live-harness.html` in a hidden Electron window, over a scratch sidecar on a copy of `docs/` at main 0044f94), not Edwin's. It marks nothing: the status, `last_verified` and the real ledger are unchanged. The harness has no shell secret, so every answer is recorded as `agent` and no answer is typed into a session (`delivery: not-sent, unsigned`); a move that needs Edwin's signature is refused there by design. Screenshots are in the walking session's scratchpad, named `walkB-*.png`.
+
+Fixtures, in the scratch copy only: TST-A was TST-9901 and TST-B was TST-9902, each with five numbered steps carrying an inline "Expect:". The ledger was the copy's `WORKING-macos.json`, the only one, so the bar chose macos. For step 7, a section "Walk fixture" was added to the copy's `RELEASE-TEST.md` with a written procedure whose five printed checks cite `TST-9902.1` to `.5`.
+
+| Step | Walked | Result | What was seen |
+|---|---|---|---|
+| 1 | Walked | Pass | "Check in the bar ▸" on the Verify row showed "Step 1 of 5 · results go to the macos ledger", the step's words, its expectation and the five results on keys 1 to 5. The step's words were highlighted in the note's Steps list. |
+| 2 | Walked | Pass | `1` moved the bar to step 2. Step 1 was marked as passed in the note and step 2 was highlighted. |
+| 3 | Walked | Pass | `2` opened a one-line box and the bar stayed on step 2 until Enter; then it showed step 3. With step 3 on screen, `d` and `a` did nothing and the card stayed open. |
+| 4 | Walked | Pass | After the fifth step the bar listed every step with its result and line, and "What Send writes": one result for TST-9901, "Fail — check 2: the light is dim; check 3: the light stays dark; check 4: no device; check 5: not on this phone", an issue at triage for step 3, and a line under Decision record. It said nothing is written until Send. |
+| 5 | Walked | Pass | The ledger matched its copy and no issue had been added. `b` showed step 5 with "Recorded: N/A — not on this phone. ⏎ keeps it."; Enter kept it and returned to the list. |
+| 6 | Walked | Pass | After `a` the bar was quiet. The ledger gained one line for TST-9901: `fail`, `method: manual`, the reason above, `by: agent` (the harness's unsigned witness; Edwin's name in the app). An issue at `triage` was created with `reported_by: "agent"`, linking TST-9901 and naming step 3 and "the light stays dark". TST-9901 gained a Decision record line saying what was sent. |
+| 7 | Walked | Pass | The release test page for the fixture section showed five printed checks citing TST-9902. Entering the same five results wrote one ledger line for TST-9902 when the fifth was given. It matched TST-9901's line in result, method, `by` and reason, word for word. |
