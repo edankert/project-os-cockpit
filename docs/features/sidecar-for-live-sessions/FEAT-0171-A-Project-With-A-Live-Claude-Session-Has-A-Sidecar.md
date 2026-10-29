@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0171
 aliases: ["FEAT-0171"]
 title: "A project with a live Claude session has a sidecar even before it is opened, so its card can answer its permission prompts"
-status: doing
+status: review
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: "2026-10-29"
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D9: 'start a sidecar for every project with a live Claude session, so its card can always answer. Edwin agreed, 2026-10-29.'"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"

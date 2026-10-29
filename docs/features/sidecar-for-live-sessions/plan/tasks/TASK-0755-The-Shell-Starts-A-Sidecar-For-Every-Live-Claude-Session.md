@@ -3,11 +3,11 @@ type: "[[task]]"
 id: TASK-0755
 aliases: ["TASK-0755"]
 title: "The shell starts a sidecar for every project with a live Claude session, without opening the project"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: "2026-10-29"
 source: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D9"]
 parent: "[[FEAT-0171-A-Project-With-A-Live-Claude-Session-Has-A-Sidecar]]"
 effort: "M"

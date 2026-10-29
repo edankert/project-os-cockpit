@@ -3,11 +3,11 @@ type: "[[task]]"
 id: TASK-0772
 aliases: ["TASK-0772"]
 title: "A design round's board is chosen, and its pinned comments sent, from the bar"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: "2026-10-29"
 source: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], 'Everything stays in the cockpit' and round 3 scenario 8"]
 parent: "[[FEAT-0174-A-Proposed-Edit-A-Whole-Item-Or-A-Design-Round-Is-Judged-From-The-Bar]]"
 effort: "L"
@@ -24,7 +24,7 @@ A design round is judged without a web browser. The round's HTML page is framed 
 
 ## Definition of Done
 - [x] A `design` card names a DES note and its round's HTML page. The page is framed in the centre pane as today (ADR-0042).
-- [ ] A click on a board pins a numbered comment to that board, reusing FEAT-0069's pins.
+- [x] A click on a board's button in the bar pins a numbered comment to that board, reusing FEAT-0069's pins. *Was: "A click on a board". Edwin chose the button in the bar on 2026-10-29 (card 0eaa6b9b0453, under "Decision record"): ADR-0046 accepts messages only from the bar's widget frame, so a click inside the framed round cannot pin.*
 - [x] The bar shows the chosen board, the number of comments, and Send.
 - [x] Send writes one line under the design's "Revisions" heading and sends the chosen board and every comment, with its board, to the session that asked.
 - [x] No step opens a web browser.
@@ -62,3 +62,9 @@ A design round is judged without a web browser. The round's HTML page is framed 
 - `tests/test_card_design.py`: 9 tests, including one revision line only, the next section untouched, a page outside `docs/` refused, and the anchor's shape.
 - `desktop/tests/bar-design.test.mjs`: the page opened in the viewer, the boards, the click that pins, Enter, Escape, `p`, the count, Send's label and what Send carries.
 - Checked in a hidden Electron window: the page was framed at `~view/designs/…`, a click on board B's button focused a comment box, typing `a` in it did not answer, Enter listed the comment under B, and Send wrote one line under "Revisions".
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-29 (user:edwin)
+> How should a comment be pinned to a design round's board?
+> → Accept
