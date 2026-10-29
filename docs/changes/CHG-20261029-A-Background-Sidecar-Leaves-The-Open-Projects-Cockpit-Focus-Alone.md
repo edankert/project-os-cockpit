@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0802-A-Sidecar-Started-In-The-Background-Leaves-The-Open-Projects-Focus-Alone]]"]
-commit: ""
+commit: "5544f7b"
 pr: ""
 impacts: ["desktop/src/ipc/sidecar.ts", "desktop/tests/live-sessions.test.mjs"]
 platforms: []
