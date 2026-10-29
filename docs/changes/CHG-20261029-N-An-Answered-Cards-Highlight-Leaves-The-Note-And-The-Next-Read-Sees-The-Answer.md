@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0756-The-Sidecar-Keeps-The-Cards-And-Writes-Each-Answer-Into-Its-Note]]", "[[TASK-0757-The-Bar-Shows-A-Quiet-Line-A-Prompt-Or-The-Current-Card-And-Answers-By-Key]]"]
-commit: ""
+commit: "f8cf278"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "src/project_os_cockpit/server.py"]
 platforms: []
