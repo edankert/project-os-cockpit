@@ -97,12 +97,12 @@ Two reviewers read commit ef88663 from clean context on 2026-10-29. Verdict: cha
 
 ## Verification
 
-Run on 2026-10-29 after the fixes: `tests/test_card_edit.py`, `tests/test_card_item.py` and `tests/test_card_design.py` 63 passed (25, 16 and 9 tests, parametrized cases counted); the desktop suite 459 passed. TST-0109 is Edwin's walk and is not marked.
+Run on 2026-10-29 after the second review's fixes (TASK-0795): `tests/test_card_edit.py`, `tests/test_card_item.py` and `tests/test_card_design.py` 64 passed (39, 16 and 9 tests, parametrized cases counted); the desktop suite 495 passed. TST-0109 is Edwin's walk and is not marked.
 
 | Criterion | Automated tests |
 |---|---|
 | 1. An edit is drawn as a tracked change; the file is unchanged | `test_an_edit_card_carries_the_old_and_the_new_text`, `test_the_card_says_when_the_old_text_is_gone_and_again_when_it_is_back` (`tests/test_card_edit.py`); the drawing in `desktop/tests/bar-edit.test.mjs` (11 tests) |
-| 2. Accept sends a prompt; the card closes when the note matches | `test_accept_asks_the_session_to_apply_it_and_writes_nothing`, `test_an_accepted_edit_waits_until_the_note_holds_the_new_text`, `test_an_accepted_deletion_closes_when_the_old_text_is_gone`, `test_an_accepted_edit_that_only_cuts_words_closes_the_card` (2 cases), `test_a_cut_edit_does_not_close_while_the_old_text_is_still_there`, `test_applied_for_each_shape_of_edit` (13 cases), `test_a_waiting_edit_whose_note_is_deleted_is_withdrawn_and_says_why` |
+| 2. Accept sends a prompt; the card closes when the note matches | `test_accept_asks_the_session_to_apply_it_and_writes_nothing`, `test_an_accepted_edit_waits_until_the_note_holds_the_new_text`, `test_an_accepted_deletion_closes_when_the_old_text_is_gone`, `test_an_accepted_edit_that_only_cuts_words_closes_the_card` (2 cases), `test_a_cut_edit_does_not_close_while_the_old_text_is_still_there`, `test_applied_for_each_shape_of_edit` (13 cases), `test_a_waiting_edit_whose_note_is_deleted_is_withdrawn_and_says_why`, `test_a_note_deleted_and_written_again_by_an_editor_keeps_its_waiting_edit` |
 | 3. Decline writes a record and leaves the text | `test_decline_writes_a_decision_record_line_and_leaves_the_text` |
 | 4. A feature at review: verdict recorded, agent asked to close out | `test_accepting_a_feature_at_review_records_the_verdict_and_asks_for_close_out`, `test_accepting_a_feature_keeps_another_reviewers_verdict`, `test_a_feature_at_review_is_not_declined` (`tests/test_card_item.py`); the accept cards on a design: `test_an_accept_card_on_a_proposed_design_offers_accept_and_decline_and_accepts`, `test_an_accept_card_on_a_design_at_another_status_is_refused_with_the_reason` |
 | 5. Sending an item back asks for one line and delivers it | `test_change_sends_the_item_back_with_one_line`; `test_change_sends_edwins_words_as_a_revised_proposal` |

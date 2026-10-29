@@ -21,6 +21,7 @@ terminal (FEAT-0173)::
 from __future__ import annotations
 
 import argparse
+import http.client
 
 from . import agents
 import json
@@ -250,6 +251,10 @@ ASK_MISSES = 30
 PROPOSED_MARK = "*"
 PROPOSED_SUFFIX = " (proposed)"
 _sleep = time.sleep
+#: What a request to the sidecar can raise past `_get_json` and `_post_json`,
+#: which handle a refused connection themselves: a timeout or a connection
+#: dropped mid-reply (`OSError`), or a reply cut short (`HTTPException`).
+_UNREACHABLE = (OSError, http.client.HTTPException)
 
 
 def _ask_parser(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> argparse.ArgumentParser:
@@ -394,7 +399,13 @@ def _wait_for_answer(base: str, card_id: str) -> int:
     misses = 0
     try:
         while True:
-            status, reply = _get_json(base, path)
+            try:
+                status, reply = _get_json(base, path)
+            except _UNREACHABLE as exc:
+                # A timeout or a dropped connection mid-reply is a missed
+                # look, like a refused one (TASK-0794).
+                print(f"cockpit: no reply from {base}: {exc}", file=sys.stderr)
+                status, reply = 0, {}
             card = reply.get("card") if status == 200 else None
             if not isinstance(card, dict):
                 if status == 404:
@@ -408,6 +419,13 @@ def _wait_for_answer(base: str, card_id: str) -> int:
             else:
                 misses = 0
                 state = card.get("status")
+                if reply.get("sent_as_prompt"):
+                    # The sidecar had already sent the answer to the session
+                    # as its next prompt, so it is not printed here as well
+                    # (TASK-0794).
+                    print(f"Card {card_id} was {state}, and the cockpit has already sent "
+                          "the answer to this session as its next prompt. End your turn now to read it.")
+                    return 0
                 if state == "answered":
                     print(cards_mod.delivery_text(card))
                     return 0
@@ -423,12 +441,25 @@ def _wait_for_answer(base: str, card_id: str) -> int:
         # Tell the sidecar, so an answer it is holding for this command is
         # typed in now. A command killed outright cannot say so; the sidecar
         # then types the answer in once its hold runs out (TASK-0789).
+        # `_post_json` reports a refused connection itself and returns 0; a
+        # timeout or a dropped connection mid-reply comes through as an
+        # `OSError`, a garbled reply as an `HTTPException`. Whatever happens,
+        # the agent is told it stopped waiting (TASK-0794).
+        told = False
         try:
-            _post_json(base, "/api/cockpit/cards/stop-waiting", {"card_id": card_id})
+            status, _reply = _post_json(base, "/api/cockpit/cards/stop-waiting", {"card_id": card_id})
+            told = 200 <= status < 300
         except KeyboardInterrupt:
             pass
-        print(f"\ncockpit ask: stopped waiting. Card {card_id} stays open; "
-              "Edwin's answer will arrive as your next prompt.", file=sys.stderr)
+        except _UNREACHABLE as exc:
+            print(f"cockpit: no reply from {base}: {exc}", file=sys.stderr)
+        if told:
+            print(f"\ncockpit ask: stopped waiting. Card {card_id} stays open; "
+                  "Edwin's answer will arrive as your next prompt.", file=sys.stderr)
+        else:
+            print(f"\ncockpit ask: stopped waiting, but the cockpit could not be told. Card {card_id} "
+                  "stays open; Edwin's answer will still arrive as your next prompt, a few seconds "
+                  "after he gives it.", file=sys.stderr)
         return 130
 
 

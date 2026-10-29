@@ -416,6 +416,30 @@ test('a step is looked for in the Steps section, not at an earlier mention in Pu
   assert.equal(plainNote.made[0].host.tagName, 'P');
 });
 
+test('the Steps section ends at the next heading of its level, and a smaller heading inside it does not end it', () => {
+  // Step 3 appears only after the Steps section, so it is not marked there;
+  // step 2 sits under a smaller heading inside Steps, so it is.
+  const fake = fakeNote([
+    ['h2', 'Steps'], ['ol', 'Open the project.'], ['h3', 'Then'], ['ol', 'Press the green button.'],
+    ['h2', 'Notes'], ['p', 'Close the window. is said here and is not a step.'],
+  ]);
+  const d = walk([['1'], ['1']]);   // steps 1 and 2 passed, step 3 on screen
+  withFakeQuote(fake, () => kind().noteShown(fake.doc, card, d));
+  const by = Object.fromEntries(fake.made.map((m) => [m.quote, m.host.textContent]));
+  assert.equal(by['Press the green button.'], 'Press the green button.', 'a step under a smaller heading is found');
+  assert.ok(!('Close the window.' in by), 'a mention after the Steps section is not marked as the step');
+});
+
+test('an empty Steps section falls back to searching the whole note', () => {
+  const fake = fakeNote([
+    ['h1', 'A test'], ['h2', 'Steps'], ['h2', 'Checklist'], ['ul', 'Open the project. Press the green button.'],
+  ]);
+  withFakeQuote(fake, () => kind().noteShown(fake.doc, card, fresh()));
+  const first = fake.made.find((m) => m.quote === 'Open the project.');
+  assert.ok(first, 'the step is found in the note although its Steps heading has nothing under it');
+  assert.equal(first.host.tagName, 'UL');
+});
+
 test('a missing rtWorst is an error in the bar, with no Send, not an empty result', () => {
   const d = walk([['1'], ['1'], ['1']]);
   const saved = ctx.rtWorst;

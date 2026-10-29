@@ -7,8 +7,10 @@ back from the sidecar, because the card in the bar is what Edwin sees.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -350,3 +352,178 @@ def test_ask_with_a_widget_that_is_not_html_posts_nothing(sidecar, tmp_path, cap
     assert _ask(port, "--note", "REQ-0109", "--widget", str(other), "Which layout?") == 2
     assert "must be an HTML file" in capsys.readouterr().err
     assert _cards(port) == []
+
+
+# ---- the second review (TASK-0794) ------------------------------------------
+
+
+def test_a_look_while_the_answer_is_being_written_gets_it_once(sidecar, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answering marks the card answered, writes the note, then decides where
+    the answer goes. A look by `cockpit ask --wait` forced into that moment
+    waits until the answer is held for it, then reads it, and the answer is
+    not typed in as well."""
+    port = sidecar
+    monkeypatch.setattr(server_mod, "CARD_WAITER_GRACE_SECONDS", 0.3)
+    _live(port)
+    assert _ask(port, "--note", "REQ-0109", "--session", "s-1", "Reword it?") == 0
+    [card] = _cards(port)
+    look = f"/api/cockpit/cards?card_id={card['card_id']}&waiting=1"
+    _get(port, look)   # the command is waiting
+    seen: list[dict] = []
+    real = server_mod.note_writes.append_decision
+
+    def write_then_look(*args, **kwargs):
+        out = real(*args, **kwargs)
+        # The card is answered and its note written; where the answer goes
+        # is not decided yet. The look runs now.
+        th = threading.Thread(target=lambda: seen.append(_get(port, look)), daemon=True)
+        th.start()
+        th.join(timeout=0.5)
+        return out
+
+    monkeypatch.setattr(server_mod.note_writes, "append_decision", write_then_look)
+    status, body = _post(port, "/api/cockpit/cards/answer",
+                         {"card_id": card["card_id"], "verb": "accept"}, SECRET)
+    assert status == 200, body
+    for _ in range(60):
+        if seen:
+            break
+        time.sleep(0.05)
+    [reply] = seen
+    assert reply["card"]["status"] == "answered"
+    assert (reply["card"].get("delivery") or {}).get("state") == "not-sent", "the waiting command read the answer"
+    assert "sent_as_prompt" not in reply
+    time.sleep(0.5)   # past the hold
+    assert _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"] == []
+
+
+def test_an_answer_given_while_a_look_marks_the_command_waiting_is_held_for_it(
+        sidecar, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The look reads the card as open, and Edwin answers before the look has
+    marked the command as waiting. The answer waits for the look to finish,
+    then is held for the command rather than typed in as a prompt."""
+    port = sidecar
+    _live(port)
+    assert _ask(port, "--note", "REQ-0109", "--session", "s-1", "Reword it?") == 0
+    [card] = _cards(port)
+    answered: list[tuple[int, dict]] = []
+    fired: list[bool] = []
+    real = server_mod.time
+
+    class Clock:
+        """The look reads the clock just before it marks the command as
+        waiting; the answer is sent at that moment."""
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def monotonic(self) -> float:
+            if not fired:
+                fired.append(True)
+                th = threading.Thread(target=lambda: answered.append(_post(
+                    port, "/api/cockpit/cards/answer", {"card_id": card["card_id"], "verb": "decline"}, SECRET)),
+                    daemon=True)
+                th.start()
+                th.join(timeout=0.5)
+            return real.monotonic()
+
+    monkeypatch.setattr(server_mod, "time", Clock())
+    _get(port, f"/api/cockpit/cards?card_id={card['card_id']}&waiting=1")
+    for _ in range(60):
+        if answered:
+            break
+        time.sleep(0.05)
+    [(status, body)] = answered
+    assert status == 200, body
+    assert body["card"]["delivery"]["state"] == server_mod.CARD_HELD_FOR_WAITER
+
+
+def test_a_look_after_the_answer_went_as_a_prompt_does_not_print_it_again(
+        sidecar, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The command's first look came after the answer, which went to the live
+    session as a prompt. The command says so and does not print it."""
+    port = sidecar
+    monkeypatch.setattr(cli, "_sleep", lambda _s: None)
+    _live(port)
+    assert _ask(port, "--note", "REQ-0109", "--session", "s-1", "Reword it?") == 0
+    [card] = _cards(port)
+    _post(port, "/api/cockpit/cards/answer", {"card_id": card["card_id"], "verb": "decline"}, SECRET)
+    capsys.readouterr()
+    assert cli._wait_for_answer(f"http://127.0.0.1:{port}", card["card_id"]) == 0
+    out = capsys.readouterr().out
+    assert "already sent the answer to this session as its next prompt" in out
+    assert "Edwin answered" not in out
+    assert len(_get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]) == 1
+
+
+def test_an_answer_still_waiting_for_a_session_is_the_waiting_commands(
+        sidecar, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No session was live to send the answer to, so it waited for the next
+    one. The waiting command reads it, and the next session is not given it."""
+    port = sidecar
+    monkeypatch.setattr(cli, "_sleep", lambda _s: None)
+    assert _ask(port, "--note", "REQ-0109", "--session", "s-gone", "Reword it?") == 0
+    [card] = _cards(port)
+    _, body = _post(port, "/api/cockpit/cards/answer", {"card_id": card["card_id"], "verb": "decline"}, SECRET)
+    assert body["card"]["delivery"]["state"] == "waiting"
+    capsys.readouterr()
+    assert cli._wait_for_answer(f"http://127.0.0.1:{port}", card["card_id"]) == 0
+    assert "Edwin answered" in capsys.readouterr().out
+    assert _card(port, card["card_id"])["delivery"]["state"] == "not-sent"
+    _live(port, "s-next")
+    assert _get(port, "/api/cockpit/deliveries?session=s-next")["deliveries"] == []
+
+
+def _closed_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _interrupted(_seconds: float) -> None:
+    raise KeyboardInterrupt
+
+
+def test_ctrl_c_with_the_cockpit_unreachable_still_says_it_stopped(capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "_sleep", _interrupted)
+    assert cli._wait_for_answer(f"http://127.0.0.1:{_closed_port()}", "c1") == 130
+    err = capsys.readouterr().err
+    assert "stopped waiting, but the cockpit could not be told" in err
+    assert "Card c1 stays open" in err
+
+
+@pytest.mark.parametrize("failure", [TimeoutError("timed out"), ConnectionResetError("reset"),
+                                     http.client.IncompleteRead(b"")],
+                         ids=["timeout", "reset", "cut-short"])
+def test_ctrl_c_when_telling_the_cockpit_fails_still_says_it_stopped(
+        failure, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`_post_json` handles a refused connection itself; a timeout, a reset or
+    a reply cut short comes through as an exception."""
+    monkeypatch.setattr(cli, "_sleep", _interrupted)
+    monkeypatch.setattr(cli, "_get_json", lambda base, path: (200, {"card": {"card_id": "c1", "status": "open"}}))
+
+    def fails(*_a, **_k):
+        raise failure
+
+    monkeypatch.setattr(cli, "_post_json", fails)
+    try:
+        code = cli._wait_for_answer("http://x", "c1")
+    except Exception as exc:  # noqa: BLE001
+        pytest.fail(f"Ctrl-C let {type(exc).__name__} escape")
+    assert code == 130
+    assert "stopped waiting, but the cockpit could not be told" in capsys.readouterr().err
+
+
+def test_a_look_that_times_out_is_a_missed_look(capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    looks: list = [TimeoutError("timed out"),
+                   (200, {"card": {"card_id": "c1", "status": "lapsed", "assumption": "keep it"}})]
+
+    def look(base, path):
+        got = looks.pop(0)
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+    monkeypatch.setattr(cli, "_get_json", look)
+    monkeypatch.setattr(cli, "_sleep", lambda s: None)
+    assert cli._wait_for_answer("http://x", "c1") == 0
+    assert "keep it" in capsys.readouterr().out

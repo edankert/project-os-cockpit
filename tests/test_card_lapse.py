@@ -310,10 +310,56 @@ def test_an_answer_that_overturns_a_lapse_says_it_replaces_the_assumption(sideca
     assert status == 200
     prompts = [d["prompt"] for d in _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]]
     [answer] = [p for p in prompts if "answered your card" in p]
-    assert "replaces the assumption your card lapsed into" in answer
+    assert "replaces the assumption your card lapsed into, which was sent to you." in answer
     assert ASSUME not in answer
     assert "replaces the assumption that card lapsed into" in cards_mod.delivery_text(
         _answered_lapse(), to_session="s-other")
+
+
+def test_an_overturned_lapse_no_session_was_sent_does_not_say_it_was(sidecar, monkeypatch) -> None:  # noqa: F811
+    """TASK-0797: no session was live when the card lapsed, so the lapse
+    waited. Edwin overturns it before any session starts. The session that
+    gets the answer is told the card lapsed and that no session was sent the
+    lapse, and the lapse is not sent after it."""
+    from test_card_delivery import _start
+
+    port, _note, _server = sidecar
+    card = _ask(port)
+    _later(monkeypatch, 25)
+    _get(port, "/api/cockpit/cards")
+    lapsed = _get(port, f"/api/cockpit/cards?card_id={card['card_id']}")["card"]
+    assert lapsed["delivery"]["state"] == "waiting"
+    status, _body = _post(port, "/api/cockpit/cards/answer",
+                          {"card_id": card["card_id"], "verb": "reply", "text": "No, reword it."}, SECRET)
+    assert status == 200
+    _start(port, "s-1")
+    [answer] = [d["prompt"] for d in _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]]
+    assert "answered your card" in answer
+    assert "Before this answer, your card lapsed into the assumption it was filed with." in answer
+    assert "No session had been sent that lapse" in answer
+    assert "was sent to you" not in answer and "told about" not in answer
+
+
+def test_an_overturned_lapse_sent_to_another_session_says_so() -> None:
+    card = {**_answered_lapse(), "lapse": {"assumption": ASSUME, "told": True, "told_session": "s-1"}}
+    assert "which was sent to you." in cards_mod.delivery_text(card, to_session="s-1")
+    to_next = cards_mod.delivery_text(card, to_session="s-next")
+    assert "which was sent to another session in this project." in to_next
+    assert "sent to you" not in to_next
+
+
+def test_overturning_records_whether_the_lapse_had_been_sent(tmp_path, monkeypatch) -> None:
+    for state, extra, told, session in [
+            ("sent", {"session": "s-9", "did": "d1"}, True, "s-9"),
+            ("not-sent", {"reason": "the agent that asked read it (cockpit ask --wait)"}, True, "s-1"),
+            ("waiting", {}, False, ""),
+            ("held-for-waiter", {}, False, "")]:
+        store, card = _store(tmp_path / state, monkeypatch)
+        _sweep(store, _hours(25))
+        store.update(card["card_id"], delivery={"state": state, **extra})
+        store.answer(card["card_id"], verb="reply", text="No.", by="user:edwin")
+        lapse = store.get(card["card_id"])["lapse"]
+        assert (lapse["told"], lapse["told_session"]) == (told, session), state
 
 
 def test_an_answer_without_a_lapse_does_not_mention_one() -> None:
