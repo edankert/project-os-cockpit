@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0784-A-Sidecar-Started-Beside-Another-Never-Takes-Its-Port-Or-Its-Health-Check]]"]
-commit: ""
+commit: "f715919"
 pr: ""
 impacts: ["desktop/src/ipc/sidecar.ts", "src/project_os_cockpit/server.py"]
 platforms: []
