@@ -32,7 +32,7 @@ The space above the terminal now holds the bar. It shows one quiet line when not
 - [x] A card that arrives while Edwin reads another note does not take the page from him; o, or the card's link, opens its note.
 - [x] j and k move between cards. ⌘J focuses the bar, and its letter keys work only while it has focus, so a letter typed elsewhere never answers a card.
 - [x] The bar refreshes on the sidecar's `cockpit:card` and `file-changed` events and when the sidecar becomes ready.
-- [ ] `npm run build` in `desktop/` passes with the bar in place.
+- [x] `npm run build` in `desktop/` passes with the bar in place. **Done:** passes on every build today; the last at the 700 px round.
 - [ ] Seen working in the running app after a restart (TASK-0762's walk).
 
 ## Files it touches

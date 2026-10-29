@@ -7806,15 +7806,15 @@ function buildProposalView(detail: ReviewDetail): HTMLElement {
   const accept = document.createElement('button');
   accept.type = 'button';
   accept.className = 'review-btn is-good';
-  accept.textContent = 'Accept set';
+  accept.textContent = 'Accept';
   const changes = document.createElement('button');
   changes.type = 'button';
   changes.className = 'review-btn is-primary';
-  changes.textContent = 'Request changes';
+  changes.textContent = 'Change';
   const reject = document.createElement('button');
   reject.type = 'button';
   reject.className = 'review-btn is-bad';
-  reject.textContent = 'Reject';
+  reject.textContent = 'Decline';
   actions.append(accept, changes, reject);
 
   const provenance = [
@@ -7924,7 +7924,7 @@ function buildProposalView(detail: ReviewDetail): HTMLElement {
   comment.className = 'review-comment';
   comment.rows = 2;
   comment.placeholder =
-    'Optional note back to the agent — sent with Request changes, recorded with Accept.';
+    'Optional note back to the agent — sent with Change, recorded with Accept.';
   wrap.appendChild(comment);
 
   const feedback = document.createElement('p');
@@ -8036,7 +8036,7 @@ function buildDesignReviewView(detail: ReviewDetail): HTMLElement {
   comment.className = 'review-comment';
   comment.rows = 2;
   comment.placeholder =
-    'Optional note for the record — sent with Request changes, recorded with Accept.';
+    'Optional note for the record — sent with Change, recorded with Accept.';
 
   const feedback = document.createElement('p');
   feedback.className = 'review-feedback';
@@ -8081,7 +8081,7 @@ function buildDesignReviewView(detail: ReviewDetail): HTMLElement {
   };
 
   btn('Accept', 'review-btn is-good', () => decide(true, `${note.id} accepted.`));
-  btn('Request changes', 'review-btn is-primary', () => {
+  btn('Change', 'review-btn is-primary', () => {
     void postJson('/api/notes/review', {
       ids: [note.id], verdict: 'changes-requested',
       comment: comment.value,
@@ -8233,7 +8233,7 @@ function buildQuestionView(detail: ReviewDetail): HTMLElement {
   const send = document.createElement('button');
   send.type = 'button';
   send.className = 'review-btn is-primary';
-  send.textContent = 'Send answer';
+  send.textContent = 'Reply';
   actions.appendChild(send);
 
   wrap.appendChild(buildReviewHeader(
@@ -8291,12 +8291,14 @@ function buildQuestionView(detail: ReviewDetail): HTMLElement {
 }
 
 // A proposed ADR / draft requirement: one note, same accept vocabulary.
-// Accept/decline wording per type — the vocabulary STATUSES.md defines,
-// not a generic yes/no. Types absent here are not decided from the desk.
+// Accept and Decline on every type: the bar's five answers (DES-0018 D1,
+// TASK-0760). The status each writes is still the type's own (an ADR
+// declined is `superseded`, a requirement declined `cancelled`); the server
+// decides that. Types absent here are not decided from the desk.
 const DECIDE_LABELS: Record<string, { accept: string; decline: string }> = {
-  adr:         { accept: 'Accept decision', decline: 'Supersede' },
-  decision:    { accept: 'Accept decision', decline: 'Supersede' },
-  requirement: { accept: 'Approve', decline: 'Cancel' },
+  adr:         { accept: 'Accept', decline: 'Decline' },
+  decision:    { accept: 'Accept', decline: 'Decline' },
+  requirement: { accept: 'Accept', decline: 'Decline' },
 };
 
 function buildSingleNoteReview(detail: ReviewDetail): HTMLElement {

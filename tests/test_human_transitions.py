@@ -596,13 +596,13 @@ def test_a_terminal_action_confirms_and_a_forward_one_does_not() -> None:
 
 def test_confirm_actions_match_the_terminal_moves() -> None:
     """The server's side of the same contract."""
-    assert note_writes.CONFIRM_ACTIONS == {"Decline", "Supersede"}
+    assert note_writes.CONFIRM_ACTIONS == {"Decline"}
     for by_status in note_writes.HUMAN_TRANSITIONS.values():
         for actions in by_status.values():
             for verb, _to in actions:
                 if verb in note_writes.CONFIRM_ACTIONS:
                     continue
-                assert verb in {"Approve", "Accept", "Defer"}, (
+                assert verb in {"Accept", "Defer"}, (
                     f"{verb!r} is offered without confirmation and is not a "
                     "known forward move — is it terminal?"
                 )
@@ -768,3 +768,13 @@ def test_capture_never_loses_the_text_on_failure() -> None:
     assert "field.disabled = false" in body, "a failed create leaves the field disabled"
     assert "is-error" in body, "a failed create does not say why"
     assert "field.focus()" in body
+
+
+def test_the_status_row_uses_the_five_answers() -> None:
+    """DES-0018 D1, TASK-0760: every surface says Accept and Decline. The
+    status each writes is still the type's own."""
+    verbs = {v for by_status in note_writes.HUMAN_TRANSITIONS.values()
+             for actions in by_status.values() for v, _to in actions}
+    assert verbs == {"Accept", "Decline", "Defer"}, verbs
+    assert dict(note_writes.HUMAN_TRANSITIONS["requirement"]["draft"]) == {"Accept": "approved", "Decline": "cancelled"}
+    assert dict(note_writes.HUMAN_TRANSITIONS["adr"]["proposed"]) == {"Accept": "accepted", "Decline": "superseded"}

@@ -45,7 +45,7 @@ def test_a_counted_row_sits_at_the_top_of_its_active_phase(tmp_path: Path) -> No
     now = groups["PHASE-001"]
     assert _ids(now)[0] == "REQ-0001"
     first = now["items"][0]
-    assert first["owed"] is True and first["owed_verb"] == "Approve"
+    assert first["owed"] is True and first["owed_verb"] == "Accept"
     assert "suppressed" not in first
     assert first["url"].endswith("REQ-0001-Now.md")
     assert "REQ-0001" not in _ids(groups["needs-you"])

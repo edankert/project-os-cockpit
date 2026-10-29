@@ -172,14 +172,14 @@ DECIDE_VERDICTS: dict[str, tuple[str, str]] = {
 #: and `GET /api/notes/actions` is how a renderer learns it.
 HUMAN_TRANSITIONS: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {
     "requirement": {
-        "draft":    (("Approve", "approved"), ("Decline", "cancelled")),
-        "proposed": (("Approve", "approved"), ("Decline", "cancelled")),
+        "draft":    (("Accept", "approved"), ("Decline", "cancelled")),
+        "proposed": (("Accept", "approved"), ("Decline", "cancelled")),
     },
     "adr": {
-        "proposed": (("Accept", "accepted"), ("Supersede", "superseded")),
+        "proposed": (("Accept", "accepted"), ("Decline", "superseded")),
     },
     "decision": {
-        "proposed": (("Accept", "accepted"), ("Supersede", "superseded")),
+        "proposed": (("Accept", "accepted"), ("Decline", "superseded")),
     },
     # A design accepted is not yet built — `implemented` is what shipping
     # means. Declining writes `cancelled`, not `superseded`: superseded means a
@@ -205,7 +205,9 @@ HUMAN_TRANSITIONS: dict[str, dict[str, tuple[tuple[str, str], ...]]] = {
 #: Actions whose consequence is terminal, so a surface asks once before
 #: performing them. Forward moves need no confirmation: reversing an approve
 #: is itself a recorded action, so the cost of a slip is a line of history.
-CONFIRM_ACTIONS: frozenset[str] = frozenset({"Decline", "Supersede"})
+#: The words are the bar's five answers (DES-0018 D1, TASK-0760): an approve
+#: is Accept and a supersede or cancel is Decline, whatever status each writes.
+CONFIRM_ACTIONS: frozenset[str] = frozenset({"Decline"})
 
 TRANSITION_REQUEST_KEYS: frozenset[str] = frozenset(
     {"id", "to", "actor", "mtime", "severity", "note", "option"}

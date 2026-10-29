@@ -6846,3 +6846,10 @@ mark.bar-passage { background: color-mix(in srgb, var(--severity-medium) 28%, tr
 .bar-passage-heading { box-shadow: inset 3px 0 0 var(--severity-medium); padding-left: 6px; }
 .bar-given { margin: 0 0 4px; padding-left: 18px; color: var(--text-muted); font-size: 12px; }
 .bar-given-q { color: var(--text-faint); }
+/* The answers stay in view when a long card scrolls inside its 46vh cap:
+ * the question scrolls, the five answers do not. An open reply is drawn
+ * above them (answer-bar.ts), so it is never hidden behind them. */
+.bar-card .bar-answers {
+  position: sticky; bottom: -10px; background: var(--bg-elevated);
+  padding: 6px 0 2px; z-index: 1;
+}

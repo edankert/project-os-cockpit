@@ -20,7 +20,7 @@ Each test fails when one promise breaks:
 - the badge total leaves resting rows out, the payload serves them marked,
   `counts_by_kind` equals the counted rows, and the navigator marks a resting
   row as quiet rather than owed;
-- every served verb is Approve, Triage, Decide, Accept or Run, and "walk" is
+- every served verb is Triage, Decide, Accept or Run, and "walk" is
   in no label.
 """
 
@@ -188,5 +188,5 @@ def test_the_badges_leave_resting_rows_out_and_still_serve_them(tmp_path: Path) 
 
 def test_every_verb_is_one_of_five_and_nothing_says_walk(tmp_path: Path) -> None:
     badges = obligations.badges_payload(_build(tmp_path))
-    assert {r["verb"] for r in _decisions(badges)} == {"Approve", "Triage", "Decide", "Accept", "Run"}
+    assert {r["verb"] for r in _decisions(badges)} == {"Triage", "Decide", "Accept", "Run"}
     assert "walk" not in json.dumps(badges).lower()

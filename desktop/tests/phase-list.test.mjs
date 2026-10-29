@@ -299,13 +299,13 @@ test('the phase list is loaded before the renderer, and its styles exist', async
 const item = (id, type, verb, group, counted, reason = '') =>
   ({ id, title: `${id} title`, rel: `x/${id}.md`, type, verb, group, counted, resting: !counted, reason, view: 'intent' });
 const ITEMS = [
-  item('REQ-0041', 'requirement', 'Approve', 'PHASE-016', true),
+  item('REQ-0041', 'requirement', 'Accept', 'PHASE-016', true),
   item('DES-0017', 'design', 'Accept', 'PHASE-016', true),
   item('ADR-0026', 'decision', 'Decide', 'none', true),
   item('ISS-0300', 'issue', 'Triage', 'PHASE-007', true),
-  item('REQ-0032', 'requirement', 'Approve', 'PHASE-029', false, 'waiting for a later phase'),
-  item('REQ-0034', 'requirement', 'Approve', 'PHASE-029', false, 'waiting for a later phase'),
-  item('REQ-0035', 'requirement', 'Approve', 'PHASE-033', false, 'no feature in flight'),
+  item('REQ-0032', 'requirement', 'Accept', 'PHASE-029', false, 'waiting for a later phase'),
+  item('REQ-0034', 'requirement', 'Accept', 'PHASE-029', false, 'waiting for a later phase'),
+  item('REQ-0035', 'requirement', 'Accept', 'PHASE-033', false, 'no feature in flight'),
 ];
 const rowText = (r) => r.children.map((c) => c.textContent);
 
@@ -319,7 +319,7 @@ test('what waits on you sits under its active phase: the red verb, the typed ID,
   const [a, b] = kids.slice(at + 1, at + 3);
   assert.equal(a.tag, 'button');
   assert.ok(a.className.includes('pl-wait') && !a.className.includes('is-resting'));
-  assert.deepEqual(rowText(a), ['Approve', 'REQ-0041', 'REQ-0041 title']);
+  assert.deepEqual(rowText(a), ['Accept', 'REQ-0041', 'REQ-0041 title']);
   assert.equal(a.children[0].className, 'pl-verb');
   assert.ok(a.children[1].className.includes('ov-typed'), 'the ID is not in its type colour');
   assert.equal(a.children[1].dataset.type, 'requirement');

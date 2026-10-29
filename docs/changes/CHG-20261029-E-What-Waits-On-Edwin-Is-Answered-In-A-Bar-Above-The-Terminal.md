@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0756-The-Sidecar-Keeps-The-Cards-And-Writes-Each-Answer-Into-Its-Note]]", "[[TASK-0757-The-Bar-Shows-A-Quiet-Line-A-Prompt-Or-The-Current-Card-And-Answers-By-Key]]", "[[TASK-0758-The-Bar-Is-One-Quiet-Line-And-A-Card-That-Grows-And-Fits-At-700px]]", "[[TASK-0759-The-Bars-Drawing-And-Keys-Are-Tested-In-Node]]", "[[TASK-0761-Each-Card-Kind-Plugs-Into-The-Bar-In-One-Place]]"]
-commit: ""
+commit: "1e379d9"
 pr: ""
 impacts: ["src/project_os_cockpit/cards.py", "src/project_os_cockpit/server.py", "src/project_os_cockpit/note_writes.py", "desktop/src/renderer/answer-bar.ts", "desktop/src/renderer/bar-edit.ts", "desktop/src/renderer/bar-checks.ts", "desktop/src/renderer/bar-widget.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html", "tests/test_cards.py", "desktop/tests/answer-bar.test.mjs"]
 platforms: []

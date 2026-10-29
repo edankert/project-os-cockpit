@@ -123,7 +123,7 @@ OBLIGATIONS: dict[str, Obligation] = {
         "where the suite is (TASK-0516), not a debt the surface owes.",
         VIEW_TESTS,
     ),
-    "requirement": Obligation(("draft", "proposed"), VIEW_FEATURES, "Approve"),
+    "requirement": Obligation(("draft", "proposed"), VIEW_FEATURES, "Accept"),
     "issue": Obligation(("triage",), VIEW_ISSUES, "Triage"),
     "test": Obligation(
         ("ready",), VIEW_TESTS, "Run",

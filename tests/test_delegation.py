@@ -133,7 +133,7 @@ APPROVED_POLICY = {
 def test_a_human_sees_the_table_as_written() -> None:
     """The delegate filter must not narrow what a person may do."""
     verbs = [a["verb"] for a in note_writes.legal_actions("requirement", "draft")]
-    assert verbs == ["Approve", "Decline"]
+    assert verbs == ["Accept", "Decline"]
 
 
 def test_a_delegate_with_no_policy_is_offered_nothing() -> None:
@@ -155,14 +155,14 @@ def test_a_draft_policy_offers_nothing() -> None:
 
 
 def test_a_delegate_is_offered_only_what_the_policy_names() -> None:
-    """`Approve` is delegated; `Decline` is not, and is therefore absent —
+    """`Accept` is delegated; `Decline` is not, and is therefore absent —
     rather than shown-and-refused, which teaches the delegate to try."""
     offered = [
         a["verb"] for a in note_writes.legal_actions(
             "requirement", "draft", caller="agent:principal", policy=APPROVED_POLICY,
         )
     ]
-    assert offered == ["Approve"], offered
+    assert offered == ["Accept"], offered
 
 
 def test_an_unnamed_caller_is_treated_as_human_not_as_a_delegate() -> None:
@@ -170,3 +170,13 @@ def test_an_unnamed_caller_is_treated_as_human_not_as_a_delegate() -> None:
     safe because a delegate is identified by *saying so*, while the guard that
     stops one lives at the write path where identity is checked."""
     assert note_writes.legal_actions("requirement", "draft", caller="") != []
+
+
+def test_a_policy_written_with_an_old_verb_still_delegates_the_same_judgment() -> None:
+    """TASK-0760 renamed Approve to Accept and Supersede to Decline. A policy
+    that says `approve requirement` keeps meaning what it meant."""
+    from project_os_cockpit import delegation
+    assert delegation.permits(APPROVED_POLICY, "accept requirement", "agent:principal")
+    old = {"approved": True, "delegations": [{"judgment": "supersede adr", "to": "agent:principal", "threshold": ""}]}
+    assert delegation.permits(old, "decline adr", "agent:principal")
+    assert not delegation.permits(old, "accept adr", "agent:principal")

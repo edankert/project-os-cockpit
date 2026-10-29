@@ -182,7 +182,7 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
   return `<div class="bar-card" data-card="${barEsc(card.card_id)}">${top}${answered}${title}${body}${assume}`
     + (kind.body ? `<div class="bar-kind bar-kind-${barEsc(card.kind)}">${kind.body(card, draft)}</div>` : '')
     + (opts ? `<div class="bar-opts">${opts}</div>` : '')
-    + `<div class="bar-answers">${ans}</div>${words}</div>`;
+    + `${words}<div class="bar-answers">${ans}</div></div>`;
 }
 
 /** The body a card's answer is sent with, from the draft and the verb. */

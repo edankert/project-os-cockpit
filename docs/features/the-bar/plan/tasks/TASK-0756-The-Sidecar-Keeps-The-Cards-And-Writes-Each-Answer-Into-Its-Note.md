@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0756
 aliases: ["TASK-0756"]
 title: "The sidecar keeps the bar's cards and writes each answer into the card's note"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -33,9 +33,9 @@ The sidecar now holds a list of cards per project, and every answer to a card is
 - [x] Cards live in `.cockpit/cards.json`, which is gitignored, and survive a sidecar restart.
 - [x] An answer goes to the session that asked as a delivery when the tracker sees that session live. Otherwise the card is marked `delivery: waiting`, for TASK-0764 to pick up.
 - [x] `tests/test_cards.py` has 13 tests, and they pass.
-- [ ] The prompt sent to the asking session names who answered. Today `cards.delivery_text` always starts "Edwin answered your card", even when the answer came without the shell's secret and the note records it as an agent's. This is a defect in code this feature changed, so it is fixed here, with a test.
-- [ ] Each test fails when the promise it guards is reverted (one mutation per test).
-- [ ] Committed with a change note, and a row for the three routes in `docs/reference/cockpit-capability-register.md` (CLAUDE.md, "A sibling application tracks this cockpit's capability").
+- [x] The prompt sent to the asking session names who answered. Today `cards.delivery_text` always starts "Edwin answered your card", even when the answer came without the shell's secret and the note records it as an agent's. This is a defect in code this feature changed, so it is fixed here, with a test. **Done:** `delivery_text` names `Edwin` only for a `user:` answer and otherwise the recorded name; `tests/test_cards.py::test_the_message_to_the_session_names_who_answered` (1e379d9).
+- [x] Each test fails when the promise it guards is reverted (one mutation per test). **Done 2026-10-29:** 21 mutations, one per test in `tests/test_cards.py`, applied to a copy of `src/` and run with `PYTHONPATH` pointing at it; all 21 failed their test, and the unmutated copy passed all 22 (control). The list is in the session's scratch `mut/run.py`: the note refusal, dedupe, the recorded name both ways, words for Change/Reply, option bounds, Later, the three ways Later comes back, changed-since-asked, parts, persistence, delivery to a live session, waiting for a gone one, the signed-only guard, the loopback guard, the kind fallback, the kind refusal, a kind's check, a failing kind's answer, and the delivered message's name.
+- [x] Committed with a change note, and a row for the three routes in `docs/reference/cockpit-capability-register.md` (CLAUDE.md, "A sibling application tracks this cockpit's capability"). **Done:** 1e379d9, [[CHG-20261029-E-What-Waits-On-Edwin-Is-Answered-In-A-Bar-Above-The-Terminal]], register row `shell.agents.cards` and its log line.
 
 ## Files it touches
 - `src/project_os_cockpit/cards.py` (new): the card store, the five answers, Later, `answer_words`, `delivery_text`.

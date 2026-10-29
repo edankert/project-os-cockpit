@@ -106,6 +106,17 @@ def load(project_root: Path) -> dict[str, Any]:
     }
 
 
+#: The verbs renamed to the five answers on 2026-10-29 (DES-0018 D1,
+#: TASK-0760). A policy written with an old verb still names the same
+#: judgment, so renaming a button never silently withdraws a delegation.
+RENAMED_VERBS: dict[str, str] = {"approve": "accept", "supersede": "decline", "cancel": "decline"}
+
+
+def _judgment(text: str) -> str:
+    verb, _, rest = (text or "").strip().lower().partition(" ")
+    return f"{RENAMED_VERBS.get(verb, verb)} {rest}".strip()
+
+
 def permits(policy: dict[str, Any], judgment: str, actor: str) -> bool:
     """Does this policy let `actor` make this judgment?
 
@@ -116,11 +127,11 @@ def permits(policy: dict[str, Any], judgment: str, actor: str) -> bool:
     if not policy.get("approved"):
         return False
     who = (actor or "").strip().lower()
-    wanted = (judgment or "").strip().lower()
+    wanted = _judgment(judgment)
     if not who or not wanted:
         return False
     for entry in policy.get("delegations") or []:
-        if entry.get("judgment") != wanted:
+        if _judgment(entry.get("judgment", "")) != wanted:
             continue
         to = entry.get("to", "")
         if to in (who, "any-delegate") or (to == "agent:principal" and who == "agent:principal"):

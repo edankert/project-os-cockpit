@@ -58,7 +58,7 @@ def test_the_total_is_the_badges_total_and_the_kinds_name_their_verb(tmp_path: P
         assert line["needs_you"]["total"] >= 3, "the three owed notes are counted"
         kinds = {k["kind"]: k for k in line["needs_you"]["kinds"]}
         assert kinds["issue"] == {"kind": "issue", "count": 2, "verb": "Triage", "noun": "issues"}
-        assert kinds["requirement"] == {"kind": "requirement", "count": 1, "verb": "Approve", "noun": "requirement"}
+        assert kinds["requirement"] == {"kind": "requirement", "count": 1, "verb": "Accept", "noun": "requirement"}
         assert sum(k["count"] for k in line["needs_you"]["kinds"]) == line["needs_you"]["total"]
     finally:
         httpd.shutdown()

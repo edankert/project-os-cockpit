@@ -65,7 +65,7 @@ before(async () => {
 
 const row = (extra) => ctx.__t.buildNavRow({
   id: 'REQ-0032', title: 'The two front doors', url: '/docs/requirements/REQ-0032.md',
-  status: 'draft', type: 'requirement', owed_verb: 'Approve', waiting: true, ...extra,
+  status: 'draft', type: 'requirement', owed_verb: 'Accept', waiting: true, ...extra,
 });
 const line = (li) => li.children[0].children[0];
 
@@ -76,7 +76,7 @@ test('a counted waiting row leads with its red verb, then its typed ID and title
   assert.ok(!li.className.includes('is-resting'));
   const [verb, id, title] = line(li).children;
   assert.equal(verb.className, 'nav-wait-verb');
-  assert.equal(verb.textContent, 'Approve');
+  assert.equal(verb.textContent, 'Accept');
   assert.equal(verb.tag, 'span', 'a row with no route made its verb a button');
   assert.ok(id.className.includes('ov-typed') && id.dataset.type === 'requirement', 'the ID lost its type colour');
   assert.equal(id.textContent, 'REQ-0032');
@@ -102,9 +102,9 @@ test('a row resting for a planned phase is grey and routes nowhere', () => {
 });
 
 test('a row that is not waiting keeps its verb at the end, as before', () => {
-  const li = ctx.__t.buildNavRow({ id: 'REQ-0041', title: 't', url: '/docs/r.md', type: 'requirement', status: 'draft', owed: true, owed_verb: 'Approve' });
+  const li = ctx.__t.buildNavRow({ id: 'REQ-0041', title: 't', url: '/docs/r.md', type: 'requirement', status: 'draft', owed: true, owed_verb: 'Accept' });
   assert.equal(li.find('nav-wait-verb').length, 0);
-  assert.equal(li.find('nav-row-verb')[0].textContent, 'Approve');
+  assert.equal(li.find('nav-row-verb')[0].textContent, 'Accept');
 });
 
 test('a group counts its members, not the waiting rows put at its top', async () => {
