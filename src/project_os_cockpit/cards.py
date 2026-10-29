@@ -56,6 +56,11 @@ KINDS = ("question", "accept", "edit", "checks", "design", "widget", "triage")
 LIVE = ("open", "later")
 FINISHED = ("answered", "lapsed", "withdrawn")
 
+#: Who asked a card Edwin opened himself from an overview row (FEAT-0177,
+#: `card_rows.ASKER`). Its answer is written into the note and goes to no
+#: session, so `deliveries` leaves it out.
+ROW_ASKER = "the overview"
+
 #: How long Later puts a card away when nothing else brings it back.
 LATER_SECONDS = 3600
 
@@ -260,10 +265,13 @@ class CardStore:
         `sent` is one handed to a session as a delivery, whose `did` names it
         in the tracker. Besides answered cards this takes a card that lapsed
         (FEAT-0178) and an accepted edit still open while the agent applies it
-        (FEAT-0174): both carry a message for the session that asked."""
+        (FEAT-0174): both carry a message for the session that asked.
+        A card Edwin opened from an overview row (`ROW_ASKER`) is never one:
+        no session asked it (FEAT-0177)."""
         with self._lock:
             found = [dict(i) for i in self._items
                      if (i.get("answer") or i.get("lapse"))
+                     and i.get("asked_by") != ROW_ASKER
                      and (i.get("delivery") or {}).get("state") == state]
         return sorted(found, key=lambda c: ((c.get("answer") or {}).get("at") or (c.get("lapse") or {}).get("at") or "",
                                             c.get("created") or ""))

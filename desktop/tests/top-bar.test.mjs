@@ -60,6 +60,10 @@ before(async () => {
     fetch: async () => ({ ok: true, json: async () => ctx.payload }),
     phaseItemsKey: () => '',
     renderOverviewScopePane: () => {},
+    // The rows answered from the bar (FEAT-0177): none here.
+    activeId: 'p1',
+    phaseListQueue: { tick: 0 },
+    phaseListSettle: () => false,
     payload: null,
   });
   vm.runInContext('var sidecarBaseUrl = "http://sidecar"; var phaseListItems = []; var phaseListTotal = 0; var phaseListItemsKey = ""; var scopePhaseList = null;\n'

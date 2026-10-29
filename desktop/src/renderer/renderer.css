@@ -6922,7 +6922,7 @@ mark.bar-passage.checks-mark-partial, mark.bar-passage.checks-mark-blocked, mark
    The row opened in the bar, or selected after an answer brought Edwin
    back; the bar's "came from" line and what was sent; and a sitting, which
    hides the side panes so the note has the room. */
-.pl-wait.is-selected { background: var(--accent-soft, rgba(125, 166, 255, 0.14)); color: var(--text); }
+.pl-wait.is-selected, .nav-needs-you li.is-selected > .nav-item { background: var(--accent-soft, rgba(125, 166, 255, 0.14)); color: var(--text); }
 .pl-sit {
   margin: 6px 8px 2px 22px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px;
   background: transparent; color: var(--text-muted); font-family: inherit; font-size: 12px; cursor: pointer;

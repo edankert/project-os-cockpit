@@ -188,17 +188,56 @@ function phaseDotsKey(workers: readonly PlWorker[] | null | undefined): string {
 // (`overview-queue.ts`). The list's half of that state lives here, because
 // this file's drawing reads it: which row is selected, and which rows were
 // answered from the bar in this window. An answered row leaves the list at
-// once, before the sidecar's next count arrives; once the sidecar stops
-// listing it, the entry here no longer matters.
+// once, before the sidecar's next count arrives.
+//
+// The answered rows are kept per project, because projects share IDs: two
+// fleet repos each have a FEAT-0001, and answering one must not hide the
+// other (TASK-0791). Each entry carries the number of the answer that hid
+// it. The next overview payload fetched after that answer settles it: the
+// entry goes, and a row the sidecar still lists comes back, because the
+// answer did not decide it.
 
-const phaseListQueue = { selected: '', answered: new Set<string>() };
+const phaseListQueue = {
+  selected: '',
+  /** Project → row ID → the answer's number (`tick`) that hid it. */
+  answered: new Map<string, Map<string, number>>(),
+  /** Counts the answers, so a payload fetched before one cannot settle it. */
+  tick: 0,
+};
 
-/** The rows still to draw: every row but the ones answered from the bar. */
-function phaseListVisible<T extends { id: string }>(items: readonly T[] | null | undefined): T[] {
-  return (items ?? []).filter((it) => !phaseListQueue.answered.has(it.id));
+/** Take an answered row off project `ws`'s list until the next payload. */
+function phaseListHide(ws: string, id: string): void {
+  phaseListQueue.tick += 1;
+  const own = phaseListQueue.answered.get(ws) ?? new Map<string, number>();
+  own.set(id, phaseListQueue.tick);
+  phaseListQueue.answered.set(ws, own);
+}
+
+/** The rows project `ws` hides now, for tests and the sitting's count. */
+function phaseListHidden(ws: string): string[] {
+  return Array.from(phaseListQueue.answered.get(ws)?.keys() ?? []);
+}
+
+/** A payload for project `ws`, fetched when `tick` was `since`, has arrived:
+ *  each row hidden by an answer before then is settled by it. True when any
+ *  was, so the list is drawn again. */
+function phaseListSettle(ws: string, since: number): boolean {
+  const own = phaseListQueue.answered.get(ws);
+  if (!own) return false;
+  const before = own.size;
+  for (const [id, at] of own) if (at <= since) own.delete(id);
+  if (!own.size) phaseListQueue.answered.delete(ws);
+  return own.size !== before;
+}
+
+/** Project `ws`'s rows still to draw: every row but the ones answered from
+ *  the bar. */
+function phaseListVisible<T extends { id?: string }>(items: readonly T[] | null | undefined, ws: string): T[] {
+  const own = phaseListQueue.answered.get(ws);
+  return (items ?? []).filter((it) => !own?.has(it.id ?? ''));
 }
 
 /** How many rows a sitting would step through: the counted rows left. */
-function phaseSitCount(items: readonly PlItem[] | null | undefined): number {
-  return phaseListVisible(items).filter((it) => it.counted).length;
+function phaseSitCount(items: readonly PlItem[] | null | undefined, ws: string): number {
+  return phaseListVisible(items, ws).filter((it) => it.counted).length;
 }

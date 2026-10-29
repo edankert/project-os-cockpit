@@ -10,6 +10,16 @@
 // him where he already was, such as an agent's card arriving while he reads,
 // keeps him there; so does a permission prompt.
 //
+// The row goes only when the answer decided it: the window asks the sidecar
+// for the overview again, and a row it still lists (an Accept that recorded
+// a verdict, a Change) stays, with the bar saying "Recorded: … It still
+// waits on you." A row's card left with Esc or Later is withdrawn, so the
+// sidecar keeps no open card for a row nobody answered. Besides the
+// overview, a view's Needs you list (the rows its badge counts) and the
+// quiet bar's count buttons open an item the same way, and the bar's first
+// line names that list. The project cards open no item that waits on
+// Edwin: a prompt in one is answered where it is.
+//
 // A sitting is the bar stepping through the whole queue by itself, with the
 // side panes hidden so the note has the room. It covers the open project
 // (TASK-0781's assumption). An agent's own card comes first, then the rows
@@ -57,7 +67,9 @@ interface QueueState {
 type QueueEvent =
   | { type: 'open'; row: QueueRow; rows: string[]; rel: string; name: string }
   | { type: 'card'; card: BarCard }
-  | { type: 'answered'; card: BarCard; verb: string; said: string }
+  /** `decided` is false when the sidecar still lists the item after the
+   *  answer: the answer was recorded, and the item still waits. */
+  | { type: 'answered'; card: BarCard; verb: string; said: string; decided?: boolean }
   | { type: 'escape' }
   | { type: 'prompt' }
   | { type: 'sit'; items: QueueItem[]; rel: string };
@@ -74,6 +86,9 @@ interface QueueEffect {
   panes: '' | 'hide' | 'show';
   /** Whether the event was the queue's to handle (Esc). */
   handled: boolean;
+  /** Withdraw this row's card: Edwin left it without answering, so the
+   *  sidecar keeps no open card for it (`/api/cockpit/cards/row/withdraw`). */
+  withdraw: string;
 }
 
 function queueInitial(ws: string): QueueState {
@@ -81,7 +96,36 @@ function queueInitial(ws: string): QueueState {
 }
 
 function queueNoEffect(): QueueEffect {
-  return { go: '', select: null, hide: '', open: null, panes: '', handled: false };
+  return { go: '', select: null, hide: '', open: null, panes: '', handled: false, withdraw: '' };
+}
+
+/** The filed card the overview asked for that is open now, which leaving
+ *  without an answer withdraws; '' for an agent's card or none. */
+function queueRowCardId(card: BarCard | null): string {
+  return card && card.asked_by === QUEUE_ASKER && card.card_id ? card.card_id : '';
+}
+
+/** The rows a return steps through, as "Sit through all N" counts them: the
+ *  counted rows, and the opened row itself if it was resting. A row resting
+ *  under a planned phase is not owed yet, so neither Later nor an answer
+ *  selects one. */
+function queueStepRows(rows: readonly QueueRow[], id: string): string[] {
+  return rows.filter((r) => !r.resting || r.id === id).map((r) => r.id);
+}
+
+/** A row of the overview's list by ID, from the obligations payload's items,
+ *  for a list other than the overview (a badge's Needs you list, the bar's
+ *  count buttons) that opens the same item. */
+function queueItemRow(items: readonly PlItem[] | null | undefined, id: string): QueueRow | null {
+  const it = (items ?? []).find((i) => i.id === id);
+  if (!it) return null;
+  return { id, title: it.title || id, type: it.type, verb: it.verb, target: it.rel || it.url || '', resting: !it.counted };
+}
+
+/** What the bar's first line calls a view's Needs you list, the list its
+ *  badge counts: "Needs you on Issues". */
+function queueListName(mode: string): string {
+  return `Needs you on ${mode.charAt(0).toUpperCase()}${mode.slice(1)}`;
 }
 
 /** The row to select once `id` has gone: the one that took its place, or
@@ -106,6 +150,12 @@ function queueSaidText(card: BarCard, verb: string, option: number | null, answe
   const label = answers.find((a) => a.verb === verb)?.label ?? verb;
   const chosen = option ? (card.options ?? [])[option - 1] ?? '' : '';
   return `Done: ${card.note_id}, ${chosen || label}.`;
+}
+
+/** The same words for an answer the sidecar recorded without deciding the
+ *  item: it is still listed, so it still waits. */
+function queueSaidRecorded(said: string): string {
+  return `${said.replace(/^Done:/, 'Recorded:')} It still waits on you.`;
 }
 
 /** The left pane's rows in the order it draws them: each active phase's
@@ -165,11 +215,14 @@ function queueEndPass(s: QueueState, pass: QueuePass, said: string): { state: Qu
 function queueReduce(s: QueueState, ev: QueueEvent): { state: QueueState; fx: QueueEffect } {
   const none = queueNoEffect();
   switch (ev.type) {
-    case 'open':
+    case 'open': {
+      // Another row's card left open is left unanswered: it is withdrawn.
+      const left = s.open && s.open.note_id !== ev.row.id ? queueRowCardId(s.open) : '';
       return {
         state: { ...s, from: { rel: ev.rel, name: ev.name, rowId: ev.row.id, rows: ev.rows.slice() }, open: null, said: '', returnedTo: '' },
-        fx: { ...none, select: ev.row.id },
+        fx: { ...none, select: ev.row.id, withdraw: left },
       };
+    }
     case 'card':
       return { state: { ...s, open: ev.card }, fx: none };
     case 'answered': {
@@ -177,39 +230,49 @@ function queueReduce(s: QueueState, ev: QueueEvent): { state: QueueState; fx: Qu
       // Only the card the queue opened moves it on. Another card answered
       // meanwhile, such as an agent's that came in, leaves it where it is.
       if (!queueSameCard(s.open, ev.card)) return { state: s, fx: none };
+      const later = ev.verb === 'later';
+      // Later, or an answer the sidecar recorded without deciding the item:
+      // the row stays on the list.
+      const kept = later || ev.decided === false;
+      // A row's card put off with Later is withdrawn; the row is what stays.
+      const withdraw = later ? queueRowCardId(ev.card) : '';
       if (sit) {
         const item = sit.items[sit.at];
-        const decided = sit.decided + (ev.verb === 'later' ? 0 : 1);
+        const decided = sit.decided + (kept ? 0 : 1);
         const at = sit.at + 1;
-        const hide = ev.verb !== 'later' && item?.row ? item.row.id : '';
+        const hide = !kept && item?.row ? item.row.id : '';
         if (at >= sit.items.length) {
           const end = queueEndPass(s, { ...sit, decided }, `Sitting over: ${decided} decided.`);
-          return { state: end.state, fx: { ...end.fx, hide } };
+          return { state: end.state, fx: { ...end.fx, hide, withdraw } };
         }
         return {
           state: { ...s, open: null, said: ev.said, pass: { ...sit, at, decided } },
-          fx: { ...none, hide, open: sit.items[at], handled: true },
+          fx: { ...none, hide, open: sit.items[at], handled: true, withdraw },
         };
       }
       const from = s.from;
       if (!from) return { state: s, fx: none };
-      const later = ev.verb === 'later';
       return {
         state: { ...s, from: null, open: null, said: ev.said, returnedTo: from.rel },
         fx: {
-          ...none, go: from.rel, handled: true,
-          hide: later ? '' : from.rowId,
-          select: later ? queueRowAfter(from.rows, from.rowId) : queueNextRow(from.rows, from.rowId),
+          ...none, go: from.rel, handled: true, withdraw,
+          hide: kept ? '' : from.rowId,
+          select: kept ? queueRowAfter(from.rows, from.rowId) : queueNextRow(from.rows, from.rowId),
         },
       };
     }
     case 'escape': {
-      if (s.pass) return queueEndPass(s, s.pass, `Sitting ended: ${s.pass.decided} decided.`);
+      // Esc leaves the open row's card unanswered, so it is withdrawn.
+      const withdraw = queueRowCardId(s.open);
+      if (s.pass) {
+        const end = queueEndPass(s, s.pass, `Sitting ended: ${s.pass.decided} decided.`);
+        return { state: end.state, fx: { ...end.fx, withdraw } };
+      }
       const from = s.from;
       if (!from) return { state: s, fx: none };
       return {
         state: { ...s, from: null, open: null, said: '', returnedTo: from.rel },
-        fx: { ...none, go: from.rel, select: from.rowId, handled: true },
+        fx: { ...none, go: from.rel, select: from.rowId, handled: true, withdraw },
       };
     }
     case 'prompt':
@@ -219,9 +282,11 @@ function queueReduce(s: QueueState, ev: QueueEvent): { state: QueueState; fx: Qu
     case 'sit': {
       if (!ev.items.length) return { state: { ...s, said: 'Nothing waits on you.' }, fx: none };
       const pass: QueuePass = { items: ev.items.slice(), at: 0, decided: 0, rel: ev.rel };
+      // A row's card open from the list is left for the sitting: withdrawn,
+      // and filed again when the sitting reaches its row.
       return {
         state: { ...s, from: null, open: null, said: '', returnedTo: '', pass },
-        fx: { ...none, panes: 'hide', open: pass.items[0], handled: true },
+        fx: { ...none, panes: 'hide', open: pass.items[0], handled: true, withdraw: queueRowCardId(s.open) },
       };
     }
     default:

@@ -371,7 +371,7 @@ function paintBar(): void {
     let elsewhere = 0;
     for (const [id, list] of approvalsByWs) if (id !== activeId) elsewhere += list.length;
     html = barQuietHtml(ws?.name ?? '', barStarts(phaseListItems), elsewhere, barState.lapsed.length,
-      phaseSitCount(phaseListItems));
+      phaseSitCount(phaseListItems, activeId ?? ''));
   }
   // Where Edwin came from, or the sitting's progress (FEAT-0177).
   html = queueBarLine(queueState) + html;
@@ -476,7 +476,7 @@ async function barAnswer(verb: string): Promise<void> {
   if (!card || barState.busy) return;
   // A card no kind answers is not filed: Later only puts it off here.
   if (!card.card_id) {
-    if (verb === 'later') queueAnswered(card, verb, queueSaidText(card, verb, null, barState.answers));
+    if (verb === 'later') void queueAnswered(card, verb, queueSaidText(card, verb, null, barState.answers));
     return;
   }
   if ((verb === 'change' || verb === 'reply') && !barState.draft.text.trim()) {
@@ -511,7 +511,7 @@ async function barAnswer(verb: string): Promise<void> {
   }
   // Opened from a list, or in a sitting: back to the list, or on to the
   // next item (FEAT-0177). Otherwise Edwin stays where he is.
-  if (said && queueAnswered(card, verb, said)) { await refreshBarCards(); return; }
+  if (said && await queueAnswered(card, verb, said)) { await refreshBarCards(); return; }
   await refreshBarCards();
   const next = barCurrent();
   if (next) barOpenNote(next);
@@ -550,8 +550,11 @@ function barOnClick(e: MouseEvent): void {
   if (act === 'ask-agent') { if (!terminalPane.hidden) term?.focus(); return; }
   const start = t.closest<HTMLElement>('[data-bar-start]')?.dataset.barStart;
   if (start) {
-    const item = phaseListItems.find((i) => i.verb === start && i.counted !== false);
-    if (item?.rel) void navigateTo(item.rel);
+    // A count button opens its first item in the bar, and answering comes
+    // back here with the next one selected (FEAT-0177, D10).
+    const ids = phaseListVisible(phaseListItems, activeId ?? '')
+      .filter((i) => i.verb === start && i.counted !== false).map((i) => i.id);
+    if (ids[0]) queueOpenRow(ids[0], true, { name: `the bar's ${start} button`, ids });
   }
 }
 
@@ -588,7 +591,7 @@ function barOnKey(e: KeyboardEvent): void {
   if (!card) {
     if (k === 's') { e.preventDefault(); void queueStartPass(); }
     // Back on the list, Enter opens the row an answer selected.
-    if (k === 'Enter' && phaseListQueue.selected) { e.preventDefault(); queueOpenRow(phaseListQueue.selected, true); }
+    if (k === 'Enter' && phaseListQueue.selected) { e.preventDefault(); queueOpenRow(phaseListQueue.selected, true, queueListHere()); }
     return;
   }
   const handled = barKind(card).key?.(card, barState.draft, k) ?? null;
@@ -648,17 +651,26 @@ function queueDispatch(ev: QueueEvent): QueueEffect {
   const r = queueReduce(queueState, ev);
   queueState = r.state;
   const fx = r.fx;
-  if (fx.hide) phaseListQueue.answered.add(fx.hide);
+  if (fx.hide) phaseListHide(queueState.ws, fx.hide);
   if (fx.select !== null) phaseListQueue.selected = fx.select;
   if (fx.panes === 'hide') appEl.classList.add('queue-pass');
   if (fx.panes === 'show') appEl.classList.remove('queue-pass');
-  if ((fx.hide || fx.select !== null) && scopePhaseList) renderOverviewScopePane();
+  if (fx.hide || fx.select !== null) {
+    if (scopePhaseList) renderOverviewScopePane();
+    // A view's Needs you list is drawn by the nav, which reads the same
+    // hidden rows and the same selection.
+    if (currentNavMode !== 'overview' && sidecarBaseUrl) void loadWsNav({ land: false });
+  }
   if (fx.go && stripFragment(currentRel || '') !== fx.go) {
     void navigateTo(fx.go).then(queueFocusSelected);
   } else if (fx.go) {
     queueFocusSelected();
   }
-  if (fx.open) void queueOpenItem(fx.open);
+  // A row's card left unanswered is withdrawn before the next item is
+  // opened, so the next one cannot be handed the card being closed.
+  const left = fx.withdraw ? queueWithdraw(fx.withdraw) : Promise.resolve();
+  const next = fx.open;
+  if (next) void left.then(() => queueOpenItem(next));
   queuePlaceBar();
   paintBar();
   if (fx.go || fx.panes) barEl()?.focus();
@@ -694,25 +706,59 @@ function queueFollowWorkspace(ws: string): void {
 }
 
 /** After the bar sent an answer: true when the queue went back to the list
- *  or moved on, false when the card came to Edwin where he was. */
-function queueAnswered(card: BarCard, verb: string, said: string): boolean {
-  return queueDispatch({ type: 'answered', card, verb, said }).handled;
+ *  or moved on, false when the card came to Edwin where he was. The row the
+ *  card was opened for goes only if the sidecar no longer lists it: an
+ *  answer it only recorded leaves the row, and the bar says it still waits. */
+async function queueAnswered(card: BarCard, verb: string, said: string): Promise<boolean> {
+  const sit = queueState.pass;
+  const rowId = sit ? sit.items[sit.at]?.row?.id ?? '' : queueState.from?.rowId ?? '';
+  let decided = true;
+  if (verb !== 'later' && rowId && queueSameCard(queueState.open, card)) {
+    decided = !(await queueStillListed(rowId));
+  }
+  return queueDispatch({ type: 'answered', card, verb, said: decided ? said : queueSaidRecorded(said), decided }).handled;
 }
 
-/** Focus the selected row, so Enter opens it and the list keeps the keys. */
+/** Whether the overview still lists row `id`, asked after an answer. The
+ *  answer route re-reads the note before it replies (ISS-0264), so this
+ *  sees what the answer did. Unknown counts as gone; the next payload
+ *  brings back a row that is still listed (`phaseListSettle`). */
+async function queueStillListed(id: string): Promise<boolean> {
+  if (!sidecarBaseUrl) return false;
+  try {
+    const r = await fetch(`${sidecarBaseUrl}/api/cockpit/obligations`);
+    if (!r.ok) return false;
+    const data = await r.json() as { items?: PlItem[] };
+    return (data.items ?? []).some((i) => i.id === id);
+  } catch {
+    return false;
+  }
+}
+
+/** Close a row's card Edwin left without answering (FEAT-0177). Nothing is
+ *  written into its note; the row stays on the list. */
+async function queueWithdraw(cardId: string): Promise<void> {
+  try {
+    await sidecarPost('/api/cockpit/cards/row/withdraw', { card_id: cardId });
+  } catch { /* the sidecar is gone; its card goes with it */ }
+}
+
+/** Focus the selected row, so Enter opens it and the list keeps the keys:
+ *  an overview row, or a row of a view's Needs you list. */
 function queueFocusSelected(): void {
   const id = phaseListQueue.selected;
   if (!id) return;
-  const row = Array.from(wsNavContent.querySelectorAll<HTMLElement>('.pl-wait'))
-    .find((r) => r.dataset.rowId === id);
+  const row = Array.from(wsNavContent.querySelectorAll<HTMLElement>('.pl-wait, .nav-needs-you li[data-id]'))
+    .find((r) => (r.dataset.rowId ?? r.dataset.id) === id);
   row?.scrollIntoView({ block: 'nearest' });
 }
 
 /** The left pane's rows in drawn order, the queue a return or a sitting uses. */
 function queueCurrentRows(): QueueRow[] {
+  const visible = phaseListVisible(phaseListItems, activeId ?? '');
   const model = phaseListModel(scopePhaseList, phaseListWorkers,
-    (status) => isCompletedStatus(status ?? undefined), phaseListVisible(phaseListItems));
-  return queueRows(model, phaseListVisible(phaseListItems));
+    (status) => isCompletedStatus(status ?? undefined), visible);
+  return queueRows(model, visible);
 }
 
 /** Ask the sidecar for a row's card. */
@@ -747,14 +793,44 @@ async function queueOpenItem(item: QueueItem, navigate = true): Promise<void> {
   barEl()?.focus();
 }
 
-/** Open a row of the overview in the bar. `navigate` is false when the
- *  row's own click already opened its note. */
-function queueOpenRow(id: string, navigate: boolean): void {
+/** Open a row in the bar. `navigate` is false when the row's own click
+ *  already opened its note. `list` is the list it was opened from when that
+ *  is not the overview: its name, for the bar's first line, and its rows in
+ *  order, for the row a return selects. On the overview, a return steps
+ *  through the counted rows, as "Sit through all N" counts them. */
+function queueOpenRow(id: string, navigate: boolean, list?: { name: string; ids: string[] }): void {
   const rows = queueCurrentRows();
-  const row = rows.find((r) => r.id === id);
+  const row = rows.find((r) => r.id === id) ?? queueItemRow(phaseListVisible(phaseListItems, activeId ?? ''), id);
   if (!row || !sidecarBaseUrl) return;
-  queueDispatch({ type: 'open', row, rows: rows.map((r) => r.id), rel: stripFragment(currentRel || '~overview'), name: 'the overview' });
+  queueDispatch({
+    type: 'open', row, rel: stripFragment(currentRel || '~overview'),
+    rows: list ? list.ids.slice() : queueStepRows(rows, id), name: list?.name ?? 'the overview',
+  });
   void queueOpenItem({ row }, navigate);
+}
+
+/** The Needs you list on the page now, when the page is a view other than
+ *  the overview: what Enter on its selected row opens from. */
+let queueNeedsYou: { name: string; ids: string[] } | null = null;
+function queueListHere(): { name: string; ids: string[] } | undefined {
+  return currentNavMode !== 'overview' && queueNeedsYou ? queueNeedsYou : undefined;
+}
+
+/** A view's Needs you list, the rows its badge counts (FEAT-0094): a click
+ *  on a row puts its card in the bar before the row's own click opens the
+ *  note, and answering comes back to this list (D10). Its buttons (Walk ▸
+ *  and the like) go where they go. The row picked last is marked. */
+function queueWireList(section: HTMLElement, name: string, ids: string[]): void {
+  queueNeedsYou = { name, ids };
+  section.querySelectorAll<HTMLElement>('li[data-id]').forEach((li) => {
+    li.classList.toggle('is-selected', !!li.dataset.id && li.dataset.id === phaseListQueue.selected);
+  });
+  section.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('button')) return;
+    const id = t.closest<HTMLElement>('li[data-id]')?.dataset.id ?? '';
+    if (id && ids.includes(id)) queueOpenRow(id, false, { name, ids });
+  }, true);
 }
 
 /** A row on the overview was selected: its card goes into the bar. */
@@ -5167,6 +5243,9 @@ function setNavMode(mode: NavMode): void {
 
 async function refreshObligationBadges(): Promise<void> {
   if (!sidecarBaseUrl) return;
+  // The rows answered from the bar before this fetch are settled by its
+  // answer (FEAT-0177): a row still listed comes back.
+  const settles = { ws: activeId ?? '', since: phaseListQueue.tick };
   let views: Record<string, number> = {};
   let breakdown: Record<string, Record<string, number>> = {};
   let verbs: Record<string, string> = {};
@@ -5190,8 +5269,9 @@ async function refreshObligationBadges(): Promise<void> {
     // list (TASK-0698); redrawn only when they change.
     phaseListItems = payload.items ?? [];
     phaseListTotal = payload.total ?? 0;
+    const settled = settles.ws === (activeId ?? '') && phaseListSettle(settles.ws, settles.since);
     const itemsKey = `${phaseListTotal}#${phaseItemsKey(phaseListItems)}`;
-    if (itemsKey !== phaseListItemsKey) {
+    if (itemsKey !== phaseListItemsKey || settled) {
       phaseListItemsKey = itemsKey;
       if (scopePhaseList) renderOverviewScopePane();
     }
@@ -13596,7 +13676,12 @@ function renderWsNav(data: NavPayload): void {
   }
 
   let any = false;
-  if (owedGroup) {
+  // A row answered from the bar leaves at once (FEAT-0177).
+  const owedShown = owedGroup
+    ? { ...owedGroup, items: phaseListVisible(owedGroup.items || [], activeId ?? '') } : null;
+  queueNeedsYou = null;
+  if (owedShown && owedShown.items.length) {
+    const owedGroup = owedShown;
     const section = document.createElement('div');
     section.className = 'nav-needs-you';
     const head = document.createElement('div');
@@ -13618,6 +13703,9 @@ function renderWsNav(data: NavPayload): void {
     // surface explaining its own notation.
     const node = renderNavGroup(owedGroup, currentNavMode);
     if (node) { section.appendChild(node); }
+    // Each row opens in the bar, and answering returns here (D10).
+    queueWireList(section, queueListName(currentNavMode),
+      (owedGroup.items || []).map((i) => String(i.id || '')).filter(Boolean));
     wsNavContent.appendChild(section);
     any = true;
   }
@@ -19969,7 +20057,7 @@ function renderOverviewScopePane(): void {
   // active phase with every item done still says "close out".
   // A row answered from the bar leaves at once (FEAT-0177).
   const model = phaseListModel(scopePhaseList, phaseListWorkers,
-    (status) => isCompletedStatus(status ?? undefined), phaseListVisible(phaseListItems));
+    (status) => isCompletedStatus(status ?? undefined), phaseListVisible(phaseListItems, activeId ?? ''));
   if (model.active.length > 0 || model.noPhase.length > 0) {
     const h = document.createElement('h4');
     h.className = 'scope-heading pl-heading';
@@ -20016,7 +20104,7 @@ function renderOverviewScopePane(): void {
   }
   // A sitting steps through the counted rows in the bar (FEAT-0177). Last,
   // so the phases and their rows keep their places.
-  const sit = phaseSitCount(phaseListItems);
+  const sit = phaseSitCount(phaseListItems, activeId ?? '');
   if (sit > 0) {
     const btn = document.createElement('button');
     btn.type = 'button';
