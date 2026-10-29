@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0751-A-Notes-Link-To-A-Page-Opens-It-And-A-Designs-Banner-Names-Its-Current-Page]]"]
-commit: ""
+commit: "2aac08c"
 pr: ""
 impacts: ["desktop/src/renderer/link-target.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/index.html"]
 platforms: []

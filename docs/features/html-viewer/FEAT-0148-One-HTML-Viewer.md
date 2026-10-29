@@ -18,6 +18,7 @@ tasks:
   - "[[TASK-0615-Remove-The-Bench]]"
   - "[[TASK-0616-Intent-After-The-Bench]]"
   - "[[TASK-0617-Register-And-Deck]]"
+  - "[[TASK-0751-A-Notes-Link-To-A-Page-Opens-It-And-A-Designs-Banner-Names-Its-Current-Page]]"
 release: ""
 issues:
   - "[[ISS-0300-A-Design-With-No-HTML-Page-Is-Told-It-Has-Nothing-To-Show]]"
