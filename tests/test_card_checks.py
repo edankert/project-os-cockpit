@@ -166,28 +166,48 @@ def _entry_without_the_check(entry: dict) -> dict:
     return {k: v for k, v in entry.items() if k not in ("check", "date")}
 
 
-@pytest.mark.parametrize("results", [
-    [{"n": 1, "result": "pass", "reason": ""}, {"n": 2, "result": "pass", "reason": ""},
-     {"n": 3, "result": "pass", "reason": ""}],
-    [{"n": 1, "result": "pass", "reason": ""}, {"n": 2, "result": "partial", "reason": "slow"},
-     {"n": 3, "result": "na", "reason": "no window on iOS"}],
-    [{"n": 1, "result": "blocked", "reason": "no device"}, {"n": 2, "result": "pass", "reason": ""},
-     {"n": 3, "result": "pass", "reason": ""}],
-    [{"n": 1, "result": "pass", "reason": ""}, {"n": 2, "result": "fail", "reason": "stays dark"},
-     {"n": 3, "result": "partial", "reason": "title wrong"}],
-    [{"n": 1, "result": "na", "reason": "not here"}, {"n": 2, "result": "na", "reason": "nor here"},
-     {"n": 3, "result": "na", "reason": "nor there"}],
-])
-def test_send_writes_the_event_the_mark_check_route_writes_for_the_same_result(sidecar, results) -> None:
-    """The release test page records a test note through `mark-check`. Send
-    must leave the same event for the same results: the most serious result,
-    its lines joined, and the same witness and method."""
+# What the release test page writes for the same results. These literals are
+# copied from the page's format, not made by `card_checks.roll_up`: the page's
+# `rtNoteResults` (desktop/src/renderer/release-test.ts) joins each line of a
+# result that is not a pass as `check N: <reason>` with `; `, and gives the
+# note the most serious result. desktop/tests/bar-checks.test.mjs runs
+# `rtNoteResults` itself against the bar's roll-up on the same results.
+PAGE_FORMAT = [
+    ([{"n": 1, "result": "pass", "reason": ""}, {"n": 2, "result": "pass", "reason": ""},
+      {"n": 3, "result": "pass", "reason": ""}], "pass", ""),
+    ([{"n": 1, "result": "pass", "reason": ""}, {"n": 2, "result": "partial", "reason": "slow"},
+      {"n": 3, "result": "na", "reason": "no window on iOS"}],
+     "partial", "check 2: slow; check 3: no window on iOS"),
+    ([{"n": 1, "result": "blocked", "reason": "no device"}, {"n": 2, "result": "pass", "reason": ""},
+      {"n": 3, "result": "pass", "reason": ""}], "blocked", "check 1: no device"),
+    ([{"n": 1, "result": "pass", "reason": ""}, {"n": 2, "result": "fail", "reason": "stays dark"},
+      {"n": 3, "result": "partial", "reason": "title wrong"}],
+     "fail", "check 2: stays dark; check 3: title wrong"),
+    ([{"n": 1, "result": "na", "reason": "not here"}, {"n": 2, "result": "na", "reason": "nor here"},
+      {"n": 3, "result": "na", "reason": "nor there"}],
+     "na", "check 1: not here; check 2: nor here; check 3: nor there"),
+]
+
+
+@pytest.mark.parametrize("results,mark,reason", PAGE_FORMAT)
+def test_roll_up_is_pinned_to_the_text_the_release_test_page_writes(results, mark, reason) -> None:
+    """Pins `roll_up` to a literal in the page's format. It fails if the bar's
+    wording drifts from `rtNoteResults`'s `check N:`."""
+    assert card_checks.roll_up(results) == (mark, reason)
+
+
+@pytest.mark.parametrize("results,mark,reason", PAGE_FORMAT)
+def test_send_writes_the_event_the_mark_check_route_writes_for_the_same_result(
+        sidecar, results, mark, reason) -> None:
+    """The release test page records a test note through `mark-check` with the
+    result and reason in its own format (the literals above). Send must leave
+    the same event for the same results: the same result and words, witness
+    and method."""
     port, docs, _ = sidecar
     card = _file(port, note="TST-0900")[1]["card"]
     status, body = _send(port, card["card_id"], results)
     assert status == 200, body
 
-    mark, reason = card_checks.roll_up(results)
     status, body = _post(port, "/api/notes/mark-check", {
         "id": "TST-0901", "verdict": mark, "reason": reason, "platform": "ios", "method": "manual"}, SECRET)
     assert status == 200, body
@@ -195,6 +215,7 @@ def test_send_writes_the_event_the_mark_check_route_writes_for_the_same_result(s
     by_check = {e["check"]: e for e in _ledger(docs)}
     assert set(by_check) == {"TST-0900", "TST-0901"}
     assert _entry_without_the_check(by_check["TST-0900"]) == _entry_without_the_check(by_check["TST-0901"])
+    assert by_check["TST-0900"].get("reason", "") == reason
     assert by_check["TST-0900"]["by"] == f"user:{getpass.getuser()}"
     assert by_check["TST-0900"]["method"] == "manual"
 
@@ -214,7 +235,7 @@ def test_the_most_serious_result_wins_and_na_is_below_pass() -> None:
     assert card_checks.worst(["blocked", "fail", "partial"]) == "fail"
     assert card_checks.roll_up([
         {"n": 1, "result": "pass", "reason": ""}, {"n": 2, "result": "fail", "reason": "dark"}]) == (
-        "fail", "step 2: dark")
+        "fail", "check 2: dark")
 
 
 def test_who_answered_comes_from_the_secret_not_the_body(sidecar) -> None:
@@ -323,7 +344,7 @@ def test_each_failed_step_becomes_an_issue_at_triage_linking_the_test_and_the_st
     assert "Filed ISS-0001 for step 1, ISS-0002 for step 3 at triage." in note
     (entry,) = _ledger(docs)
     assert (entry.get("result") or entry.get("mark")) == "fail"
-    assert entry["reason"] == "step 1: the project never opens; step 3: the window stays"
+    assert entry["reason"] == "check 1: the project never opens; check 3: the window stays"
 
 
 def test_a_pass_or_a_partial_files_no_issue(sidecar) -> None:
@@ -370,6 +391,42 @@ def test_an_answer_that_fails_after_the_ledger_is_sent_again_without_doing_it_tw
     assert status == 200, body
     assert len(_ledger(docs)) == 1, "the event is not written a second time"
     assert [p.name.split("-")[1] for p in _issues(docs)] == ["0001", "0002"], "the first issue is not filed again"
+
+
+def test_an_issue_filed_for_a_step_that_no_longer_fails_is_named_as_not_applying(sidecar, monkeypatch) -> None:
+    port, docs, _ = sidecar
+    card = _file(port)[1]["card"]
+    first = [{"n": 1, "result": "fail", "reason": "one"}, {"n": 2, "result": "pass", "reason": ""},
+             {"n": 3, "result": "fail", "reason": "three"}]
+    real = note_writes.create_issue
+    calls = {"n": 0}
+
+    def flaky(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise note_writes.WriteError("the disk is full")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(note_writes, "create_issue", flaky)
+    assert _send(port, card["card_id"], first)[0] == 409
+    # ISS-0001 for step 1 is filed. Step 1 now passes, and step 3 still fails.
+    second = [{"n": 1, "result": "pass", "reason": ""}] + first[1:]
+    status, body = _send(port, card["card_id"], second)
+    assert status == 200, body
+    note = (docs / "tests" / "acceptance" / "TST-0900-The-Light.md").read_text(encoding="utf-8")
+    assert "Filed ISS-0001 for step 1, ISS-0002 for step 3 at triage." in note
+    assert "No longer applies, still open from an earlier Send: ISS-0001 for step 1." in note
+    assert "ISS-0002 for step 3." not in note.split("No longer applies")[1]
+
+
+def test_an_answer_with_no_earlier_issue_names_nothing_as_not_applying(sidecar) -> None:
+    port, docs, _ = sidecar
+    card = _file(port)[1]["card"]
+    results = _all_pass()
+    results[1] = {"n": 2, "result": "fail", "reason": "dark"}
+    assert _send(port, card["card_id"], results)[0] == 200
+    note = (docs / "tests" / "acceptance" / "TST-0900-The-Light.md").read_text(encoding="utf-8")
+    assert "No longer applies" not in note
 
 
 def test_a_checks_kind_is_found_by_its_module_name() -> None:

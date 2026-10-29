@@ -69,9 +69,13 @@ def worst(results: list[str]) -> str:
 
 def roll_up(results: list[dict[str, Any]]) -> tuple[str, str]:
     """The one result a test note gets, and its reason: each line of a result
-    that is not a pass, joined, as the release test page joins them."""
+    that is not a pass, joined, as the release test page joins them.
+
+    The page's `rtNoteResults` writes `check N: <reason>`, so this does too,
+    though the bar calls N a step. The page's wording is the existing record
+    and the ledger must read the same whoever wrote it."""
     mark = worst([r["result"] for r in results])
-    reasons = [f"step {r['n']}: {r['reason']}" for r in results
+    reasons = [f"check {r['n']}: {r['reason']}" for r in results
                if r["result"] != "pass" and r["reason"]]
     return mark, "; ".join(reasons)
 
@@ -144,8 +148,16 @@ def _results(steps: list[dict[str, Any]], sent: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _stale_issues(results: list[dict[str, Any]], filed: dict[str, str]) -> dict[str, str]:
+    """Issues filed on an earlier Send for a step that does not fail now. They
+    stay open, because the bar does not close notes it did not write; the card
+    names them so the person can close them."""
+    now = {str(r["n"]): r["result"] for r in results}
+    return {n: issue for n, issue in filed.items() if now.get(n) != "fail"}
+
+
 def _summary(results: list[dict[str, Any]], mark: str, platform: str, note_id: str,
-             issues: dict[str, str]) -> str:
+             issues: dict[str, str], stale: dict[str, str] | None = None) -> str:
     counts = [f"{sum(1 for r in results if r['result'] == k)} {k}" for k in RESULTS
               if any(r["result"] == k for r in results)]
     text = (f"Checked {len(results)} step{'' if len(results) == 1 else 's'} in the bar: "
@@ -153,6 +165,10 @@ def _summary(results: list[dict[str, Any]], mark: str, platform: str, note_id: s
     if issues:
         filed = ", ".join(f"{issue} for step {n}" for n, issue in sorted(issues.items(), key=lambda kv: int(kv[0])))
         text += f" Filed {filed} at triage."
+    if stale:
+        names = ", ".join(f"{issue} for step {n}" for n, issue in sorted(stale.items(), key=lambda kv: int(kv[0])))
+        text += (f" No longer applies, still open from an earlier Send: {names}. "
+                 "That step does not fail now; close the issue if it was a mistake.")
     return text
 
 
@@ -210,8 +226,11 @@ def _answer(card: dict[str, Any], ctx: AnswerContext) -> dict[str, Any] | None:
         filed[str(r["n"])] = _file_issue(card, step, r["reason"], ctx)
         card = ctx.update(issues_filed=dict(filed)) or card
 
+    stale = _stale_issues(results, filed)
+    if stale != (card.get("issues_stale") or {}):
+        card = ctx.update(issues_stale=stale) or card
     said = {**(card.get("answer") or ans),
-            "text": _summary(results, mark, platform, note_id, filed)}
+            "text": _summary(results, mark, platform, note_id, filed, stale)}
     card = ctx.update(answer=said) or {**card, "answer": said}
     ctx.record(card)
     return ctx.deliver(card)

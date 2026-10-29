@@ -181,7 +181,7 @@ test('the last card lists every result and what Send will write, and says nothin
   assert.match(out, /checks-r-partial">Partial<\/span><span class="checks-why">light is dim/);
   assert.match(out, /checks-r-fail">Fail<\/span><span class="checks-why">window stays/);
   assert.match(out, /Nothing is written until you press it\./);
-  assert.match(out, /The ios ledger gets one result for TST-0900: <b>Fail<\/b> — step 2: light is dim; step 3: window stays\./);
+  assert.match(out, /The ios ledger gets one result for TST-0900: <b>Fail<\/b> — check 2: light is dim; check 3: window stays\./);
   assert.match(out, /An issue at triage for step 3, linked to TST-0900\./);
   assert.doesNotMatch(out, /An issue at triage for step 2/, 'only a fail is drafted as an issue');
   assert.match(out, /A line under Decision record in TST-0900/);
@@ -189,11 +189,11 @@ test('the last card lists every result and what Send will write, and says nothin
 
 test('the rolled-up result is the most serious one, and a not-applicable step ranks below a pass', () => {
   const roll = (rows) => plain(bar.barChecksRollUp(card, walk(rows)));
-  assert.deepEqual(roll([['1'], ['5', 'not on this phone'], ['1']]), { mark: 'pass', reason: 'step 2: not on this phone' });
-  assert.deepEqual(roll([['4', 'no device'], ['2', 'slow'], ['1']]), { mark: 'blocked', reason: 'step 1: no device; step 2: slow' });
-  assert.deepEqual(roll([['1'], ['3', 'dark'], ['2', 'dim']]), { mark: 'fail', reason: 'step 2: dark; step 3: dim' });
+  assert.deepEqual(roll([['1'], ['5', 'not on this phone'], ['1']]), { mark: 'pass', reason: 'check 2: not on this phone' });
+  assert.deepEqual(roll([['4', 'no device'], ['2', 'slow'], ['1']]), { mark: 'blocked', reason: 'check 1: no device; check 2: slow' });
+  assert.deepEqual(roll([['1'], ['3', 'dark'], ['2', 'dim']]), { mark: 'fail', reason: 'check 2: dark; check 3: dim' });
   // The same pair `roll_up` in card_checks.py makes (tests/test_card_checks.py).
-  assert.deepEqual(roll([['1'], ['3', 'dark'], ['1']]), { mark: 'fail', reason: 'step 2: dark' });
+  assert.deepEqual(roll([['1'], ['3', 'dark'], ['1']]), { mark: 'fail', reason: 'check 2: dark' });
 });
 
 test('a step on the review card can be reopened by clicking it', () => {
@@ -308,17 +308,128 @@ test('starting a check files the card, shows it in the bar and hands the bar the
   assert.deepEqual(statuses, []);
 });
 
-test('starting a check names the platform picked on the checks page, when there is one', async () => {
+test('starting a check does not send the checks page filter, so the sidecar uses the open release platform', async () => {
   posts.length = 0;
   ctx.__cards = [card];
   ctx.__reply = { ok: true, status: 200, json: async () => ({ ok: true, card }) };
+  // The checks page's picker is a view filter; it may name another platform
+  // than the release being tested. The sidecar's `verdict_platform` puts the
+  // open release first.
   ctx.verdictPlatform = () => 'android';
   try {
     await bar.barChecksStart('TST-0900');
   } finally {
     delete ctx.verdictPlatform;
   }
-  assert.deepEqual(plain(posts[0].body), { kind: 'checks', note: 'TST-0900', platform: 'android' });
+  assert.deepEqual(plain(posts[0].body), { kind: 'checks', note: 'TST-0900' });
+});
+
+// ---- the review's findings (TASK-0793) -------------------------------------
+
+/** The page's own roll-up for the same results: every step is a printed
+ *  check citing the one test note, marks keyed as the page keys them, then
+ *  `rtNoteResults` from the built release-test.js. */
+function pageRollUp(rows) {
+  ctx.__rows = rows.map(([result, reason], i) => ({ n: i + 1, result, reason: reason || '' }));
+  return plain(vm.runInContext(`(() => {
+    const checks = __rows.map((r) => ({ number: r.n, checks: ['TST-0900'], tags: [], expected: [], action: 'a' + r.n }));
+    const section = { slug: 's', groups: [{ checks }] };
+    const page = { release: 'r', platform: 'ios', sections: [section] };
+    const marks = {};
+    checks.forEach((c, i) => { marks[rtCheckKey(page, section, c)] = { result: __rows[i].result, reason: __rows[i].reason, at: '' }; });
+    const got = rtNoteResults(page, marks)['TST-0900'];
+    return { mark: got.result, reason: got.reason };
+  })()`, ctx));
+}
+
+test('the bar rolls results up exactly as the release test page does for the same results', () => {
+  const sets = [
+    [['pass'], ['pass'], ['pass']],
+    [['pass'], ['partial', 'slow'], ['na', 'not on this phone']],
+    [['blocked', 'no device'], ['pass'], ['pass']],
+    [['pass'], ['fail', 'stays dark'], ['partial', 'title wrong']],
+    [['na', 'not here'], ['na', 'nor here'], ['na', 'nor there']],
+  ];
+  const keys = { pass: '1', partial: '2', fail: '3', blocked: '4', na: '5' };
+  for (const rows of sets) {
+    const d = walk(rows.map(([result, line]) => [keys[result], line]));
+    assert.deepEqual(plain(bar.barChecksRollUp(card, d)), pageRollUp(rows), JSON.stringify(rows));
+  }
+  assert.equal(pageRollUp([['pass'], ['fail', 'dark'], ['pass']]).reason, 'check 2: dark', 'the page writes "check N:"');
+});
+
+/** A small DOM: elements with a tag, text and next sibling, and a registry of
+ *  the marks `barMarkQuote` makes. The real `barChecksMark` and `noteShown`
+ *  run on it; only the text search is faked. */
+function fakeNote(parts) {
+  const made = [];
+  const els = parts.map(([tag, text]) => ({ tagName: tag.toUpperCase(), textContent: text, nextElementSibling: null }));
+  els.forEach((e, i) => { e.nextElementSibling = els[i + 1] || null; });
+  const doc = {
+    querySelectorAll(sel) {
+      if (sel === 'mark.bar-passage') return made.slice();
+      return els.filter((e) => /^H[1-6]$/.test(e.tagName));
+    },
+  };
+  const fakeQuote = (root, quote) => {
+    const hosts = root === doc ? els : [root];
+    const host = hosts.find((e) => e.textContent.toLowerCase().includes(quote.toLowerCase()));
+    if (!host) return null;
+    const classes = new Set(['bar-passage']);
+    const m = { host, quote, classes, classList: { add: (...c) => c.forEach((x) => classes.add(x)) }, scrollIntoView() {} };
+    made.push(m);
+    return m;
+  };
+  return { doc, made, fakeQuote };
+}
+
+function withFakeQuote(fake, fn) {
+  const real = ctx.barMarkQuote;
+  ctx.barMarkQuote = fake.fakeQuote;
+  try { return fn(); } finally { ctx.barMarkQuote = real; }
+}
+
+test('the current step has the current class and a finished step has its result class', () => {
+  const fake = fakeNote([['h2', 'Steps'], ['ol', 'Open the project. Press the green button. Close the window.']]);
+  const d = walk([['1'], ['3', 'dark']]);   // step 1 pass, step 2 fail, step 3 on screen
+  withFakeQuote(fake, () => kind().noteShown(fake.doc, card, d));
+  const by = Object.fromEntries(fake.made.map((m) => [m.quote, [...m.classes].sort()]));
+  assert.deepEqual(by['Open the project.'], ['bar-passage', 'checks-mark', 'checks-mark-pass']);
+  assert.deepEqual(by['Press the green button.'], ['bar-passage', 'checks-mark', 'checks-mark-fail']);
+  assert.deepEqual(by['Close the window.'], ['bar-passage', 'checks-mark', 'checks-mark-current']);
+  assert.ok(!by['Close the window.'].includes('checks-mark-pass'), 'the current step is not marked as passed');
+});
+
+test('a step is looked for in the Steps section, not at an earlier mention in Purpose', () => {
+  const fake = fakeNote([
+    ['h1', 'A test'], ['h2', 'Purpose'], ['p', 'It checks that you Open the project. and more.'],
+    ['h2', 'Steps'], ['ol', 'Open the project. Press the green button.'],
+    ['h2', 'Not this check'], ['p', 'Open the project. is out of scope.'],
+  ]);
+  withFakeQuote(fake, () => kind().noteShown(fake.doc, card, fresh()));
+  const first = fake.made.find((m) => m.quote === 'Open the project.');
+  assert.equal(first.host.tagName, 'OL', 'the mark is in the steps list');
+  assert.ok(first.classes.has('checks-mark-current'));
+  // A note with no Steps heading is searched whole.
+  const plainNote = fakeNote([['p', 'Open the project.']]);
+  withFakeQuote(plainNote, () => kind().noteShown(plainNote.doc, card, fresh()));
+  assert.equal(plainNote.made[0].host.tagName, 'P');
+});
+
+test('a missing rtWorst is an error in the bar, with no Send, not an empty result', () => {
+  const d = walk([['1'], ['1'], ['1']]);
+  const saved = ctx.rtWorst;
+  vm.runInContext('rtWorst = undefined', ctx);
+  try {
+    const out = html(d);
+    assert.match(out, /checks-error">The release test page \(release-test\.js\) did not load/);
+    assert.doesNotMatch(out, /Some steps have no result yet/);
+    assert.deepEqual(offeredAfter(d), ['d:Decline', 'l:Later'], 'Send is not offered');
+    assert.equal(press(d, 'a'), d, 'the key does not send');
+  } finally {
+    ctx.rtWorst = saved;
+  }
+  assert.ok(offeredAfter(d).includes('a:Send'), 'with rtWorst back, Send is offered');
 });
 
 test('a test the sidecar cannot check says why and changes nothing', async () => {

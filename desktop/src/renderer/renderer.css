@@ -6915,6 +6915,7 @@ mark.bar-passage.bar-edit-old[data-bar-edit-new]::after {
 .checks-row { flex-wrap: wrap; }
 .checks-write { color: var(--text-muted); margin: 4px 0; }
 .checks-write ul { margin: 2px 0 0; padding-left: 18px; }
+.checks-write .checks-error { color: var(--status-blocked); list-style: none; margin-left: -18px; }
 /* The steps in the test note above the bar: the one on screen, and the ones with a result. */
 mark.bar-passage.checks-mark-current { background: color-mix(in srgb, var(--severity-medium) 38%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--severity-medium) 38%, transparent); }
 mark.bar-passage.checks-mark-pass { background: color-mix(in srgb, var(--status-done) 22%, transparent); }
