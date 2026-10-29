@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: a framed page cannot change a note, and the record says who answered"
-status: draft
+status: done
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
