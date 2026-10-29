@@ -722,10 +722,16 @@ def _os_username() -> str:
 
 
 #: How long after its last look an agent counts as still waiting on a card
-#: with `cockpit ask --wait` (FEAT-0173). The command looks every 2 s, so a
-#: command that stopped, or was stopped with Ctrl-C, is past this in 10 s and
-#: its answer is typed in as a prompt instead.
+#: with `cockpit ask --wait` (FEAT-0173). The command looks every 2 s.
 CARD_WAITER_FRESH_SECONDS = 10.0
+#: How long an answer is held for a `cockpit ask --wait` that was still
+#: looking when Edwin answered (FEAT-0173 review, TASK-0789). The command
+#: looks every 2 s, so a live one collects it in time. One that does not was
+#: stopped, perhaps killed with no chance to say so, and the answer is typed
+#: in as the session's next prompt instead: received or typed in, never neither.
+CARD_WAITER_GRACE_SECONDS = 6.0
+#: The delivery state of an answer held for a waiting `cockpit ask --wait`.
+CARD_HELD_FOR_WAITER = "held-for-waiter"
 
 
 def _make_handler(
@@ -796,6 +802,62 @@ def _make_handler(
 
     bus.subscribe(_cards_on_note_change)
 
+    def _send_answer_locked(card: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """Give an answer to the session that asked, if it is live; else
+        keep it waiting for the next session. Returns the card as updated and
+        the delivery made, if any. Call under `card_delivery_lock`."""
+        sid = card.get("session_id") or ""
+        message = cards_mod.delivery_text(card)
+        known = sid and any(s.get("session_id") == sid and s.get("live")
+                            for s in tracker.sessions_payload())
+        if not known:
+            return card_store.update(card["card_id"], delivery={"state": "waiting"}), None
+        delivery, reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
+        if delivery is None:
+            # The workspace's prompt queue is full. The answer waits for this
+            # same session, which is still running: `_give_waiting_locked`
+            # gives no other session a card whose asker is live, and
+            # `retry_answers_for` tries again at the asker's next pause.
+            return card_store.update(card["card_id"], delivery={"state": "waiting", "reason": reason}), None
+        return card_store.update(card["card_id"], delivery={
+            "state": "sent", "did": delivery.get("did"), "session": sid}), delivery
+
+    def release_held_answer(card_id: str) -> dict[str, Any] | None:
+        """Send an answer held for `cockpit ask --wait` as a prompt, unless
+        the waiting command collected it first (TASK-0789). A timer runs it
+        when the hold runs out, and the stop-waiting route runs it at once.
+        Returns the card when it sent it."""
+        with card_delivery_lock:
+            card = card_store.get(card_id)
+            if card is None or (card.get("delivery") or {}).get("state") != CARD_HELD_FOR_WAITER:
+                return None
+            card_waiters.pop(card_id, None)
+            updated, delivery = _send_answer_locked(card)
+        if delivery is not None:
+            bus.publish(ControlEvent("cockpit:delivery", delivery))
+        if updated is not None:
+            bus.publish(ControlEvent("cockpit:card", updated))
+        return updated
+
+    def _hold_for_waiter(card_id: str) -> None:
+        timer = threading.Timer(CARD_WAITER_GRACE_SECONDS, release_held_answer, args=(card_id,))
+        timer.daemon = True
+        timer.start()
+
+    def collect_held_answer(card_id: str) -> dict[str, Any] | None:
+        """The waiting `cockpit ask --wait` read its card's answer, so it is
+        not typed in as well (TASK-0789). Returns the card when it changed."""
+        with card_delivery_lock:
+            card_waiters.pop(card_id, None)
+            card = card_store.get(card_id)
+            if card is None or (card.get("delivery") or {}).get("state") != CARD_HELD_FOR_WAITER:
+                return None
+            updated = card_store.update(card_id, delivery={
+                "state": "not-sent", "reason": "the agent that asked read it (cockpit ask --wait)"})
+        if updated is not None:
+            bus.publish(ControlEvent("cockpit:card", updated))
+        return updated
+
     def after_card_answer(card: dict[str, Any], *, signed: bool) -> dict[str, Any] | None:
         """Send an answer to the session that asked (FEAT-0172). A live
         session gets it as a delivery, which its plugin types in at its next
@@ -808,26 +870,29 @@ def _make_handler(
         the same prompt by another door. It is still written into the note.
 
         An agent still waiting with `cockpit ask --wait` reads the answer
-        from the command, so it is not typed in as well.
+        from the command. The answer is held for it for
+        `CARD_WAITER_GRACE_SECONDS`. If the command does not collect it in
+        that time, because it was killed or stopped, the answer is typed in
+        as a prompt after all (TASK-0789).
         """
         if not signed:
             return card_store.update(card["card_id"], delivery={"state": "not-sent", "reason": "unsigned"})
-        seen = card_waiters.pop(card["card_id"], None)
+        seen = card_waiters.get(card["card_id"])
         if seen is not None and time.monotonic() - seen <= CARD_WAITER_FRESH_SECONDS:
-            return card_store.update(card["card_id"], delivery={
-                "state": "not-sent", "reason": "the agent that asked was waiting for it (cockpit ask --wait)"})
+            held = card_store.update(card["card_id"], delivery={
+                "state": CARD_HELD_FOR_WAITER,
+                "reason": "the agent that asked is waiting for it (cockpit ask --wait)",
+                "since": cards_mod._iso(cards_mod._now())})
+            _hold_for_waiter(card["card_id"])
+            return held
+        card_waiters.pop(card["card_id"], None)
         with card_delivery_lock:
-            sid = card.get("session_id") or ""
-            message = cards_mod.delivery_text(card)
-            known = sid and any(s.get("session_id") == sid and s.get("live")
-                                for s in tracker.sessions_payload())
-            if not known:
-                return card_store.update(card["card_id"], delivery={"state": "waiting"})
-            delivery, reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
-            if delivery is None:
-                return card_store.update(card["card_id"], delivery={"state": "waiting", "reason": reason})
-            return card_store.update(card["card_id"], delivery={
-                "state": "sent", "did": delivery.get("did"), "session": sid})
+            return _send_answer_locked(card)[0]
+
+    # An answer held for a waiting command when the sidecar last stopped has
+    # lost its timer: hold it once more, then send it (TASK-0789).
+    for _held in card_store.deliveries(CARD_HELD_FOR_WAITER):
+        _hold_for_waiter(_held["card_id"])
 
     def requeue_undelivered_answers() -> list[dict[str, Any]]:
         """Put back to waiting each answer whose session ended before its
@@ -851,25 +916,52 @@ def _make_handler(
                 changed.append(updated)
         return changed
 
+    def _give_waiting_locked(sid: str, *, own_only: bool) -> list[dict[str, Any]]:
+        """Give session `sid` the waiting answers it may take, the oldest
+        first, as deliveries. A card whose asking session is still live
+        waits for that session and goes to no other (TASK-0789). With
+        `own_only`, only `sid`'s own cards are given. Call under
+        `card_delivery_lock`. Returns the cards it changed."""
+        waiting = [c for c in card_store.deliveries("waiting")
+                   if not own_only or (c.get("session_id") or "") == sid]
+        if not waiting:
+            return []
+        live = {s.get("session_id") for s in tracker.sessions_payload() if s.get("live")}
+        changed = []
+        for card in waiting:
+            asker = card.get("session_id") or ""
+            if asker and asker != sid and asker in live:
+                continue
+            message = cards_mod.delivery_text(card, to_session=sid)
+            delivery, _reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
+            if delivery is None:
+                # The workspace's queue is full: the rest wait.
+                break
+            bus.publish(ControlEvent("cockpit:delivery", delivery))
+            updated = card_store.update(card["card_id"], delivery={
+                "state": "sent", "did": delivery.get("did"), "session": sid})
+            if updated:
+                changed.append(updated)
+        return changed
+
     def deliver_waiting_answers(sid: str) -> list[dict[str, Any]]:
         """Give a Claude session that just started every answer still
         waiting for one, the oldest first (FEAT-0173). Each becomes a
-        delivery to it and is marked sent, naming the session. Returns the
-        cards it changed, for the caller to publish."""
+        delivery to it and is marked sent, naming the session. An answer
+        whose asking session is still running is left for that session.
+        Returns the cards it changed, for the caller to publish."""
         with card_delivery_lock:
             changed = requeue_undelivered_answers()
-            for card in card_store.deliveries("waiting"):
-                message = cards_mod.delivery_text(card, to_session=sid)
-                delivery, reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
-                if delivery is None:
-                    # The workspace's queue is full: the rest wait for the next session.
-                    break
-                bus.publish(ControlEvent("cockpit:delivery", delivery))
-                updated = card_store.update(card["card_id"], delivery={
-                    "state": "sent", "did": delivery.get("did"), "session": sid})
-                if updated:
-                    changed.append(updated)
-            return changed
+            return changed + _give_waiting_locked(sid, own_only=False)
+
+    def retry_answers_for(sid: str) -> list[dict[str, Any]]:
+        """Try again to give a live session the answers to its own cards
+        that waited because the prompt queue was full (TASK-0789). Run at
+        the session's next prompt and at each pause."""
+        if not any((c.get("session_id") or "") == sid for c in card_store.deliveries("waiting")):
+            return []
+        with card_delivery_lock:
+            return _give_waiting_locked(sid, own_only=True)
 
     def sweep_card_lapses() -> list[dict[str, Any]]:
         """Lapse the cards that are due (FEAT-0178). A lapse is the
@@ -996,6 +1088,9 @@ def _make_handler(
                 return
             if path == "/api/cockpit/cards/answer":
                 self._serve_card_answer()
+                return
+            if path == "/api/cockpit/cards/stop-waiting":
+                self._serve_card_stop_waiting()
                 return
             if path == "/api/cockpit/approvals/ask":
                 self._serve_approval_ask()
@@ -2173,6 +2268,8 @@ def _make_handler(
                 elif hook_event == "SessionEnd":
                     with card_delivery_lock:
                         changed = requeue_undelivered_answers()
+                elif hook_event in ("Stop", "UserPromptSubmit") and body.get("session_id"):
+                    changed = retry_answers_for(str(body["session_id"]))
                 for card in {c["card_id"]: c for c in changed}.values():
                     bus.publish(ControlEvent("cockpit:card", card))
             # A call that ran, a main-loop turn that ended or began, or a
@@ -3047,8 +3144,13 @@ def _make_handler(
                     self._respond_json({"ok": False, "error": f"no card {card_id!r}"},
                                        status=HTTPStatus.NOT_FOUND)
                     return
-                if (query.get("waiting") or [""])[0] == "1" and card.get("status") in cards_mod.LIVE:
-                    card_waiters[card_id] = time.monotonic()
+                if (query.get("waiting") or [""])[0] == "1":
+                    if card.get("status") in cards_mod.LIVE:
+                        card_waiters[card_id] = time.monotonic()
+                    else:
+                        # The waiting command reads the answer now: it is
+                        # not typed in as well (TASK-0789).
+                        card = collect_held_answer(card_id) or card
                 self._respond_json({"ok": True, "card": card})
                 return
             if (query.get("all") or [""])[0] == "1":
@@ -3063,6 +3165,26 @@ def _make_handler(
                 "next_due": card_store.next_due(),
                 "answers": [{"verb": v, "label": label, "key": k} for v, label, k in cards_mod.ANSWERS],
             })
+
+        def _serve_card_stop_waiting(self) -> None:
+            """``POST /api/cockpit/cards/stop-waiting`` ``{card_id}`` --
+            `cockpit ask --wait` was stopped with Ctrl-C (TASK-0789). The
+            agent is no longer waiting, so an answer is typed in as its next
+            prompt; one already held for it is sent now."""
+            if not self._require_loopback():
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            card_id = str(body.get("card_id") or "")
+            card_waiters.pop(card_id, None)
+            sent = release_held_answer(card_id)
+            card = sent or card_store.get(card_id)
+            if card is None:
+                self._respond_json({"ok": False, "error": f"no card {card_id!r}"},
+                                   status=HTTPStatus.NOT_FOUND)
+                return
+            self._respond_json({"ok": True, "card": card})
 
         def _serve_card_file(self) -> None:
             """``POST /api/cockpit/cards`` — an agent files a card. Refused

@@ -11,7 +11,7 @@ updated: 2026-10-29
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], 'What the agent does', rule 4, D4, round 3 scenario 2"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
-goal: "An agent that needs Edwin's judgment files a card with cockpit ask, naming the note, quoting the passage and giving its options or proposal. Edwin's answer is written into the note as a dated Decision record line and sent as a prompt to the session that asked, or to the next session in that project when it has ended. In a cockpit terminal, Claude Code's own question dialog becomes a card too."
+goal: "An agent that needs Edwin's judgment files a card with cockpit ask, naming the note, quoting the passage and giving its options or proposal. Edwin's answer is written into the note as a dated Decision record line and sent as a prompt to the session that asked, or, when it has ended, to the next Claude session started with the cockpit plugin in that project's cockpit terminal. In a cockpit terminal, Claude Code's own question dialog becomes a card too."
 requirements: []
 tasks:
   - "[[TASK-0763-Cockpit-Ask-Files-A-Card-From-Any-Terminal]]"
@@ -20,14 +20,17 @@ tasks:
   - "[[TASK-0766-In-A-Cockpit-Terminal-The-Question-Dialog-Becomes-A-Card]]"
   - "[[TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder]]"
   - "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]"
+  - "[[TASK-0789-The-Reviews-Findings-Are-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Next-Prompt]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+review_date: 2026-10-29
+review_verdict: changes-requested
+review_round: "1"
+review_response: "All five findings answered in TASK-0789: an answer held for cockpit ask --wait is typed in when the command does not collect it, an answer waits for its asker while that session runs, the reminder counts only a run that filed a card, criterion 4 names the plugin session, and the upstream proposal is recorded."
+review_response_date: 2026-10-29
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"
@@ -44,9 +47,9 @@ An agent that needs Edwin's judgment asks through the bar, not at the end of its
 
 ## Scope
 
-- **`cockpit ask`**, beside `cockpit focus`. The agent names the note, quotes the passage, and gives options with its proposal marked, suggestions, or a free question. Several questions can go as one group ("Send 3 answers"). With `--wait`, the agent stays in its turn until Edwin answers.
+- **`cockpit ask`**, beside `cockpit focus`. The agent names the note, quotes the passage, and gives options with its proposal marked, suggestions, or a free question. Several questions can go as one group ("Send 3 answers"). With `--wait`, the agent stays in its turn until Edwin answers. If the command stops before it has printed the answer, because it was stopped with Ctrl-C or killed, the answer arrives as the session's next prompt instead.
 - **The answer is written into the note** as a dated line under its "Decision record" heading (`tools/instructions/DECISIONS.md`), signed by whoever answered (FEAT-0170).
-- **The answer is sent back** as a prompt to the session that asked. If that session has ended, it goes to the next session in the project, and the note keeps it.
+- **The answer is sent back** as a prompt to the session that asked. While that session is still running, the answer waits for it and goes to no other session. If that session has ended, the answer goes to the next Claude session started with the cockpit plugin in the project's cockpit terminal, and the note keeps it.
 - **Claude Code's question dialog becomes a card (D4).** In a cockpit terminal the plugin refuses the dialog's tool call, files its questions and options as a card, and tells the agent the answer will come as its next prompt.
 - **One reminder per session.** When a turn ends with a question to Edwin and no card was filed, the plugin tells the agent once.
 - **The rule goes upstream.** When to ask and how is proposed to project-os for `tools/instructions/COCKPIT.md`, which is template-owned.
@@ -56,7 +59,7 @@ An agent that needs Edwin's judgment asks through the bar, not at the end of its
 - `cockpit ask` with a note, a quote and three options files a card that appears in the bar with the note open above it.
 - `cockpit ask` with no note is refused with a message naming what is missing.
 - Answering writes one dated line under the note's "Decision record" heading, naming the question, the answer and who gave it.
-- The session that asked receives the answer as its next prompt. If it has ended, the next Claude session started in the project receives it.
+- The session that asked receives the answer as its next prompt. If it has ended, the next Claude session started with the cockpit plugin in the project's cockpit terminal receives it. A session started without the plugin, such as one in another terminal, does not: the cockpit cannot type a prompt into it.
 - In a cockpit terminal, Claude Code's question dialog does not appear; a card with the same questions and options appears in the bar, and the agent's next prompt carries the answer.
 - A turn that ends with a question and no card gets one reminder from the plugin, and only one per session.
 
@@ -68,6 +71,18 @@ An agent that needs Edwin's judgment asks through the bar, not at the end of its
 - **The refusal must come from a classic PreToolUse hook.** A plugin's `tool.check` deny reaches the model as Claude Code's generic "Permission to use AskUserQuestion has been denied", which invites a workaround; a PreToolUse deny reaches it as the plugin's own words.
 - **End to end, live (2026-10-29).** With this feature's plugin and sidecar in a scratch project: the dialog became a card about the focused note, Edwin's signed answer was written into the note and arrived as the session's next prompt, the plugin's reminder fired once when the agent then ended asking in text, and an answer given after `/exit` arrived as a new session's first prompt.
 - **An inferred note can be the wrong one.** In one run the agent pointed out that the card's note, the project's last focused note, was not the task it was asking about. `cockpit ask --note` names the note the agent means, which is why the reminder and the proposed rule point there first.
+
+## Review
+
+Round 1, 2026-10-29. Two independent reviewers (model:claude-opus-5-5, clean contexts) reviewed commit 78ac0a3. Combined verdict: **changes-requested**. TASK-0789 answers each finding.
+
+| Claim | Combined | What was done |
+|---|---|---|
+| 1. `cockpit ask --wait` never loses an answer | refuted | If the command stopped (Ctrl-C, or a Bash timeout killed it) and Edwin answered within 10 seconds of its last look, the answer was marked not sent and never typed in. Now the sidecar holds such an answer for 6 seconds. If the waiting command reads it in that time, it is not typed in; if not, it is typed in as the session's next prompt. Ctrl-C also tells the sidecar the command stopped, so the answer goes at once. A sidecar restarted with an answer held holds it once more and then sends it. Tests: the real command killed with SIGKILL, Ctrl-C before and after the answer, a waiter that reads it, a restart. |
+| 2. An answer goes only to the session that asked, or the next one | refuted | When the asking session was running but the prompt queue was full, the answer was handed to the next new session as "an earlier session's" card. Now an answer whose asker is still live is given to no other session, and is retried at the asker's next prompt or pause. Test: a full queue, a new session that gets nothing, then the asker's Stop delivering it. |
+| 3. The reminder fires only when no card was filed | refuted | Any command containing `cockpit ask` counted, including `--help` and a failed run, and `python -m project_os_cockpit.cli ask` did not. Now a call counts only when it ran `cockpit ask` in either form, did not fail, and printed the line the command prints once the card is filed. Plugin tests cover both forms, help, a failed run, and a run that filed and then failed. |
+| 4. Criterion 4, "the next Claude session started in the project" | refuted as worded | Only a session started with the cockpit plugin in a cockpit terminal gets the answer, because only it can have a prompt typed in. Criterion 4, the goal and the Scope now say so. |
+| 5. The upstream proposal (TASK-0768) | done since the review | Filed as project-os-dev ISS-0112 on that repo's branch `cockpit-ask-proposal`; recorded here in a1ecb38. No work. |
 
 ## Open questions
 

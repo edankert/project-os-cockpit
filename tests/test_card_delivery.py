@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from project_os_cockpit import agent_hooks
 from project_os_cockpit import cards as cards_mod
 from test_agent_hooks import SECRET, _get, _make_workspace, _post, _spin_up
 from test_cards import REQ
@@ -164,3 +165,33 @@ def test_a_compaction_or_a_session_without_the_plugin_takes_nothing(sidecar) -> 
                                     "agent": "claude", "source": "startup"})
     assert _deliveries(port, "s-compact") == [] and _deliveries(port, "s-bare") == []
     assert _card(port, card["card_id"])["delivery"]["state"] == "waiting"
+
+
+def test_an_answer_whose_asker_is_still_running_waits_for_it_not_for_a_new_session(
+        sidecar, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The prompt queue is full when Edwin answers, so the answer cannot be
+    given to the session that asked, which is still running. A session
+    started meanwhile is not handed it as an earlier session's card; the
+    asker gets it at its next pause, once the queue has room (TASK-0789)."""
+    port = sidecar
+    _start(port, "s-asker")
+    status, body = _post(port, "/api/cockpit/cards", {"note": "REQ-0109", "title": "Mine?",
+                                                      "options": ["Yes", "No"], "session_id": "s-asker"})
+    assert status == 200, body
+    card_id = body["card"]["card_id"]
+    monkeypatch.setattr(agent_hooks, "DELIVERIES_MAX_OPEN", 0)
+    status, body = _post(port, "/api/cockpit/cards/answer",
+                         {"card_id": card_id, "verb": "accept", "option": 1}, SECRET)
+    assert status == 200, body
+    assert body["card"]["delivery"]["state"] == "waiting"
+    monkeypatch.setattr(agent_hooks, "DELIVERIES_MAX_OPEN", 30)
+    _start(port, "s-new")
+    assert _deliveries(port, "s-new") == []
+    assert _card(port, card_id)["delivery"]["state"] == "waiting"
+    status, reply = _post(port, "/api/agent-hook", {"hook_event_name": "Stop", "session_id": "s-asker",
+                                                    "agent": "claude", "_cockpit_plugin": True})
+    assert status == 200, reply
+    [given] = _deliveries(port, "s-asker")
+    assert given["prompt"].startswith("Edwin answered your card")
+    after = _card(port, card_id)["delivery"]
+    assert after["state"] == "sent" and after["session"] == "s-asker" and after["did"] == given["did"]
