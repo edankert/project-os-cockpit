@@ -142,7 +142,7 @@ items:
     FEAT-0171:
       file: "docs/features/sidecar-for-live-sessions/FEAT-0171-A-Project-With-A-Live-Claude-Session-Has-A-Sidecar.md"
       title: "A project with a live Claude session has a sidecar even before it is opened, so its card can answer its permission prompts"
-      status: review
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0755, TASK-0784, TASK-0786, TASK-0802]
@@ -4457,7 +4457,7 @@ metrics:
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
     features_total: 177
-    features_done: 141
+    features_done: 142
     tasks_total: 797
     tasks_done: 752
     tests_total: 51

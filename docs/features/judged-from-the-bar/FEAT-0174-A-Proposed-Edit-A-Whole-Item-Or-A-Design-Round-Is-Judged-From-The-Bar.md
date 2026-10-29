@@ -115,3 +115,8 @@ Run on 2026-10-29 after the second review's fixes (TASK-0795): `tests/test_card_
 | 4. A feature at review: verdict recorded, agent asked to close out | `test_accepting_a_feature_at_review_records_the_verdict_and_asks_for_close_out`, `test_accepting_a_feature_keeps_another_reviewers_verdict`, `test_a_feature_at_review_is_not_declined` (`tests/test_card_item.py`); the accept cards on a design: `test_an_accept_card_on_a_proposed_design_offers_accept_and_decline_and_accepts`, `test_an_accept_card_on_a_design_at_another_status_is_refused_with_the_reason` |
 | 5. Sending an item back asks for one line and delivers it | `test_change_sends_the_item_back_with_one_line`; `test_change_sends_edwins_words_as_a_revised_proposal` |
 | 6. A design round: comments pinned, Send writes one Revisions line | `tests/test_card_design.py` (9 tests); `desktop/tests/bar-design.test.mjs` (the choose and Comment buttons, either order, no Accept without a pick) |
+
+## Decision record
+
+> [!note] Accepted at review — 2026-10-29 (user:edwin)
+> Answered in the bar, asked by agent:claude: Accept FEAT-0174 at review: A proposed edit is drawn in the note as a tracked change, a whole item is accepted or sent back, and a design round's board is chosen, each from the bar

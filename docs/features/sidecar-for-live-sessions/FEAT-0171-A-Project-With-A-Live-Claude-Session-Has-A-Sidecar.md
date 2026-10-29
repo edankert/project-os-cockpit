@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0171
 aliases: ["FEAT-0171"]
 title: "A project with a live Claude session has a sidecar even before it is opened, so its card can answer its permission prompts"
-status: review
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: "2026-10-29"
+updated: 2026-10-29
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D9: 'start a sidecar for every project with a live Claude session, so its card can always answer. Edwin agreed, 2026-10-29.'"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
@@ -99,3 +99,8 @@ The detection was not broken on purpose, and the five-run stress check was not r
 - Plan: `plan/PLAN.md` beside this note
 - Tasks: [[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session]], [[TASK-0784-A-Sidecar-Started-Beside-Another-Never-Takes-Its-Port-Or-Its-Health-Check]], [[TASK-0786-The-Reviews-Findings-Are-Fixed]]
 - Acceptance check: [[TST-0107-A-Project-With-A-Live-Claude-Session-Has-A-Sidecar]]
+
+## Decision record
+
+> [!note] Accepted at review — 2026-10-29 (user:edwin)
+> Answered in the bar, asked by agent:claude: Accept FEAT-0171 at review: A project with a live Claude session has a sidecar even before it is opened, so its card can answer its permission prompts
