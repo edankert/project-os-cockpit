@@ -7,7 +7,7 @@ status: review
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: "2026-10-29"
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], round 3 scenario 6, rule 3"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
@@ -116,3 +116,7 @@ All eight findings are fixed. The bar's roll-up is checked against the release t
 
 Noticed, not findings: the Review table and TASK-0793 said the bar's last card names stale issues, but the line goes into the answer text and the Decision record; two breaks of the Steps region (no stop at the next heading, no fallback for an empty section) left the tests green. These are fixed in TASK-0796.
 
+## Decision record
+
+> [!note] Accepted at review — 2026-10-29 (user:edwin)
+> Answered in the bar, asked by agent:claude: Accept FEAT-0175 at review: A list of checks is walked in the bar one step at a time, with the step highlighted in the test note, writing the same ledger record as the walk page

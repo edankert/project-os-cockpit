@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0173
 aliases: ["FEAT-0173"]
 title: "An agent asks Edwin through the bar with cockpit ask; the answer is written as a dated Decision record line and sent to the session that asked"
-status: review
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -100,3 +100,8 @@ Noticed, not findings: a narrow race can deliver an answer both to a waiting `co
 ## Tasks
 
 TASK-0763 to TASK-0768; the order is in `plan/PLAN.md`.
+
+## Decision record
+
+> [!note] Accepted at review — 2026-10-29 (user:edwin)
+> Answered in the bar, asked by agent:claude: Accept FEAT-0173 at review: An agent asks Edwin through the bar with cockpit ask; the answer is written as a dated Decision record line and sent to the session that asked

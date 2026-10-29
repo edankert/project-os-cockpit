@@ -7,7 +7,7 @@ status: review
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: "2026-10-29"
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D10, round 3 scenarios 9 and 10"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
@@ -120,3 +120,7 @@ All eight findings are fixed; TST-0112 stays Edwin's walk. Breaking the row-card
 
 The check that a recorded-only answer leaves the row listed trusts that `/api/cockpit/obligations` already reflects the answer (ISS-0264); this was not verified.
 
+## Decision record
+
+> [!note] Accepted at review — 2026-10-29 (user:edwin)
+> Answered in the bar, asked by agent:claude: Accept FEAT-0177 at review: Selecting an overview row puts its item in the bar, answering returns to the list with the next row selected, and a sitting steps through the list with the side panes hidden
