@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0791-The-Reviews-Findings-Are-Fixed]]"]
-commit: ""
+commit: "6154c5d"
 pr: ""
 impacts: ["desktop/src/renderer/overview-queue.ts", "desktop/src/renderer/phase-list.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "src/project_os_cockpit/card_rows.py", "src/project_os_cockpit/card_triage.py", "src/project_os_cockpit/cards.py", "src/project_os_cockpit/server.py"]
 platforms: []
