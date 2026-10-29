@@ -17,6 +17,7 @@ tasks:
   - "[[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session]]"
   - "[[TASK-0784-A-Sidecar-Started-Beside-Another-Never-Takes-Its-Port-Or-Its-Health-Check]]"
   - "[[TASK-0786-The-Reviews-Findings-Are-Fixed]]"
+  - "[[TASK-0802-A-Sidecar-Started-In-The-Background-Leaves-The-Open-Projects-Focus-Alone]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
