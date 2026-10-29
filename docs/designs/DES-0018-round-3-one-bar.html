@@ -136,6 +136,7 @@ input, textarea { font: inherit; color: inherit; }
 .bar .wlabel { font-size: 11px; color: var(--accent); margin-bottom: 3px; }
 .bar textarea { width: 100%; height: 44px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg); padding: 4px 6px; margin-top: 6px; }
 .bar .sent { color: var(--good); font-weight: 600; }
+.bar .from { font-size: 12px; color: var(--accent); margin-bottom: 3px; }
 
 .term { height: 104px; background: var(--term-bg); color: var(--term-text); font: 12px/1.5 var(--mono); padding: 6px 10px; overflow: auto; }
 .term .f { color: var(--term-faint); } .term .a { color: var(--term-accent); }
@@ -244,7 +245,7 @@ SCEN.push({ key: 'ask', label: '2 · main asks 3 questions', init: () => ({ i: 0
     return {
       left: leftPane({ rowOn: 0 }),
       note: `${REQ}<h3>Proposed amendments</h3><ol start="6"><li>${hl(1, 'The Pro list names the puzzle library, the Stats tab, print and PDF export.')}</li><li>${hl(0, 'The description mentions neither ads nor unlimited puzzles. The new description names "unlimited custom puzzles".')}</li></ol><h3>Linked: <span class="id task">TASK-0281</span> tile copy</h3><p>${hl(2, 'Master: "Only trial and error finishes it."')}</p>${rec}`,
-      bar: st.sent ? { html: `<div class="sent">Sent 3 answers to main. Each is written into the note it is about, under "Decision record".</div>` } : { html: `
+      bar: st.sent ? { done: true, html: `<div class="sent">Sent 3 answers to main. Each is written into the note it is about, under "Decision record".</div>` } : { html: `
         <div class="top"><b>main asks</b> · question ${st.i + 1} of 3 <span class="pips">${pips}</span> · ${esc(a.where)}<span class="grow"></span><span>j / k move · l later</span></div>
         <div class="q">${esc(a.q)}</div>
         <div class="opts">${a.opts.map((o, k) => `<button class="opt ${st.ans[st.i] === k ? 'sel' : ''}" data-act="pick" data-arg="${k}"><kbd>${k + 1}</kbd>${esc(o)}</button>`).join('')}
@@ -393,25 +394,36 @@ const QUEUE = [
   ['Choose', '<span class="id des">DES-0019</span> Home screen', 'design'],
   ['Triage', '<span class="id iss">ISS-0131</span> Timer keeps running when paused', 'triage'],
 ];
-SCEN.push({ key: 'queue', label: '9 · The overview is the queue', init: () => ({ i: 0 }),
-  render: (st) => ({
-    left: leftPane({ rows: QUEUE.map((q) => [q[0], q[1]]), rowOn: st.i, rowsClick: true }),
-    note: `<div class="id phase">PHASE-014 · your-sudoku · overview</div><h2>What waits on you</h2><p class="muted">The overview's rows, as FEAT-0165 draws them by phase, are the queue. There is no separate "Waiting on you" page.</p><ol>${QUEUE.map((q, k) => `<li style="${k === st.i ? 'font-weight:600' : ''}">${q[0]} · ${q[1]}</li>`).join('')}</ol>`,
-    bar: { html: `
-      <div class="top"><b>${QUEUE[st.i][0]}</b> · ${st.i + 1} of ${QUEUE.length} waiting on you <span class="pips">${QUEUE.map((_, k) => `<span class="${k === st.i ? 'cur' : ''}"></span>`).join('')}</span><span class="grow"></span><span>j / k move</span></div>
-      <div class="q">${QUEUE[st.i][1]}</div>
-      <div class="opts"><button class="opt go" data-act="open"><kbd>⏎</kbd>Open it here</button><button class="opt" data-act="sit"><kbd>s</kbd>Sit through all ${QUEUE.length}</button></div>` },
-    right: rightPane('<span class="id phase">PHASE-014</span> the overview'),
-    term: ['<span class="f">❯</span>'],
-  }),
-  act(st, act, arg) {
-    if (act === 'row') st.i = +arg;
-    if (act === 'next') st.i = Math.min(QUEUE.length - 1, st.i + 1);
-    if (act === 'prev') st.i = Math.max(0, st.i - 1);
-    if (act === 'open') go(QUEUE[st.i][2] === 'triage' ? 'sit' : QUEUE[st.i][2]);
-    if (act === 'sit') go('sit');
+SCEN.push({ key: 'queue', label: '9 · The overview is the queue', init: () => ({ rows: QUEUE.map((_, k) => k), i: 0, said: '' }),
+  render: (st) => {
+    const q = st.rows.map((k) => QUEUE[k]);
+    const it = q[st.i];
+    const said = st.said ? `<div class="sent">${st.said}</div>` : '';
+    return {
+      left: leftPane({ rows: q.length ? q.map((r) => [r[0], r[1]]) : [['', '<span class="muted">Nothing waits on you here</span>']], rowOn: st.i, rowsClick: q.length > 0 }),
+      note: `<div class="id phase">PHASE-014 · your-sudoku · overview</div><h2>What waits on you</h2><p class="muted">The overview's rows, as FEAT-0165 draws them by phase, are the queue. There is no separate "Waiting on you" page. Open a row and answer it: you come back here, the row is gone and the next one is selected. Esc comes back without answering.</p><ol>${q.map((r, k) => `<li style="${k === st.i ? 'font-weight:600' : ''}">${r[0]} · ${r[1]}</li>`).join('')}</ol>`,
+      bar: !it ? { quiet: true, html: `${st.said ? st.said + ' ' : ''}Nothing else waits on you in your-sudoku.` } : { html: `${said}
+        <div class="top"><b>${it[0]}</b> · ${st.i + 1} of ${q.length} waiting on you <span class="pips">${q.map((_, k) => `<span class="${k === st.i ? 'cur' : ''}"></span>`).join('')}</span><span class="grow"></span><span>j / k move</span></div>
+        <div class="q">${it[1]}</div>
+        <div class="opts"><button class="opt go" data-act="open"><kbd>⏎</kbd>Open it here</button><button class="opt" data-act="sit"><kbd>s</kbd>Sit through all ${q.length}</button></div>` },
+      right: rightPane('<span class="id phase">PHASE-014</span> the overview'),
+      term: ['<span class="f">❯</span>'],
+    };
   },
-  explain: ['Your question about the overview: it already lists what waits on you, phase by phase, so it is the queue. Clicking a row, or Enter, puts that item in the bar with its note above.', 'A sixth or seventh list of the same items (the review desk, the landings\' Needs you groups, the badges).', 'Nothing; it is a way to arrive.'] });
+  act(st, act, arg) {
+    if (!st.rows.length) return;
+    if (act === 'row') st.i = +arg;
+    if (act === 'next') st.i = Math.min(st.rows.length - 1, st.i + 1);
+    if (act === 'prev') st.i = Math.max(0, st.i - 1);
+    if (act === 'open') {
+      const target = QUEUE[st.rows[st.i]][2];
+      st.said = '';
+      origin = { key: 'queue', st, row: st.rows[st.i], name: 'the overview' };
+      go(target === 'triage' ? 'sit' : target, true);
+    }
+    if (act === 'sit') { st.said = ''; origin = { key: 'queue', st, row: 'all', name: 'the overview' }; go('sit', true); }
+  },
+  explain: ['Your question about the overview: it already lists what waits on you, phase by phase, so it is the queue. Open a row and answer it, and you come back here with that row gone and the next one selected. Esc comes back without answering.', 'A sixth or seventh list of the same items (the review desk, the landings\' Needs you groups, the badges).', 'Nothing; it is a way to arrive.'] });
 
 /* 10 a sitting */
 const SIT = [
@@ -446,10 +458,30 @@ SCEN.push({ key: 'sit', label: '10 · A sitting', init: () => ({ i: 0, res: [] }
 /* ------------------------------------------------------------ engine */
 let cur = 0;
 let st = SCEN[0].init();
-function go(key) {
+// Where an item opened from a list goes back to once it is answered (Edwin,
+// 2026-10-29): the list's scenario and state, and the row that was opened.
+// Null when the item came to you where you already were.
+let origin = null;
+function go(key, keepOrigin) {
   const i = SCEN.findIndex((s) => s.key === key);
   if (i < 0) return;
+  if (!keepOrigin) origin = null;
   cur = i; st = SCEN[i].init(); paint();
+}
+// Back to the list the item was opened from. `said` is what was sent, or
+// empty when Esc came back without answering and the row stays.
+function goBack(said) {
+  const o = origin;
+  origin = null;
+  if (said) {
+    const at = o.row === 'all' ? 0 : o.st.rows.indexOf(o.row);
+    o.st.rows.splice(at, o.row === 'all' ? o.st.rows.length : 1);
+    o.st.i = Math.min(at, Math.max(0, o.st.rows.length - 1));
+    o.st.said = `Done: ${said}`;
+  } else {
+    o.st.said = '';
+  }
+  cur = SCEN.findIndex((s) => s.key === o.key); st = o.st; paint();
 }
 function paint() {
   const s = SCEN[cur];
@@ -459,7 +491,8 @@ function paint() {
   $('left').innerHTML = v.left;
   $('right').innerHTML = v.right;
   const note = $('note'); note.innerHTML = v.note;
-  const bar = $('bar'); bar.className = 'bar' + (v.bar.quiet ? ' quiet' : ''); bar.innerHTML = v.bar.html;
+  const bar = $('bar'); bar.className = 'bar' + (v.bar.quiet ? ' quiet' : '');
+  bar.innerHTML = (origin ? `<div class="from">← From ${origin.name} · answering brings you back · Esc goes back without answering</div>` : '') + v.bar.html;
   const w = document.getElementById('widget'); if (w) w.srcdoc = WIDGET.replace('CANVASTEXT', getComputedStyle(document.body).color);
   $('term').innerHTML = v.term.join('<br>');
   $('ex-see').textContent = s.explain[0]; $('ex-was').textContent = s.explain[1]; $('ex-rec').textContent = s.explain[2];
@@ -470,8 +503,16 @@ function paint() {
 }
 function act(name, arg) {
   const s = SCEN[cur];
+  if (origin && name === 'esc' && s.key !== 'sit') { goBack(''); return; }
   if (s.act) s.act(st, name, arg);
-  if (SCEN[cur] === s) paint();
+  if (SCEN[cur] !== s) return;
+  const v = s.render(st);
+  if (origin && (v.bar.quiet || v.bar.done)) {
+    const box = document.createElement('div'); box.innerHTML = v.bar.html;
+    goBack(box.textContent.trim());
+    return;
+  }
+  paint();
 }
 
 $('scen').innerHTML = SCEN.map((s) => `<button data-scen="${s.key}">${esc(s.label)}</button>`).join('') + '<span class="grow"></span><button class="theme" id="theme">Light / dark</button>';

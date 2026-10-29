@@ -193,9 +193,16 @@ Your answers are signed by the shell, never by the request. The shell already se
 These are Edwin's. Round 2 adds two that come first:
 
 - **D0. Which kinds of solution, and in what combination.** The page's shortlist is for this; D1 to D6 below were written for the bar and are re-read once D0 is answered. **Edwin's shortlist, 2026-10-29:** 1 (the bar: best for an agent's question or permission, and for a list of checks, with room for more context; possibly design), 3 (margin cards, for wording, but not for accepting a whole item, where the bar fits), 4 (asked how it relates to the overview), 5 (could not be marked: the board drew its centre in a zero-wide column; fixed), and 7 (agent widgets, "in general the best", perhaps shown in the bar with the note above as context). On 2 (answer in the note): the blocks look messy and incoherent today, and often the question should not be in the note at all; the note gives the context.
-- **D8. Widgets in the bar.** Agree that an agent may send a framed page into the bar, that it can only propose and never send, and that ISS-0301 is fixed before any of it is built.
-- **D9. Projects with no sidecar.** A project's sidecar starts only when the project is opened in the window. After a restart, a project not yet opened has none, so its permission prompts go straight to its terminal and its card cannot show them. Recommendation: start a sidecar for every project with a live Claude session, so its card can always answer.
-- **D7. The views.** Whether to work in four ways of working and three lenses on a note, and which of the retirements and merges on round 2's third tab to make.
+- **D8. Widgets in the bar.** Agree that an agent may send a framed page into the bar, that it can only propose and never send, and that ISS-0301 is fixed before any of it is built. **Edwin agreed, 2026-10-29.**
+- **D9. Projects with no sidecar.** A project's sidecar starts only when the project is opened in the window. After a restart, a project not yet opened has none, so its permission prompts go straight to its terminal and its card cannot show them. Recommendation: start a sidecar for every project with a live Claude session, so its card can always answer. **Edwin agreed, 2026-10-29.**
+- **D7. The views.** Whether to work in four ways of working and three lenses on a note, and which of the retirements and merges on round 2's third tab to make. **Edwin, 2026-10-29: build this without changing the views for now.** The bar, the prompt in the project card, the overview as the queue and the sitting all fit the cockpit's current pages, so the views proposal waits.
+- **D10. After you answer, you go back to where you were.** Edwin asked whether answering brings you back to the screen you came from, and thought it should. Round 3 now does this; try scenario 9. The rule:
+  - **You opened the item from a list** (an overview row, a project card, a badge): once it is answered you are back on that list. The answered row is gone, the next row is selected, and the bar says what was sent, such as "Done: FEAT-0021 is done."
+  - **An item with several parts** (three questions, a list of checks, a design round, a sitting) brings you back only after the last part is sent.
+  - **Esc goes back without answering.** The item stays in the list.
+  - **The item came to you where you already were**, such as an agent asking about the note you have open: you stay, because there is nowhere to go back to.
+  - **A permission prompt answered from its project card** never moves you.
+  - While an item is open from a list, the bar's first line says where you came from and that Esc goes back.
 
 - **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match.
 - **D2. An unanswered question.** Either it lapses after a time into the assumption the agent stated (FEAT-0076 defines 24 hours and nothing applies it), or it stays open until answered. Nothing destructive ever lapses.
@@ -212,6 +219,7 @@ These are Edwin's. Round 2 adds two that come first:
 
 ## Revisions
 
+- 2026-10-29 — Edwin agreed D8 (widgets only propose, ISS-0301 first) and D9 (a sidecar for every project with a live session), and answered D7: build without changing the views for now. His question about returning after an answer became D10, and round 3's scenario 9 now does it: an item opened from the overview returns there once answered, with its row gone and the next selected; Esc returns without answering. Checked by key in a hidden Electron window; the ten scenarios still pass with no console errors.
 - 2026-10-29 — Round 1. Written from the survey of 25 interactions, the online research, and twelve candidate ideas narrowed to nine, after Edwin asked to see the experience before commenting. The interactive page is the design; the four plates are screenshots of it for Obsidian and GitHub.
 - 2026-10-29 — Round 2. Edwin asked for different kinds of solution rather than use cases of one, and for a proposal on the views. Eleven kinds and three layers, each checked against the nine use cases, from a second round of research; a survey of the cockpit's twenty views; the proposal of four ways of working and three lenses on a note. The note's asset is now round 2's page; round 1's page stays beside it.
 - 2026-10-29 — Round 3. Edwin's shortlist (1, 3, 4, 5, 7) drawn as one design: one bar with the note as its context, widgets framed in the bar, prompts in both the bar and the project card, the overview as the queue, and a sitting as stepping through it. Ten scenarios, checked by click and key in a hidden Electron window at 1440, 860 and 700 px. The note's asset is now round 3's page.
@@ -219,4 +227,4 @@ These are Edwin's. Round 2 adds two that come first:
 
 ## Review
 
-Not reviewed. It waits for Edwin's walk through round 3, then D7 to D9, and D1 to D5 re-read against round 3. D0 is answered by round 3, and D6 (where the bar sits) by Edwin's choice of the bar above the terminal.
+Not reviewed. It waits for Edwin's walk through round 3 and D1 to D5 re-read against round 3; D7 to D10 are answered. D0 is answered by round 3, and D6 (where the bar sits) by Edwin's choice of the bar above the terminal.
