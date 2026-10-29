@@ -177,7 +177,7 @@ Your answers are signed by the shell, never by the request. The shell already se
 
 These are Edwin's. Round 2 adds two that come first:
 
-- **D0. Which kinds of solution, and in what combination.** The page's shortlist is for this; D1 to D6 below were written for the bar and are re-read once D0 is answered.
+- **D0. Which kinds of solution, and in what combination.** The page's shortlist is for this; D1 to D6 below were written for the bar and are re-read once D0 is answered. **Edwin's shortlist, 2026-10-29:** 1 (the bar: best for an agent's question or permission, and for a list of checks, with room for more context; possibly design), 3 (margin cards, for wording, but not for accepting a whole item, where the bar fits), 4 (asked how it relates to the overview), 5 (could not be marked: the board drew its centre in a zero-wide column; fixed), and 7 (agent widgets, "in general the best", perhaps shown in the bar with the note above as context). On 2 (answer in the note): the blocks look messy and incoherent today, and often the question should not be in the note at all; the note gives the context.
 - **D7. The views.** Whether to work in four ways of working and three lenses on a note, and which of the retirements and merges on round 2's third tab to make.
 
 - **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match.
@@ -197,6 +197,7 @@ These are Edwin's. Round 2 adds two that come first:
 
 - 2026-10-29 — Round 1. Written from the survey of 25 interactions, the online research, and twelve candidate ideas narrowed to nine, after Edwin asked to see the experience before commenting. The interactive page is the design; the four plates are screenshots of it for Obsidian and GitHub.
 - 2026-10-29 — Round 2. Edwin asked for different kinds of solution rather than use cases of one, and for a proposal on the views. Eleven kinds and three layers, each checked against the nine use cases, from a second round of research; a survey of the cockpit's twenty views; the proposal of four ways of working and three lenses on a note. The note's asset is now round 2's page; round 1's page stays beside it.
+- 2026-10-29 — Round 2 fix. Board 5 (Sittings) drew its centre in a zero-wide column, so it was unreadable; the centre is now pinned to its own column, and every board's Shortlist button was checked by a click. Edwin's shortlist is recorded under D0.
 
 ## Review
 
