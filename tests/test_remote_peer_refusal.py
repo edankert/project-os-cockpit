@@ -256,7 +256,9 @@ def test_every_guarded_endpoint_refuses_a_remote_peer(remote_server) -> None:
     #: routes, `/api/cockpit/cards` (an agent files a card) and
     #: `/api/cockpit/cards/answer` (Edwin answers it). An answer writes into a
     #: note and can type into a Claude session, so both are loopback-only.
-    assert (len(guarded), len(open_)) == (36, 5), (
+    #: **36 -> 37 the same day**: [[FEAT-0177]]'s `/api/cockpit/cards/row`,
+    #: which files the card for an overview row so the bar can answer it.
+    assert (len(guarded), len(open_)) == (37, 5), (
         f"the dispatch split moved: {len(guarded)} guarded / {len(open_)} open. "
         "That is not automatically wrong — but it must be a deliberate edit here."
     )
@@ -346,7 +348,9 @@ def test_no_guard_call_has_its_answer_discarded() -> None:
     # filing and card answer. The list is loopback-only because a card carries
     # an agent's question and its answer. `tests/test_cards.py` sends the list
     # a remote peer.
-    assert sites == 45, f"expected 45 guard call sites, found {sites}"
+    # 45 -> 46 the same day: [[FEAT-0177]]'s card for an overview row, which
+    # files a card. The sweep above sends it a remote peer.
+    assert sites == 46, f"expected 46 guard call sites, found {sites}"
 
 
 def test_the_refusal_says_why(remote_server) -> None:

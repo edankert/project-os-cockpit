@@ -899,6 +899,9 @@ def _make_handler(
             if path == "/api/notes/create":
                 self._serve_note_create()
                 return
+            if path == "/api/cockpit/cards/row":
+                self._serve_card_for_row()
+                return
             if path == "/api/cockpit/approve":
                 self._serve_approve()
                 return
@@ -3031,6 +3034,32 @@ def _make_handler(
                     return
             self._publish_card(card)
             self._respond_json({"ok": True, "card": card})
+
+        # ---- the overview is the queue (FEAT-0177, DES-0018 D10) -----------
+
+        def _serve_card_for_row(self) -> None:
+            """``POST /api/cockpit/cards/row`` — the card for one overview row.
+
+            Body: ``{id}``, the row's ID (a note ID), or a live card's ID.
+            Returns ``{ok, card, filed, reason}``. A row no card kind answers
+            gets a card that is not filed and offers Later only
+            (`card_rows`). A POST because it files the card.
+            """
+            if not self._require_loopback():
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            from . import card_rows
+            try:
+                found = card_rows.card_for_row(
+                    str(body.get("id") or ""), index=index, docs_root=docs_root, store=card_store)
+            except card_rows.RowNotFound as exc:
+                self._respond_json({"ok": False, "error": str(exc)}, status=HTTPStatus.NOT_FOUND)
+                return
+            if found["filed"]:
+                self._publish_card(found["card"])
+            self._respond_json({"ok": True, **found})
 
         def _serve_approve(self) -> None:
             """``POST /api/cockpit/approve`` — answer a permission prompt.

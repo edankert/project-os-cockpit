@@ -115,10 +115,13 @@ function barWhere(card: BarCard, part?: BarPart): string {
 }
 
 /** The quiet line: nothing waits here; what can be started, with the same
- *  counts the left pane's rows give; prompts waiting in other projects. */
-function barQuietHtml(project: string, starts: BarStart[], elsewhere: number, lapsed = 0): string {
+ *  counts the left pane's rows give; prompts waiting in other projects.
+ *  `lapsed` counts cards that lapsed into their assumption (FEAT-0178);
+ *  `sit` is how many rows a sitting would step through (FEAT-0177). */
+function barQuietHtml(project: string, starts: BarStart[], elsewhere: number, lapsed = 0, sit = 0): string {
   const startBtns = starts.filter((s) => s.count > 0)
-    .map((s) => `<button type="button" class="bar-start" data-bar-start="${barEsc(s.verb)}">${barEsc(s.verb)} ${s.count}</button>`).join('');
+    .map((s) => `<button type="button" class="bar-start" data-bar-start="${barEsc(s.verb)}">${barEsc(s.verb)} ${s.count}</button>`).join('')
+    + (sit > 0 ? `<button type="button" class="bar-start bar-sit" data-bar-act="sit"><kbd>s</kbd>Sit through all ${sit}</button>` : '');
   const other = elsewhere > 0
     ? `<span class="bar-elsewhere">${elsewhere} prompt${elsewhere === 1 ? '' : 's'} in other projects, in their cards on the left</span>` : '';
   const lapsedBtn = lapsed > 0

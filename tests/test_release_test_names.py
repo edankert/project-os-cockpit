@@ -40,6 +40,14 @@ ALLOWED = [
     ("release-test.ts", "s.name === sitting"),
     #: The validator code for an old name has to say what the old name was.
     ("validation-rows.ts", "'OLD-NAME'"),
+    #: FEAT-0177's sitting is not the release test's old section: it is the
+    #: bar stepping through the overview's queue, and DES-0018 (accepted
+    #: 2026-10-29) names it so on screen. Only the four lines Edwin reads
+    #: say it; the code calls it a pass.
+    ("overview-queue.ts", "`Sitting over: ${decided} decided.`"),
+    ("overview-queue.ts", "`Sitting ended: ${s.pass.decided} decided.`"),
+    ("overview-queue.ts", '<b>Sitting</b> · '),
+    ("overview-queue.ts", "<span>Esc ends the sitting · a blocking prompt still reaches you</span>"),
     #: The DOM's own name for walking a tree.
     ("renderer.ts", "createTreeWalker"),
     ("renderer.ts", "walker.nextNode"),

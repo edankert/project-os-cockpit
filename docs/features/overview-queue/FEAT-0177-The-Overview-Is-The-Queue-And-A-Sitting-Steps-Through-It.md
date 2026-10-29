@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0177
 aliases: ["FEAT-0177"]
 title: "Selecting an overview row puts its item in the bar, answering returns to the list with the next row selected, and a sitting steps through the list with the side panes hidden"
-status: backlog
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -72,4 +72,4 @@ Out of scope: retiring or merging views (D7). Notifications with buttons and a "
 
 ## Tasks
 
-TASK-0779 to TASK-0781; the order is in `plan/PLAN.md`. TASK-0781 assumes the open project only.
+TASK-0779 to TASK-0781 are done; the order is in `plan/PLAN.md`. TASK-0781 assumes the open project only. [[TST-0112-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It|TST-0112]] walks the six acceptance lines, and Edwin has not walked it yet. Until FEAT-0174's `card_item.py` and FEAT-0175's `card_checks.py` land, an `accept` or `checks` card from a row is answered as a question: the answer is written into the note and the status does not change.

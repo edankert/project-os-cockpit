@@ -293,6 +293,11 @@ const barState = {
   showLapsed: false,
 };
 
+/** The overview as the queue, and the sitting (FEAT-0177): what was opened
+ *  from the list, and where answering goes back to. `overview-queue.ts`
+ *  decides; the block after the bar's listeners acts. */
+let queueState: QueueState = queueInitial('');
+
 function barEl(): HTMLDivElement | null {
   return document.getElementById('answer-bar') as HTMLDivElement | null;
 }
@@ -303,11 +308,16 @@ function barCurrent(): BarCard | null {
 
 function barPrompts(): ApprovalView[] {
   if (!activeId) return [];
-  return (approvalsByWs.get(activeId) ?? []).filter((p) => p.status === 'open' || p.status === 'handed-to-terminal');
+  // During a sitting the Projects panel is hidden, so every project's
+  // prompts come to the bar (FEAT-0177).
+  const names: Record<string, string> = {};
+  for (const w of workspaces) names[w.id] = w.name;
+  return queuePrompts(approvalsByWs, activeId, queueState.pass !== null, names);
 }
 
 async function refreshBarCards(): Promise<void> {
   const ws = activeId;
+  queueFollowWorkspace(ws ?? '');
   if (!sidecarBaseUrl || !ws) { barState.cards = []; paintBar(); return; }
   try {
     const r = await fetch(`${sidecarBaseUrl}/api/cockpit/cards`);
@@ -322,6 +332,7 @@ async function refreshBarCards(): Promise<void> {
     barState.cards = [];
     barState.lapsed = [];
   }
+  queuePlaceBar();
   if (barState.index >= barState.cards.length) barState.index = Math.max(0, barState.cards.length - 1);
   const card = barCurrent();
   if ((card?.card_id ?? '') !== barState.draftFor) {
@@ -331,7 +342,9 @@ async function refreshBarCards(): Promise<void> {
   paintBar();
   // A card that arrives while no note is open opens its note; one that
   // arrives while Edwin reads another note waits for him (o, or the link).
-  if (card && card.card_id !== barState.opened && (!currentRel || currentRel.startsWith('~'))) {
+  // Nor does one take him off the list an answer just brought him back to.
+  if (card && card.card_id !== barState.opened && (!currentRel || currentRel.startsWith('~'))
+    && !queueHoldsPage(currentRel)) {
     barOpenNote(card);
   }
 }
@@ -355,8 +368,11 @@ function paintBar(): void {
     const ws = workspaces.find((w) => w.id === activeId);
     let elsewhere = 0;
     for (const [id, list] of approvalsByWs) if (id !== activeId) elsewhere += list.length;
-    html = barQuietHtml(ws?.name ?? '', barStarts(phaseListItems), elsewhere, barState.lapsed.length);
+    html = barQuietHtml(ws?.name ?? '', barStarts(phaseListItems), elsewhere, barState.lapsed.length,
+      phaseSitCount(phaseListItems));
   }
+  // Where Edwin came from, or the sitting's progress (FEAT-0177).
+  html = queueBarLine(queueState) + html;
   const hadFocus = el.contains(document.activeElement);
   el.className = `answer-bar bar-${mode}`;
   el.innerHTML = html;
@@ -452,6 +468,11 @@ function barMove(step: number): void {
 async function barAnswer(verb: string): Promise<void> {
   const card = barCurrent();
   if (!card || barState.busy) return;
+  // A card no kind answers is not filed: Later only puts it off here.
+  if (!card.card_id) {
+    if (verb === 'later') queueAnswered(card, verb, queueSaidText(card, verb, null, barState.answers));
+    return;
+  }
   if ((verb === 'change' || verb === 'reply') && !barState.draft.text.trim()) {
     barState.draft = { ...barState.draft, mode: verb };
     paintBar();
@@ -459,12 +480,14 @@ async function barAnswer(verb: string): Promise<void> {
   }
   barState.busy = true;
   paintBar();
+  let said = '';
   try {
     const r = await sidecarPost('/api/cockpit/cards/answer', barAnswerBody(card, barState.draft, verb));
     const data = await r.json() as { ok?: boolean; error?: string };
     if (!r.ok || data.ok === false) {
       showStatus(data.error || `The answer was not sent: HTTP ${r.status}`, 'error');
     } else {
+      said = queueSaidText(card, verb, barState.draft.option, barState.answers);
       showStatus(verb === 'later' ? 'Put away until the next pause, an hour, or a change to its note'
         : `Answered; written into ${card.note_id}`);
       scheduleHide(3000);
@@ -477,6 +500,9 @@ async function barAnswer(verb: string): Promise<void> {
   } finally {
     barState.busy = false;
   }
+  // Opened from a list, or in a sitting: back to the list, or on to the
+  // next item (FEAT-0177). Otherwise Edwin stays where he is.
+  if (said && queueAnswered(card, verb, said)) { await refreshBarCards(); return; }
   await refreshBarCards();
   const next = barCurrent();
   if (next) barOpenNote(next);
@@ -485,8 +511,11 @@ async function barAnswer(verb: string): Promise<void> {
 async function barAnswerPrompt(decision: 'granted' | 'denied'): Promise<void> {
   const p = barPrompts()[0];
   if (!p || !activeId || p.status !== 'open') return;
-  const result = await cockpitApi.approvals.answer(activeId, p.approval_id, decision);
+  // During a sitting the prompt may be another project's (FEAT-0177).
+  const ws = queuePromptWs(approvalsByWs, p.approval_id) || activeId;
+  const result = await cockpitApi.approvals.answer(ws, p.approval_id, decision);
   if (!result.ok) showStatus(result.error || `The answer was not sent: HTTP ${result.status}`, 'error');
+  queueDispatch({ type: 'prompt' });
 }
 
 function barOnClick(e: MouseEvent): void {
@@ -506,6 +535,7 @@ function barOnClick(e: MouseEvent): void {
   if (act === 'deny') { void barAnswerPrompt('denied'); return; }
   if (act === 'open-note' && card) { e.preventDefault(); barState.opened = ''; barOpenNote(card); return; }
   if (act === 'send-words' && barState.draft.mode) { void barAnswer(barState.draft.mode); return; }
+  if (act === 'sit') { void queueStartPass(); return; }
   // Asking the agent is typing to it: the bar hands the keyboard to the terminal.
   if (act === 'show-lapsed') { barState.showLapsed = true; void refreshBarCards(); return; }
   if (act === 'ask-agent') { if (!terminalPane.hidden) term?.focus(); return; }
@@ -526,13 +556,21 @@ function barOnKey(e: KeyboardEvent): void {
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
+  // Esc goes back to the list without answering, or ends a sitting
+  // (FEAT-0177).
+  if (k === 'Escape' && queueDispatch({ type: 'escape' }).handled) { e.preventDefault(); return; }
   if (barPrompts().length) {
     if (k === 'a') { e.preventDefault(); void barAnswerPrompt('granted'); }
     if (k === 'd') { e.preventDefault(); void barAnswerPrompt('denied'); }
     return;
   }
   const card = barCurrent();
-  if (!card) return;
+  if (!card) {
+    if (k === 's') { e.preventDefault(); void queueStartPass(); }
+    // Back on the list, Enter opens the row an answer selected.
+    if (k === 'Enter' && phaseListQueue.selected) { e.preventDefault(); queueOpenRow(phaseListQueue.selected, true); }
+    return;
+  }
   const handled = barKind(card).key?.(card, barState.draft, k) ?? null;
   if (handled) { e.preventDefault(); barState.draft = handled; paintBar(); barMarkPassage(); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); barState.draft = barPick(card, barState.draft, Number(k)); paintBar(); barMarkPassage(); return; }
@@ -574,6 +612,139 @@ function barOnMessage(e: MessageEvent): void {
   barWidgetShowProposal(barEl(), next);
 }
 window.addEventListener('message', barOnMessage);
+
+// ----------------------------------------------------------------------
+// The overview is the queue, and a sitting steps through it (FEAT-0177,
+// DES-0018 D10). `overview-queue.ts` decides what happens after each event;
+// these functions fetch the card, navigate, hide the side panes and paint.
+
+/** Run one event through the queue and do what it says. */
+function queueDispatch(ev: QueueEvent): QueueEffect {
+  const r = queueReduce(queueState, ev);
+  queueState = r.state;
+  const fx = r.fx;
+  if (fx.hide) phaseListQueue.answered.add(fx.hide);
+  if (fx.select !== null) phaseListQueue.selected = fx.select;
+  if (fx.panes === 'hide') appEl.classList.add('queue-pass');
+  if (fx.panes === 'show') appEl.classList.remove('queue-pass');
+  if ((fx.hide || fx.select !== null) && scopePhaseList) renderOverviewScopePane();
+  if (fx.go && stripFragment(currentRel || '') !== fx.go) {
+    void navigateTo(fx.go).then(queueFocusSelected);
+  } else if (fx.go) {
+    queueFocusSelected();
+  }
+  if (fx.open) void queueOpenItem(fx.open);
+  queuePlaceBar();
+  paintBar();
+  if (fx.go || fx.panes) barEl()?.focus();
+  return fx;
+}
+
+/** Put the open card first in the bar and show it. */
+function queuePlaceBar(): void {
+  const placed = queuePlaceCards(barState.cards, queueState);
+  barState.cards = placed.cards;
+  if (placed.index < 0) return;
+  barState.index = placed.index;
+  const card = barCurrent();
+  if ((card?.card_id ?? '') !== barState.draftFor || !card?.card_id) {
+    barState.draft = barEmptyDraft(card);
+    barState.draftFor = card?.card_id ?? '';
+  }
+}
+
+/** Whether a card arriving now must leave Edwin on this page: the one an
+ *  answer just brought him back to, or any page during a sitting. */
+function queueHoldsPage(rel: string | null): boolean {
+  if (queueState.pass) return true;
+  return !!queueState.returnedTo && stripFragment(rel || '') === queueState.returnedTo;
+}
+
+/** A project switch ends a sitting and forgets where a card came from. */
+function queueFollowWorkspace(ws: string): void {
+  if (queueState.ws === ws) return;
+  appEl.classList.remove('queue-pass');
+  queueState = queueInitial(ws);
+  phaseListQueue.selected = '';
+}
+
+/** After the bar sent an answer: true when the queue went back to the list
+ *  or moved on, false when the card came to Edwin where he was. */
+function queueAnswered(card: BarCard, verb: string, said: string): boolean {
+  return queueDispatch({ type: 'answered', card, verb, said }).handled;
+}
+
+/** Focus the selected row, so Enter opens it and the list keeps the keys. */
+function queueFocusSelected(): void {
+  const id = phaseListQueue.selected;
+  if (!id) return;
+  const row = Array.from(wsNavContent.querySelectorAll<HTMLElement>('.pl-wait'))
+    .find((r) => r.dataset.rowId === id);
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
+/** The left pane's rows in drawn order, the queue a return or a sitting uses. */
+function queueCurrentRows(): QueueRow[] {
+  const model = phaseListModel(scopePhaseList, phaseListWorkers,
+    (status) => isCompletedStatus(status ?? undefined), phaseListVisible(phaseListItems));
+  return queueRows(model, phaseListVisible(phaseListItems));
+}
+
+/** Ask the sidecar for a row's card. */
+async function queueFetchRowCard(id: string): Promise<BarCard | null> {
+  try {
+    const r = await sidecarPost('/api/cockpit/cards/row', { id });
+    const data = await r.json() as { ok?: boolean; card?: BarCard; error?: string };
+    if (!r.ok || !data.ok || !data.card) {
+      showStatus(data.error || `No card for ${id}: HTTP ${r.status}`, 'error');
+      return null;
+    }
+    return data.card;
+  } catch (err) {
+    showStatus(`No card for ${id}: ${(err as Error).message}`, 'error');
+    return null;
+  }
+}
+
+/** Show an item in the bar. A row's card is fetched; an agent's is shown as
+ *  it is. `navigate` is false when the row's click already opened the note. */
+async function queueOpenItem(item: QueueItem, navigate = true): Promise<void> {
+  const ws = activeId;
+  let card = item.card ?? (item.row ? await queueFetchRowCard(item.row.id) : null);
+  if (ws !== activeId) return;
+  // No card from the sidecar: the row still opens, with Later only.
+  if (!card && item.row) card = queueRowOnlyCard(item.row);
+  if (!card) return;
+  queueDispatch({ type: 'card', card });
+  barState.opened = card.card_id;
+  if (!navigate || stripFragment(currentRel || '') === card.note_rel) barMarkPassage();
+  else if (card.note_rel) void navigateTo(card.note_rel);
+  barEl()?.focus();
+}
+
+/** Open a row of the overview in the bar. `navigate` is false when the
+ *  row's own click already opened its note. */
+function queueOpenRow(id: string, navigate: boolean): void {
+  const rows = queueCurrentRows();
+  const row = rows.find((r) => r.id === id);
+  if (!row || !sidecarBaseUrl) return;
+  queueDispatch({ type: 'open', row, rows: rows.map((r) => r.id), rel: stripFragment(currentRel || '~overview'), name: 'the overview' });
+  void queueOpenItem({ row }, navigate);
+}
+
+/** A row on the overview was selected: its card goes into the bar. */
+document.addEventListener('cockpit:queue-open', (e) => {
+  queueOpenRow(String((e as CustomEvent).detail?.id ?? ''), false);
+});
+
+/** Start a sitting: the agents' cards, then every counted row. */
+async function queueStartPass(): Promise<void> {
+  if (!sidecarBaseUrl || queueState.pass) return;
+  const items = queuePassItems(barState.cards, queueCurrentRows());
+  queueDispatch({ type: 'sit', items, rel: stripFragment(currentRel || '~overview') });
+}
+
+document.addEventListener('cockpit:queue-sit', () => { void queueStartPass(); });
 
 /** Live permission prompts by workspace (FEAT-0159); declared up here because
  *  the Needs you panel can be painted before the code that fills it runs. */
@@ -19672,7 +19843,9 @@ function buildPhaseListRow(row: PlRow, kind: 'active' | 'planned' | 'completed')
 function buildPhaseWaitRow(w: PlWait): HTMLElement {
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = 'pl-wait' + (w.resting ? ' is-resting' : '');
+  el.className = 'pl-wait' + (w.resting ? ' is-resting' : '')
+    + (w.id && phaseListQueue.selected === w.id ? ' is-selected' : '');
+  if (w.id) el.dataset.rowId = w.id;
   el.title = w.resting
     ? `${w.verb} ${w.id} ${w.title}. Not counted: its phase has not started.`
     : `${w.verb} ${w.id} ${w.title}`;
@@ -19693,6 +19866,9 @@ function buildPhaseWaitRow(w: PlWait): HTMLElement {
   name.textContent = w.title;
   el.appendChild(name);
   el.addEventListener('click', () => {
+    // The row's card goes into the bar (FEAT-0177). Sent before the note
+    // opens, so the bar knows the page Edwin is leaving.
+    if (w.id) document.dispatchEvent(new CustomEvent('cockpit:queue-open', { detail: { id: w.id } }));
     if (w.target && currentRel !== w.target) void navigateTo(w.target);
   });
   return el;
@@ -19766,8 +19942,9 @@ function renderOverviewScopePane(): void {
   // The active phases first, then Planned and Completed folded (DES-0017,
   // "The left pane, top"). The status decides the set, never the counts: an
   // active phase with every item done still says "close out".
+  // A row answered from the bar leaves at once (FEAT-0177).
   const model = phaseListModel(scopePhaseList, phaseListWorkers,
-    (status) => isCompletedStatus(status ?? undefined), phaseListItems);
+    (status) => isCompletedStatus(status ?? undefined), phaseListVisible(phaseListItems));
   if (model.active.length > 0 || model.noPhase.length > 0) {
     const h = document.createElement('h4');
     h.className = 'scope-heading pl-heading';
@@ -19811,6 +19988,18 @@ function renderOverviewScopePane(): void {
       scopeCompletedOpen = open;
       try { localStorage.setItem('cockpit:scope-completed-open', open ? '1' : '0'); } catch { /* ignore */ }
     }));
+  }
+  // A sitting steps through the counted rows in the bar (FEAT-0177). Last,
+  // so the phases and their rows keep their places.
+  const sit = phaseSitCount(phaseListItems);
+  if (sit > 0) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pl-sit';
+    btn.textContent = `Sit through all ${sit}`;
+    btn.title = 'Answer them one at a time in the bar, with the side panes hidden. Esc ends it.';
+    btn.addEventListener('click', () => { document.dispatchEvent(new CustomEvent('cockpit:queue-sit')); });
+    wrap.appendChild(btn);
   }
   wsNavContent.replaceChildren(wrap);
 }

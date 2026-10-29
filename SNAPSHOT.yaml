@@ -190,7 +190,7 @@ items:
     FEAT-0177:
       file: "docs/features/overview-queue/FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It.md"
       title: "Selecting an overview row puts its item in the bar, answering returns to the list with the next row selected, and a sitting steps through the list with the side panes hidden"
-      status: backlog
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0779, TASK-0780, TASK-0781]
@@ -1226,17 +1226,17 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0779:
       file: docs/features/overview-queue/plan/tasks/TASK-0779-The-Sidecar-Makes-A-Card-For-Any-Row-That-Waits-On-Edwin.md
-      status: backlog
+      status: done
       parent: FEAT-0177
       phase: "[[PHASE-047]]"
     TASK-0780:
       file: docs/features/overview-queue/plan/tasks/TASK-0780-An-Overview-Row-Opens-In-The-Bar-And-Answering-Returns-To-The-List.md
-      status: backlog
+      status: done
       parent: FEAT-0177
       phase: "[[PHASE-047]]"
     TASK-0781:
       file: docs/features/overview-queue/plan/tasks/TASK-0781-A-Sitting-Steps-Through-The-Queue-With-The-Side-Panes-Hidden.md
-      status: backlog
+      status: done
       parent: FEAT-0177
       phase: "[[PHASE-047]]"
     TASK-0782:
@@ -4459,7 +4459,7 @@ metrics:
     features_total: 177
     features_done: 136
     tasks_total: 777
-    tasks_done: 716
+    tasks_done: 719
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

@@ -6888,3 +6888,20 @@ mark.bar-passage.checks-mark-current { background: color-mix(in srgb, var(--seve
 mark.bar-passage.checks-mark-pass { background: color-mix(in srgb, var(--status-done) 22%, transparent); }
 mark.bar-passage.checks-mark-fail { background: color-mix(in srgb, var(--status-blocked) 26%, transparent); }
 mark.bar-passage.checks-mark-partial, mark.bar-passage.checks-mark-blocked, mark.bar-passage.checks-mark-na { background: color-mix(in srgb, var(--severity-medium) 16%, transparent); }
+
+/* ---- The overview is the queue, and a sitting (FEAT-0177) ----
+   The row opened in the bar, or selected after an answer brought Edwin
+   back; the bar's "came from" line and what was sent; and a sitting, which
+   hides the side panes so the note has the room. */
+.pl-wait.is-selected { background: var(--accent-soft, rgba(125, 166, 255, 0.14)); color: var(--text); }
+.pl-sit {
+  margin: 6px 8px 2px 22px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: transparent; color: var(--text-muted); font-family: inherit; font-size: 12px; cursor: pointer;
+}
+.pl-sit:hover { color: var(--text); border-color: var(--accent-link); }
+.bar-from { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent-link); margin-bottom: 3px; }
+.bar-from b { color: var(--text); }
+.bar-sent { font-size: 12px; color: var(--status-done); margin-bottom: 3px; }
+.app.queue-pass { grid-template-columns: 44px 0 1fr 0; }
+.app.queue-pass #ws-nav, .app.queue-pass #right-pane,
+.app.queue-pass .splitter-nav, .app.queue-pass .splitter-right { display: none; }

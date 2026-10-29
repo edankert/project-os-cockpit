@@ -1,0 +1,72 @@
+---
+type: "[[test]]"
+id: TST-0112
+aliases: ["TST-0112"]
+title: "An overview row opens in the bar and answering returns to the list; a sitting steps through the queue with the side panes hidden"
+status: draft
+phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
+owner: user:edwin
+created: 2026-10-29
+updated: 2026-10-29
+source: ["[[FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It]]", "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
+scope: feature
+level: acceptance
+entrypoint: "The overview's left pane, and the bar above the terminal"
+command: ""
+last_verified: ""
+covers: ["[[FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It]]"]
+issues: []
+tasks: ["[[TASK-0779-The-Sidecar-Makes-A-Card-For-Any-Row-That-Waits-On-Edwin]]", "[[TASK-0780-An-Overview-Row-Opens-In-The-Bar-And-Answering-Returns-To-The-List]]", "[[TASK-0781-A-Sitting-Steps-Through-The-Queue-With-The-Side-Panes-Hidden]]"]
+artifacts: []
+adequacy: ""
+mutation_score: ""
+reviewed_by: ""
+review_date: ""
+review_verdict: ""
+review_round: ""
+related: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]", "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]", "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"]
+area: ""
+after: []
+tags: [test, acceptance, bar, overview, queue, sitting]
+---
+
+# An overview row opens in the bar, and a sitting steps through the queue
+
+## Purpose
+
+Walks FEAT-0177's six acceptance lines in the running cockpit. The overview's rows of what waits on Edwin are the queue: a row opens in the bar, answering returns to the list, and a sitting steps through every row with the side panes hidden.
+
+## Setup
+
+- The cockpit app on a build with TASK-0779 to TASK-0781.
+- A project whose overview lists at least four rows waiting on Edwin, one of them an issue at `triage`. A copy of a project's notes is safest, because the walk changes statuses.
+- An agent card with three questions, filed with `POST /api/cockpit/cards` and `parts` of three questions, about a note in that project.
+- A second project with a Claude session in a cockpit terminal, for step 9.
+
+## Steps
+
+1. Open the project's overview. Click the second row under an active phase.
+2. Read the bar's first line.
+3. Press Esc.
+4. Click the same row again, and answer it with Accept.
+5. Click the issue at triage. Pick "Defer" with its number key and press `a`.
+6. Click the row for the three-question card's note, or step to it in a sitting, and answer the first two questions only. Then answer the third and send.
+7. Press `s` in the quiet bar, or click "Sit through all N" under the overview's rows.
+8. Answer the first item, then press `l` on the next.
+9. While the sitting is on, ask the second project's session for something that raises a permission prompt. Answer it with `a` in the bar.
+10. Press Esc.
+11. Start a sitting again and answer every item until none is left.
+
+## Expect
+
+- Step 1: the row's note opens above the bar, and the bar shows its card.
+- Step 2: the first line reads "← From the overview · answering brings you back · Esc goes back without answering".
+- Step 3: the overview is back, the row is still there and selected, and nothing was written into its note.
+- Step 4: the overview is back without that row, the next row is selected, and the bar says "Done: <ID>, Accept."
+- Step 5: the issue's status is `deferred`, its note has a Decision record line naming the move, and its row is gone.
+- Step 6: after two answers, Accept is greyed out and nothing moves. After the third, the card is sent and the bar moves on.
+- Step 7: the left and right panes are hidden, and the bar reads "Sitting · 1 of N" with "Esc ends the sitting · a blocking prompt still reaches you".
+- Step 8: each answer moves to the next item. The item put off with Later is still on the overview afterwards.
+- Step 9: the prompt appears in the bar, naming the second project, and answering it lets that session go on. The sitting stays where it was.
+- Step 10: the panes return, and the bar says "Sitting ended: N decided."
+- Step 11: after the last item the panes return, and the bar says "Sitting over: N decided."

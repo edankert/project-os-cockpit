@@ -180,3 +180,25 @@ function phaseDotsKey(workers: readonly PlWorker[] | null | undefined): string {
   return (workers ?? []).filter((w) => !w.done && w.phase)
     .map((w) => `${w.name}:${w.colour}:${w.phase}`).join('|');
 }
+
+// ----- The overview is the queue (FEAT-0177) --------------------------------
+//
+// Selecting a row puts its card in the bar above the terminal, and answering
+// it brings Edwin back here with the row gone and the next one selected
+// (`overview-queue.ts`). The list's half of that state lives here, because
+// this file's drawing reads it: which row is selected, and which rows were
+// answered from the bar in this window. An answered row leaves the list at
+// once, before the sidecar's next count arrives; once the sidecar stops
+// listing it, the entry here no longer matters.
+
+const phaseListQueue = { selected: '', answered: new Set<string>() };
+
+/** The rows still to draw: every row but the ones answered from the bar. */
+function phaseListVisible<T extends { id: string }>(items: readonly T[] | null | undefined): T[] {
+  return (items ?? []).filter((it) => !phaseListQueue.answered.has(it.id));
+}
+
+/** How many rows a sitting would step through: the counted rows left. */
+function phaseSitCount(items: readonly PlItem[] | null | undefined): number {
+  return phaseListVisible(items).filter((it) => it.counted).length;
+}

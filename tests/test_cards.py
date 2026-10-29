@@ -284,10 +284,12 @@ def test_a_remote_peer_cannot_read_the_cards(tmp_path: Path) -> None:
 
 
 def test_a_kind_with_no_module_is_filed_and_answered_as_a_question(sidecar) -> None:
-    """TASK-0761: `triage` has no `card_triage.py`, so it behaves as a question."""
+    """TASK-0761: `design` has no `card_design.py`, so it behaves as a question.
+    (`triage` was the example until FEAT-0177 gave it `card_triage.py`.)"""
     port, note, _ = sidecar
-    status, body = _file(port, kind="triage")
-    assert status == 200 and body["card"]["kind"] == "triage"
+    assert "design" not in cards_mod._HANDLERS or cards_mod._HANDLERS["design"].answer is None
+    status, body = _file(port, kind="design")
+    assert status == 200 and body["card"]["kind"] == "design"
     assert _post(port, "/api/cockpit/cards/answer",
                  {"card_id": body["card"]["card_id"], "verb": "accept", "option": 1}, SECRET)[0] == 200
     assert "Accept — option 1" in note.read_text(encoding="utf-8")

@@ -21,9 +21,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, '..', 'dist', 'renderer');
 
 let barSrc;
+let queueSrc;
 let block;
 before(async () => {
   barSrc = await fs.readFile(path.join(dist, 'answer-bar.js'), 'utf-8');   // fail loudly rather than skip
+  // The bar's block calls the overview queue's functions (FEAT-0177).
+  queueSrc = await fs.readFile(path.join(dist, 'overview-queue.js'), 'utf-8');
   const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
   const start = renderer.indexOf('const barState = {');
   const jKey = renderer.indexOf("e.key === 'j'", start);
@@ -52,6 +55,11 @@ function load({ prompt = false } = {}) {
     sidecarBaseUrl: 'http://127.0.0.1:1',
     workspaces: [{ id: 'ws1', name: 'your-puzzle' }],
     phaseListItems: [],
+    phaseSitCount: () => 0,
+    // The overview queue's hooks live outside the bar's block (FEAT-0177).
+    queueAnswered: () => {}, queueDispatch: () => {}, queueFollowWorkspace: () => {}, queuePlaceBar: () => {},
+    queueHoldsPage: () => false, queueFocusSelected: () => {}, queueCurrentRows: () => [],
+    queueFetchRowCard: async () => null, queueOpenItem: async () => {}, queueOpenRow: () => {}, queueStartPass: async () => {},
     approvalsByWs: new Map(prompt ? [['ws1', [{ approval_id: 'ap1', tool: 'Bash', prompt: 'ls', status: 'open' }]]] : []),
     cockpitApi: { approvals: { answer: async (ws, id, decision) => { calls.push(['prompt', id, decision]); return { ok: true }; } } },
     sidecarPost: async (p, body) => { calls.push(['answer', body]); return { ok: true, json: async () => ({ ok: true }) }; },
@@ -60,7 +68,7 @@ function load({ prompt = false } = {}) {
     NodeFilter: { SHOW_TEXT: 4 },
   };
   const names = Object.keys(env);
-  const run = new Function(...names, `${barSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards };`);
+  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards };`);
   const api = run(...names.map((n) => env[n]));
   const card = { card_id: 'c1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
     title: 'Unlimited puzzles?', options: ['Yes', 'No'], asked_by: 'agent' };
