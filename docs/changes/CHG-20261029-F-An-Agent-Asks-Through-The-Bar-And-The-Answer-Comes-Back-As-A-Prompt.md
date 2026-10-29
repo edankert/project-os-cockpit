@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0763-Cockpit-Ask-Files-A-Card-From-Any-Terminal]]", "[[TASK-0764-An-Answer-Reaches-The-Next-Session-When-The-One-That-Asked-Has-Ended]]", "[[TASK-0765-A-Live-Test-Decides-Whether-Refusing-The-Question-Dialog-Works]]", "[[TASK-0766-In-A-Cockpit-Terminal-The-Question-Dialog-Becomes-A-Card]]", "[[TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder]]", "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]"]
-commit: ""
+commit: "78ac0a3"
 pr: ""
 impacts: ["src/project_os_cockpit/cli.py", "src/project_os_cockpit/server.py", "src/project_os_cockpit/cards.py", "desktop/plugin/claude-code/hooks/register.ts", "tests/test_cli_ask.py", "tests/test_card_delivery.py", "desktop/plugin/claude-code/tests/ask-dialog.test.ts", "desktop/plugin/claude-code/tests/reminder.test.ts"]
 platforms: []
