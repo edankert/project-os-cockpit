@@ -392,7 +392,9 @@ function paintBar(): void {
     const ws = workspaces.find((w) => w.id === activeId);
     let elsewhere = 0;
     for (const [id, list] of approvalsByWs) if (id !== activeId) elsewhere += list.length;
-    html = barQuietHtml(ws?.name ?? '', barStarts(phaseListItems), elsewhere, barState.lapsed.length,
+    // The rows answered from the bar are left out, as the left pane and the
+    // sitting's count leave them out (TASK-0798).
+    html = barQuietHtml(ws?.name ?? '', barStarts(phaseListVisible(phaseListItems, activeId ?? '')), elsewhere, barState.lapsed.length,
       phaseSitCount(phaseListItems, activeId ?? ''));
   }
   // Where Edwin came from, or the sitting's progress (FEAT-0177).
@@ -3597,9 +3599,14 @@ function applyScrollTarget(
     }
     if (fromHistory) {
       docView.scrollTop = scrollPositions.get(pathOnly) ?? 0;
-    } else {
-      docView.scrollTop = 0;
+      return;
     }
+    // The bar's card names a passage in this note, and the render marked it
+    // (FEAT-0172 criterion 2): the note opens there, not at the top. Setting
+    // the top here undid `barMarkPassage`'s scroll a frame later (TASK-0799).
+    const passage = docView.querySelector<HTMLElement>('mark.bar-passage, .bar-passage-heading');
+    if (passage) passage.scrollIntoView({ block: 'center' });
+    else docView.scrollTop = 0;
   });
 }
 
@@ -5305,6 +5312,10 @@ async function refreshObligationBadges(): Promise<void> {
     if (itemsKey !== phaseListItemsKey || settled) {
       phaseListItemsKey = itemsKey;
       if (scopePhaseList) renderOverviewScopePane();
+      // The quiet bar's count buttons are drawn from these rows; a bar drawn
+      // before they arrived offered none (TASK-0798). The `typeof` is for
+      // tests that load the badges without the bar.
+      if (typeof paintBar === 'function' && !barState.cards.length && !barPrompts().length) paintBar();
     }
   } catch { return; }
 
