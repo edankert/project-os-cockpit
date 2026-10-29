@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0794-What-The-Second-Review-Noticed-Is-Fixed]]", "[[TASK-0795-What-The-Second-Review-Noticed-Is-Fixed]]", "[[TASK-0796-What-The-Second-Review-Noticed-Is-Fixed]]", "[[TASK-0797-What-The-Second-Review-Noticed-Is-Fixed]]"]
-commit: ""
+commit: "822c789"
 pr: ""
 impacts: ["src/project_os_cockpit/server.py", "src/project_os_cockpit/cli.py", "src/project_os_cockpit/cards.py", "src/project_os_cockpit/card_edit.py"]
 platforms: []
