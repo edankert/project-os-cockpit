@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0776-An-ADR-Says-What-A-Framed-Widget-May-Send-To-The-Cockpit]]", "[[TASK-0777-A-Widget-Card-Frames-The-Agents-Page-In-The-Bar]]", "[[TASK-0778-A-Click-In-A-Widget-Only-Proposes-And-The-Cockpits-Send-Sends-It]]"]
-commit: ""
+commit: "6c15fde"
 pr: ""
 impacts: ["src/project_os_cockpit/card_widget.py", "src/project_os_cockpit/cli.py", "desktop/src/renderer/bar-widget.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "tests/test_card_widget.py", "desktop/tests/bar-widget.test.mjs"]
 platforms: []
