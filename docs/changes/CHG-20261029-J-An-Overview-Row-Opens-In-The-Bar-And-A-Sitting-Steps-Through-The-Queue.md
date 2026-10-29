@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0779-The-Sidecar-Makes-A-Card-For-Any-Row-That-Waits-On-Edwin]]", "[[TASK-0780-An-Overview-Row-Opens-In-The-Bar-And-Answering-Returns-To-The-List]]", "[[TASK-0781-A-Sitting-Steps-Through-The-Queue-With-The-Side-Panes-Hidden]]"]
-commit: ""
+commit: "87ad359"
 pr: ""
 impacts: ["src/project_os_cockpit/card_rows.py", "src/project_os_cockpit/card_triage.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/overview-queue.ts", "desktop/src/renderer/phase-list.ts", "desktop/src/renderer/answer-bar.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "desktop/src/renderer/index.html", "tests/test_card_rows.py", "tests/test_cards.py", "tests/test_remote_peer_refusal.py", "desktop/tests/overview-queue.test.mjs", "desktop/tests/sitting.test.mjs", "desktop/tests/queue-harness.mjs"]
 platforms: []
