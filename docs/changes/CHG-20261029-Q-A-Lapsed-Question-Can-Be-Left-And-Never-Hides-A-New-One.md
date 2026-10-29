@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0788-The-Reviews-Findings-On-The-Question-Lapse-Are-Fixed]]"]
-commit: ""
+commit: "cf3b0d0"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts", "desktop/src/renderer/answer-bar.ts", "src/project_os_cockpit/card_lapse.py", "src/project_os_cockpit/cards.py", "src/project_os_cockpit/server.py", "src/project_os_cockpit/cli.py"]
 platforms: []
