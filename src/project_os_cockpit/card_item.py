@@ -89,10 +89,12 @@ def _record_text(card: dict[str, Any]) -> str:
     return f"Answered in the bar, asked by {asker}: {card.get('title')}" + (f"\n→ {words}" if words else "")
 
 
-def _signed(ctx: cards_mod.AnswerContext) -> None:
+def _signed(ctx: cards_mod.AnswerContext, does: str) -> None:
+    """Refuse an unsigned answer, naming what it would have done: a feature
+    at review records a verdict and moves no status (TASK-0804)."""
     if not ctx.signed:
         raise cards_mod.CardError(
-            "only Edwin's answer, signed by the cockpit window, moves a status (FEAT-0170); "
+            f"only Edwin's answer, signed by the cockpit window, {does} (FEAT-0170); "
             "this answer was not signed")
 
 
@@ -106,8 +108,8 @@ def answer(card: dict[str, Any], ctx: cards_mod.AnswerContext) -> dict[str, Any]
         ctx.record(card)
         return ctx.deliver(card)
 
-    _signed(ctx)
     note_type, status = _state(ctx.index, note_id)
+    _signed(ctx, "records a review verdict" if at_review(note_type, status) else "moves a status")
 
     if at_review(note_type, status):
         if verb != "accept":

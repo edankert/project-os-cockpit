@@ -138,7 +138,7 @@ def test_a_move_without_edwins_signature_is_refused_and_the_card_stays(sidecar) 
     port, docs, _ = sidecar
     card = _file(port, "REQ-0201")[1]["card"]
     status, body = _answer(port, card, "accept", secret=None)
-    assert status == 409 and "signed" in body["error"]
+    assert status == 409 and "signed" in body["error"] and "moves a status" in body["error"]
     assert _status(docs, "requirements/REQ-0201-Export.md") == "proposed"
     assert [c["card_id"] for c in _get(port, "/api/cockpit/cards")["cards"]] == [card["card_id"]]
 
@@ -199,6 +199,18 @@ def test_accepting_a_feature_keeps_another_reviewers_verdict(sidecar) -> None:
     assert status == 200, body
     assert 'review_verdict: "changes-requested"' in _text(docs, rel), "a verdict is answered, not flipped"
     assert "already 'changes-requested' and is kept" in body["card"]["answer"]["prompt"]
+
+
+def test_an_unsigned_accept_at_review_is_refused_for_what_it_would_record(sidecar) -> None:
+    """The answer records a verdict and moves no status, so the refusal says
+    so (TASK-0804, found by TST-0109's agent pre-walk)."""
+    port, docs, _ = sidecar
+    card = _file(port, "FEAT-0401")[1]["card"]
+    status, body = _answer(port, card, "accept", secret=None)
+    assert status == 409 and "records a review verdict" in body["error"], body
+    assert "moves a status" not in body["error"]
+    text = _text(docs, "features/f/FEAT-0401-Sync.md")
+    assert 'review_verdict: ""' in text and "Accepted at review" not in text
 
 
 def test_a_feature_at_review_is_not_declined(sidecar) -> None:
