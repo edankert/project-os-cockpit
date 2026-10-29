@@ -367,6 +367,22 @@ class CardStore:
                     return dict(item)
         return None
 
+    def revert_lapse(self, card_id: str, status: str) -> bool:
+        """Put a lapsed card back to `status`, only while it has no answer
+        (TASK-0788). Edwin may have overturned the lapse while its note was
+        being written; his answer is not undone. True when it was put back."""
+        with self._lock:
+            for item in self._items:
+                if item.get("card_id") == card_id:
+                    if item.get("status") != "lapsed" or item.get("answer"):
+                        return False
+                    item["status"] = status
+                    item["lapse"] = None
+                    item["finished"] = None
+                    self._persist_locked()
+                    return True
+        return False
+
     def update(self, card_id: str, **fields: Any) -> dict[str, Any] | None:
         """Set bookkeeping fields (delivery, lapse) on a card."""
         with self._lock:
@@ -410,11 +426,16 @@ def delivery_text(card: dict[str, Any], to_session: str | None = None) -> str:
     lead = "An earlier session in this project filed this card. " if earlier else ""
     if card.get("lapse") and not card.get("answer"):
         return lead + str(card["lapse"].get("delivery_text") or "")
+    # Edwin overturned a lapse. The session was told the card lapsed into
+    # the assumption, so say this answer replaces it (fixed words only).
+    replaces = ((" It replaces the assumption " + ("that card" if earlier else "your card")
+                 + " lapsed into, which you were told about. Go by this answer, not that assumption.")
+                if card.get("lapse") else "")
     # A kind that asks the session to do something, such as apply an accepted
     # edit (FEAT-0174), writes its own prompt on the answer.
     written = (card.get("answer") or {}).get("prompt")
     if isinstance(written, str) and written.strip():
-        return lead + written
+        return lead + written + replaces
     # Who answered is the record's word for it (FEAT-0170): an unsigned
     # answer is an agent's, whatever it claims, and is never called Edwin's.
     by = str((card.get("answer") or {}).get("by") or "")
@@ -422,7 +443,7 @@ def delivery_text(card: dict[str, Any], to_session: str | None = None) -> str:
     whose = "a card an earlier session in this project filed" if earlier else "your card"
     return (f"{who} answered {whose} in the cockpit about {card.get('note_id')} "
             f"(card {card.get('card_id')}): {card.get('title')}\n{answer_words(card)}\n"
-            f"It is written into {card.get('note_id')} under \"Decision record\".")
+            f"It is written into {card.get('note_id')} under \"Decision record\"." + replaces)
 
 
 # ---- each kind in one place (TASK-0761) ------------------------------------

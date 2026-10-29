@@ -271,7 +271,11 @@ def _ask_parser(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> a
                    help="One option, repeated. A leading '*' marks your proposal: --option '*Keep it'.")
     p.add_argument("--body", default=None, help="More context, under the request.")
     p.add_argument("--assume", default=None, dest="assumption",
-                   help="What you will assume if Edwin does not answer (FEAT-0178).")
+                   help="What you will assume if Edwin does not answer in 24 hours (FEAT-0178). "
+                        "The card then closes as lapsed and you go on with it. The cockpit cannot tell what "
+                        "a question asks for: a question that asks for a destructive act or for Edwin's "
+                        "judgment (an acceptance, a verdict, a human-owned status) must use --destructive "
+                        "or --reserved instead, or it will lapse.")
     p.add_argument("--reserved", action="store_true", help="A judgment reserved for Edwin: never lapses.")
     p.add_argument("--destructive", action="store_true", help="Destructive if wrong: never lapses.")
     p.add_argument("--kind", default=None, help="The card's kind (default: question).")

@@ -37,10 +37,13 @@ these functions.
 from __future__ import annotations
 
 import datetime as _dt
+import logging
 from typing import Any, Callable
 
 from . import cards as cards_mod
 from . import escalation
+
+log = logging.getLogger("project_os_cockpit.card_lapse")
 
 #: The off switch. True is how the lapse ships (TASK-0782); False makes
 #: `sweep` do nothing and `why_not` say so.
@@ -109,11 +112,15 @@ def record_text(card: dict[str, Any], hours: float) -> str:
 
 
 def delivery_text(card: dict[str, Any], hours: float) -> str:
-    """What the session that asked is told when its card lapses."""
+    """What a session is told when a card lapses: the session that asked, or
+    a later one (`cards.delivery_text` puts "An earlier session in this
+    project filed this card." in front of it for a later one)."""
     # Only the two IDs, never the card's title or assumption: those are an
     # unsigned agent's words, and this text is typed into a Claude session.
-    return (f"No answer came in {hours:g} hours to your card {card.get('card_id')} in the cockpit "
-            f"about {card.get('note_id')}, so it lapsed into the assumption you stated with it. "
+    # No "your card": the same words must read right to a session that did
+    # not file the card.
+    return (f"No answer came in {hours:g} hours to card {card.get('card_id')} in the cockpit "
+            f"about {card.get('note_id')}, so it lapsed into the assumption the agent stated with it. "
             f"Read it under \"Decision record\" in {card.get('note_id')} and go on with it. "
             f"This is not an answer from Edwin, and he can still overturn it.")
 
@@ -130,6 +137,11 @@ def sweep(store: "cards_mod.CardStore", *, record: Callable[[dict[str, Any], str
     cannot be written: a lapse with no line in the note would be a decision
     nobody can find. `deliver(card)` tells the session that asked; it is the
     cockpit's own act, so it is not held to the signed-answer rule (TASK-0782).
+
+    When the note cannot be written the card is put back, but only if Edwin
+    has not answered it meanwhile (`CardStore.revert_lapse`). The failure is
+    written on the card as `lapse_error` and logged the first time only, so a
+    renamed note shows once instead of every minute (TASK-0788).
     """
     now = now or cards_mod._now()
     done: list[dict[str, Any]] = []
@@ -145,9 +157,18 @@ def sweep(store: "cards_mod.CardStore", *, record: Callable[[dict[str, Any], str
         closed = store.update(card["card_id"], lapse=lapse) or closed
         try:
             record(closed, record_text(closed, hours))
-        except Exception:  # noqa: BLE001 - any failure to write puts the card back
-            store.update(card["card_id"], status=card.get("status"), lapse=None, finished=None)
+        except Exception as exc:  # noqa: BLE001 - any failure to write puts the card back
+            if store.revert_lapse(card["card_id"], str(card.get("status"))):
+                first = not card.get("lapse_error")
+                store.update(card["card_id"], lapse_error={
+                    "at": cards_mod._iso(now), "message": f"{type(exc).__name__}: {exc}"})
+                if first:
+                    log.warning("card %s could not lapse: its note %s was not written (%s: %s); "
+                                "retrying each sweep, logged once", card["card_id"],
+                                card.get("note_id"), type(exc).__name__, exc)
             continue
+        if card.get("lapse_error"):
+            closed = store.update(card["card_id"], lapse_error=None) or closed
         if deliver is not None:
             closed = deliver(closed) or closed
         done.append(closed)

@@ -35,7 +35,7 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from . import decisions
 from . import agent_meters
@@ -603,6 +603,14 @@ class DocsServer:
             daemon=True,
         )
         decay_thread.start()
+        # The card lapse timer (FEAT-0178): one per server, stopped by the
+        # same flag as the decay thread.
+        lapse_thread = threading.Thread(
+            target=_card_lapse_loop,
+            args=(self._decay_stop, handler_cls.sweep_card_lapses, card_lapse.SWEEP_SECONDS),
+            name="cockpit-card-lapse", daemon=True,
+        )
+        lapse_thread.start()
         # Write the discovery file so the `cockpit` CLI (from any
         # terminal under the project tree) can auto-find this server.
         # Also written in desktop mode since FEAT-0027: it lets
@@ -636,6 +644,7 @@ class DocsServer:
         finally:
             self._decay_stop.set()
             decay_thread.join(timeout=2)
+            lapse_thread.join(timeout=2)
             self.validation.stop()
             self.test_runs.stop()
             self.watcher.stop()
@@ -666,6 +675,15 @@ class DocsServer:
             # Wait + return immediately on shutdown.
             if self._decay_stop.wait(timeout=interval):
                 break
+
+
+def _card_lapse_loop(stop: threading.Event, sweep: Callable[[], Any], seconds: float) -> None:
+    """Lapse the cards that are due every `seconds` until `stop` is set."""
+    while not stop.wait(seconds):
+        try:
+            sweep()
+        except Exception:  # noqa: BLE001 - a failed sweep must not end the timer
+            log.exception("card lapse sweep failed")
 
 
 def _cwd_within_root(cwd: str, project_root: Path) -> bool:
@@ -868,15 +886,6 @@ def _make_handler(
             bus.publish(ControlEvent("cockpit:card", c))
         return lapsed
 
-    def _card_lapse_loop() -> None:
-        stop = threading.Event()
-        while not stop.wait(card_lapse.SWEEP_SECONDS):
-            try:
-                sweep_card_lapses()
-            except Exception:  # noqa: BLE001 - a failed sweep must not end the timer
-                pass
-
-    threading.Thread(target=_card_lapse_loop, name="cockpit-card-lapse", daemon=True).start()
     # Lazy-instantiated; ttyd doesn't actually spawn until the first
     # /api/terminal request (the JS client only fetches when the user
     # opens the bottom panel). cockpit_url is propagated into the
@@ -5164,6 +5173,9 @@ def _make_handler(
         def log_message(self, format: str, *args) -> None:  # noqa: A002, N802
             log.info("%s - %s", self.address_string(), format % args)
 
+    # The timer lives in `CockpitServer.run`, which starts it once and stops
+    # it with the server; building a handler starts nothing (TASK-0788).
+    Handler.sweep_card_lapses = staticmethod(sweep_card_lapses)  # type: ignore[attr-defined]
     return Handler
 
 

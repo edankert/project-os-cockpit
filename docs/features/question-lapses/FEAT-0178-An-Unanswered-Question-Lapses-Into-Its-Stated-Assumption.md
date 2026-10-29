@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0178
 aliases: ["FEAT-0178"]
 title: "An agent's question unanswered for 24 hours lapses into the assumption the agent stated; a permission prompt, anything destructive and a judgment reserved for Edwin never lapse"
-status: backlog
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -16,14 +16,17 @@ requirements: []
 tasks:
   - "[[TASK-0782-A-Card-With-An-Assumption-Lapses-After-24-Hours]]"
   - "[[TASK-0783-A-Lapsed-Card-Is-Listed-And-Can-Be-Overturned]]"
+  - "[[TASK-0788-The-Reviews-Findings-On-The-Question-Lapse-Are-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
+reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+review_date: 2026-10-29
+review_verdict: changes-requested
 review_round: ""
+review_response: "All eleven findings are fixed in TASK-0788: the lapsed view can be left and never hides a new question, the lapsed count shows beside a card, the message and the criterion say what is built, an overturn says it replaces the assumption, a failed write is logged once and never undoes an answer, the timer is per server, S4 says the agent marks the card, and the walk is runnable."
+review_response_date: 2026-10-29
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[FEAT-0076-Escalation-With-Defaults]]"
@@ -42,19 +45,42 @@ An agent's question that Edwin leaves unanswered for 24 hours does not stall the
 - A card filed with `cockpit ask` may carry an assumption. Without one, it cannot lapse.
 - After 24 hours unanswered, the card closes as lapsed. A Decision record line says the question lapsed and which assumption was taken, and the session that asked (or the next one) is told.
 - A lapsed card is listed for Edwin, so he can overturn it with a normal answer.
-- **Never lapse:** a permission prompt, anything destructive or irreversible, and any judgment reserved for Edwin under REQ-0026 (a human-owned transition, an acceptance, a verdict).
+- **Never lapse:** a permission prompt and an `accept` card always. Anything destructive or irreversible, and any judgment reserved for Edwin under REQ-0026 (a human-owned transition, an acceptance, a verdict), never lapses **when the asking agent marks the card** `--destructive` or `--reserved`. The cockpit does not read the question to decide; see the known limits.
 - Reuse FEAT-0076's rule. It defines the 24 hours and the "assumption written where the answer would have gone", and nothing applies it today.
 
 ## Acceptance
 
 - A question with an assumption, unanswered for 24 hours, closes as lapsed; its note gains a Decision record line naming the assumption and the word "lapsed".
-- The session that asked, or the next one, receives the assumption as its answer, marked as a lapse.
-- A permission prompt, a card marked destructive, and a card asking for a human-owned transition are still open after 24 hours.
+- The session that asked, or the next one, is told that the card lapsed, with the card's ID and the note's ID, in fixed wording that says it is not an answer from Edwin. It reads the assumption in the note's Decision record. The assumption is not typed into the session: it is an unsigned agent's words, and a card can name any session.
+- A permission prompt, a card marked destructive or reserved, and an `accept` card are still open after 24 hours. A plain question that happens to ask for an acceptance is not recognised; the agent must mark it (known limits).
 - A lapsed card can be answered afterwards, and the new answer is recorded beside the lapse rather than erasing it.
 
 ## Findings
 
 - [[FEAT-0076-Escalation-With-Defaults]] (done, PHASE-027) set per-kind timeouts and the assumption rule for the review queue. Whether its code can run on cards, or only its rule carries over, is for the build to find.
+
+## Known limits
+
+- **The agent must mark a card that asks for something reserved.** A question that asks Edwin to accept a requirement or make a human-owned move lapses into its assumption unless the agent filed it with `--reserved` or `--destructive`. `escalation.RESERVES_JUDGMENT` is empty, and the cockpit does not try to classify question text. `cockpit ask --help` says this under `--assume`.
+- **The lapsed view is only for the quiet bar.** A lapsed card is opened from the quiet line when nothing else waits; while another card is on screen the bar shows a count of the lapsed ones.
+
+## Review
+
+Two reviewers read commit 06f54a6 (and the delivery changes of 78ac0a3) from the notes and the diff, on 2026-10-29. TASK-0788 fixed every finding.
+
+| # | Claim | Verdict | What was done |
+|---|-------|---------|---------------|
+| 1 | The lapsed view has no way out and can hide a new question | Confirmed | A Back button and Esc leave it; switching project leaves it; an open card is never hidden behind it. Wiring tests for each. |
+| 2 | The lapsed count shows only on the quiet line | Confirmed | A card on screen shows "N more lapsed into the agent's assumption". |
+| 3 | Criterion 2 says the session "receives the assumption"; the code sends only IDs | Confirmed | Criterion reworded to what is built and why. |
+| 4 | The message to a later session contradicts itself | Confirmed | One wording with no "your card"; the later session still gets the "earlier session" lead. Both tested. |
+| 5 | Overturning a lapse sends the plain "Edwin answered" prompt | Confirmed | The prompt now says the answer replaces the assumption the card lapsed into. Tested for the asking and a later session. |
+| 6 | The rollback ignores an answer given meanwhile | Confirmed | `CardStore.revert_lapse` reverts only a card with no answer. Tested. |
+| 7 | An unwritable note is retried every minute with no sign why | Confirmed | The failure is recorded on the card (`lapse_error`) and logged once. Tested. |
+| 8 | Every handler starts a lapse timer that is never stopped | Confirmed | The timer starts in `CockpitServer.run` and stops with the server. Tested. |
+| 9 | S4 holds only when the agent marks the card | Confirmed | S4 reworded, known limit written, `cockpit ask --help` says so. |
+| 10 | TST-0113 step 1 files an `accept` card on an `active` note | Confirmed | Card E dropped from the walk (the unit test covers it); a step for an ended session added. |
+| 11 | The note says `backlog` with code shipped | Confirmed | Now `doing`. |
 
 ## Open questions
 

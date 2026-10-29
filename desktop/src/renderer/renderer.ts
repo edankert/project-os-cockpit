@@ -291,6 +291,8 @@ const barState = {
    *  (FEAT-0178); `showLapsed` swaps the bar to them. */
   lapsed: [] as BarCard[],
   showLapsed: false,
+  /** The project `lapsed` was read for. */
+  lapsedFor: '',
 };
 
 /** The overview as the queue, and the sitting (FEAT-0177): what was opened
@@ -324,9 +326,13 @@ async function refreshBarCards(): Promise<void> {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json() as { cards?: BarCard[]; answers?: BarAnswer[]; lapsed?: BarCard[] };
     if (ws !== activeId) return;
+    // The lapsed view belongs to one project: leaving it is part of
+    // switching (TASK-0788).
+    if (barState.lapsedFor !== ws) { barState.showLapsed = false; barState.lapsedFor = ws; }
     barState.lapsed = data.lapsed ?? [];
-    if (!barState.lapsed.length) barState.showLapsed = false;
-    barState.cards = barState.showLapsed ? barState.lapsed : data.cards ?? [];
+    const view = barLapsedView(barState.showLapsed, barState.lapsed, data.cards ?? []);
+    barState.showLapsed = view.show;
+    barState.cards = view.cards;
     if (data.answers?.length) barState.answers = data.answers;
   } catch {
     barState.cards = [];
@@ -365,7 +371,7 @@ function paintBar(): void {
   } else if (barState.cards.length) {
     mode = 'card';
     html = barCardHtml(barState.cards[barState.index], barState.index, barState.cards.length,
-      barState.draft, barState.answers, barState.busy);
+      barState.draft, barState.answers, barState.busy, barState.lapsed.length);
   } else {
     const ws = workspaces.find((w) => w.id === activeId);
     let elsewhere = 0;
@@ -527,6 +533,13 @@ async function barAnswerPrompt(decision: 'granted' | 'denied'): Promise<void> {
   queueDispatch({ type: 'prompt' });
 }
 
+/** Back from the lapsed cards to the bar as it was (TASK-0788). */
+function barLeaveLapsed(): void {
+  barState.showLapsed = false;
+  barState.index = 0;
+  void refreshBarCards();
+}
+
 function barOnClick(e: MouseEvent): void {
   const t = e.target as HTMLElement;
   const card = barCurrent();
@@ -547,6 +560,7 @@ function barOnClick(e: MouseEvent): void {
   if (act === 'sit') { void queueStartPass(); return; }
   // Asking the agent is typing to it: the bar hands the keyboard to the terminal.
   if (act === 'show-lapsed') { barState.showLapsed = true; void refreshBarCards(); return; }
+  if (act === 'leave-lapsed') { barLeaveLapsed(); return; }
   if (act === 'ask-agent') { if (!terminalPane.hidden) term?.focus(); return; }
   const start = t.closest<HTMLElement>('[data-bar-start]')?.dataset.barStart;
   if (start) {
@@ -576,8 +590,9 @@ function barOnKey(e: KeyboardEvent): void {
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
-  // Esc goes back to the list without answering, or ends a sitting
-  // (FEAT-0177).
+  // Esc leaves the lapsed cards (TASK-0788), then goes back to the list
+  // without answering, or ends a sitting (FEAT-0177).
+  if (k === 'Escape' && barState.showLapsed) { e.preventDefault(); barLeaveLapsed(); return; }
   if (k === 'Escape' && queueDispatch({ type: 'escape' }).handled) { e.preventDefault(); return; }
   if (barPrompts().length) {
     if (k === 'a') { e.preventDefault(); void barAnswerPrompt('granted'); }
