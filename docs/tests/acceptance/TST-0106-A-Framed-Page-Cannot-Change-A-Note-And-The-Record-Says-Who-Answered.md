@@ -45,8 +45,8 @@ Confirms what FEAT-0170 promises: no framed page can change a note, and every an
 ## Steps
 
 1. Open the scratch page in the cockpit's viewer and let its script run.
-2. Open the test issue and accept it from its status row.
-3. In a cockpit terminal, send the same kind of transition for another test issue with `curl` and no secret.
+2. Open the test issue and accept it from its status row, typing a reason in the "why" box. A status change writes its dated line, which names who made it, only when it carries a reason (FEAT-0095); with the box empty the note shows only the new status, so this check could not see who acted. Changed 2026-10-29 after the agent pre-walk below found the empty box left nothing to check.
+3. In a cockpit terminal, send the same kind of transition for another test issue with `curl`, no secret, and a `note` (the reason), for the same cause as step 2.
 4. In a cockpit terminal, run `cockpit focus` on a note.
 
 ## Expect
