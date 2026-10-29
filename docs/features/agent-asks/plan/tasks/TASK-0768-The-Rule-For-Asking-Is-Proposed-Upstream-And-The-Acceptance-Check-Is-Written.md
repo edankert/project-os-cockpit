@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0768
 aliases: ["TASK-0768"]
 title: "The rule for when an agent asks is proposed to project-os, and FEAT-0173's acceptance check is written"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -23,7 +23,7 @@ tests: ["[[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Nex
 When an agent should ask Edwin, and how, belongs in `tools/instructions/COCKPIT.md`. That file is owned by the project-os template, so the rule is proposed there rather than edited here.
 
 ## Definition of Done
-- [ ] A proposal for `tools/instructions/COCKPIT.md` is filed in `~/Dev/repos/project-os`, the way that repo takes proposals. It says: ask when the judgment is Edwin's under REQ-0026, or when two readings lead to different work; ask with `cockpit ask`, naming the note and quoting the passage; end the turn after asking unless `--wait` is used. The text is under "Proposal for project-os" below; the main session carries it upstream.
+- [x] A proposal for `tools/instructions/COCKPIT.md` is filed in `~/Dev/repos/project-os`, the way that repo takes proposals. It says: ask when the judgment is Edwin's under REQ-0026, or when two readings lead to different work; ask with `cockpit ask`, naming the note and quoting the passage; end the turn after asking unless `--wait` is used. The text is under "Proposal for project-os" below; the main session carries it upstream. **Filed 2026-10-29 as project-os-dev ISS-0112** ("Nothing tells an agent in a cockpit terminal to ask the owner through the bar"), at triage, committed as 326e19c on that repo's branch `cockpit-ask-proposal`. It is not on its `main` yet: another session had uncommitted changes there, including `SNAPSHOT.yaml`, so the commit was made in a clean worktree and left on the branch for a fast-forward once that work is committed. The template has no `COCKPIT.md`, so the issue asks where the section should live.
 - [x] A TST note under `docs/tests/acceptance/` walks FEAT-0173's six acceptance lines: [[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Next-Prompt]].
 
 ## Proposal for project-os

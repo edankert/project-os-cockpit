@@ -1171,7 +1171,7 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0768:
       file: docs/features/agent-asks/plan/tasks/TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written.md
-      status: doing
+      status: done
       parent: FEAT-0173
       phase: "[[PHASE-047]]"
     TASK-0769:
@@ -4459,7 +4459,7 @@ metrics:
     features_total: 177
     features_done: 136
     tasks_total: 778
-    tasks_done: 730
+    tasks_done: 731
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
