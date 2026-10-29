@@ -114,14 +114,23 @@ function barChecksNext(card: BarCard, draft: BarDraft): BarDraft {
 }
 
 /** The one result the test note gets and the words written with it: the
- *  most serious result, each line of a result that is not a pass joined.
- *  Python's `roll_up` in card_checks.py makes the same pair. */
-function barChecksRollUp(card: BarCard, draft: BarDraft): { mark: string; reason: string } {
+ *  most serious result, each line of a result that is not a pass joined as
+ *  `check N: <line>`. That is the release test page's `rtNoteResults`
+ *  wording, kept so the ledger reads the same whichever wrote it, and
+ *  Python's `roll_up` in card_checks.py makes the same pair.
+ *
+ *  `rtWorst` comes from release-test.js, which index.html loads first. If it
+ *  is missing, `error` says so and the card offers no Send: an empty result
+ *  would read as "no result yet", which is not what is wrong. */
+function barChecksRollUp(card: BarCard, draft: BarDraft): { mark: string; reason: string; error?: string } {
+  if (typeof rtWorst !== 'function') {
+    return { mark: '', reason: '', error: 'The release test page (release-test.js) did not load before this card, so the result cannot be worked out. Reload the cockpit.' };
+  }
   const st = barChecksState(draft);
   const rows = barChecksSteps(card).filter((s) => st.results[String(s.n)]?.result)
     .map((s) => ({ n: s.n, ...st.results[String(s.n)] }));
-  const mark = typeof rtWorst === 'function' ? rtWorst(rows.map((r) => r.result)) : '';
-  const reason = rows.filter((r) => r.result !== 'pass' && r.reason).map((r) => `step ${r.n}: ${r.reason}`).join('; ');
+  const mark = rtWorst(rows.map((r) => r.result));
+  const reason = rows.filter((r) => r.result !== 'pass' && r.reason).map((r) => `check ${r.n}: ${r.reason}`).join('; ');
   return { mark, reason };
 }
 
@@ -171,9 +180,11 @@ function barChecksReviewHtml(card: BarCard, draft: BarDraft): string {
       + `<span class="checks-r-chip checks-r-${barEsc(r?.result || 'none')}">${r ? barEsc(barChecksLabel(r.result)) : 'no result'}</span>`
       + `${r?.reason ? `<span class="checks-why">${barEsc(r.reason)}</span>` : ''}</li>`;
   }).join('');
-  const { mark, reason } = barChecksRollUp(card, draft);
+  const { mark, reason, error } = barChecksRollUp(card, draft);
   const fails = barChecksSteps(card).filter((s) => st.results[String(s.n)]?.result === 'fail');
-  const write = barChecksComplete(card, draft) && mark
+  const write = error
+    ? `<li class="checks-error">${barEsc(error)}</li>`
+    : barChecksComplete(card, draft) && mark
     ? `<li>The ${barEsc(barChecksPlatform(card))} ledger gets one result for ${barEsc(card.note_id)}: <b>${barEsc(barChecksLabel(mark))}</b>${reason ? ` — ${barEsc(reason)}` : ''}.</li>`
       + fails.map((s) => `<li>An issue at triage for step ${s.n}, linked to ${barEsc(card.note_id)}.</li>`).join('')
       + `<li>A line under Decision record in ${barEsc(card.note_id)} says what was sent.</li>`
@@ -190,13 +201,38 @@ function barChecksQuote(text: string): string {
     .replace(/[`*]/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/** Where the steps are in the rendered note: the elements after the heading
+ *  called Steps, up to the next heading of the same or a higher level. A
+ *  step's words often also appear earlier (Purpose, Setup), so the search
+ *  stays inside this region. A note with no such heading (a body of `- [ ]`
+ *  checkboxes) is searched whole. */
+function barChecksRegion(doc: HTMLElement): HTMLElement[] {
+  const heads = Array.from(doc.querySelectorAll('h1, h2, h3, h4, h5, h6')) as HTMLElement[];
+  const head = heads.find((h) => (h.textContent || '').trim().toLowerCase() === 'steps');
+  if (!head) return [doc];
+  const level = Number(head.tagName.slice(1));
+  const out: HTMLElement[] = [];
+  for (let el = head.nextElementSibling as HTMLElement | null; el; el = el.nextElementSibling as HTMLElement | null) {
+    if (/^H[1-6]$/.test(el.tagName) && Number(el.tagName.slice(1)) <= level) break;
+    out.push(el);
+  }
+  return out.length ? out : [doc];
+}
+
 /** Mark a step's text in the note with the given classes; the first mark. */
 function barChecksMark(doc: HTMLElement, text: string, classes: string[]): HTMLElement | null {
   if (typeof barMarkQuote !== 'function') return null;
   const quote = barChecksQuote(text);
   const before = new Set(Array.from(doc.querySelectorAll('mark.bar-passage')));
-  let first = barMarkQuote(doc, quote);
-  if (!first && quote.length > 48) first = barMarkQuote(doc, quote.slice(0, 48));
+  const find = (q: string): HTMLElement | null => {
+    for (const root of barChecksRegion(doc)) {
+      const hit = barMarkQuote(root, q);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  let first = find(quote);
+  if (!first && quote.length > 48) first = find(quote.slice(0, 48));
   doc.querySelectorAll('mark.bar-passage').forEach((m) => { if (!before.has(m)) m.classList.add(...classes); });
   return first;
 }
@@ -211,7 +247,8 @@ barRegisterKind('checks', {
     const pick = (verb: string, fallback: BarAnswer): BarAnswer => all.find((a) => a.verb === verb) ?? fallback;
     const decline = pick('decline', { verb: 'decline', label: 'Decline', key: 'd' });
     const later = pick('later', { verb: 'later', label: 'Later', key: 'l' });
-    const send = barChecksView(card, draft).stage === 'review' && barChecksComplete(card, draft);
+    const send = barChecksView(card, draft).stage === 'review' && barChecksComplete(card, draft)
+      && !barChecksRollUp(card, draft).error;
     return send ? [{ ...pick('accept', { verb: 'accept', label: 'Accept', key: 'a' }), label: 'Send' }, decline, later] : [decline, later];
   },
 
@@ -228,7 +265,7 @@ barRegisterKind('checks', {
     // nothing here.
     if (key === 'c' || key === 'r' || key === 'd') return draft;
     if (v.stage === 'review') {
-      if (key === 'a') return barChecksComplete(card, draft) ? null : draft;
+      if (key === 'a') return barChecksComplete(card, draft) && !barChecksRollUp(card, draft).error ? null : draft;
       return /^[1-9]$/.test(key) ? draft : null;
     }
     if (key === 'a') return draft;
@@ -299,10 +336,11 @@ barRegisterKind('checks', {
  *  refuses a note it cannot check and says why. */
 async function barChecksStart(noteId: string): Promise<void> {
   try {
-    // The platform picked on the checks page, when there is one; otherwise the
-    // sidecar uses the open release's, or the only ledger's, or refuses.
-    const platform = typeof verdictPlatform === 'function' ? verdictPlatform() : '';
-    const r = await sidecarPost('/api/cockpit/cards', { kind: 'checks', note: noteId, ...(platform ? { platform } : {}) });
+    // No platform is sent. The sidecar picks the open release's, else the only
+    // ledger's, else refuses (`verdict_platform`). The checks page's filter
+    // (`verdictPlatform()`) is a view setting that may name another platform
+    // than the release being tested.
+    const r = await sidecarPost('/api/cockpit/cards', { kind: 'checks', note: noteId });
     const data = await r.json() as { ok?: boolean; error?: string; card?: BarCard };
     if (!r.ok || data.ok === false || !data.card) {
       showStatus(data.error || `Could not start checking ${noteId}: HTTP ${r.status}`, 'error');
