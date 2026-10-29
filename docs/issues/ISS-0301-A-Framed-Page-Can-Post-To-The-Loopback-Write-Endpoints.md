@@ -7,7 +7,7 @@ status: open
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-09-12
-updated: "2026-10-29"
+updated: 2026-10-29
 reported_by: review
 source: ["Independent review of FEAT-0147/FEAT-0148, 2026-09-12, finding 9: 'the sandbox denies reads, not writes ... a framed page has allow-scripts, knows its sidecar URL from location, and originates on the machine, so _require_loopback passes; it cannot read the reply and does not need to'"]
 severity: medium
@@ -139,3 +139,17 @@ Edwin accepted [[DES-0018-One-Way-To-Answer-What-Waits-On-You|DES-0018]], which 
 - [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]] extends the shell's secret to every route that records Edwin's answer.
 
 The rule from ISS-0313 still holds: this issue goes to `fixed` only after Edwin has seen the change.
+
+## The second layer is made (2026-10-29, TASK-0753)
+
+A write sent by a page in a frame, or by a page on another site, is now refused on every POST route before its body is read. This closes the hole for every content type, including a `text/plain` request sent with `mode: 'no-cors'`.
+
+- **The check.** A browser names the page behind a POST in its `Origin` header. A sandboxed frame sends `Origin: null`, and a page on another site sends its own origin. The sidecar refuses both with 403 ("a write from a page in a frame or on another site is refused"). A request with no `Origin`, or one whose `Origin` matches its `Host`, goes on to the route as before.
+- **Who sends what**, measured in Electron 32 on 2026-10-29. The cockpit's window, loaded from `file://`, sends no `Origin`. Node's `fetch` (the shell's and Deck's main processes), Python (the `cockpit` CLI) and curl send none either. The sidecar's own page sends its own origin. So every client in the table above still writes.
+- **`Sec-Fetch-Site` is not used.** The cockpit's window sends `cross-site` on every write, so refusing it would refuse Edwin.
+- **A framed file may connect only to its own server.** `/framed/` responses now carry `Content-Security-Policy: connect-src 'self'`. A framed page can still read from its sidecar, which the style guide does to fetch its stylesheets, but cannot reach another project's sidecar or the network. `connect-src 'none'` would have broken the style guide in every repo.
+- **Tests.** `tests/test_write_origin.py` sends `Origin: null` to every route in the POST dispatch, with JSON and with `text/plain`, and checks a page on another site, a request with no `Origin`, and the sidecar's own page. Its last test frames a real page in a real Electron window: the window ticks one box, and the framed page tries the other with five content types, `no-cors` and `sendBeacon`. The second box stays unticked. With the `Origin` check removed, three tests fail. With the `Content-Type` check removed as well, the Electron test fails too, which shows the attack it makes is a real one.
+
+**Still not made:** the shell's secret as the mark of Edwin's answers on every human verb. That is [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]].
+
+**To close this,** as before: Edwin reads this and says so. Then the status goes to `fixed` ([[ISS-0313]]).

@@ -761,6 +761,8 @@ def _make_handler(
 
         def do_POST(self) -> None:  # noqa: N802 — http.server API
             try:
+                if not self._require_own_origin():
+                    return
                 self._route_post()
             except BrokenPipeError:
                 pass
@@ -2249,6 +2251,40 @@ def _make_handler(
             )
             return False
 
+        def _require_own_origin(self) -> bool:
+            """Refuse a write sent by a page from anywhere but this server
+            (TASK-0753, ISS-0301).
+
+            A browser names the page that sent a POST in its `Origin` header.
+            A page the cockpit frames is sandboxed without
+            `allow-same-origin`, so it sends `Origin: null`, and a page on
+            another server sends that server's origin. Both are refused here,
+            before the body is read, on every POST route.
+
+            **No `Origin` header is allowed.** Measured in Electron 32 on
+            2026-10-29: the cockpit's own window, loaded from `file://`,
+            sends none, and neither do Node's `fetch` (Deck's main process,
+            the shell's main process), Python (`cockpit` CLI) or curl. The
+            sidecar's own page sends its own origin, which matches `Host`.
+
+            **`Sec-Fetch-Site` is not used.** The cockpit's window sends
+            `cross-site` on every write, so refusing it would refuse Edwin.
+            """
+            origin = (self.headers.get("Origin") or "").strip()
+            if not origin:
+                return True
+            host = (self.headers.get("Host") or "").strip().lower()
+            if host and origin.lower() in ("http://" + host, "https://" + host):
+                return True
+            self.close_connection = True  # the body is unread (TASK-0668)
+            self._respond_json(
+                {"ok": False,
+                 "error": ("a write from a page in a frame or on another site "
+                           "is refused; this one came from %r" % origin)},
+                status=HTTPStatus.FORBIDDEN,
+            )
+            return False
+
         def _require_shell_secret(self) -> bool:
             """Refuse a request that does not carry the desktop shell's secret
             (FEAT-0159 / TASK-0664).
@@ -3645,6 +3681,11 @@ def _make_handler(
             self.send_header("Content-Length", str(len(body)))
             # An artifact is authored content. Deny it a same-origin foothold.
             self.send_header("X-Content-Type-Options", "nosniff")
+            # A framed page may read from this server, as the style guide's
+            # stylesheet fetch does, but may not connect to any other: not
+            # another project's sidecar on the next port, and not the
+            # network (TASK-0753). Its writes here are refused by Origin.
+            self.send_header("Content-Security-Policy", "connect-src 'self'")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)

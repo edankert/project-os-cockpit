@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0170
 aliases: ["FEAT-0170"]
 title: "A page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it"
-status: planned
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

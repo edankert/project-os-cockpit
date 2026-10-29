@@ -76,3 +76,7 @@ That is filed as [[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoin
 This risk stays `closed` on what it actually claimed — that nothing named the read boundary and a refactor could remove it silently. Two tests now do, and both die when the flag is added. The write surface is a different hazard with its own note, which is where it belongs.
 
 Also corrected: this note's `source:` pointed at `renderer.ts:5708`, which after the removal is a different line. The frame it means is the viewer's, in `renderViewerPage`.
+
+## Re-read 2026-10-29 (TASK-0753)
+
+The read boundary this note describes is unchanged: the frame's sandbox still lacks `allow-same-origin`, and `tests/test_framing.py` still asserts it. The write surface the 2026-09-12 correction pointed at now has two guards of its own, in [[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints|ISS-0301]]: a write must be JSON, and a write whose `Origin` is `null` or another site is refused. A framed file also carries `connect-src 'self'`, so it cannot reach another project's sidecar. Nothing in this note's wording is now wrong.
