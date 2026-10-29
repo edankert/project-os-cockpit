@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DES-0018 round 3 — One bar</title>
+<!--
+  Round 3 of DES-0018: Edwin's shortlist of 2026-10-29 drawn as one design.
+  The bar above the terminal is the one place you answer; the note above it
+  is the context, with the passage highlighted. The bar carries the
+  cockpit's own cards, or a small page an agent sends, framed and never able
+  to answer by itself. The overview's rows are the queue, and a sitting is
+  stepping through that queue with the side panes hidden.
+
+  A design page the cockpit frames (ADR-0042): no network, nothing read from
+  the sidecar. your-sudoku's three questions are quoted from 2026-10-29;
+  everything else is marked "example". The widget in scenario 7 is a real
+  sandboxed frame inside this page, talking to the bar by postMessage.
+-->
+<style>
+:root {
+  --bg: #ffffff; --surface: #f6f7f8; --surface-2: #eceef0; --elev: #ffffff;
+  --border: #dfe2e6; --border-strong: #c4c9cf;
+  --text: #1f2328; --muted: #5d646c; --faint: #8b929a;
+  --accent: #2b62b8; --accent-soft: #e9eef5;
+  --id-feat: #2563eb; --id-task: #2f7d4f; --id-phase: #9333ea; --id-req: #b45309; --id-iss: #b91c1c; --id-des: #0f766e; --id-tst: #6d28d9;
+  --good: #23724a; --good-soft: #ddf0e4; --bad: #b0352b; --bad-soft: #f8e0dd; --warn: #94600e; --warn-soft: #f7ecd6;
+  --q: #3f44a0; --q-soft: #e4e5f7;
+  --hl: #fff3c4; --hl-edge: #e0a800; --ins: #e3f4e8; --ins-text: #1d5e37; --del: #fbe4e2; --del-text: #8a2a22;
+  --term-bg: #1d1f21; --term-text: #d6d8da; --term-faint: #8a9096; --term-accent: #8fc1ff;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+}
+:root[data-theme="dark"] {
+  --bg: #1b1d1f; --surface: #222528; --surface-2: #2a2d31; --elev: #232629;
+  --border: #33373b; --border-strong: #464b51;
+  --text: #e4e6e8; --muted: #a4abb2; --faint: #7a828a;
+  --accent: #7fa8ef; --accent-soft: #2a3548;
+  --id-feat: #7aa2f7; --id-task: #6fcb97; --id-phase: #c792ea; --id-req: #e0a35f; --id-iss: #f08a7e; --id-des: #3fb2a5; --id-tst: #aeb1f5;
+  --good: #6fcb97; --good-soft: #1c3527; --bad: #f08a7e; --bad-soft: #3d2220; --warn: #e4b35f; --warn-soft: #3a2e17;
+  --q: #aeb1f5; --q-soft: #262949;
+  --hl: #3d3517; --hl-edge: #c99a1e; --ins: #1c3527; --ins-text: #9fe0b8; --del: #3d2220; --del-text: #f4b0a8;
+  --term-bg: #111314;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea { font: inherit; color: inherit; }
+.id { font-family: var(--mono); font-size: 12px; }
+.id.feat { color: var(--id-feat); } .id.task { color: var(--id-task); } .id.phase { color: var(--id-phase); }
+.id.req { color: var(--id-req); } .id.iss { color: var(--id-iss); } .id.des { color: var(--id-des); } .id.tst { color: var(--id-tst); }
+.muted { color: var(--muted); }
+
+/* ---------- header ---------- */
+.page-head { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); }
+.page-head h1 { font-size: 17px; margin: 0 0 4px; }
+.page-head p { margin: 0 0 10px; color: var(--muted); max-width: 1000px; }
+.scen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.scen button { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 3px 10px; font-size: 12px; }
+.scen button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.scen .grow { flex: 1; }
+.scen .theme { border-radius: 4px; }
+
+/* ---------- the cockpit ---------- */
+.cockpit { display: grid; grid-template-columns: 34px 230px minmax(0, 1fr) 236px; height: 620px; border-bottom: 1px solid var(--border); }
+.cockpit.sitting { grid-template-columns: 34px 0 minmax(0, 1fr) 0; }
+/* Each pane pinned to its column: auto-placed, the centre fell into a hidden pane's zero-wide column (the fault round 2's board 5 had). */
+.rail { grid-column: 1; } .left { grid-column: 2; } .centre { grid-column: 3; } .right { grid-column: 4; }
+.rail, .left, .centre, .right { grid-row: 1; }
+.cockpit.sitting .left, .cockpit.sitting .right { display: none; }
+.rail { background: var(--surface-2); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 10px; }
+.rail i { width: 20px; height: 20px; border-radius: 5px; background: var(--border-strong); display: block; }
+.rail i.on { background: var(--accent); }
+.left { background: var(--surface); border-right: 1px solid var(--border); padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.right { background: var(--surface); border-left: 1px solid var(--border); padding: 10px; overflow: auto; }
+.cap { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 8px 0 4px; }
+.row { padding: 3px 6px; border-radius: 4px; display: flex; gap: 6px; align-items: baseline; }
+.row .n { color: var(--bad); font-weight: 600; white-space: nowrap; }
+.row.on { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.row.click { cursor: pointer; }
+.pcard { border: 1px solid var(--border-strong); background: var(--elev); border-radius: 6px; padding: 6px 8px; margin: 4px 0; font-size: 12px; }
+.pcard.open { outline: 2px solid var(--accent); }
+.pcard .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); margin-right: 5px; vertical-align: 1px; }
+.pcard .dot.red { background: var(--bad); } .pcard .dot.amber { background: var(--warn); }
+.prompt { background: color-mix(in srgb, var(--bad) 12%, transparent); border-radius: 6px; padding: 5px 7px; margin-top: 5px; }
+.prompt code { font-family: var(--mono); font-size: 11px; display: block; margin: 2px 0; word-break: break-all; }
+.prompt .ans { text-align: right; }
+.prompt .ans button { border: none; background: none; padding: 0 2px; text-decoration: underline; }
+.prompt .ans button.ok { color: var(--good); } .prompt .ans button.no { color: var(--bad); }
+.prompt.gone { display: none; }
+.wcard { border: 1px solid var(--border-strong); background: var(--elev); border-radius: 6px; padding: 6px 8px; margin: 4px 0; font-size: 12px; }
+.wcard.wait { border-color: var(--warn); }
+
+.centre { display: flex; flex-direction: column; min-width: 0; }
+.note { flex: 1; overflow: auto; padding: 16px 22px; position: relative; }
+.note h2 { font-size: 18px; margin: 2px 0 8px; }
+.note h3 { font-size: 13px; margin: 14px 0 4px; }
+.note p, .note li { max-width: 760px; }
+.note .hl { background: var(--hl); box-shadow: -6px 0 0 -2px var(--hl-edge); border-radius: 2px; transition: background .2s; }
+.note .hl .tag { font-size: 10px; font-weight: 700; color: var(--hl-edge); margin-right: 4px; }
+.note del { background: var(--del); color: var(--del-text); }
+.note ins { background: var(--ins); color: var(--ins-text); text-decoration: none; }
+.note .record { border-left: 3px solid var(--good); background: var(--good-soft); padding: 4px 8px; margin: 4px 0; border-radius: 2px; }
+.note .crit { list-style: none; padding-left: 0; }
+.note .crit li::before { content: "☐ "; } .note .crit li.y::before { content: "☑ "; color: var(--good); }
+.boards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.board { border: 1px solid var(--border-strong); border-radius: 6px; height: 190px; position: relative; padding: 8px; background: var(--surface); cursor: crosshair; }
+.board.chosen { outline: 2px solid var(--good); }
+.board .bt { font-weight: 700; }
+.board .sk { height: 8px; background: var(--surface-2); border-radius: 2px; margin: 7px 0; }
+.board .pin { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--q); color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%); }
+
+/* ---------- the bar ---------- */
+.bar { border-top: 2px solid var(--border-strong); background: var(--elev); padding: 8px 12px; max-height: 280px; overflow: auto; }
+.bar.quiet { padding: 4px 12px; color: var(--muted); font-size: 12px; border-top-width: 1px; }
+.bar .top { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 12px; color: var(--muted); }
+.bar .top b { color: var(--text); white-space: nowrap; }
+.bar .top .grow { flex: 1; }
+.bar .pips { display: inline-flex; gap: 3px; }
+.bar .pips span { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--border-strong); }
+.bar .pips span.done { background: var(--good); border-color: var(--good); }
+.bar .pips span.cur { background: var(--accent); border-color: var(--accent); }
+.bar .q { font-size: 14px; font-weight: 600; margin: 4px 0 6px; }
+.bar .ctx { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+.bar .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.bar .opt { border: 1px solid var(--border-strong); background: var(--bg); border-radius: 5px; padding: 3px 9px; }
+.bar .opt.sel { border-color: var(--good); background: var(--good-soft); }
+.bar .opt.go { background: var(--text); color: var(--bg); border-color: var(--text); }
+.bar .opt.go:disabled { opacity: .4; cursor: default; }
+.bar .opt.bad { border-color: var(--bad); color: var(--bad); }
+.bar .opt kbd { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-right: 4px; }
+.bar .opt.go kbd { color: inherit; opacity: .7; }
+.bar .cmd { font-family: var(--mono); font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 5px 7px; margin: 4px 0 6px; white-space: pre-wrap; }
+.bar .said { font-size: 12px; border-left: 3px solid var(--border-strong); padding-left: 7px; margin: 0 0 6px; color: var(--muted); }
+.bar .widget { width: 100%; height: 150px; border: 1px dashed var(--accent); border-radius: 5px; background: var(--bg); }
+.bar .wlabel { font-size: 11px; color: var(--accent); margin-bottom: 3px; }
+.bar textarea { width: 100%; height: 44px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg); padding: 4px 6px; margin-top: 6px; }
+.bar .sent { color: var(--good); font-weight: 600; }
+
+.term { height: 104px; background: var(--term-bg); color: var(--term-text); font: 12px/1.5 var(--mono); padding: 6px 10px; overflow: auto; }
+.term .f { color: var(--term-faint); } .term .a { color: var(--term-accent); }
+
+/* ---------- explanation ---------- */
+.explain { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 14px 18px 24px; max-width: 1400px; }
+.explain h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.explain div { font-size: 13px; }
+
+@media (max-width: 1100px) {
+  .cockpit { grid-template-columns: 34px 210px minmax(0, 1fr) 0; } .right { display: none; }
+  /* The key hints after the spacer go first when the bar is narrow; the keys are on the buttons. */
+  .bar .top .grow, .bar .top .grow ~ span { display: none; }
+}
+@media (max-width: 780px) {
+  .cockpit, .cockpit.sitting { grid-template-columns: 0 0 minmax(0, 1fr) 0; height: 700px; }
+  .rail, .left { display: none; }
+  .explain { grid-template-columns: 1fr; }
+  .boards { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>DES-0018 · Round 3 · One bar, with the note as its context</h1>
+  <p>Your shortlist drawn as one design. <b>The bar above the terminal is the one place you answer</b>; the note above it is the context, with the passage highlighted. The bar carries the cockpit's own cards, or a small page an agent sends (scenario 7). A permission prompt shows in its project's card as well, so you can answer for a project you are not looking at (scenario 3). The overview's rows are the queue, and a sitting steps through it with the side panes hidden (scenarios 9 and 10). Pick a scenario; click into the cockpit to use the keys shown on the buttons.</p>
+  <div class="scen" id="scen"></div>
+</div>
+
+<div class="cockpit" id="cockpit" tabindex="0">
+  <div class="rail"><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="left" id="left"></div>
+  <div class="centre">
+    <div class="note" id="note"></div>
+    <div class="bar" id="bar"></div>
+    <div class="term" id="term"></div>
+  </div>
+  <div class="right" id="right"></div>
+</div>
+
+<div class="explain">
+  <div><h4>What you see</h4><div id="ex-see"></div></div>
+  <div><h4>What it replaces today</h4><div id="ex-was"></div></div>
+  <div><h4>What it records</h4><div id="ex-rec"></div></div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/* ------------------------------------------------------------ shared panes */
+// The left pane: the open project's phases with what waits on you, then the
+// Projects panel. `prompts` puts a permission prompt in a project's card.
+function leftPane(o = {}) {
+  const rows = (o.rows || [
+    ['Answer 3', '<span class="id req">REQ-0109</span> Pro entitlement'],
+    ['Accept 1', '<span class="id feat">FEAT-0021</span> Puzzle library'],
+    ['Walk 1', '<span class="id tst">TST-0103</span> Daily puzzle'],
+    ['Triage 3', 'issues'],
+  ]).map((r, i) => `<div class="row ${o.rowOn === i ? 'on' : ''} ${o.rowsClick ? 'click' : ''}" data-row="${i}"><span class="n">${r[0]}</span><span>${r[1]}</span></div>`).join('');
+  const prompt = (p) => p ? `<div class="prompt" data-prompt="${p.id}"><div><b>${p.who}</b> wants to run</div><code>${esc(p.cmd)}</code><div class="ans"><button class="ok" data-act="approve" data-arg="${p.id}">Approve</button>·<button class="no" data-act="deny" data-arg="${p.id}">Deny</button></div></div>` : '';
+  const pr = o.prompts || {};
+  return `<div class="cap">your-sudoku · <span class="id phase">PHASE-014</span> waits on you</div>${rows}
+    <div class="cap" style="margin-top:auto">Projects</div>
+    <div class="pcard open"><span class="dot ${pr.sudoku ? 'red' : 'amber'}"></span><b>your-sudoku</b> <span class="muted">· $12.40</span><div class="muted">${pr.sudoku ? '' : (o.mainLine || 'main waiting for you · 3')}</div>${prompt(pr.sudoku)}</div>
+    <div class="pcard"><span class="dot ${pr.trainer ? 'red' : 'amber'}"></span><b>your-trainer</b> <span class="muted">· $47.25</span><div class="muted">${pr.trainer ? '' : 'main editing FEAT-0163'}</div>${prompt(pr.trainer)}</div>
+    <div class="pcard"><span class="dot"></span><b>project-os-cockpit</b><div class="muted">no session · CI ✓</div></div>`;
+}
+function rightPane(note, worker) {
+  return `<div class="cap">Context</div><div class="wcard">${note}</div>
+    <div class="cap">Workers</div><div class="wcard ${worker ? 'wait' : ''}"><b>main</b> <span class="muted">Opus 5.5 · $12.40</span><div class="${worker ? '' : 'muted'}" style="${worker ? 'color:var(--warn)' : ''}">${worker || 'idle'}</div></div>`;
+}
+const REQ = `<div class="id req">REQ-0109 · your-sudoku · proposed amendments</div><h2>Pro entitlement and product identity</h2>`;
+
+/* ------------------------------------------------------------ scenarios */
+// Each scenario has state `st`, renders the four panes from it, and answers
+// actions named by `data-act` and keys.
+const SCEN = [];
+
+/* 1 quiet */
+SCEN.push({ key: 'quiet', label: '1 · Nothing waits', init: () => ({}),
+  render: () => ({
+    left: leftPane({ rows: [['', '<span class="muted">Nothing waits on you here</span>']], mainLine: 'main editing TASK-0281', prompts: { trainer: { id: 't1', who: 'planner', cmd: 'python3 tools/scripts/sync-snapshot.py' } } }),
+    note: `${REQ}<p class="muted">The note you opened, as today. Nothing is highlighted, because nothing is asked about it.</p><p>The Pro entitlement unlocks the puzzle library, the Stats tab, print and PDF export, and custom puzzles…</p>`,
+    bar: { quiet: true, html: `Nothing waits on you in your-sudoku. <b style="color:var(--bad)">1 prompt in your-trainer</b>, in its card on the left.` },
+    right: rightPane('<span class="id req">REQ-0109</span> the open note'),
+    term: ['<span class="f">❯</span> claude', '<span class="a">●</span> Editing TASK-0281…'],
+  }),
+  explain: ['The bar shrinks to one line. It still says when something waits in another project, and where.', 'Nothing; today the strip above the terminal is empty (TASK-0703).', 'Nothing.'] });
+
+/* 2 the agent's three questions */
+const ASKS = [
+  { q: 'Can the store description say "unlimited custom puzzles"?', a: 'q1', where: 'REQ-0109 › Proposed amendments › criterion 7', opts: ['Yes – reword criterion 7 to forbid only generated puzzles', 'No – drop it from the description'] },
+  { q: 'May I update REQ-0109\'s Pro list (library → Stats tab)?', a: 'q2', where: 'REQ-0109 › criterion 6', opts: ['Yes, as proposed', 'Yes, but keep "puzzle library" too', 'No'] },
+  { q: 'Should the Master tile keep "Only trial and error finishes it"?', a: 'q3', where: 'TASK-0281 › Tile copy', opts: ['Keep it', 'Replace with "The hardest grids we make"'] },
+];
+SCEN.push({ key: 'ask', label: '2 · main asks 3 questions', init: () => ({ i: 0, ans: [null, null, null], sent: false }),
+  render: (st) => {
+    const a = ASKS[st.i];
+    const pips = ASKS.map((_, k) => `<span class="${st.ans[k] !== null ? 'done' : k === st.i ? 'cur' : ''}"></span>`).join('');
+    const all = st.ans.every((x) => x !== null);
+    const hl = (k, html) => `<span class="${!st.sent && st.i === k ? 'hl' : ''}">${!st.sent && st.i === k ? '<span class="tag">' + (k + 1) + '</span>' : ''}${html}</span>`;
+    const rec = st.sent ? `<h3>Decision record</h3>${ASKS.map((x, k) => `<div class="record">2026-10-29 · Edwin, asked by main: ${esc(x.q)} → <b>${esc(x.opts[st.ans[k]])}</b></div>`).join('')}` : '';
+    return {
+      left: leftPane({ rowOn: 0 }),
+      note: `${REQ}<h3>Proposed amendments</h3><ol start="6"><li>${hl(1, 'The Pro list names the puzzle library, the Stats tab, print and PDF export.')}</li><li>${hl(0, 'The description mentions neither ads nor unlimited puzzles. The new description names "unlimited custom puzzles".')}</li></ol><h3>Linked: <span class="id task">TASK-0281</span> tile copy</h3><p>${hl(2, 'Master: "Only trial and error finishes it."')}</p>${rec}`,
+      bar: st.sent ? { html: `<div class="sent">Sent 3 answers to main. Each is written into the note it is about, under "Decision record".</div>` } : { html: `
+        <div class="top"><b>main asks</b> · question ${st.i + 1} of 3 <span class="pips">${pips}</span> · ${esc(a.where)}<span class="grow"></span><span>j / k move · l later</span></div>
+        <div class="q">${esc(a.q)}</div>
+        <div class="opts">${a.opts.map((o, k) => `<button class="opt ${st.ans[st.i] === k ? 'sel' : ''}" data-act="pick" data-arg="${k}"><kbd>${k + 1}</kbd>${esc(o)}</button>`).join('')}
+        <button class="opt" data-act="noop"><kbd>r</kbd>Reply in words</button>
+        <button class="opt go" data-act="send" ${all ? '' : 'disabled'}><kbd>⏎</kbd>Send ${all ? '3 answers' : st.ans.filter((x) => x !== null).length + ' of 3'}</button></div>` },
+      right: rightPane('<span class="id req">REQ-0109</span> the open note', 'Waiting for you · 3 questions'),
+      term: ['<span class="a">●</span> Three questions are waiting for you in the cockpit.', ...(st.sent ? ['<span class="f">❯</span> Answers from Edwin: 1 Yes – reword criterion 7 … (3)', '<span class="a">●</span> Updating REQ-0109…'] : [])],
+    };
+  },
+  act(st, act, arg) {
+    if (act === 'pick') { st.ans[st.i] = +arg; const next = st.ans.findIndex((x) => x === null); if (next >= 0) st.i = next; }
+    if (act === 'next') st.i = Math.min(2, st.i + 1);
+    if (act === 'prev') st.i = Math.max(0, st.i - 1);
+    if (act === 'send' && st.ans.every((x) => x !== null)) st.sent = true;
+  },
+  explain: ['One question at a time, its passage highlighted and numbered in the note above. The answers go back together, so main gets one message.', 'Three bare questions in the terminal, with nothing to read them against (your-sudoku, 2026-10-29).', 'One "Decision record" line in each note asked about, and one message to the session that asked.'] });
+
+/* 3 permission prompts: the bar for the open project, cards for every project */
+SCEN.push({ key: 'perm', label: '3 · Permission prompts', init: () => ({ sudoku: true, trainer: true }),
+  render: (st) => ({
+    left: leftPane({ rowOn: st.sudoku ? -1 : -1, prompts: {
+      sudoku: st.sudoku && { id: 'sudoku', who: 'main', cmd: './gradlew :app:connectedDebugAndroidTest' },
+      trainer: st.trainer && { id: 'trainer', who: 'planner', cmd: 'python3 tools/scripts/sync-snapshot.py' } } }),
+    note: `<div class="id task">TASK-0281 · your-sudoku · doing</div><h2>The Master tile's copy</h2><h3>Steps</h3><ol><li>Reword the four tiles.</li><li><span class="${st.sudoku ? 'hl' : ''}">Run the device tests on the emulator before marking done.</span></li></ol>`,
+    bar: st.sudoku ? { html: `
+      <div class="top"><b style="color:var(--bad)">main wants to run a command</b> · your-sudoku · waiting 40 s<span class="grow"></span><span>no time limit</span></div>
+      <div class="said">main, just before: "The copy is done. Running the device tests, as step 2 of TASK-0281 says."</div>
+      <div class="cmd">./gradlew :app:connectedDebugAndroidTest</div>
+      <div class="opts"><button class="opt go" data-act="approve" data-arg="sudoku"><kbd>a</kbd>Approve</button><button class="opt bad" data-act="deny" data-arg="sudoku"><kbd>d</kbd>Deny</button><button class="opt" data-act="noop">Always allow this command in your-sudoku</button></div>` }
+      : { quiet: true, html: st.trainer ? 'Nothing waits on you in your-sudoku. <b style="color:var(--bad)">1 prompt in your-trainer</b>, in its card on the left.' : 'Nothing waits on you.' },
+    right: rightPane('<span class="id task">TASK-0281</span> main\'s note', st.sudoku ? 'Waiting for your permission · Bash' : 'Running ./gradlew … · 2 s'),
+    term: st.sudoku ? ['<span class="a">●</span> Bash(./gradlew :app:connectedDebugAndroidTest)', '<span class="f">  waiting for your answer in the cockpit</span>'] : ['<span class="a">●</span> Bash(./gradlew :app:connectedDebugAndroidTest)', '<span class="f">  Approved in the cockpit by user:edwin.</span>'],
+  }),
+  act(st, act, arg) { if (act === 'approve' || act === 'deny') st[arg] = false; },
+  explain: ['The open project\'s prompt is in the bar with the command in full, what the agent said just before, and the step of the note it is doing. The same prompt sits in its project card; your-trainer\'s is only in its card. Answer in either place and both clear (try it).', 'Since TASK-0739 the prompt is only in the project card, with the command and Approve · Deny. Since TASK-0752 it waits until answered instead of going to the terminal after 5 s.', 'The approval record, as today; the session gets the answer and the terminal shows no dialog.'] });
+
+/* 4 a proposed edit */
+SCEN.push({ key: 'edit', label: '4 · A proposed edit', init: () => ({ done: '' }),
+  render: (st) => ({
+    left: leftPane({ rowOn: 0 }),
+    note: `${REQ}<h3>Proposed amendments</h3><ol start="6"><li><span class="${st.done ? '' : 'hl'}">The Pro list names ${st.done === 'acc' ? 'the Stats tab' : st.done === 'rej' ? 'the puzzle library' : '<del>the puzzle library</del> <ins>the Stats tab</ins>'}, print and PDF export.</span></li><li>The description mentions neither ads nor unlimited puzzles.</li></ol>${st.done ? `<div class="record">2026-10-29 · Edwin ${st.done === 'acc' ? 'accepted' : 'rejected'} main's edit to criterion 6.</div>` : ''}`,
+    bar: st.done ? { quiet: true, html: st.done === 'acc' ? 'Accepted: the note now reads as proposed. main has been told.' : 'Rejected: the note is unchanged. main has been told.' } : { html: `
+      <div class="top"><b>main proposes an edit</b> · REQ-0109 › criterion 6 · shown in the note above</div>
+      <div class="q">Replace "the puzzle library" with "the Stats tab" in the Pro list?</div>
+      <div class="opts"><button class="opt go" data-act="acc"><kbd>a</kbd>Accept the edit</button><button class="opt bad" data-act="rej"><kbd>d</kbd>Reject</button><button class="opt" data-act="noop"><kbd>e</kbd>Edit it first</button><button class="opt" data-act="noop"><kbd>r</kbd>Reply</button></div>` },
+    right: rightPane('<span class="id req">REQ-0109</span> the open note', 'Waiting for you · an edit'),
+    term: ['<span class="a">●</span> I have proposed an edit to REQ-0109 criterion 6.'],
+  }),
+  act(st, act) { if (act === 'acc' || act === 'rej') st.done = act; },
+  explain: ['The edit is drawn where it would land, as a tracked change (round 2, kind 3). The bar holds the verdict, so wording and verdict are seen together.', 'An agent asking "May I update REQ-0109\'s Pro list?" with no way to see the change.', 'The note changed (or not) and a "Decision record" line; main is told.'] });
+
+/* 5 accept a whole item */
+const CRIT = ['A daily puzzle appears at 00:00 local time', 'The library lists every puzzle played', 'A finished puzzle shows its time', 'Pro unlocks the full library'];
+SCEN.push({ key: 'accept', label: '5 · Accept a feature', init: () => ({ done: '' }),
+  render: (st) => ({
+    left: leftPane({ rowOn: 1 }),
+    note: `<div class="id feat">FEAT-0021 · your-sudoku · review</div><h2>Puzzle library <span class="muted" style="font-size:12px">example</span></h2><h3>Acceptance criteria</h3><ul class="crit">${CRIT.map((c) => `<li class="y">${c}</li>`).join('')}</ul><h3>Verification</h3><p><span class="id tst">TST-0103</span> walked on Android and iOS · independent review: approved · 4 tasks done</p>${st.done ? `<div class="record">2026-10-29 · Edwin ${st.done === 'acc' ? 'accepted FEAT-0021: review → done' : 'sent FEAT-0021 back: "the library should sort by date"'}.</div>` : ''}`,
+    bar: st.done ? { quiet: true, html: st.done === 'acc' ? 'FEAT-0021 is done.' : 'FEAT-0021 is back at doing, with your reason.' } : { html: `
+      <div class="top"><b>Accept FEAT-0021?</b> · 4 of 4 criteria proved · TST-0103 walked · review approved</div>
+      <div class="opts"><button class="opt go" data-act="acc"><kbd>a</kbd>Accept – mark done</button><button class="opt" data-act="back"><kbd>b</kbd>Send back with a reason</button><button class="opt" data-act="noop"><kbd>l</kbd>Later</button></div>` },
+    right: rightPane('<span class="id feat">FEAT-0021</span> the open note'),
+    term: ['<span class="f">❯</span>'],
+  }),
+  act(st, act) { if (act === 'acc' || act === 'back') st.done = act; },
+  explain: ['A whole item is one card: the bar says what was proved, the note shows the criteria. No margin is needed, as you said.', 'The status row\'s buttons on the note page, the Features landing\'s Accept rows, and the review desk.', 'The status change and the review fields, as `note_writes` writes them today; the reason, if sent back.'] });
+
+/* 6 a list of checks */
+const STEPS = [
+  ['Open the app after midnight', 'Today\'s puzzle is new, not yesterday\'s.'],
+  ['Finish the puzzle', 'The time shows on the finished screen.'],
+  ['Open the library', 'Today\'s puzzle is listed first, with its time.'],
+  ['Sign out of Pro', 'Only the last 7 puzzles are listed.'],
+];
+SCEN.push({ key: 'checks', label: '6 · A list of checks', init: () => ({ i: 0, res: [] }),
+  render: (st) => {
+    const done = st.i >= STEPS.length;
+    const mark = { pass: '✓', fail: '✕', q: '?' };
+    return {
+      left: leftPane({ rowOn: 2 }),
+      note: `<div class="id tst">TST-0103 · your-sudoku · acceptance <span class="muted">example</span></div><h2>The daily puzzle and the library</h2><h3>Steps and what to expect</h3><ol>${STEPS.map((s, k) => `<li><span class="${k === st.i ? 'hl' : ''}">${k === st.i ? '<span class="tag">now</span>' : ''}<b>${s[0]}.</b> ${s[1]}</span> ${st.res[k] ? `<b style="color:${st.res[k] === 'pass' ? 'var(--good)' : st.res[k] === 'fail' ? 'var(--bad)' : 'var(--q)'}">${mark[st.res[k]]}</b>` : ''}</li>`).join('')}</ol>${done ? `<div class="record">2026-10-29 · Edwin walked TST-0103 on Android: ${st.res.filter((r) => r === 'pass').length} pass, ${st.res.filter((r) => r === 'fail').length} fail, ${st.res.filter((r) => r === 'q').length} question.</div>` : ''}`,
+      bar: done ? { quiet: true, html: 'Walk recorded in the release ledger for Android.' } : { html: `
+        <div class="top"><b>Walk TST-0103</b> · Android · step ${st.i + 1} of ${STEPS.length} <span class="pips">${STEPS.map((_, k) => `<span class="${k < st.i ? 'done' : k === st.i ? 'cur' : ''}"></span>`).join('')}</span><span class="grow"></span><span>Esc pauses the walk</span></div>
+        <div class="q">${STEPS[st.i][0]}</div><div class="ctx">Expect: ${STEPS[st.i][1]}</div>
+        <div class="opts"><button class="opt go" data-act="pass"><kbd>p</kbd>Pass</button><button class="opt bad" data-act="fail"><kbd>f</kbd>Fail</button><button class="opt" data-act="q"><kbd>q</kbd>Question</button><button class="opt" data-act="noop"><kbd>n</kbd>Note or screenshot</button></div>` },
+      right: rightPane('<span class="id tst">TST-0103</span> the open note'),
+      term: ['<span class="f">❯</span>'],
+    };
+  },
+  act(st, act) { if (['pass', 'fail', 'q'].includes(act) && st.i < STEPS.length) { st.res[st.i] = act; st.i++; } },
+  explain: ['The bar steps through the checks; the note highlights the step and what to expect, with room for more context than a dialog has.', 'Four places that mark a check (~checks, the test runner, the release test sheet, the acceptance runner), each writing a different record.', 'One verdict per step in the release ledger, as ADR-0037 has it, whichever place started the walk.'] });
+
+/* 7 a widget the agent ships, framed in the bar */
+const WIDGET = `<!doctype html><meta charset=utf-8><style>
+body{margin:0;font:12px/1.4 -apple-system,sans-serif;color:CANVASTEXT;background:transparent;padding:6px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.o{border:1px solid #8888;border-radius:5px;padding:6px;cursor:pointer}
+.o.on{border-color:#2f9e5b;background:#2f9e5b22}.o b{display:block;margin-bottom:3px}small{opacity:.7}
+</style><div class=g>
+<div class=o data-v=A><b>A · forbid only generated puzzles</b>Criterion 7: "…mentions no ads and no unlimited <i>generated</i> puzzles."<br><small>The description keeps "unlimited custom puzzles".</small></div>
+<div class=o data-v=B><b>B · no unlimited claim at all</b>Criterion 7 stays. <br><small>The description drops "unlimited custom puzzles".</small></div>
+</div><script>
+for (const o of document.querySelectorAll('.o')) o.onclick = () => {
+  document.querySelectorAll('.o').forEach(x => x.classList.toggle('on', x === o));
+  parent.postMessage({ des0018widget: 1, propose: o.dataset.v }, '*');
+};
+<\/script>`;
+SCEN.push({ key: 'widget', label: '7 · A widget from the agent', init: () => ({ proposal: '', sent: false }),
+  render: (st) => ({
+    left: leftPane({ rowOn: 0 }),
+    note: `${REQ}<h3>Proposed amendments</h3><ol start="7"><li><span class="${st.sent ? '' : 'hl'}">The description mentions neither ads nor unlimited puzzles.</span></li></ol>${st.sent ? `<div class="record">2026-10-29 · Edwin chose option ${st.proposal} in main's comparison of criterion 7.</div>` : ''}`,
+    bar: st.sent ? { quiet: true, html: `Sent "option ${st.proposal}" to main.` } : { keep: 'widget', html: `
+      <div class="top"><b>main asks you to compare</b> · REQ-0109 › criterion 7<span class="grow"></span><span>main's page, framed: it cannot answer for you</span></div>
+      <div class="wlabel">Made by main · sandboxed, no network</div>
+      <iframe class="widget" sandbox="allow-scripts" id="widget"></iframe>
+      <div class="opts" style="margin-top:6px"><button class="opt go" data-act="send" ${st.proposal ? '' : 'disabled'}><kbd>⏎</kbd>${st.proposal ? 'Send: option ' + st.proposal : 'Choose in main\'s page first'}</button><button class="opt" data-act="noop"><kbd>r</kbd>Reply in words</button><button class="opt" data-act="noop"><kbd>l</kbd>Later</button></div>` },
+    right: rightPane('<span class="id req">REQ-0109</span> the open note', 'Waiting for you · a comparison'),
+    term: ['<span class="a">●</span> I have put a comparison of the two wordings in the cockpit.'],
+  }),
+  act(st, act, arg) { if (act === 'propose') st.proposal = arg; if (act === 'send' && st.proposal) st.sent = true; },
+  explain: ['For anything the cockpit\'s own cards do not cover, main sends a small page and the bar frames it; the note above stays the context. A click in the page only proposes: the cockpit\'s Send button, outside the frame, sends the answer.', 'Nothing: a comparison like this is prose in the terminal today.', 'A "Decision record" line in the note, and a message to main. The widget itself is kept beside the note, so the choice can be seen again.'] });
+
+/* 8 a design round */
+SCEN.push({ key: 'design', label: '8 · A design round', init: () => ({ chosen: '', pins: [], sent: false }),
+  render: (st) => ({
+    left: leftPane({ rows: [['Choose 1', '<span class="id des">DES-0019</span> Home screen']], rowOn: 0 }),
+    note: `<div class="id des">DES-0019 · your-sudoku · round 2 <span class="muted">example</span></div><h2>The home screen</h2><p class="muted">Click a board to pin a comment on it. The page is the design's own HTML, framed as today (~view).</p><div class="boards">${['A', 'B', 'C'].map((b) => `<div class="board ${st.chosen === b ? 'chosen' : ''}" data-board="${b}"><div class="bt">${b} · ${{ A: 'Tiles first', B: 'Today\'s puzzle first', C: 'Library first' }[b]}</div><div class="sk"></div><div class="sk" style="width:70%"></div><div class="sk" style="width:85%"></div>${st.pins.map((p, k) => p.b === b ? `<span class="pin" style="left:${p.x}%;top:${p.y}%">${k + 1}</span>` : '').join('')}</div>`).join('')}</div>${st.sent ? `<h3>Revisions</h3><div class="record">2026-10-29 · Round 2: Edwin chose ${st.chosen}, with ${st.pins.length} comment${st.pins.length === 1 ? '' : 's'}.</div>` : ''}`,
+    bar: st.sent ? { quiet: true, html: `Sent to main: option ${st.chosen} and ${st.pins.length} comment${st.pins.length === 1 ? '' : 's'}. Round 3 will be drawn from them.` } : { html: `
+      <div class="top"><b>Design round 2</b> · DES-0019 · choose a direction and pin comments on the boards above</div>
+      <div class="opts">${['A', 'B', 'C'].map((b, k) => `<button class="opt ${st.chosen === b ? 'sel' : ''}" data-act="choose" data-arg="${b}"><kbd>${k + 1}</kbd>${b}</button>`).join('')}
+      <span class="muted" style="align-self:center">${st.pins.length} comment${st.pins.length === 1 ? '' : 's'} pinned</span>
+      <button class="opt go" data-act="send" ${st.chosen ? '' : 'disabled'}><kbd>⏎</kbd>Send round 2</button></div>` },
+    right: rightPane('<span class="id des">DES-0019</span> the open note', 'Waiting for you · round 2'),
+    term: ['<span class="a">●</span> Round 2 of DES-0019 is in the cockpit: three boards.'],
+  }),
+  act(st, act, arg) {
+    if (act === 'choose') st.chosen = arg;
+    if (act === 'pin') st.pins.push(arg);
+    if (act === 'send' && st.chosen) st.sent = true;
+  },
+  explain: ['The boards are the design\'s own page in the centre; the bar holds the choice, the count of comments and Send. Rounds run in the cockpit, not a browser.', 'Rounds on a claude.ai canvas (DES-0017) and the design page\'s "Request changes", which the sidecar refuses today.', 'A "Revisions" line in the design note, the comments with their positions, and a message to the agent drawing the next round.'] });
+
+/* 9 the overview is the queue */
+const QUEUE = [
+  ['Answer', '<span class="id req">REQ-0109</span> 3 questions from main', 'ask'],
+  ['Accept', '<span class="id feat">FEAT-0021</span> Puzzle library', 'accept'],
+  ['Walk', '<span class="id tst">TST-0103</span> Daily puzzle', 'checks'],
+  ['Choose', '<span class="id des">DES-0019</span> Home screen', 'design'],
+  ['Triage', '<span class="id iss">ISS-0131</span> Timer keeps running when paused', 'triage'],
+];
+SCEN.push({ key: 'queue', label: '9 · The overview is the queue', init: () => ({ i: 0 }),
+  render: (st) => ({
+    left: leftPane({ rows: QUEUE.map((q) => [q[0], q[1]]), rowOn: st.i, rowsClick: true }),
+    note: `<div class="id phase">PHASE-014 · your-sudoku · overview</div><h2>What waits on you</h2><p class="muted">The overview's rows, as FEAT-0165 draws them by phase, are the queue. There is no separate "Waiting on you" page.</p><ol>${QUEUE.map((q, k) => `<li style="${k === st.i ? 'font-weight:600' : ''}">${q[0]} · ${q[1]}</li>`).join('')}</ol>`,
+    bar: { html: `
+      <div class="top"><b>${QUEUE[st.i][0]}</b> · ${st.i + 1} of ${QUEUE.length} waiting on you <span class="pips">${QUEUE.map((_, k) => `<span class="${k === st.i ? 'cur' : ''}"></span>`).join('')}</span><span class="grow"></span><span>j / k move</span></div>
+      <div class="q">${QUEUE[st.i][1]}</div>
+      <div class="opts"><button class="opt go" data-act="open"><kbd>⏎</kbd>Open it here</button><button class="opt" data-act="sit"><kbd>s</kbd>Sit through all ${QUEUE.length}</button></div>` },
+    right: rightPane('<span class="id phase">PHASE-014</span> the overview'),
+    term: ['<span class="f">❯</span>'],
+  }),
+  act(st, act, arg) {
+    if (act === 'row') st.i = +arg;
+    if (act === 'next') st.i = Math.min(QUEUE.length - 1, st.i + 1);
+    if (act === 'prev') st.i = Math.max(0, st.i - 1);
+    if (act === 'open') go(QUEUE[st.i][2] === 'triage' ? 'sit' : QUEUE[st.i][2]);
+    if (act === 'sit') go('sit');
+  },
+  explain: ['Your question about the overview: it already lists what waits on you, phase by phase, so it is the queue. Clicking a row, or Enter, puts that item in the bar with its note above.', 'A sixth or seventh list of the same items (the review desk, the landings\' Needs you groups, the badges).', 'Nothing; it is a way to arrive.'] });
+
+/* 10 a sitting */
+const SIT = [
+  { kind: 'Triage', id: '<span class="id iss">ISS-0131</span>', title: 'Timer keeps running when paused', body: '<p>Reported by main while testing TASK-0281. <span class="hl">Pausing the puzzle leaves the timer counting; the finished time is 40 s too long.</span></p><p>The agent proposes: <b>major</b>, phase PHASE-014.</p>', opts: ['Accept as major', 'Minor', 'Duplicate of…', 'Decline'] },
+  { kind: 'Answer', id: '<span class="id req">REQ-0109</span>', title: 'Can the description say "unlimited custom puzzles"?', body: '<p><span class="hl">The description mentions neither ads nor unlimited puzzles.</span></p>', opts: ['Yes – reword criterion 7', 'No – drop it'] },
+  { kind: 'Triage', id: '<span class="id iss">ISS-0133</span>', title: 'Library loads slowly with 400 puzzles', body: '<p><span class="hl">Opening the library takes 2.4 s on a Pixel 6 with 400 puzzles.</span></p><p>The agent proposes: <b>minor</b>.</p>', opts: ['Accept as minor', 'Major', 'Duplicate of…', 'Decline'] },
+];
+SCEN.push({ key: 'sit', label: '10 · A sitting', init: () => ({ i: 0, res: [] }),
+  render: (st) => {
+    const done = st.i >= SIT.length;
+    const it = SIT[Math.min(st.i, SIT.length - 1)];
+    return {
+      cls: done ? '' : 'sitting',
+      left: leftPane({ rowOn: 3 }),
+      note: done ? `<h2>Sitting finished</h2><p>${st.res.map((r, k) => `${SIT[k].kind} ${SIT[k].id}: <b>${esc(r)}</b>`).join('<br>')}</p><p class="muted">The side panes are back.</p>` : `<div>${it.id} · your-sudoku <span class="muted">example</span></div><h2>${esc(it.title)}</h2>${it.body}`,
+      bar: done ? { quiet: true, html: `Sitting over: ${st.res.length} decided. Agents that were waiting have been told.` } : { html: `
+        <div class="top"><b>Sitting</b> · ${st.i + 1} of ${SIT.length} <span class="pips">${SIT.map((_, k) => `<span class="${k < st.i ? 'done' : k === st.i ? 'cur' : ''}"></span>`).join('')}</span> · ${it.kind}<span class="grow"></span><span>Esc ends the sitting · a blocking prompt still reaches you</span></div>
+        <div class="q">${esc(it.title)}</div>
+        <div class="opts">${it.opts.map((o, k) => `<button class="opt ${k === 0 ? 'go' : ''}" data-act="pick" data-arg="${k}"><kbd>${k + 1}</kbd>${esc(o)}</button>`).join('')}<button class="opt" data-act="skip"><kbd>l</kbd>Later</button></div>` },
+      right: rightPane(it.id),
+      term: ['<span class="f">❯</span>'],
+    };
+  },
+  act(st, act, arg) {
+    if (st.i >= SIT.length) return;
+    if (act === 'pick') { st.res.push(SIT[st.i].opts[+arg]); st.i++; }
+    if (act === 'skip') { st.res.push('later'); st.i++; }
+    if (act === 'esc') { st.i = SIT.length; }
+  },
+  explain: ['A sitting is the bar stepping through the queue with the side panes hidden, so the note gets the room. Triage happens here, one issue at a time. Esc ends it.', 'The Issues landing\'s triage rows and the inbox tray, each with its own verbs.', 'Each issue\'s status and severity in its note; an answer as in scenario 2.'] });
+
+/* ------------------------------------------------------------ engine */
+let cur = 0;
+let st = SCEN[0].init();
+function go(key) {
+  const i = SCEN.findIndex((s) => s.key === key);
+  if (i < 0) return;
+  cur = i; st = SCEN[i].init(); paint();
+}
+function paint() {
+  const s = SCEN[cur];
+  document.querySelectorAll('#scen button[data-scen]').forEach((b, k) => b.classList.toggle('on', k === cur));
+  const v = s.render(st);
+  $('cockpit').className = 'cockpit ' + (v.cls || '');
+  $('left').innerHTML = v.left;
+  $('right').innerHTML = v.right;
+  const note = $('note'); note.innerHTML = v.note;
+  const bar = $('bar'); bar.className = 'bar' + (v.bar.quiet ? ' quiet' : ''); bar.innerHTML = v.bar.html;
+  const w = document.getElementById('widget'); if (w) w.srcdoc = WIDGET.replace('CANVASTEXT', getComputedStyle(document.body).color);
+  $('term').innerHTML = v.term.join('<br>');
+  $('ex-see').textContent = s.explain[0]; $('ex-was').textContent = s.explain[1]; $('ex-rec').textContent = s.explain[2];
+  // Scroll the note so the highlighted passage is a third of the way down; not
+  // scrollIntoView, which also scrolls the page that frames this one.
+  const hl = note.querySelector('.hl');
+  if (hl) note.scrollTop = Math.max(0, hl.offsetTop - note.clientHeight / 3);
+}
+function act(name, arg) {
+  const s = SCEN[cur];
+  if (s.act) s.act(st, name, arg);
+  if (SCEN[cur] === s) paint();
+}
+
+$('scen').innerHTML = SCEN.map((s) => `<button data-scen="${s.key}">${esc(s.label)}</button>`).join('') + '<span class="grow"></span><button class="theme" id="theme">Light / dark</button>';
+document.addEventListener('click', (ev) => {
+  const sb = ev.target.closest('button[data-scen]');
+  if (sb) { go(sb.dataset.scen); return; }
+  if (ev.target.closest('#theme')) { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; paint(); return; }
+  const a = ev.target.closest('[data-act]');
+  if (a && !a.disabled) { act(a.dataset.act, a.dataset.arg); return; }
+  const row = ev.target.closest('.row.click');
+  if (row) { act('row', row.dataset.row); return; }
+  const board = ev.target.closest('.board');
+  if (board && SCEN[cur].key === 'design') {
+    const r = board.getBoundingClientRect();
+    act('pin', { b: board.dataset.board, x: Math.round((ev.clientX - r.left) / r.width * 100), y: Math.round((ev.clientY - r.top) / r.height * 100) });
+  }
+});
+// A widget may only propose. The message carries a choice; nothing it sends
+// can press Send (scenario 7).
+window.addEventListener('message', (ev) => {
+  const d = ev.data;
+  if (SCEN[cur].key === 'widget' && d && d.des0018widget === 1 && (d.propose === 'A' || d.propose === 'B')) {
+    st.proposal = d.propose;
+    const send = document.querySelector('#bar [data-act="send"]');
+    if (send) { send.disabled = false; send.innerHTML = '<kbd>⏎</kbd>Send: option ' + d.propose; }
+  }
+});
+$('cockpit').addEventListener('keydown', (ev) => {
+  if (ev.target.closest('textarea, input')) return;
+  const key = SCEN[cur].key;
+  const k = ev.key;
+  const btn = (sel) => { const b = document.querySelector('#bar ' + sel); if (b && !b.disabled) { ev.preventDefault(); b.click(); return true; } return false; };
+  if (/^[1-9]$/.test(k)) { const b = document.querySelectorAll('#bar .opt')[+k - 1]; if (b && !b.classList.contains('go') || (b && key === 'sit')) { ev.preventDefault(); b.click(); } return; }
+  if (k === 'Enter') { btn('.opt.go'); return; }
+  if (k === 'j') { act('next'); return; }
+  if (k === 'k') { act('prev'); return; }
+  if (k === 'Escape') { act('esc'); return; }
+  const map = { a: '[data-act="approve"],[data-act="acc"]', d: '[data-act="deny"],[data-act="rej"]', p: '[data-act="pass"]', f: '[data-act="fail"]', q: '[data-act="q"]', b: '[data-act="back"]', s: '[data-act="sit"]', l: '[data-act="skip"]' };
+  if (map[k]) btn(map[k]);
+});
+
+(function init() {
+  const m = /[?&]theme=(light|dark)/.exec(location.search);
+  const dark = m ? m[1] === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  go('ask');
+})();
+</script>
+</body>
+</html>

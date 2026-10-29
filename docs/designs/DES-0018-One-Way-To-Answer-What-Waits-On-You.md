@@ -19,7 +19,7 @@ source:
   - "Edwin 2026-10-29, after round 1: 'I don't need 9 different use-cases, the solution should be able to handle all use-cases I would be happy if there were more than 9! We need 9 different types of solutions! Note: it seems to be more and more like we can do all the workflows in the same view ... maybe views can be retired or suggest how else we should be using them, happy to consider different views for different contexts or tools? Research fully and suggest!'"
   - "Second online research on 2026-10-29, on kinds of solution and on merging views: Obsidian Meta Bind and Tasks, Google Docs suggestions, Notion suggested edits, MCP Apps, the OpenAI Apps SDK, Gerrit's attention set, Graphite, the Codex app, GitHub Copilot mission control, Warp's agent panel, Claude Code sandboxing and auto mode, Electron's Notification actions, Linear custom views, VS Code panels and Zen mode, Raskin on modes, Mark et al. (CHI 2008), Meyer et al. (TSE 2018), van der Sijs (2006), Parasuraman and Manzey (2010)"
   - "A survey of the cockpit's views on 2026-10-29: about twenty views and their overlaps, summarised in round 2's third tab"
-asset: "DES-0018-round-2-solution-types.html"
+asset: "DES-0018-round-3-one-bar.html"
 implements: []
 supersedes: ""
 superseded_by: ""
@@ -68,6 +68,21 @@ Five rules shape the design.
 3. **The same few answers everywhere.** Accept, Change, Reply, Decline and Later, plus the options a card offers. A test result (pass, partial, fail, blocked, N/A) is the value you pick in a step, not a sixth verb.
 4. **The answer goes into the note and back to whoever asked.** A line under the note's "Decision record", and a prompt to the session that asked, or to the next session when that one has ended.
 5. **Everything happens inside the cockpit.** No step opens a web browser, including design review.
+
+## Round 3: one bar, with the note as its context
+
+Edwin shortlisted 1, 3, 4, 5 and 7 from round 2 and asked how best to combine them. Round 3 is [round 3's page](DES-0018-round-3-one-bar.html), the asset this note opens. It draws them as one design:
+
+- **The bar above the terminal is the one place you answer** (kind 1). It carries the cockpit's own cards: a question with options, a permission prompt, accepting or sending back a whole item, a proposed edit, and a list of checks.
+- **An agent's widget opens inside the bar** (kind 7) for anything those cards do not cover. The widget is framed and sandboxed. A click in it only proposes an answer; the cockpit's Send button, outside the frame, sends it. [[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]] must be fixed first: today a framed page can make the sidecar change notes.
+- **The note above is the context, never the place the question is asked.** The passage is highlighted. A proposed edit is drawn in the note as a tracked change (kind 3), and its verdict is in the bar. Answers are written into the note as dated "Decision record" lines, which is the one part of kind 2 kept.
+- **A permission prompt is in both places.** The open project's prompt is in the bar, with the command in full, what the agent said just before, and the step it is doing. Every project's prompt is also in its card on the left, with Approve · Deny, so a project you are not looking at can be answered. Both show one approval record, so answering in either clears both.
+- **The overview is the queue** (kind 4, Edwin's question). The overview's left pane already lists what waits on you by phase (FEAT-0165), so there is no separate "Waiting on you" page. Selecting a row puts that item in the bar with its note above.
+- **A sitting is the bar stepping through that queue with the side panes hidden** (kind 5). Triage happens there, one issue at a time; Esc ends it, and a blocking prompt still reaches you.
+
+The page has ten scenarios: nothing waits, main's three questions, permission prompts, a proposed edit, accepting a feature, a list of checks, a widget from the agent, a design round, the overview as the queue, and a sitting.
+
+Since round 2, a prompt in the cockpit waits until it is answered: [[TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]] removed the 5 s limit at Edwin's request.
 
 ## Round 2: kinds of solution
 
@@ -178,6 +193,8 @@ Your answers are signed by the shell, never by the request. The shell already se
 These are Edwin's. Round 2 adds two that come first:
 
 - **D0. Which kinds of solution, and in what combination.** The page's shortlist is for this; D1 to D6 below were written for the bar and are re-read once D0 is answered. **Edwin's shortlist, 2026-10-29:** 1 (the bar: best for an agent's question or permission, and for a list of checks, with room for more context; possibly design), 3 (margin cards, for wording, but not for accepting a whole item, where the bar fits), 4 (asked how it relates to the overview), 5 (could not be marked: the board drew its centre in a zero-wide column; fixed), and 7 (agent widgets, "in general the best", perhaps shown in the bar with the note above as context). On 2 (answer in the note): the blocks look messy and incoherent today, and often the question should not be in the note at all; the note gives the context.
+- **D8. Widgets in the bar.** Agree that an agent may send a framed page into the bar, that it can only propose and never send, and that ISS-0301 is fixed before any of it is built.
+- **D9. Projects with no sidecar.** A project's sidecar starts only when the project is opened in the window. After a restart, a project not yet opened has none, so its permission prompts go straight to its terminal and its card cannot show them. Recommendation: start a sidecar for every project with a live Claude session, so its card can always answer.
 - **D7. The views.** Whether to work in four ways of working and three lenses on a note, and which of the retirements and merges on round 2's third tab to make.
 
 - **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match.
@@ -197,8 +214,9 @@ These are Edwin's. Round 2 adds two that come first:
 
 - 2026-10-29 — Round 1. Written from the survey of 25 interactions, the online research, and twelve candidate ideas narrowed to nine, after Edwin asked to see the experience before commenting. The interactive page is the design; the four plates are screenshots of it for Obsidian and GitHub.
 - 2026-10-29 — Round 2. Edwin asked for different kinds of solution rather than use cases of one, and for a proposal on the views. Eleven kinds and three layers, each checked against the nine use cases, from a second round of research; a survey of the cockpit's twenty views; the proposal of four ways of working and three lenses on a note. The note's asset is now round 2's page; round 1's page stays beside it.
+- 2026-10-29 — Round 3. Edwin's shortlist (1, 3, 4, 5, 7) drawn as one design: one bar with the note as its context, widgets framed in the bar, prompts in both the bar and the project card, the overview as the queue, and a sitting as stepping through it. Ten scenarios, checked by click and key in a hidden Electron window at 1440, 860 and 700 px. The note's asset is now round 3's page.
 - 2026-10-29 — Round 2 fix. Board 5 (Sittings) drew its centre in a zero-wide column, so it was unreadable; the centre is now pinned to its own column, and every board's Shortlist button was checked by a click. Edwin's shortlist is recorded under D0.
 
 ## Review
 
-Not reviewed. It waits for Edwin's shortlist (D0), his view on the views (D7), and then D1 to D6.
+Not reviewed. It waits for Edwin's walk through round 3, then D7 to D9, and D1 to D5 re-read against round 3. D0 is answered by round 3, and D6 (where the bar sits) by Edwin's choice of the bar above the terminal.
