@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DES-0018 — One way to answer what waits on you</title>
+<!--
+  Interactive mock-up for DES-0018. It is a design page the cockpit frames
+  (ADR-0042): no network, no images, no fonts fetched, nothing read from the
+  sidecar. Every ticket shown is either quoted from your-sudoku's notes on
+  2026-10-29 (the three questions of scenario 2) or marked "example".
+  The layout copies DES-0017 as built: rail, left pane with phases and the
+  Projects panel, the note in the centre with the terminal under it, and the
+  right pane's context and worker cards. The new part is the bar between the
+  note and the terminal.
+-->
+<style>
+:root {
+  --bg: #ffffff; --surface: #f6f7f8; --surface-2: #eceef0; --elev: #ffffff;
+  --border: #dfe2e6; --border-strong: #c4c9cf;
+  --text: #1f2328; --muted: #5d646c; --faint: #8b929a;
+  --accent: #2b62b8; --accent-soft: #e9eef5; --focus: #3b82f6;
+  --id-feat: #2563eb; --id-task: #2f7d4f; --id-phase: #9333ea; --id-req: #b45309; --id-iss: #b91c1c; --id-des: #0f766e; --id-tst: #6d28d9;
+  --good: #23724a; --good-soft: #ddf0e4; --bad: #b0352b; --bad-soft: #f8e0dd;
+  --warn: #94600e; --warn-soft: #f7ecd6; --q: #3f44a0; --q-soft: #e4e5f7; --blk: #3e5670; --blk-soft: #e1e8ef;
+  --hl: #fff3c4; --hl-edge: #e0a800;
+  --ins: #e3f4e8; --ins-text: #1d5e37; --del: #fbe4e2; --del-text: #8a2a22;
+  --term-bg: #1d1f21; --term-text: #d6d8da; --term-faint: #8a9096; --term-accent: #8fc1ff;
+  --worker-main: #1d4ed8;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --r: 4px; --r-lg: 6px;
+}
+:root[data-theme="dark"] {
+  --bg: #1b1d1f; --surface: #222528; --surface-2: #2a2d31; --elev: #232629;
+  --border: #33373b; --border-strong: #464b51;
+  --text: #e4e6e8; --muted: #a4abb2; --faint: #7a828a;
+  --accent: #7fa8ef; --accent-soft: #2a3548; --focus: #6f95f0;
+  --id-feat: #7aa2f7; --id-task: #6fcb97; --id-phase: #c792ea; --id-req: #e0a35f; --id-iss: #f08a7e; --id-des: #3fb2a5; --id-tst: #aeb1f5;
+  --good: #6fcb97; --good-soft: #1c3527; --bad: #f08a7e; --bad-soft: #3d2220;
+  --warn: #e4b35f; --warn-soft: #3a2e17; --q: #aeb1f5; --q-soft: #262949; --blk: #9db9d6; --blk-soft: #1e2a36;
+  --hl: #3d3517; --hl-edge: #c99a1e;
+  --ins: #1c3527; --ins-text: #9fe0b8; --del: #3d2220; --del-text: #f4b0a8;
+  --term-bg: #111314;
+  --worker-main: #6f95f0;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea { font: inherit; color: inherit; }
+.id { font-family: var(--mono); font-size: 12px; }
+.id.feat { color: var(--id-feat); } .id.task { color: var(--id-task); } .id.phase { color: var(--id-phase); }
+.id.req { color: var(--id-req); } .id.iss { color: var(--id-iss); } .id.des { color: var(--id-des); } .id.tst { color: var(--id-tst); }
+
+/* ---------- page header: what this page is, and the scenario picker ---------- */
+.page-head { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); }
+.page-head h1 { font-size: 17px; margin: 0 0 4px; }
+.page-head p { margin: 0 0 10px; color: var(--muted); max-width: 980px; }
+.scen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.scen button { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 3px 10px; font-size: 12px; }
+.scen button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.scen .spacer { flex: 1; }
+.scen .theme { border-radius: var(--r); }
+
+/* ---------- the mock cockpit ---------- */
+.mock { display: grid; grid-template-columns: 44px 230px minmax(0, 1fr) 270px; height: 640px; border-bottom: 1px solid var(--border); }
+.rail { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 10px; }
+.rail i { display: block; width: 28px; height: 28px; border-radius: 6px; }
+.rail i.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.left { border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+.left .top { padding: 10px 12px; flex: 1; overflow: auto; }
+.left h2 { font-size: 14px; margin: 0; }
+.left .cap { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 8px 0 4px; }
+.left .row { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 0; }
+.left .row .t { overflow: hidden; text-overflow: ellipsis; }
+.left .wait { padding-left: 14px; }
+.left .wait b { color: var(--bad); font-weight: 600; }
+.left .wait.go { cursor: pointer; } .left .wait.go:hover .t { text-decoration: underline; }
+.projects { border-top: 1px solid var(--border); padding: 8px 10px; background: var(--bg); }
+.pcard { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
+.pcard.open { border-color: var(--accent); }
+.pcard .n { font-weight: 600; } .pcard .s { color: var(--muted); }
+.pcard.prompt { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.pcard.prompt .n { color: var(--bad); }
+.pcard .mini { display: flex; gap: 6px; margin-top: 4px; }
+.pcard .mini button { border: 1px solid var(--border-strong); background: var(--elev); border-radius: var(--r); padding: 1px 8px; font-size: 11px; }
+.pcard .mini button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; vertical-align: middle; }
+.dot.red { background: var(--bad); } .dot.amber { background: var(--warn); } .dot.blue { background: var(--worker-main); } .dot.grey { background: var(--faint); }
+.pulse { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+.centre { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.editor { flex: 1 1 auto; overflow: auto; padding: 16px 26px 26px; position: relative; }
+.crumbs { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.editor h1 { font-size: 20px; line-height: 1.25; margin: 4px 0 12px; }
+.editor h2 { font-size: 15px; margin: 18px 0 6px; }
+.editor p, .editor li { max-width: 760px; }
+.editor ul, .editor ol { padding-left: 20px; }
+.example { display: inline-block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; margin-left: 6px; vertical-align: middle; }
+
+/* the passage an ask is about */
+[data-a] { position: relative; border-radius: 3px; transition: background .2s; }
+[data-a].hl { background: color-mix(in srgb, var(--hl) 55%, transparent); box-shadow: -10px 0 0 -7px var(--hl-edge); }
+[data-a].hl-on { background: var(--hl); box-shadow: -12px 0 0 -8px var(--hl-edge); }
+[data-a] .badge { display: inline-flex; width: 17px; height: 17px; margin-right: 6px; vertical-align: 1px; border-radius: 50%; background: var(--hl-edge); color: #fff; font-size: 10px; font-weight: 700; align-items: center; justify-content: center; }
+[data-a]:not(.hl-on) .badge { background: color-mix(in srgb, var(--hl-edge) 55%, var(--bg)); }
+.diffview { display: none; }
+.diff-on .diffview { display: block; }
+.diff-on .plainview { display: none; }
+.hunk { border: 1px solid var(--border); border-radius: var(--r); margin: 6px 0; overflow: hidden; }
+.hunk .hh { display: flex; justify-content: space-between; align-items: center; background: var(--surface); padding: 3px 8px; font-size: 11px; color: var(--muted); }
+.hunk .hh button { border: 1px solid var(--border-strong); background: var(--elev); border-radius: var(--r); font-size: 11px; padding: 0 8px; }
+.hunk .del, .hunk .ins { padding: 4px 8px 4px 22px; position: relative; }
+.hunk .del { background: var(--del); color: var(--del-text); }
+.hunk .ins { background: var(--ins); color: var(--ins-text); }
+.hunk .del::before { content: "−"; position: absolute; left: 8px; } .hunk .ins::before { content: "+"; position: absolute; left: 8px; }
+.hunk.dropped .ins { opacity: .35; text-decoration: line-through; }
+.changed-note { display: none; border: 1px dashed var(--warn); background: var(--warn-soft); border-radius: var(--r); padding: 6px 8px; margin: 6px 0; font-size: 12px; }
+.show-change .changed-note { display: block; }
+.steps li { padding: 3px 4px; margin: 2px 0; }
+.steps li .res { font-size: 11px; font-weight: 600; margin-left: 8px; padding: 0 6px; border-radius: 3px; }
+.res.pass { color: var(--good); background: var(--good-soft); } .res.fail { color: var(--bad); background: var(--bad-soft); }
+.res.partial { color: var(--warn); background: var(--warn-soft); } .res.blocked { color: var(--blk); background: var(--blk-soft); } .res.na { color: var(--muted); background: var(--surface-2); }
+.boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.board { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 8px; cursor: crosshair; background: var(--surface); }
+.board.picked { outline: 2px solid var(--good); }
+.board .bt { font-weight: 600; font-size: 12px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+.board .art { background: var(--bg); border: 1px solid var(--border); border-radius: 3px; height: 92px; position: relative; overflow: hidden; }
+.art .n { position: absolute; left: 6px; right: 6px; top: 6px; height: 34px; background: var(--surface-2); border-radius: 2px; }
+.art .t { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: var(--term-bg); }
+.art .b { position: absolute; left: 6px; right: 6px; height: 16px; border-radius: 2px; background: var(--accent-soft); border: 1px solid var(--accent); }
+.art .side { position: absolute; right: 0; top: 0; bottom: 22px; width: 32%; background: var(--accent-soft); border-left: 1px solid var(--accent); }
+.board .pins { margin-top: 6px; font-size: 11px; }
+.board .pin { background: var(--q-soft); color: var(--q); border-radius: 3px; padding: 1px 5px; margin: 2px 0; display: block; }
+
+/* ---------- THE BAR ---------- */
+.bar { border-top: 1px solid var(--border-strong); background: var(--elev); padding: 8px 12px 9px; flex: 0 0 auto; }
+.bar.urgent { box-shadow: inset 3px 0 0 var(--bad); }
+.bar .meta { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.bar .meta .grow { flex: 1; }
+.bar .meta .chip { border: 1px solid var(--border); border-radius: 10px; padding: 0 7px; }
+.bar .meta .chip.warn { color: var(--warn); border-color: var(--warn); cursor: pointer; }
+.bar .meta .chip.red { color: var(--bad); border-color: var(--bad); }
+.bar .q { font-size: 14px; font-weight: 600; margin: 3px 0 6px; }
+.bar .why { color: var(--muted); font-size: 12px; margin: -3px 0 6px; }
+.bar .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { border: 1px solid var(--border-strong); background: var(--bg); border-radius: var(--r-lg); padding: 4px 9px; text-align: left; max-width: 100%; }
+.opt .k { font-family: var(--mono); font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; margin-right: 5px; }
+.opt .d { display: block; font-size: 11px; color: var(--muted); }
+.opt.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.opt.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.opt.primary .k { color: var(--bg); border-color: color-mix(in srgb, var(--bg) 40%, transparent); }
+.opt.good.sel { border-color: var(--good); background: var(--good-soft); box-shadow: 0 0 0 1px var(--good); }
+.opt.bad.sel { border-color: var(--bad); background: var(--bad-soft); box-shadow: 0 0 0 1px var(--bad); }
+.bar .verbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.verb { border: 1px solid var(--border); background: var(--surface); border-radius: var(--r); padding: 2px 8px; font-size: 12px; }
+.verb .k { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-right: 3px; }
+.verb.send { margin-left: auto; background: var(--accent); color: #fff; border-color: var(--accent); }
+.verb.send[disabled] { opacity: .45; cursor: default; }
+.verb.send .k { color: #dfe8ff; }
+.bar .reply { width: 100%; margin-top: 6px; border: 1px solid var(--border-strong); border-radius: var(--r); padding: 4px 6px; background: var(--bg); resize: vertical; min-height: 30px; }
+.bar .cmd { font-family: var(--mono); font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 4px 8px; margin-bottom: 6px; white-space: pre-wrap; }
+.bar .dots { display: inline-flex; gap: 3px; margin-left: 4px; vertical-align: middle; }
+.bar .dots i { width: 9px; height: 9px; border-radius: 2px; background: var(--surface-2); border: 1px solid var(--border); display: inline-block; }
+.bar .dots i.done { background: var(--accent); border-color: var(--accent); }
+.bar .dots i.cur { outline: 1.5px solid var(--hl-edge); outline-offset: 1px; }
+.bar .dots i.pass { background: var(--good); border-color: var(--good); } .bar .dots i.fail { background: var(--bad); border-color: var(--bad); }
+.bar .dots i.partial { background: var(--warn); border-color: var(--warn); } .bar .dots i.blocked { background: var(--blk); border-color: var(--blk); } .bar .dots i.na { background: var(--faint); border-color: var(--faint); }
+.bar .quiet { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 12px; }
+.bar .quiet button { border: none; background: none; color: var(--accent); padding: 0; }
+.bar .quiet button b { color: var(--text); }
+.bar .done { font-size: 12px; }
+.bar .done .msg { font-family: var(--mono); font-size: 11.5px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 5px 8px; margin: 4px 0; white-space: pre-wrap; }
+.bar .later { position: relative; display: inline-block; }
+.bar .later .menu { display: none; position: absolute; bottom: 26px; left: 0; background: var(--elev); border: 1px solid var(--border-strong); border-radius: var(--r); box-shadow: 0 4px 14px rgb(0 0 0 / .15); z-index: 5; min-width: 190px; }
+.bar .later.open .menu { display: block; }
+.bar .later .menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 4px 10px; font-size: 12px; }
+.bar .later .menu button:hover { background: var(--surface); }
+.toast { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.toast button { border: none; background: none; color: var(--accent); padding: 0 0 0 6px; }
+.flash { animation: flash .6s ease-out; }
+@keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+
+.term { flex: 0 0 132px; background: var(--term-bg); color: var(--term-text); font: 12px/1.5 var(--mono); padding: 8px 12px; overflow: auto; }
+.term .f { color: var(--term-faint); } .term .a { color: var(--term-accent); } .term .you { color: #f0c674; }
+
+.right { border-left: 1px solid var(--border); background: var(--surface); padding: 10px; overflow: auto; }
+.right .cap { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 4px 0 6px; }
+.ctx { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 6px 8px; font-size: 12px; margin-bottom: 12px; }
+.ctx .row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wcard { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 8px; font-size: 12px; margin-bottom: 8px; }
+.wcard.wait { border-color: var(--warn); }
+.wcard .n { font-weight: 600; } .wcard .m { color: var(--muted); }
+.wcard .doing { margin-top: 2px; }
+.wcard .doing.w { color: var(--warn); }
+.wcard .sq { display: flex; gap: 3px; margin-top: 5px; }
+.wcard .sq i { width: 10px; height: 10px; border-radius: 2px; background: var(--good); display: inline-block; }
+.wcard .sq i.o { background: transparent; border: 1px solid var(--border-strong); }
+.wcard .sq i.cur { background: var(--worker-main); }
+
+/* ---------- explanation under the mock ---------- */
+.explain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 14px 18px 8px; max-width: 1400px; }
+@media (max-width: 900px) { .explain { grid-template-columns: 1fr; } }
+.explain h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 4px; }
+.explain p, .explain li { margin: 0 0 6px; }
+.explain ul { padding-left: 18px; margin: 0; }
+.keys { padding: 0 18px 18px; color: var(--muted); font-size: 12px; }
+/* width rules last, so they win over the pane rules above */
+@media (max-width: 1180px) { .mock { grid-template-columns: minmax(0, 1fr) 250px; } .rail, .left { display: none; } }
+@media (max-width: 860px) { .mock { grid-template-columns: minmax(0, 1fr); } .right { display: none; } }
+.keys kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: var(--surface); color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>DES-0018 · One way to answer what waits on you</h1>
+  <p>Click into the mock-up and use it. Each scenario below is one of the ways the cockpit asks for your judgement today, redrawn as the same bar above the terminal. The note above the bar scrolls to and highlights the passage each question is about. The keys work once you have clicked inside the page.</p>
+  <div class="scen" id="scen"></div>
+</div>
+
+<div class="mock">
+  <div class="rail"><i class="on" style="background:#6f8f3a"></i><i style="background:#cdb9a4"></i><i style="background:#9fb3cc"></i><i style="background:#b9a7cc"></i></div>
+  <div class="left">
+    <div class="top" id="left"></div>
+    <div class="projects" id="projects"></div>
+  </div>
+  <div class="centre">
+    <div class="editor" id="editor"></div>
+    <div class="bar" id="bar"></div>
+    <div class="term" id="term"></div>
+  </div>
+  <div class="right" id="right"></div>
+</div>
+
+<div class="explain" id="explain"></div>
+<div class="keys">Keys in the bar: <kbd>1</kbd>–<kbd>9</kbd> pick an option or a result · <kbd>⏎</kbd> accept or send · <kbd>r</kbd> reply in words · <kbd>d</kbd> decline · <kbd>l</kbd> later · <kbd>j</kbd>/<kbd>k</kbd> next and previous · <kbd>Esc</kbd> close a text box. Agent questions are sent together when you press Send; a round you start yourself applies each answer at once, with Undo.</div>
+
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------ notes */
+// Each note is what the centre pane shows. A passage an ask is about carries
+// data-a="<anchor>"; the bar highlights it and numbers it.
+const NOTES = {
+  'REQ-0109': {
+    crumbs: 'REQ-0109 · FEAT-0023 · proposed amendments open',
+    kind: 'req',
+    title: 'Pro entitlement and product identity',
+    html: `
+<h2>Acceptance criteria</h2>
+<ol start="5">
+<li>Restore purchases works on both platforms.</li>
+<li data-a="crit6"><span class="plainview">The entitlement gates exactly the Pro set recorded in ADR-0005 as amended by later ADRs — today: own-puzzles beyond the allowance, Master-band generation, <b>puzzle library</b>, the four per-difficulty statistics fields, print and PDF export, generator controls, solve-archive import, deeper stats analysis, additional display options, play modes — and nothing not so recorded. <b>The three overall statistics cards and best time per difficulty are free.</b> Exporting your own data is free.</span>
+<div class="diffview">
+  <div class="hunk" data-h="h1"><div class="hh"><span>Change 1 of 2 · the Pro list</span><button data-keep="h1">Keep</button></div>
+    <div class="del">… Master-band generation, puzzle library, the four per-difficulty statistics fields, print and PDF export …</div>
+    <div class="ins">… Master-band generation, the Stats tab (win rate, average and best time per difficulty, by week, month or all time), print and PDF export …</div></div>
+  <div class="hunk" data-h="h2"><div class="hh"><span>Change 2 of 2 · what stays free</span><button data-keep="h2">Keep</button></div>
+    <div class="del">The three overall statistics cards and best time per difficulty are free.</div>
+    <div class="ins">(sentence removed; exporting your own data stays free)</div></div>
+</div></li>
+<li data-a="crit7">The store product description names scanning, the Master band and the pro tools, and mentions <b>neither ads nor unlimited puzzles</b>.</li>
+</ol>
+<h2>Amendments proposed</h2>
+<p>Not applied. Each waits for Edwin's answer.</p>
+<p data-a="am1">2026-10-28, from TASK-0271. Criterion 6 still lists the "puzzle library" as Pro, and says the overall statistics cards and the best time per difficulty are free. On 2026-10-28 Edwin made the whole Library free and the Stats tab Pro (FEAT-0041). The proposed wording of the list: custom puzzles beyond the allowance, Master-band generation, the Stats tab …</p>
+<p data-a="am2">2026-10-28, from TASK-0271. Criterion 7 says the store product description mentions "neither ads nor unlimited puzzles". The new description names "unlimited custom puzzles", in Edwin's words for the upgrade dialog, so it fails the criterion as written. The proposed wording: "mentions no ads, and does not sell unlimited generated puzzles, which are free for everyone". This assumes the criterion was written against promising unlimited Easy-to-Expert puzzles as Pro. If Edwin meant no claim of unlimited puzzles of any kind, the custom-puzzle item comes out of the product description instead.</p>
+<h2>Decision record</h2>
+<div id="dr-REQ-0109"><p style="color:var(--faint)">Nothing recorded yet.</p></div>`
+  },
+  'TASK-0281': {
+    crumbs: 'TASK-0281 · FEAT-0041 · doing',
+    kind: 'task',
+    title: 'REQ-0113 criteria each have a test',
+    html: `
+<h2>What is left</h2>
+<p>Two criteria stay unticked, because one part of each is not true of the app. Either the app or the criterion has to change, and that is Edwin's choice.</p>
+<ul>
+<li data-a="c4"><b>Criterion 4, Master's line.</b> The criterion says each of the five difficulties shows "the best time or 'Not solved yet'". The sheet gives Master "Only trial and error finishes it" instead, with no best time. That is what Edwin's mockup A-NewPuzzle shows and what CHG-20261028-New-Puzzle-Sheet records. So the criterion and the mockup disagree. Either Master shows its best time, or the criterion is amended to say Master shows its line.</li>
+<li data-a="c9"><b>Criterion 9, History's numbers.</b> The criterion says every number History showed is on the Stats tab or the Daily tab. A lost game's time is gone, and each game's date and time of day is gone …</li>
+</ul>
+<h2>Decision record</h2>
+<div id="dr-TASK-0281"><p style="color:var(--faint)">Nothing recorded yet.</p></div>`
+  },
+  'FEAT-0041': {
+    crumbs: 'FEAT-0041 · PHASE-012 · doing',
+    kind: 'feat',
+    title: 'The navigation redesign: five destinations and a bottom bar',
+    html: `<p class="example-note"><span class="example">example page</span></p>
+<h2>Tasks</h2>
+<ul><li><span class="id task">TASK-0280</span> The Stats lock's device test runs the app's own wiring · done</li>
+<li><span class="id task">TASK-0281</span> REQ-0113 criteria each have a test · doing</li>
+<li><span class="id task">TASK-0282</span> The tablet rail matches the phone's tabs · backlog</li></ul>
+<h2>Acceptance criteria</h2><ol><li>Five destinations, one bar.</li><li>The + opens the New puzzle sheet.</li></ol>`
+  },
+  'ISS-0131': {
+    crumbs: 'ISS-0131 · triage · reported by review', kind: 'iss',
+    title: 'The daily streak resets when the phone changes time zone',
+    html: `<p><span class="example">example ticket</span></p>
+<h2>What happens</h2><p data-a="i1">A player who flies from Amsterdam to New York loses a 40-day streak: the daily for "today" is computed from UTC on one screen and from local time on another.</p>
+<h2>Proposed</h2><p>Compute the day once, in local time at the moment the daily is opened. Severity proposed: <b>high</b> (silent data loss for the most loyal players).</p>`
+  },
+  'ISS-0132': {
+    crumbs: 'ISS-0132 · triage · reported by agent', kind: 'iss',
+    title: 'The scan screen keeps the torch on after leaving',
+    html: `<p><span class="example">example ticket</span></p>
+<h2>What happens</h2><p data-a="i2">Leaving the scanner with the back gesture leaves the torch lit until the app is closed.</p>
+<h2>Proposed</h2><p>Turn the torch off in the scanner's dispose step. Severity proposed: <b>medium</b>.</p>`
+  },
+  'ISS-0133': {
+    crumbs: 'ISS-0133 · triage · reported by user:edwin', kind: 'iss',
+    title: 'Master puzzles sometimes take 9 seconds to generate',
+    html: `<p><span class="example">example ticket</span></p>
+<h2>What happens</h2><p data-a="i3">On a 2019 phone, about one Master puzzle in twenty takes 7–9 s to appear, with no progress shown.</p>
+<h2>Note</h2><p>ISS-0121 already covers the generator's Expert band; this may be the same cause.</p>`
+  },
+  'ADR-0049': {
+    crumbs: 'ADR-0049 · proposed', kind: 'req',
+    title: 'Where a person\'s answer to an agent is recorded',
+    html: `<p><span class="example">example decision</span></p>
+<h2>Context</h2><p>An answer given in the bar must survive the session that asked for it.</p>
+<h2>Options</h2>
+<ol><li data-a="o1"><b>In the note the ask is about</b>, as one line under "Decision record". <i>Proposed.</i> The record sits beside the question; a later reader sees both.</li>
+<li data-a="o2"><b>In the review queue file only.</b> Nothing in the notes changes; the answer is lost when the queue is cleaned.</li>
+<li data-a="o3"><b>In a new answers log</b> under docs/. One place for every answer, but far from the passage it answers.</li></ol>`
+  },
+  'TST-0103': {
+    crumbs: 'TST-0103 · acceptance check · FEAT-0167 · active', kind: 'tst',
+    title: 'Each worker has a card in the right pane',
+    html: `<h2>Steps</h2>
+<ol class="steps">
+<li data-a="s1">Start a session in the cockpit. A card named <b>main</b> appears under Workers with its model and cost.</li>
+<li data-a="s2">Ask main to start an Explore agent. A second card appears under it within two seconds.</li>
+<li data-a="s3">Click the Explore card. Its notes show in the context above it.</li>
+<li data-a="s4">Let the agent finish. Its card fades but stays until the next prompt.</li>
+<li data-a="s5">Restart the app. The cards come back as they were.</li>
+</ol>
+<h2>Runs</h2><div id="runs"><p style="color:var(--faint)">No run recorded yet.</p></div>`
+  },
+  'DES-0018': {
+    crumbs: 'DES-0018 · proposed · round 2', kind: 'des',
+    title: 'Where the bar sits — round 2',
+    html: `<p>Four placements for the bar, drawn on the same page. Click anywhere on a board to leave a comment on that spot; pick one in the bar when you are ready.</p>
+<div class="boards">
+  <div class="board" data-board="A" data-a="bA"><div class="bt"><span>A · one line above the terminal</span><span class="m"></span></div><div class="art"><div class="n"></div><div class="b" style="bottom:24px"></div><div class="t"></div></div><div class="pins"></div></div>
+  <div class="board" data-board="B" data-a="bB"><div class="bt"><span>B · a card that grows with the ask</span></div><div class="art"><div class="n" style="height:24px"></div><div class="b" style="bottom:24px;height:34px"></div><div class="t"></div></div><div class="pins"></div></div>
+  <div class="board" data-board="C" data-a="bC"><div class="bt"><span>C · a drawer on the right of the note</span></div><div class="art"><div class="n" style="right:36%"></div><div class="side"></div><div class="t"></div></div><div class="pins"></div></div>
+  <div class="board" data-board="D" data-a="bD"><div class="bt"><span>D · inside the terminal, above the prompt</span></div><div class="art"><div class="n"></div><div class="t" style="height:40px"></div><div class="b" style="bottom:22px;background:#2a3548;border-color:#6f95f0"></div></div><div class="pins"></div></div>
+</div>`
+  },
+  'REQ-0113': {
+    crumbs: 'REQ-0113 · FEAT-0041 · approved', kind: 'req',
+    title: 'Bottom navigation and five destinations',
+    html: `<h2>Acceptance criteria</h2>
+<ol><li>Five destinations sit in one bottom bar.</li><li>The Daily tab shows the month's calendar.</li><li>The Stats tab is Pro.</li>
+<li data-a="r4">The + opens a 'New puzzle' bottom sheet. Its Generate section lists Easy, Medium, Hard, Expert and Master, each with the best time or 'Not solved yet'; Master is labelled Pro.
+<div class="changed-note"><b>Changed 4 minutes after the question was asked</b> (TASK-0283, by main):<br>
+<span style="color:var(--del-text)">− each with the best time or 'Not solved yet'</span><br>
+<span style="color:var(--ins-text)">+ Easy to Expert each with the best time or 'Not solved yet', and Master with the line "Only trial and error finishes it"</span></div></li>
+</ol>
+<h2>Decision record</h2><div id="dr-REQ-0113"><p style="color:var(--faint)">Nothing recorded yet.</p></div>`
+  },
+};
+
+/* -------------------------------------------------------------- scenarios */
+// kind: choice | edit | confirm | question | steps | design | quiet
+const SCEN = [
+  {
+    key: 'quiet', label: '1 · Nothing waiting',
+    note: 'FEAT-0041', asks: [], quiet: true,
+    worker: { state: 'Editing TASK-0281 · 4 min', wait: false },
+    term: ['<span class="f">● Update docs/features/navigation-redesign/plan/tasks/TASK-0281-…md</span>', '<span class="f">⎿ Updated with 3 additions</span>', '<span class="a">✻ Running the device tests… (2m 10s)</span>'],
+    explain: {
+      see: 'When nothing waits on you, the bar is one quiet line. It still offers the rounds you can start yourself, with their counts: the same counts as the Needs you rows in the left pane, because both read one list.',
+      today: 'Triage, decisions and tests to do are reached from the Needs you rows, the review desk page, or a note\'s status row. Each looks and behaves differently.',
+      writes: 'Nothing. Clicking a round opens it in the bar (try <b>Triage 3</b> or <b>Decide 1</b>).'
+    }
+  },
+  {
+    key: 'agent', label: '2 · The agent asks (your three questions)',
+    group: true, from: 'main · your-sudoku',
+    asks: [
+      { kind: 'choice', note: 'REQ-0109', a: 'am2', section: 'Amendments proposed',
+        q: 'Can the store description say "unlimited custom puzzles"?',
+        why: 'Criterion 7 forbids "unlimited puzzles"; the new description, in your words from the upgrade dialog, says "unlimited custom puzzles".',
+        options: [
+          { label: 'Yes – reword criterion 7', d: 'It only forbids selling unlimited generated puzzles', proposed: true },
+          { label: 'No – drop it from the description', d: 'No claim of unlimited puzzles of any kind' } ] },
+      { kind: 'edit', note: 'REQ-0109', a: 'crit6', section: 'Acceptance criteria › 6',
+        q: 'May I update REQ-0109\'s Pro list?',
+        why: 'You made the Library free and the Stats tab Pro on 2026-10-28; criterion 6 still says the opposite. Two changes are shown in the note.',
+        hunks: ['h1', 'h2'] },
+      { kind: 'choice', note: 'TASK-0281', a: 'c4', section: 'What is left › Criterion 4',
+        q: 'Should the Master tile keep "Only trial and error finishes it"?',
+        why: 'REQ-0113 criterion 4 says every difficulty shows a best time; your mock-up A-NewPuzzle gives Master this line instead.',
+        options: [
+          { label: 'Keep the line – amend the criterion', d: 'Master shows its line, no best time', proposed: true },
+          { label: 'Show Master\'s best time', d: 'The app changes, the criterion stays' } ] },
+    ],
+    worker: { state: 'Waiting for your answers · 3 asks', wait: true },
+    term: ['<span class="f">$ cockpit ask REQ-0109 --quote "Criterion 7 says the store" --option … --option …</span>', '<span class="f">$ cockpit ask REQ-0109 --edit criterion-6.diff</span>', '<span class="f">$ cockpit ask TASK-0281 --quote "Criterion 4, Master\'s line" --option … --option …</span>', '● Three questions are in the cockpit bar, each on the note it is about. I will continue when you send the answers.'],
+    explain: {
+      see: 'The questions arrive as one group. Each opens its note and highlights the passage the agent wrote; moving to the next question moves the highlight, and question 3 switches the note to TASK-0281. Question 2 shows the proposed change as before and after, and you can drop either change.',
+      today: 'Three bare questions in the terminal, with the context in two notes nothing pointed at. The review desk\'s Answer and Request changes send to whichever session is live, not the one that asked.',
+      writes: 'One line per answer under each note\'s <b>Decision record</b> (watch it appear), and one prompt to the session that asked. Accepting the edit tells the agent which changes you kept; the agent makes the edit.'
+    }
+  },
+  {
+    key: 'perm', label: '3 · A permission prompt jumps the queue',
+    group: true, from: 'main · your-sudoku',
+    urgentFirst: true,
+    asks: [
+      { kind: 'confirm', note: 'TASK-0281', a: 'c4', section: '', urgent: true,
+        q: 'main wants to run a command',
+        cmd: './gradlew :app:connectedDebugAndroidTest --tests "*NewPuzzleSheetTest*"',
+        why: 'Waiting since 4 s. If you do not answer within 5 s of it appearing, the question also shows in the terminal as it does today.' },
+      { kind: 'choice', note: 'REQ-0109', a: 'am2', section: 'Amendments proposed',
+        q: 'Can the store description say "unlimited custom puzzles"?',
+        why: 'Filed earlier in this turn; waits behind the permission prompt.',
+        options: [ { label: 'Yes – reword criterion 7', d: '', proposed: true }, { label: 'No – drop it from the description', d: '' } ] },
+    ],
+    otherPrompt: true,
+    worker: { state: 'Waiting for your permission · Bash', wait: true },
+    term: ['● Running the New puzzle sheet tests on the emulator.', '<span class="f">  Bash(./gradlew :app:connectedDebugAndroidTest …)</span>', '<span class="a">  ⧗ Waiting for permission in the cockpit…</span>'],
+    explain: {
+      see: 'A permission prompt goes to the front of the bar at once, with a red edge, and the questions already waiting stay behind it. A prompt from another project stays in the Projects panel on the left, as today, because you must see it from any project.',
+      today: 'The prompt is a boxed row in the project\'s card in the Projects panel (TASK-0739). That stays for other projects; for the open project it moves into the bar, where your hands already are.',
+      writes: 'The answer goes back to the waiting command at once, as today (FEAT-0159). "Always for this session" is a rule you can see and remove.'
+    }
+  },
+  {
+    key: 'triage', label: '4 · Triage round you start',
+    round: true, from: 'you · Triage',
+    asks: [
+      { kind: 'choice', note: 'ISS-0131', a: 'i1', section: 'What happens', q: 'ISS-0131 · The daily streak resets when the phone changes time zone',
+        why: 'Reported by the review. Proposed severity: high.',
+        options: [ { label: 'Accept · high', d: 'Open, severity high', proposed: true, tone: 'good' }, { label: 'Accept · medium', d: 'Open, severity medium', tone: 'good' }, { label: 'Defer', d: 'Status deferred: still wanted, not now' }, { label: 'Duplicate of…', d: 'Close it into another issue' }, { label: 'Decline', d: 'Status cancelled, with a reason', tone: 'bad' } ] },
+      { kind: 'choice', note: 'ISS-0132', a: 'i2', section: 'What happens', q: 'ISS-0132 · The scan screen keeps the torch on after leaving',
+        why: 'Reported by an agent. Proposed severity: medium.',
+        options: [ { label: 'Accept · high', d: '', tone: 'good' }, { label: 'Accept · medium', d: '', proposed: true, tone: 'good' }, { label: 'Defer', d: '' }, { label: 'Duplicate of…', d: '' }, { label: 'Decline', d: '', tone: 'bad' } ] },
+      { kind: 'choice', note: 'ISS-0133', a: 'i3', section: 'What happens', q: 'ISS-0133 · Master puzzles sometimes take 9 seconds to generate',
+        why: 'Reported by you. The note suspects the same cause as ISS-0121.',
+        options: [ { label: 'Accept · high', d: '', tone: 'good' }, { label: 'Accept · medium', d: '', tone: 'good' }, { label: 'Defer', d: '' }, { label: 'Duplicate of ISS-0121', d: '', proposed: true }, { label: 'Decline', d: '', tone: 'bad' } ] },
+    ],
+    worker: { state: 'Editing TASK-0281 · 6 min', wait: false },
+    term: ['<span class="a">✻ Running the device tests… (3m 02s)</span>'],
+    explain: {
+      see: 'You started this round from the quiet bar. Each issue at triage gets one card; the options are exactly what the server allows for an issue at triage, with severity asked for at the moment you accept. The bar moves on after each answer.',
+      today: 'Accept, Defer and Decline in the status row under the issue\'s header, one issue at a time, with no severity (the server supports it; nothing sends it). Triage is counted as owed but never appears on the review desk.',
+      writes: 'Each answer is written at once (status, severity, a Decision record line) with Undo for a few seconds. Nothing is sent to an agent: you started this, not a session.'
+    }
+  },
+  {
+    key: 'decide', label: '5 · A decision with options',
+    round: true, from: 'you · Decide',
+    asks: [
+      { kind: 'choice', note: 'ADR-0049', a: 'o1', optionAnchors: ['o1', 'o2', 'o3'], section: 'Options', q: 'ADR-0049 · Where a person\'s answer to an agent is recorded',
+        why: 'Proposed: option 1. Hover or pick an option to see it highlighted in the note.',
+        options: [ { label: '1 · In the note it is about', d: 'Proposed', proposed: true }, { label: '2 · In the queue file only', d: '' }, { label: '3 · In a new answers log', d: '' }, { label: 'Supersede…', d: 'A later ADR replaces this one' } ] },
+    ],
+    worker: { state: 'Editing TASK-0281 · 7 min', wait: false },
+    term: ['<span class="a">✻ Running the device tests… (3m 40s)</span>'],
+    explain: {
+      see: 'An ADR or a proposed requirement is the same card as triage: its options are read from the note\'s Options section, and picking one highlights it in the note. A "why" box opens with r.',
+      today: 'The status row offers Accept or Supersede with an option drop-down; the review desk offers the same decision with different words ("Cancel" instead of "Decline") and writes a different record.',
+      writes: 'One record whichever way you get here: the status, the chosen option and a Decision record line with your reason.'
+    }
+  },
+  {
+    key: 'walk', label: '6 · An acceptance walk, step by step',
+    round: true, from: 'you · Tests to do',
+    asks: [
+      { kind: 'steps', note: 'TST-0103', section: 'Steps', q: 'TST-0103 · Each worker has a card in the right pane',
+        steps: ['s1', 's2', 's3', 's4', 's5'] },
+    ],
+    worker: { state: 'Idle since 11:40', wait: false },
+    term: ['<span class="f">❯ </span>'],
+    explain: {
+      see: 'One step at a time, highlighted in the test note. Number keys record a result and move on; a failure asks for one line and drafts an issue. The last card shows what the run will write before anything is written.',
+      today: 'Three different screens: the test runner (Pass, Fail, Skip), the acceptance run (pass, fail, skip, written as tick, reconcile and a new issue) and the release test sheet (seven results, kept in the browser until the end).',
+      writes: 'At the end, the same records as today: the run under Runs, the check\'s status, an issue per failure. A walk you stop half-way is kept, and continues after a restart.'
+    }
+  },
+  {
+    key: 'design', label: '7 · A design round',
+    round: true, from: 'main · design round 2',
+    asks: [ { kind: 'design', note: 'DES-0018', section: 'Round 2', q: 'Where should the bar sit?', why: 'Four boards. Click a spot on a board to comment on it; pick one to accept, or ask for another round.', boards: ['A', 'B', 'C', 'D'] } ],
+    worker: { state: 'Waiting for your review · DES-0018 round 2', wait: true },
+    term: ['<span class="f">$ cockpit ask DES-0018 --round 2 --boards A,B,C,D</span>', '● Round 2 is in the cockpit: four placements for the bar. Comment on any board, or pick one.'],
+    explain: {
+      see: 'A design\'s boards are drawn in the note, inside the cockpit. Clicking a spot on a board pins a comment to it ("Board B: …"). Picking a board accepts it; "Another round" sends the comments back and the agent draws round 3 in the same note.',
+      today: 'Design rounds happen outside the cockpit, on a canvas in a web browser (DES-0017\'s four rounds, the phase bar\'s six options). The review desk can accept or decline a design, but cannot show boards side by side or take a comment on one, and its Request changes button always fails.',
+      writes: 'Your comments go to the session as one message, naming each board. The note records each round under Revisions, and the chosen board under Decision record.'
+    }
+  },
+  {
+    key: 'stale', label: '8 · The note changed, the session ended',
+    group: true, from: 'main · your-sudoku (session ended 10:42)', ended: true,
+    asks: [
+      { kind: 'choice', note: 'REQ-0113', a: 'r4', section: 'Acceptance criteria › 4', changed: true,
+        q: 'Should criterion 4 allow Master\'s line instead of a best time?',
+        why: 'Asked at 10:31. The criterion was edited at 10:35, after the question was asked.',
+        options: [ { label: 'Yes – allow the line', d: '', proposed: true }, { label: 'No – Master shows its best time', d: '' } ] },
+    ],
+    worker: { state: 'No session running', wait: false, none: true },
+    term: ['<span class="f">❯ </span>'],
+    explain: {
+      see: 'Two things the bar says plainly. The note changed after the question was asked: "Show what changed" displays the edit in the note before you answer. And the session that asked has ended: your answer is kept rather than sent into a new session.',
+      today: 'An answer goes to whichever session is live, or, with none, the cockpit types a new <code>claude \'…\'</code> command into the shell. Nothing says the note moved under the question.',
+      writes: 'A Decision record line in REQ-0113. The next session in your-sudoku is told at its first prompt: "1 answer waiting since your last session".'
+    }
+  },
+  {
+    key: 'free', label: '9 · An open question, and Later',
+    group: true, from: 'main · your-sudoku',
+    asks: [
+      { kind: 'question', note: 'TASK-0281', a: 'c9', section: 'What is left › Criterion 9',
+        q: 'Which of History\'s numbers do you still want somewhere?',
+        why: 'A lost game\'s time, and each game\'s date and time of day, are on no tab now.',
+        suggestions: ['None – let them go', 'Keep the date on the Library card', 'Keep a lost game\'s time'] },
+    ],
+    worker: { state: 'Waiting for your answer · 1 ask', wait: true },
+    term: ['<span class="f">$ cockpit ask TASK-0281 --quote "Criterion 9, History\'s numbers" --suggest … --suggest …</span>', '● One question in the cockpit bar.'],
+    explain: {
+      see: 'A question with no fixed options gets a text box, with the agent\'s suggestions as one-click answers. Later (l) puts it away until the next pause, for an hour, or until the note changes; it is not a "no".',
+      today: 'The review desk\'s Questions group can take a text answer, but only questions filed by a POST nobody documents; agents never do, so questions stay in the terminal.',
+      writes: 'Your words, under Decision record and to the session. Later writes nothing; the ask comes back.'
+    }
+  },
+];
+
+/* ------------------------------------------------------------------ state */
+let si = 1;          // scenario index (start on the incident)
+let ai = 0;          // ask index within the scenario
+let st;              // per-scenario state
+function freshState(s) {
+  return {
+    answers: {}, sent: false, replyOpen: false, laterOpen: false,
+    kept: { h1: true, h2: true }, step: 0, results: {}, failNote: '',
+    pins: { A: [], B: [], C: [], D: [] }, pinTarget: null, picked: null,
+    showChange: false, toast: null, record: {}, termExtra: [], lastIdx: null,
+  };
+}
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function idClass(id) { return (id.split('-')[0] || '').toLowerCase(); }
+function idHtml(id) { return `<span class="id ${idClass(id)}">${esc(id)}</span>`; }
+
+function scenario() { return SCEN[si]; }
+function ask() { return scenario().asks[ai]; }
+
+/* ------------------------------------------------------------- rendering */
+function renderPicker() {
+  const box = $('scen');
+  box.innerHTML = SCEN.map((s, i) => `<button data-s="${i}" class="${i === si ? 'on' : ''}">${esc(s.label)}</button>`).join('')
+    + '<span class="spacer"></span><button class="theme" id="theme">Light / dark</button>';
+}
+
+function renderLeft() {
+  const s = scenario();
+  const triageCount = 3, decideCount = 1, testsCount = 1;
+  const waiting = s.group && !st.sent ? s.asks.length : 0;
+  $('left').innerHTML = `
+    <h2>your-sudoku</h2>
+    <div class="cap">Phases · waiting on you</div>
+    <div class="row"><span class="id phase">PHASE-012</span><span class="t">Navigation redesign</span></div>
+    ${waiting ? `<div class="row wait go" data-go="bar"><b>Answer ${waiting}</b><span class="t">${esc(s.asks[0].note)} · from main</span></div>` : ''}
+    <div class="row wait go" data-go="triage"><b>Triage ${triageCount}</b><span class="t">ISS-0131, ISS-0132, ISS-0133</span></div>
+    <div class="row"><span class="id phase">PHASE-013</span><span class="t">Release 1.0</span></div>
+    <div class="row wait go" data-go="walk"><b>Walk ${testsCount}</b><span class="t">TST-0103</span></div>
+    <div class="row wait go" data-go="decide"><b>Decide ${decideCount}</b><span class="t">ADR-0049</span></div>
+    <div class="cap" style="margin-top:12px">Planned · 2 waiting, not counted</div>`;
+  const other = s.otherPrompt ? `
+    <div class="pcard prompt"><div><span class="dot red pulse"></span> <span class="n">planner wants to run</span> <span class="s">· project-os-cockpit</span></div>
+      <div class="s" style="font-family:var(--mono);font-size:11px">python3 tools/scripts/sync-snapshot.py</div>
+      <div class="mini"><button class="primary">Allow</button><button>Deny</button></div></div>` : '';
+  const wait = s.worker.wait && !st.sent;
+  $('projects').innerHTML = `<div class="cap" style="margin:0 0 6px">Projects</div>${other}
+    <div class="pcard open"><span class="n">your-sudoku</span> <span class="dot ${s.worker.none ? 'grey' : wait ? 'amber pulse' : 'blue'}"></span>
+      <div class="s">${s.worker.none ? 'no session running' : wait ? 'main waiting for you' : 'main working'}</div></div>
+    <div class="pcard"><span class="n">project-os-cockpit</span> <span class="dot blue"></span><div class="s">3 workers</div></div>`;
+}
+
+function renderRight() {
+  const s = scenario();
+  const a = s.asks[ai];
+  const noteId = a ? a.note : s.note;
+  const wait = s.worker.wait && !st.sent;
+  $('right').innerHTML = `
+    <div class="cap">Context</div>
+    <div class="ctx"><div class="row">${idHtml(noteId)} ${esc(NOTES[noteId].title)}</div>
+      <div class="row" style="color:var(--muted)">the note the bar is on</div></div>
+    <div class="cap">Workers</div>
+    ${s.worker.none ? '<div class="wcard"><span class="m">No session running in your-sudoku.</span></div>' : `
+    <div class="wcard ${wait ? 'wait' : ''}"><div><span class="n">main</span> <span class="m">Opus 5.5 · $12.40</span></div>
+      <div class="doing ${wait ? 'w' : ''}">${esc(st.sent ? 'Answers received · working' : s.worker.state)}</div>
+      <div class="sq"><i></i><i></i><i class="cur"></i><i class="o"></i></div></div>`}`;
+}
+
+function renderEditor() {
+  const s = scenario();
+  const a = s.asks[ai];
+  const noteId = a ? a.note : s.note;
+  const n = NOTES[noteId];
+  const ed = $('editor');
+  ed.className = 'editor';
+  ed.innerHTML = `<div class="crumbs">${esc(n.crumbs)}</div><h1>${esc(n.title)}</h1>${n.html}`;
+  if (!ed.querySelector(`#dr-${noteId}`) && !['tst', 'feat'].includes(n.kind)) ed.insertAdjacentHTML('beforeend', `<h2>Decision record</h2><div id="dr-${noteId}"><p style="color:var(--faint)">Nothing recorded yet.</p></div>`);
+  // decision records written so far, in this scenario
+  for (const [nid, lines] of Object.entries(st.record)) {
+    const box = ed.querySelector(`#dr-${nid}`);
+    if (box && lines.length) box.innerHTML = lines.map((l) => `<blockquote style="margin:4px 0;padding:4px 8px;border-left:3px solid var(--accent);background:var(--accent-soft)" class="flash">${l}</blockquote>`).join('');
+  }
+  if (!a) return;
+  // number every passage of this scenario's asks that is on this note
+  s.asks.forEach((x, i) => {
+    const anchors = x.kind === 'steps' ? [] : x.optionAnchors ? [] : [x.a];
+    anchors.forEach((an) => {
+      const el = ed.querySelector(`[data-a="${an}"]`);
+      if (!el || x.note !== noteId) return;
+      el.classList.add(i === ai ? 'hl-on' : 'hl');
+      if (s.asks.length > 1) {
+        const b = document.createElement('span'); b.className = 'badge'; b.textContent = String(i + 1); el.prepend(b);
+      }
+    });
+  });
+  if (a.kind === 'edit' && !st.sent) {
+    ed.classList.add('diff-on');
+    for (const h of a.hunks) {
+      const el = ed.querySelector(`[data-h="${h}"]`);
+      el.classList.toggle('dropped', !st.kept[h]);
+      el.querySelector('button').textContent = st.kept[h] ? 'Keep ✓' : 'Dropped';
+    }
+  }
+  if (a.optionAnchors) {
+    const pick = st.answers[ai] ? st.answers[ai].i : a.options.findIndex((o) => o.proposed);
+    const an = a.optionAnchors[pick];
+    if (an) ed.querySelector(`[data-a="${an}"]`)?.classList.add('hl-on');
+  }
+  if (a.kind === 'steps') {
+    a.steps.forEach((an, i) => {
+      const el = ed.querySelector(`[data-a="${an}"]`);
+      const r = st.results[i];
+      if (i === st.step && !st.sent) el.classList.add('hl-on');
+      if (r) el.insertAdjacentHTML('beforeend', ` <span class="res ${r.v}">${esc(RESULT_LABEL[r.v])}${r.note ? ' · ' + esc(r.note) : ''}</span>`);
+    });
+    if (st.sent) ed.querySelector('#runs').innerHTML = `<blockquote class="flash" style="margin:4px 0;padding:4px 8px;border-left:3px solid var(--accent);background:var(--accent-soft)">2026-10-29 · walked by user:edwin · ${summary()} </blockquote>`;
+  }
+  if (a.kind === 'design') {
+    ed.querySelectorAll('.board').forEach((b) => {
+      const k = b.dataset.board;
+      b.classList.toggle('picked', st.picked === k);
+      b.querySelector('.pins').innerHTML = st.pins[k].map((p) => `<span class="pin">💬 ${esc(p)}</span>`).join('');
+    });
+  }
+  if (a.changed && st.showChange) ed.classList.add('show-change');
+  const target = ed.querySelector('.hl-on');
+  // scroll the note only, never the page that frames the mock-up
+  if (target) ed.scrollTop = Math.max(0, target.offsetTop - ed.clientHeight / 3);
+}
+
+const RESULT_LABEL = { pass: 'Pass', partial: 'Partial', fail: 'Fail', blocked: 'Blocked', na: 'N/A' };
+function summary() {
+  const c = {}; Object.values(st.results).forEach((r) => { c[r.v] = (c[r.v] || 0) + 1; });
+  return Object.entries(c).map(([k, v]) => `${v} ${RESULT_LABEL[k].toLowerCase()}`).join(', ') || 'nothing recorded';
+}
+
+function metaLine(s, a) {
+  const n = s.asks.length;
+  const pos = n > 1 ? `Ask ${ai + 1} of ${n}` : (s.round ? 'Round' : 'Ask');
+  const dots = n > 1 ? `<span class="dots">${s.asks.map((_, i) => `<i class="${st.answers[i] ? 'done' : ''} ${i === ai ? 'cur' : ''}"></i>`).join('')}</span>` : '';
+  const where = a.section ? `${idHtml(a.note)} › ${esc(a.section)}` : idHtml(a.note);
+  const chips = [];
+  if (a.urgent) chips.push('<span class="chip red">jumped the queue</span>');
+  if (a.changed) chips.push(`<span class="chip warn" data-act="showchange">changed since asked · ${st.showChange ? 'hide' : 'show'}</span>`);
+  if (s.ended) chips.push('<span class="chip">session ended</span>');
+  return `<div class="meta">${pos}${dots}<span>·</span><span>${esc(s.from)}</span><span>·</span>${where}<span class="grow"></span>${chips.join('')}</div>`;
+}
+
+function verbsRow(extra) {
+  const s = scenario();
+  const all = s.group ? s.asks.every((_, i) => st.answers[i]) : false;
+  const send = s.group
+    ? `<button class="verb send" data-act="send" ${all ? '' : 'disabled'}><span class="k">⏎</span>Send ${s.asks.length > 1 ? s.asks.length + ' answers' : 'answer'}</button>`
+    : '';
+  return `<div class="verbs">${extra || ''}
+    <button class="verb" data-act="reply"><span class="k">r</span>Reply…</button>
+    <span class="later ${st.laterOpen ? 'open' : ''}"><button class="verb" data-act="later"><span class="k">l</span>Later ▾</button>
+      <span class="menu"><button data-act="later-go">Until the next pause</button><button data-act="later-go">In an hour</button><button data-act="later-go">When the note changes</button></span></span>
+    ${scenario().asks.length > 1 ? '<button class="verb" data-act="prev"><span class="k">k</span>‹</button><button class="verb" data-act="next"><span class="k">j</span>›</button>' : ''}
+    ${send}</div>
+    ${st.replyOpen ? `<textarea class="reply" id="reply" placeholder="Your words go to ${s.round ? 'the note' : 'the session'}, with this question quoted. Esc closes.">${esc((st.answers[ai] && st.answers[ai].text) || '')}</textarea>` : ''}
+    ${st.toast ? `<div class="toast">${st.toast}</div>` : ''}`;
+}
+
+function optButtons(a) {
+  const cur = st.answers[ai];
+  return `<div class="opts">${a.options.map((o, i) => `
+    <button class="opt ${o.tone || ''} ${cur && cur.i === i ? 'sel' : ''}" data-opt="${i}"><span class="k">${i + 1}</span>${esc(o.label)}${o.proposed ? ' <span style="color:var(--muted);font-weight:400">· proposed</span>' : ''}${o.d ? `<span class="d">${esc(o.d)}</span>` : ''}</button>`).join('')}</div>`;
+}
+
+function renderBar() {
+  const s = scenario();
+  const bar = $('bar');
+  bar.className = 'bar';
+  if (s.quiet) {
+    bar.innerHTML = `<div class="quiet"><span>Nothing waiting on you.</span><span>Start:</span>
+      <button data-go="triage"><b>Triage 3</b></button><button data-go="decide"><b>Decide 1</b></button><button data-go="walk"><b>Walk 1</b></button>
+      <span style="flex:1"></span><button data-act="askagent">Ask the agent…</button></div>
+      ${st.toast ? `<div class="toast">${st.toast}</div>` : ''}`;
+    return;
+  }
+  if (st.sent) { bar.innerHTML = sentPanel(); return; }
+  const a = ask();
+  if (a.urgent) bar.classList.add('urgent');
+  let body = '';
+  if (a.kind === 'choice') {
+    body = `<div class="q">${esc(a.q)}</div><div class="why">${esc(a.why)}</div>${optButtons(a)}${verbsRow(s.round ? '<button class="verb" data-act="decline"><span class="k">d</span>Skip</button>' : '')}`;
+  } else if (a.kind === 'edit') {
+    const kept = a.hunks.filter((h) => st.kept[h]).length;
+    const cur = st.answers[ai];
+    body = `<div class="q">${esc(a.q)}</div><div class="why">${esc(a.why)}</div>
+      <div class="opts"><button class="opt good ${cur && cur.v === 'accept' ? 'sel' : ''}" data-act="accept-edit"><span class="k">1</span>Accept ${kept} of ${a.hunks.length} changes<span class="d">The agent makes the kept changes</span></button>
+      <button class="opt bad ${cur && cur.v === 'decline' ? 'sel' : ''}" data-act="decline-edit"><span class="k">2</span>Decline<span class="d">Leave the criterion as it is</span></button></div>${verbsRow()}`;
+  } else if (a.kind === 'confirm') {
+    body = `<div class="q"><span class="dot red pulse"></span> ${esc(a.q)}</div><div class="cmd">${esc(a.cmd)}</div>
+      <div class="opts"><button class="opt primary" data-act="allow"><span class="k">⏎</span>Allow</button>
+      <button class="opt" data-act="deny"><span class="k">d</span>Deny…</button>
+      <label style="align-self:center;font-size:12px;color:var(--muted)"><input type="checkbox"> always for this session</label></div>
+      <div class="why" style="margin-top:6px">${esc(a.why)}</div>`;
+  } else if (a.kind === 'question') {
+    const cur = st.answers[ai];
+    body = `<div class="q">${esc(a.q)}</div><div class="why">${esc(a.why)}</div>
+      <div class="opts">${a.suggestions.map((x, i) => `<button class="opt ${cur && cur.text === x ? 'sel' : ''}" data-sugg="${i}"><span class="k">${i + 1}</span>${esc(x)}</button>`).join('')}</div>
+      <textarea class="reply" id="reply" placeholder="Or answer in your own words…">${esc((cur && !a.suggestions.includes(cur.text) && cur.text) || '')}</textarea>
+      ${verbsRow().replace('<button class="verb" data-act="reply"><span class="k">r</span>Reply…</button>', '')}`;
+  } else if (a.kind === 'steps') {
+    const i = st.step, n = a.steps.length;
+    if (i >= n) {
+      body = `<div class="q">Walk finished: ${summary()}.</div>
+        <div class="why">Recording writes the run under Runs in TST-0103 and sets the check's result${Object.values(st.results).some((r) => r.v === 'fail') ? ', and files one issue per failure, at triage' : ''}.</div>
+        <div class="opts"><button class="opt primary" data-act="record"><span class="k">⏎</span>Record the run</button><button class="opt" data-act="restep">Back to step ${n}</button></div>`;
+    } else {
+      const el = document.createElement('div'); el.innerHTML = NOTES['TST-0103'].html;
+      const text = el.querySelector(`[data-a="${a.steps[i]}"]`).textContent;
+      const failing = st.results[i] && st.results[i].v === 'fail' && st.replyOpen;
+      body = `<div class="q">Step ${i + 1} of ${n}: ${esc(text)}</div>
+        <div class="opts">${['pass', 'partial', 'fail', 'blocked', 'na'].map((v, k) => `<button class="opt ${v === 'pass' ? 'good' : v === 'fail' ? 'bad' : ''} ${st.results[i] && st.results[i].v === v ? 'sel' : ''}" data-res="${v}"><span class="k">${k + 1}</span>${RESULT_LABEL[v]}</button>`).join('')}</div>
+        ${failing ? '<textarea class="reply" id="failnote" placeholder="What happened? One line; it becomes the issue\'s title. ⏎ to go on."></textarea>' : ''}
+        <div class="verbs"><button class="verb" data-act="stepback"><span class="k">k</span>‹ step</button><span class="later ${st.laterOpen ? 'open' : ''}"><button class="verb" data-act="later"><span class="k">l</span>Stop here ▾</button><span class="menu"><button data-act="later-go">Keep my place and close</button></span></span></div>`;
+    }
+  } else if (a.kind === 'design') {
+    const cur = st.picked;
+    body = `<div class="q">${esc(a.q)}</div><div class="why">${esc(a.why)}</div>
+      <div class="opts">${a.boards.map((b, i) => `<button class="opt ${cur === b ? 'sel good' : ''}" data-board-pick="${b}"><span class="k">${i + 1}</span>Board ${b}</button>`).join('')}
+      <button class="opt" data-act="another"><span class="k">a</span>Another round<span class="d">${(() => { const n = Object.values(st.pins).flat().length; return n === 1 ? '1 comment goes back' : n + ' comments go back'; })()}</span></button></div>
+      ${st.pinTarget ? `<textarea class="reply" id="pin" placeholder="Comment on board ${st.pinTarget} — ⏎ to pin it, Esc to cancel"></textarea>` : '<div class="why" style="margin-top:6px">Tip: click a board in the note to comment on it.</div>'}
+      <div class="verbs"><button class="verb send" data-act="send-design" ${cur || Object.values(st.pins).flat().length ? '' : 'disabled'}><span class="k">⏎</span>${cur ? 'Accept board ' + cur : 'Send comments'}</button></div>`;
+  }
+  bar.innerHTML = metaLine(s, a) + body;
+  const r = $('reply') || $('pin') || $('failnote');
+  if (r && (st.replyOpen || st.pinTarget || a.kind === 'question')) { if (a.kind !== 'question' || st.replyOpen) r.focus(); }
+}
+
+function sentPanel() {
+  const s = scenario();
+  const lines = s.asks.map((a, i) => `${i + 1}. ${a.q}\n   → ${describe(a, st.answers[i])}`).join('\n');
+  if (s.key === 'walk') return `<div class="done">✓ Run recorded in ${idHtml('TST-0103')}: ${summary()}. <button class="verb" data-act="reset">Walk again</button></div>`;
+  if (s.key === 'design') {
+    const pins = Object.entries(st.pins).flatMap(([k, v]) => v.map((p) => `Board ${k}: ${p}`));
+    return `<div class="done">${st.picked ? `✓ Board ${st.picked} accepted. Recorded under Decision record in ${idHtml('DES-0018')}.` : '✓ Comments sent; main draws round 3 in the same note.'}
+      <div class="msg">Message to main:\n${st.picked ? 'Board ' + st.picked + ' accepted.\n' : 'Another round, please.\n'}${pins.join('\n') || '(no comments)'}</div><button class="verb" data-act="reset">Start over</button></div>`;
+  }
+  const to = s.ended
+    ? 'The session that asked has ended. Kept in the note; the next session in your-sudoku is told at its first prompt.'
+    : 'Sent to <b>main</b>, the session that asked, as one message:';
+  return `<div class="done">✓ ${to}<div class="msg">${esc('Answers to your ' + (s.asks.length > 1 ? s.asks.length + ' questions' : 'question') + ':\n' + lines)}</div>
+    Each answer is also one line under Decision record in the note it is about. <button class="verb" data-act="reset">Start over</button></div>`;
+}
+
+function describe(a, ans) {
+  if (!ans) return '(not answered)';
+  if (a.kind === 'edit') return ans.v === 'accept' ? `Accept changes ${a.hunks.filter((h) => st.kept[h]).map((h) => h.slice(1)).join(' and ')}` + (ans.text ? ` — "${ans.text}"` : '') : 'Decline' + (ans.text ? ` — "${ans.text}"` : '');
+  if (a.kind === 'confirm') return ans.v;
+  if (a.kind === 'question') return `"${ans.text}"`;
+  const o = a.options[ans.i];
+  return (o ? o.label : 'Reply') + (ans.text ? ` — "${ans.text}"` : '');
+}
+
+function renderTerm() {
+  const s = scenario();
+  let lines = s.term.concat(st.termExtra);
+  if (st.sent && s.group && !s.ended) lines = lines.concat(['', `<span class="you">❯ Answers to your ${s.asks.length > 1 ? s.asks.length + ' questions' : 'question'} (from the cockpit) …</span>`, '<span class="a">✻ Reading the answers…</span>']);
+  if (st.sent && s.key === 'design') lines = lines.concat(['', '<span class="you">❯ Design round 2: answers from the cockpit …</span>']);
+  $('term').innerHTML = lines.join('<br>');
+  $('term').scrollTop = 9999;
+}
+
+function renderExplain() {
+  const e = scenario().explain;
+  $('explain').innerHTML = `<div><h3>What you see</h3><p>${e.see}</p></div><div><h3>What it replaces today</h3><p>${e.today}</p></div><div><h3>What it writes</h3><p>${e.writes}</p></div>`;
+}
+
+function render() { renderPicker(); renderLeft(); renderRight(); renderEditor(); renderBar(); renderTerm(); renderExplain(); }
+
+/* ---------------------------------------------------------------- actions */
+function go(i) { si = i; ai = 0; st = freshState(SCEN[si]); render(); }
+function goKey(k) { const i = SCEN.findIndex((s) => s.key === k); if (i >= 0) go(i); }
+
+function record(a, text) {
+  (st.record[a.note] = st.record[a.note] || []).push(text);
+}
+function answer(val) {
+  const s = scenario(), a = ask();
+  st.answers[ai] = Object.assign({}, st.answers[ai] || {}, val);
+  st.replyOpen = false; st.laterOpen = false;
+  if (s.round) {
+    // a round you start applies at once, with Undo
+    const label = describe(a, st.answers[ai]);
+    record(a, `2026-10-29 (user:edwin): ${esc(label)}`);
+    st.toast = `${idHtml(a.note)} → ${esc(label)}. Written to the note. <button data-act="undo">Undo</button>`;
+    st.lastIdx = ai;
+    if (ai < s.asks.length - 1) { setTimeout(() => { ai++; renderAll(); }, 650); }
+    else { st.toast += ' · Round done.'; }
+  } else if (ai < s.asks.length - 1) {
+    setTimeout(() => { ai++; renderAll(); }, 350);
+  }
+  renderAll();
+}
+function renderAll() { renderLeft(); renderRight(); renderEditor(); renderBar(); renderTerm(); }
+
+function send() {
+  const s = scenario();
+  if (!s.asks.every((_, i) => st.answers[i])) return;
+  s.asks.forEach((a, i) => { if (a.kind !== 'confirm') record(a, `2026-10-29 (user:edwin), answering main: ${esc(describe(a, st.answers[i]))}`); });
+  st.sent = true; renderAll();
+}
+
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('button, [data-go], .board, .chip');
+  if (!t) return;
+  const s = scenario();
+  if (t.dataset.s !== undefined) return go(+t.dataset.s);
+  if (t.id === 'theme') { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; return; }
+  if (t.dataset.go) { if (t.dataset.go === 'bar') return; return goKey(t.dataset.go); }
+  if (t.dataset.opt !== undefined) return answer({ i: +t.dataset.opt });
+  if (t.dataset.sugg !== undefined) return answer({ text: ask().suggestions[+t.dataset.sugg] });
+  if (t.dataset.keep) { st.kept[t.dataset.keep] = !st.kept[t.dataset.keep]; return renderAll(); }
+  if (t.dataset.res) return stepResult(t.dataset.res);
+  if (t.dataset.boardPick) { st.picked = st.picked === t.dataset.boardPick ? null : t.dataset.boardPick; return renderAll(); }
+  if (t.classList.contains('board') && s.key === 'design' && !st.sent) { st.pinTarget = t.dataset.board; return renderAll(); }
+  switch (t.dataset.act) {
+    case 'reply': st.replyOpen = !st.replyOpen; st.laterOpen = false; return renderBar();
+    case 'later': st.laterOpen = !st.laterOpen; return renderBar();
+    case 'later-go': st.laterOpen = false; st.toast = 'Put away. It comes back at the time you chose; nothing is written.'; return renderBar();
+    case 'next': if (ai < s.asks.length - 1) ai++; st.replyOpen = false; return renderAll();
+    case 'prev': if (ai > 0) ai--; st.replyOpen = false; return renderAll();
+    case 'send': return send();
+    case 'accept-edit': return answer({ v: 'accept' });
+    case 'decline-edit': return answer({ v: 'decline' });
+    case 'decline': st.toast = 'Skipped; it stays at triage.'; if (ai < s.asks.length - 1) ai++; return renderAll();
+    case 'allow': case 'deny':
+      st.answers[ai] = { v: t.dataset.act === 'allow' ? 'Allowed' : 'Denied' };
+      st.termExtra.push(t.dataset.act === 'allow' ? '<span class="f">  ⎿ Allowed in the cockpit by user:edwin</span>' : '<span class="f">  ⎿ Denied in the cockpit by user:edwin</span>');
+      ai++; return renderAll();
+    case 'showchange': st.showChange = !st.showChange; return renderAll();
+    case 'undo': { if (st.lastIdx === null) return; ai = st.lastIdx; const a = ask(); (st.record[a.note] || []).pop(); delete st.answers[ai]; st.lastIdx = null; st.toast = 'Undone. The note is as it was.'; return renderAll(); }
+    case 'record': st.sent = true; return renderAll();
+    case 'restep': st.step = ask().steps.length - 1; return renderAll();
+    case 'stepback': if (st.step > 0) st.step--; st.replyOpen = false; return renderAll();
+    case 'another': st.picked = null; st.sent = true; return renderAll();
+    case 'send-design': st.sent = true; if (st.picked) record(ask(), `2026-10-29 (user:edwin): board ${st.picked} accepted`); return renderAll();
+    case 'askagent': st.toast = 'Opens a text box here; what you type is sent to main as a prompt (today\'s dispatch).'; return renderBar();
+    case 'reset': return go(si);
+  }
+});
+
+document.addEventListener('mouseover', (ev) => {
+  const o = ev.target.closest('[data-opt]');
+  const a = ask();
+  if (!o || !a || !a.optionAnchors) return;
+  const ed = $('editor');
+  ed.querySelectorAll('[data-a]').forEach((e) => e.classList.remove('hl-on'));
+  ed.querySelector(`[data-a="${a.optionAnchors[+o.dataset.opt]}"]`)?.classList.add('hl-on');
+});
+
+function stepResult(v) {
+  const a = ask();
+  st.results[st.step] = { v };
+  if (v === 'fail') { st.replyOpen = true; return renderAll(); }
+  st.replyOpen = false; st.step = Math.min(st.step + 1, a.steps.length); renderAll();
+}
+
+document.addEventListener('keydown', (ev) => {
+  const s = scenario();
+  const tag = (ev.target.tagName || '').toLowerCase();
+  if (tag === 'textarea') {
+    if (ev.key === 'Escape') { st.replyOpen = false; st.pinTarget = null; renderBar(); }
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      ev.preventDefault();
+      const val = ev.target.value.trim();
+      if (ev.target.id === 'pin') { if (val) st.pins[st.pinTarget].push(val); st.pinTarget = null; return renderAll(); }
+      if (ev.target.id === 'failnote') { st.results[st.step].note = val; st.replyOpen = false; st.step++; return renderAll(); }
+      if (!val) return;
+      const a = ask();
+      if (a.kind === 'question') return answer({ text: val });
+      return answer({ text: val, i: (st.answers[ai] && st.answers[ai].i) ?? -1 });
+    }
+    return;
+  }
+  if (s.quiet || st.sent) return;
+  const a = ask(); if (!a) return;
+  const k = ev.key;
+  if (/^[1-9]$/.test(k)) {
+    // the key is used here; it must not also type into a box this opens
+    ev.preventDefault();
+    const n = +k - 1;
+    if (a.kind === 'choice' && a.options[n]) return answer({ i: n });
+    if (a.kind === 'question' && a.suggestions[n]) return answer({ text: a.suggestions[n] });
+    if (a.kind === 'edit') return answer({ v: n === 0 ? 'accept' : 'decline' });
+    if (a.kind === 'steps' && st.step < a.steps.length) return stepResult(['pass', 'partial', 'fail', 'blocked', 'na'][n] || 'pass');
+    if (a.kind === 'design' && a.boards[n]) { st.picked = a.boards[n]; return renderAll(); }
+  }
+  if (k === 'Enter') {
+    ev.preventDefault();
+    if (a.kind === 'confirm') return document.querySelector('[data-act="allow"]').click();
+    if (a.kind === 'steps' && st.step >= a.steps.length) { st.sent = true; return renderAll(); }
+    if (a.kind === 'design') return document.querySelector('[data-act="send-design"]')?.click();
+    if (s.group) return send();
+  }
+  if (k === 'r') { ev.preventDefault(); st.replyOpen = true; return renderBar(); }
+  if (k === 'l') { st.laterOpen = !st.laterOpen; return renderBar(); }
+  if (k === 'd' && a.kind === 'confirm') return document.querySelector('[data-act="deny"]').click();
+  if (k === 'j' && ai < s.asks.length - 1) { ai++; return renderAll(); }
+  if (k === 'k') { if (a.kind === 'steps' && st.step > 0) { st.step--; return renderAll(); } if (ai > 0) { ai--; return renderAll(); } }
+  if (k === 'a' && a.kind === 'design') { st.sent = true; return renderAll(); }
+});
+
+/* ---------------------------------------------------------------- start */
+(function init() {
+  const m = /[?&]theme=(light|dark)/.exec(location.search);
+  const dark = m ? m[1] === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  st = freshState(SCEN[si]);
+  render();
+})();
+</script>
+</body>
+</html>
