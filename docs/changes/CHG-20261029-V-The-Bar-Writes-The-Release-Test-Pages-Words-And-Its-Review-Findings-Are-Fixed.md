@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0793-The-Reviews-Findings-Are-Fixed]]"]
-commit: ""
+commit: "b178ef8"
 pr: ""
 impacts: ["src/project_os_cockpit/card_checks.py", "desktop/src/renderer/bar-checks.ts", "desktop/src/renderer/renderer.css", "tests/test_card_checks.py", "desktop/tests/bar-checks.test.mjs"]
 platforms: []
