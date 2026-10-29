@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0773-A-Test-Notes-Steps-Become-A-Checks-Card]]", "[[TASK-0774-The-Bar-Walks-The-Steps-One-At-A-Time]]", "[[TASK-0775-Send-Writes-The-Walk-Pages-Ledger-Events-And-A-Fail-Drafts-An-Issue]]"]
-commit: ""
+commit: "a3119dc"
 pr: ""
 impacts: ["src/project_os_cockpit/card_checks.py", "desktop/src/renderer/bar-checks.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", "tests/test_card_checks.py", "desktop/tests/bar-checks.test.mjs"]
 platforms: []
