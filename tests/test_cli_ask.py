@@ -8,6 +8,9 @@ back from the sidecar, because the card in the bar is what Edwin sees.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -142,10 +145,20 @@ def _first_card(port: int) -> dict:
     raise AssertionError("no card was filed")
 
 
+def _card(port: int, card_id: str) -> dict:
+    return _get(port, f"/api/cockpit/cards?card_id={card_id}")["card"]
+
+
+def _live(port: int, sid: str = "s-1") -> None:
+    _post(port, "/api/agent-hook", {"hook_event_name": "SessionStart", "session_id": sid,
+                                    "agent": "claude", "_cockpit_plugin": True})
+
+
 def test_wait_stays_until_the_answer_and_prints_it_and_it_is_not_typed_in_too(
         sidecar, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
     port = sidecar
     monkeypatch.setattr(cli, "ASK_POLL_SECONDS", 0.05)
+    monkeypatch.setattr(server_mod, "CARD_WAITER_GRACE_SECONDS", 0.3)
     _post(port, "/api/agent-hook", {"hook_event_name": "SessionStart", "session_id": "s-1",
                                     "agent": "claude", "_cockpit_plugin": True})
     th, result = _ask_in_thread(port, "--note", "REQ-0109", "--session", "s-1",
@@ -160,8 +173,11 @@ def test_wait_stays_until_the_answer_and_prints_it_and_it_is_not_typed_in_too(
     out = capsys.readouterr().out
     assert result == [0]
     assert "Edwin answered your card" in out and "Accept — option 2: No" in out
-    # The agent read the answer from the command; it is not typed in again.
-    assert body["card"]["delivery"]["state"] == "not-sent"
+    # The answer was held for the waiting command, which collected it: it is
+    # not typed in again, not even once the hold has run out (TASK-0789).
+    assert body["card"]["delivery"]["state"] == server_mod.CARD_HELD_FOR_WAITER
+    time.sleep(0.4)
+    assert _card(port, card["card_id"])["delivery"]["state"] == "not-sent"
     assert _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"] == []
 
 
@@ -192,17 +208,104 @@ def test_an_answer_after_the_agent_stopped_waiting_is_typed_in(sidecar, monkeypa
         raise KeyboardInterrupt
 
     monkeypatch.setattr(cli, "_sleep", interrupted)
-    monkeypatch.setattr(server_mod, "CARD_WAITER_FRESH_SECONDS", 0.0)
-    _post(port, "/api/agent-hook", {"hook_event_name": "SessionStart", "session_id": "s-1",
-                                    "agent": "claude", "_cockpit_plugin": True})
+    _live(port)
     assert _ask(port, "--note", "REQ-0109", "--session", "s-1", "--wait", "Reword it?") == 130
     [card] = _cards(port)
-    time.sleep(0.01)
+    # Ctrl-C told the sidecar, so the answer, given within a second of the
+    # last look, is typed in at once and not held for a command that is gone.
     status, body = _post(port, "/api/cockpit/cards/answer",
                          {"card_id": card["card_id"], "verb": "decline"}, SECRET)
     assert status == 200 and body["card"]["delivery"]["state"] == "sent"
     [delivery] = _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]
     assert card["card_id"] in delivery["prompt"]
+
+
+def test_ctrl_c_while_an_answer_is_held_for_the_command_types_it_in_at_once(
+        sidecar, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Edwin answers, and the agent presses Ctrl-C before the command's next
+    look. The command never printed the answer, so it is typed in now,
+    without waiting for the hold to run out (TASK-0789)."""
+    port = sidecar
+    _live(port)
+
+    def answered_then_interrupted(_seconds: float) -> None:
+        [card] = _cards(port)
+        status, body = _post(port, "/api/cockpit/cards/answer",
+                             {"card_id": card["card_id"], "verb": "decline"}, SECRET)
+        assert status == 200 and body["card"]["delivery"]["state"] == server_mod.CARD_HELD_FOR_WAITER
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_sleep", answered_then_interrupted)
+    assert _ask(port, "--note", "REQ-0109", "--session", "s-1", "--wait", "Reword it?") == 130
+    assert "Edwin answered" not in capsys.readouterr().out
+    [card] = _cards(port)
+    assert card["delivery"]["state"] == "sent"
+    [delivery] = _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]
+    assert card["card_id"] in delivery["prompt"]
+
+
+def test_a_killed_wait_still_gets_the_answer_typed_in(sidecar, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Bash timeout kills `cockpit ask --wait` with no chance to say so.
+    Edwin answers within seconds of its last look: the sidecar holds the
+    answer for the command, which never collects it, and then types it in
+    as the session's next prompt (TASK-0789)."""
+    port = sidecar
+    monkeypatch.setattr(server_mod, "CARD_WAITER_GRACE_SECONDS", 0.5)
+    _live(port)
+    src = Path(cli.__file__).resolve().parents[1]
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "project_os_cockpit.cli", "--cockpit-url", f"http://127.0.0.1:{port}",
+         "ask", "--note", "REQ-0109", "--session", "s-1", "--wait", "Reword it?"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        env={**os.environ, "PYTHONPATH": str(src)})
+    try:
+        card = _first_card(port)
+        # The command looks right after filing, which marks it as waiting.
+        time.sleep(0.5)
+        assert proc.poll() is None, proc.communicate()
+        proc.kill()
+        proc.wait(timeout=5)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    status, body = _post(port, "/api/cockpit/cards/answer",
+                         {"card_id": card["card_id"], "verb": "accept"}, SECRET)
+    assert status == 200, body
+    assert body["card"]["delivery"]["state"] == server_mod.CARD_HELD_FOR_WAITER
+    for _ in range(40):
+        if _card(port, card["card_id"])["delivery"]["state"] == "sent":
+            break
+        time.sleep(0.05)
+    assert _card(port, card["card_id"])["delivery"]["state"] == "sent"
+    [delivery] = _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]
+    assert card["card_id"] in delivery["prompt"]
+
+
+def test_an_answer_held_when_the_sidecar_stopped_is_not_held_for_ever(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The hold's timer lives in the sidecar. One restarted with an answer
+    still held holds it once more and then sends it on (TASK-0789)."""
+    docs = _make_workspace(tmp_path)
+    (docs / "requirements").mkdir()
+    (docs / "requirements" / "REQ-0109-Pro-Entitlement.md").write_text(REQ, encoding="utf-8")
+    monkeypatch.setattr(server_mod, "CARD_WAITER_GRACE_SECONDS", 60.0)
+    _server, httpd, port = _spin_up(docs, shell_secret=SECRET)
+    try:
+        assert _ask(port, "--note", "REQ-0109", "Reword it?") == 0
+        [card] = _cards(port)
+        _get(port, f"/api/cockpit/cards?card_id={card['card_id']}&waiting=1")
+        _, body = _post(port, "/api/cockpit/cards/answer", {"card_id": card["card_id"], "verb": "accept"}, SECRET)
+        assert body["card"]["delivery"]["state"] == server_mod.CARD_HELD_FOR_WAITER
+    finally:
+        httpd.shutdown()
+    monkeypatch.setattr(server_mod, "CARD_WAITER_GRACE_SECONDS", 0.2)
+    _server, httpd, port = _spin_up(docs, shell_secret=SECRET)
+    try:
+        time.sleep(0.6)
+        # No session is live in this workspace, so it waits for the next one.
+        assert _card(port, card["card_id"])["delivery"]["state"] == "waiting"
+    finally:
+        httpd.shutdown()
 
 
 def test_wait_reports_a_lapsed_card_with_its_assumption(capsys, monkeypatch: pytest.MonkeyPatch) -> None:

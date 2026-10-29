@@ -240,7 +240,8 @@ def cmd_focus(args: argparse.Namespace) -> int:
 
 
 #: How often `cockpit ask --wait` looks at its card. The sidecar counts the
-#: agent as waiting for 10 s after each look (server.CARD_WAITER_FRESH_SECONDS).
+#: agent as waiting for 10 s after each look (server.CARD_WAITER_FRESH_SECONDS),
+#: and holds an answer for it for 6 s (server.CARD_WAITER_GRACE_SECONDS).
 ASK_POLL_SECONDS = 2.0
 #: Looks in a row that may fail before `--wait` gives up: about a minute,
 #: long enough for the sidecar to restart.
@@ -415,6 +416,13 @@ def _wait_for_answer(base: str, card_id: str) -> int:
                     return 1
             _sleep(ASK_POLL_SECONDS)
     except KeyboardInterrupt:
+        # Tell the sidecar, so an answer it is holding for this command is
+        # typed in now. A command killed outright cannot say so; the sidecar
+        # then types the answer in once its hold runs out (TASK-0789).
+        try:
+            _post_json(base, "/api/cockpit/cards/stop-waiting", {"card_id": card_id})
+        except KeyboardInterrupt:
+            pass
         print(f"\ncockpit ask: stopped waiting. Card {card_id} stays open; "
               "Edwin's answer will arrive as your next prompt.", file=sys.stderr)
         return 130

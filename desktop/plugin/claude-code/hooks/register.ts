@@ -403,8 +403,23 @@ export function cardable(e: { tool: string }, beneath: { allow?: unknown; deny?:
   return e.tool === DIALOG_TOOL && !beneath.deny && !beneath.allow
 }
 
-/** Whether a command files a card. */
-export const FILES_A_CARD = /(^|[\s;&|(])cockpit\s+ask(\s|$)/
+/** Whether a command runs `cockpit ask`: as `cockpit` (a path to it
+ *  included), or as the Python module, `python -m project_os_cockpit.cli`. */
+export const FILES_A_CARD = /(^|[\s;&|(/])(cockpit|-m\s+project_os_cockpit(\.cli)?)(\s+--cockpit-url(=|\s+)\S+)?\s+ask(\s|$)/
+
+/** The line `cockpit ask` prints once the sidecar has filed its card. */
+const FILED_LINE = /^cockpit ask: card \S+ about \S+ is in the bar/m
+
+/** Whether a Bash call filed a card: it ran `cockpit ask`, did not fail,
+ *  and printed the line the command prints once the card is filed. A failed
+ *  run, a refusal and `cockpit ask --help` print no such line (TASK-0789). */
+export function filedACard(command: unknown, out: unknown): boolean {
+  if (typeof command !== 'string' || !FILES_A_CARD.test(command)) return false
+  const o = (out ?? {}) as { isError?: unknown; deny?: unknown; text?: unknown; result?: { stdout?: unknown } }
+  if (o.isError || o.deny) return false
+  const text = typeof o.text === 'string' ? o.text : o.result?.stdout
+  return typeof text === 'string' && FILED_LINE.test(text)
+}
 
 /** Phrases that ask Edwin for an answer without a question mark. */
 const ASKS = /\b(tell me (which|whether|if)|let me know|say (go|yes|which)|reply with|which (one|option)? ?do you (want|prefer)|once you('ve)? (answer|choose|confirm|decide|settle|agree|pick)\w*|when you (agree|settle|decide)\w*)\b/i
@@ -771,13 +786,14 @@ export const register: Register = on => {
   on('classic.SubagentStart', forward)
   on('classic.SubagentStop', forward)
 
-  on('tool.call', ($, e, next) => {
-    const command = (e as { command?: unknown }).command
-    if (e.tool === 'Bash' && typeof command === 'string' && FILES_A_CARD.test(command)) asking.cardFiled = true
+  on('tool.call', async ($, e, next) => {
     void preToolUsePayload($, e as unknown as Payload)
       .then(body => post($, body))
       .catch(() => undefined)
-    return next(e)
+    const out = await next(e)
+    // Only a run that filed a card spares the turn its reminder (TASK-0789).
+    if (e.tool === 'Bash' && filedACard((e as { command?: unknown }).command, out)) asking.cardFiled = true
+    return out
   })
 
   // Claude Code's question dialog becomes a card (TASK-0766). It is refused
