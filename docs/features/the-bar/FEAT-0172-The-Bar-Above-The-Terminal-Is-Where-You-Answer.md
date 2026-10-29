@@ -68,7 +68,7 @@ Out of scope: an agent filing cards (FEAT-0173), the other card kinds (FEAT-0174
 3. A card filed with no note is refused by the sidecar with a message saying a note is required.
 4. Each card offers exactly Accept, Change, Reply, Decline and Later, plus any options it carries; a key answers each.
 5. A permission prompt raised in the open project appears in the bar and in its project card; answering in either removes it from both within a second.
-6. The status row and the review desk use the same five words. The bar and the status row both write a dated Decision record line into the note, signed by whoever answered; the status row also changes the note's status, and the bar's answer to a question does not. *Was: "write the same record as the bar", which did not say what the record is.*
+6. The status row and the review desk use the same five words. The bar and the status row both write a dated Decision record line into the note, signed by whoever answered; the status row writes it only when a reason is typed in its "why" box, as FEAT-0095 set (Edwin, 2026-10-29, after the agent pre-walk of TST-0114 found the conflict); the status row also changes the note's status, and the bar's answer to a question does not. *Was: "write the same record as the bar", which did not say what the record is.*
 7. Later hides a card and brings it back at the next pause, after an hour, or when its note changes, whichever comes first.
 
 ## Findings
