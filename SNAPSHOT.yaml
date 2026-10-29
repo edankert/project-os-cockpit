@@ -141,7 +141,7 @@ items:
     FEAT-0171:
       file: "docs/features/sidecar-for-live-sessions/FEAT-0171-A-Project-With-A-Live-Claude-Session-Has-A-Sidecar.md"
       title: "A project with a live Claude session has a sidecar even before it is opened, so its card can answer its permission prompts"
-      status: planned
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0755]
@@ -1110,12 +1110,12 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0754:
       file: docs/features/shell-signed-answers/plan/tasks/TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered.md
-      status: backlog
+      status: done
       parent: FEAT-0170
       phase: "[[PHASE-047]]"
     TASK-0755:
       file: docs/features/sidecar-for-live-sessions/plan/tasks/TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session.md
-      status: backlog
+      status: doing
       parent: FEAT-0171
       phase: "[[PHASE-047]]"
     TASK-0752:
@@ -4328,7 +4328,7 @@ metrics:
     features_total: 177
     features_done: 136
     tasks_total: 749
-    tasks_done: 705
+    tasks_done: 706
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

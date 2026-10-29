@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0171
 aliases: ["FEAT-0171"]
 title: "A project with a live Claude session has a sidecar even before it is opened, so its card can answer its permission prompts"
-status: planned
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

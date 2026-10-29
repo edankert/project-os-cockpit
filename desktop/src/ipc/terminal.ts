@@ -83,7 +83,7 @@ function tmuxBinary(): string | null {
   return tmuxResolved;
 }
 
-function tmuxSessionName(workspaceId: string): string {
+export function tmuxSessionName(workspaceId: string): string {
   return `cockpit-${workspaceId.replace(/[^A-Za-z0-9_-]/g, '-')}`.slice(0, 48);
 }
 
@@ -419,6 +419,25 @@ export function foregroundCommand(workspaceId: string): Promise<string | null> {
         '#{pane_current_command}'],
       { timeout: 3000 },
       (err, stdout) => resolve(err ? null : (String(stdout).trim() || null)));
+  });
+}
+
+/** Every pane on the cockpit's tmux socket: its session's name and the
+ *  pid of the shell it runs (FEAT-0171). Empty when tmux is missing or no
+ *  server runs. */
+export function listTmuxPanes(): Promise<{ session: string; pid: number }[]> {
+  const tmux = tmuxBinary();
+  if (!tmux) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    execFile(tmux, ['-L', TMUX_SOCKET, 'list-panes', '-a', '-F', '#{session_name} #{pane_pid}'],
+      { timeout: 3000 },
+      (err, stdout) => {
+        if (err) { resolve([]); return; }
+        resolve(String(stdout).split('\n').map((line) => {
+          const [session, pid] = line.trim().split(' ');
+          return { session, pid: Number(pid) };
+        }).filter((p) => p.session && Number.isInteger(p.pid) && p.pid > 0));
+      });
   });
 }
 

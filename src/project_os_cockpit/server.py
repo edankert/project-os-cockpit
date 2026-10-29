@@ -18,6 +18,7 @@ import atexit
 import collections
 import datetime as _dt
 import base64
+import getpass
 import hmac
 import binascii
 import json
@@ -688,6 +689,14 @@ def _cwd_within_root(cwd: str, project_root: Path) -> bool:
     root = root.casefold()
     return cand == root or cand.startswith(root + os.sep)
 
+
+def _os_username() -> str:
+    """The Mac user the cockpit runs as: the person behind the shell's
+    secret (TASK-0754)."""
+    try:
+        return getpass.getuser() or "unknown"
+    except Exception:  # noqa: BLE001 — no passwd entry; never fail a write over it
+        return "unknown"
 
 def _make_handler(
     docs_root: Path, index: Index, bus: EventBus,
@@ -2314,6 +2323,33 @@ def _make_handler(
             )
             return False
 
+        def _has_shell_secret(self) -> bool:
+            """Whether this request carries the desktop shell's secret, without
+            answering it (TASK-0754). The shell adds the secret to every write
+            the cockpit window sends for Edwin; nothing else holds it."""
+            given = self.headers.get("X-Cockpit-Secret") or ""
+            return bool(shell_secret) and hmac.compare_digest(
+                given.encode("utf-8"), shell_secret.encode("utf-8"))
+
+        def _who(self, claimed: Any) -> str:
+            """The name a write is recorded under (TASK-0754, REQ-0028).
+
+            Only the desktop shell holds the secret, so a write carrying it
+            is trusted to name who acted. The cockpit window names nobody and
+            is recorded as Edwin, under his OS username; a delegated
+            principal names itself (Edwin, 2026-10-14). Any other write is an
+            agent's. Its own label is kept (`model:…`), but a claim to be a
+            person (`user:…`) or no claim at all is recorded as `agent`.
+            Nothing is refused for lacking the secret: Edwin, 2026-10-29,
+            "Record who, refuse nothing".
+            """
+            text = str(claimed or "").strip()
+            if self._has_shell_secret():
+                return text or "user:" + _os_username()
+            if not text or text.lower().startswith("user:"):
+                return "agent"
+            return text
+
         def _read_json_body(self, max_bytes: int | None = None) -> dict[str, Any] | None:
             """The request body as JSON, or ``None`` (already responded).
 
@@ -2529,7 +2565,7 @@ def _make_handler(
                 result = note_writes.stamp_review(
                     index,
                     str(body.get("id") or ""),
-                    reviewer=str(body.get("reviewer") or ""),
+                    reviewer=self._who(body.get("reviewer")),
                     verdict=str(body.get("verdict") or ""),
                     status=(str(body["status"]) if body.get("status") else None),
                     mtime=(float(body["mtime"]) if body.get("mtime") is not None else None),
@@ -2569,7 +2605,7 @@ def _make_handler(
                 result = note_writes.stamp_decision(
                     index,
                     str(body.get("id") or ""),
-                    reviewer=str(body.get("reviewer") or ""),
+                    reviewer=self._who(body.get("reviewer")),
                     accept=bool(body.get("accept")),
                     mtime=(float(body["mtime"]) if body.get("mtime") is not None else None),
                 )
@@ -2637,7 +2673,7 @@ def _make_handler(
                     index,
                     str(body.get("id") or ""),
                     to_status=str(body.get("to") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     severity=str(body.get("severity") or ""),
                     note=str(body.get("note") or ""),
                     option=str(body.get("option") or ""),
@@ -2679,7 +2715,7 @@ def _make_handler(
                     criterion=str(body.get("criterion") or ""),
                     evidence=str(body.get("evidence") or ""),
                     reason=str(body.get("reason") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     mtime=(float(body["mtime"]) if body.get("mtime") is not None else None),
                 )
             except note_writes.WriteError as exc:
@@ -2747,7 +2783,7 @@ def _make_handler(
                         #: [[ISS-0290]] — the other front door onto the same
                         #: writer. Optional here too, and for the same reason.
                         platform=str(body.get("platform") or ""),
-                        actor=str(body.get("actor") or ""),
+                        actor=self._who(body.get("actor")),
                     )
                 except note_writes.WriteError as exc:
                     self._respond_json({"ok": False, "error": exc.message},
@@ -2770,7 +2806,7 @@ def _make_handler(
                     component=str(body.get("component") or ""),
                     phase=str(body.get("phase") or ""),
                     related=[str(r) for r in related],
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                 )
             except note_writes.WriteError as exc:
                 self._respond_json({"ok": False, "error": exc.message},
@@ -2807,7 +2843,7 @@ def _make_handler(
                 result, answered = approval_store.answer_open(
                     str(body.get("approval_id") or ""),
                     decision=str(body.get("decision") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                 )
             except ValueError as exc:
                 self._respond_json({"ok": False, "error": str(exc)},
@@ -2938,7 +2974,7 @@ def _make_handler(
                     index, docs_root, str(body.get("id") or ""),
                     png_base64=png_b64,
                     caption=str(body.get("caption") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                 )
             except note_writes.WriteError as exc:
                 self._respond_json({"ok": False, "error": exc.message},
@@ -2993,7 +3029,7 @@ def _make_handler(
                     skipped=int(body.get("skipped") or 0),
                     issues=[str(i) for i in issues],
                     complete=bool(body.get("complete", True)),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     mtime=body.get("mtime"),
                 )
             except note_writes.WriteError as exc:
@@ -3142,7 +3178,7 @@ def _make_handler(
                         docs_root, index, check_id=check_id,
                         platform=platform, verdict=verdict,
                         reason=str(body.get("reason") or ""),
-                        by=str(body.get("by") or ""),
+                        by=self._who(body.get("by")),
                         method=str(body.get("method") or "manual"),
                         change=str(body.get("change") or ""),
                         evidence=body.get("evidence") or None,
@@ -3246,7 +3282,7 @@ def _make_handler(
                     index,
                     str(body.get("id") or ""),
                     tag=str(body.get("tag") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     mtime=(float(body["mtime"])
                            if body.get("mtime") is not None else None),
                 )
@@ -3289,7 +3325,7 @@ def _make_handler(
                     # `note_writes`, not here — the other front door gets the
                     # same refusal for free.
                     reason=str(body.get("reason") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     mtime=(float(body["mtime"])
                            if body.get("mtime") is not None else None),
                 )
@@ -3323,7 +3359,7 @@ def _make_handler(
                     index,
                     str(body.get("id") or ""),
                     verified=[str(v) for v in raw] if isinstance(raw, list) else [],
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     mtime=(float(body["mtime"])
                            if body.get("mtime") is not None else None),
                 )
@@ -3361,7 +3397,7 @@ def _make_handler(
                     #: acceptance endpoint and every verdict of this cycle
                     #: their answer, and it creates the ledger to walk into.
                     platform=str(body.get("platform") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                 )
             except note_writes.WriteError as exc:
                 self._respond_json({"ok": False, "error": exc.message},
@@ -3403,7 +3439,7 @@ def _make_handler(
                              else str(body.get("version"))),
                     platform=(None if body.get("platform") is None
                               else str(body.get("platform"))),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     mtime=(float(body["mtime"])
                            if body.get("mtime") is not None else None),
                 )
@@ -3441,7 +3477,7 @@ def _make_handler(
                     index, release_id,
                     reason=str(body.get("reason") or ""),
                     superseded_by=str(body.get("superseded_by") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                     mtime=(float(body["mtime"])
                            if body.get("mtime") is not None else None),
                 )
@@ -3475,7 +3511,7 @@ def _make_handler(
                 result = note_writes.delete_release(
                     index, docs_root,
                     str(body.get("release") or body.get("id") or ""),
-                    actor=str(body.get("actor") or ""),
+                    actor=self._who(body.get("actor")),
                 )
             except note_writes.WriteError as exc:
                 self._respond_json({"ok": False, "error": exc.message},
@@ -3513,7 +3549,7 @@ def _make_handler(
                     checks=checks,
                     mark=str(body.get("mark") or body.get("verdict") or ""),
                     reason=str(body.get("reason") or ""),
-                    by=str(body.get("by") or ""),
+                    by=self._who(body.get("by")),
                     platform=str(body.get("platform") or ""),
                 )
             except note_writes.WriteError as exc:
@@ -3553,7 +3589,7 @@ def _make_handler(
                     outcome=str(body.get("outcome") or ""),
                     steps=[s for s in steps if isinstance(s, dict)]
                     if isinstance(steps, list) else [],
-                    runner=str(body.get("runner") or ""),
+                    runner=self._who(body.get("runner")),
                     mtime=(float(body["mtime"]) if body.get("mtime") is not None else None),
                     aborted=bool(body.get("aborted")),
                 )

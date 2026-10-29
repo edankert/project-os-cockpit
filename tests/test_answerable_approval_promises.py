@@ -175,15 +175,17 @@ def test_a_sidecar_started_as_the_shell_starts_it_leaks_its_secret_nowhere(tmp_p
 
 def test_only_the_main_process_reads_the_secret():
     """The shell side: `sidecarSecretFor` is the only way to the secret, and
-    only the dispatch queue and the approval answer call it. Neither the
-    instrument directory, the terminal's environment nor the renderer does."""
+    only the dispatch queue, the approval answer and the window's write
+    channel (TASK-0754, which posts for the window so the window never holds
+    it) call it. Neither the instrument directory, the terminal's environment
+    nor the renderer does."""
     src = REPO / "desktop" / "src"
     callers = sorted(
         str(p.relative_to(src)) for p in src.rglob("*.ts")
         if re.search(r"\bsidecarSecretFor\(", p.read_text(encoding="utf-8"))
         and "export function sidecarSecretFor" not in p.read_text(encoding="utf-8")
     )
-    assert callers == ["ipc/approvals.ts", "ipc/dispatch-queue.ts"], callers
+    assert callers == ["ipc/approvals.ts", "ipc/dispatch-queue.ts", "ipc/sidecar-write.ts"], callers
     for name in ("agent-instrument.ts", "terminal.ts"):
         text = (src / "ipc" / name).read_text(encoding="utf-8")
         assert "secret" not in text.lower(), f"{name} mentions the secret"

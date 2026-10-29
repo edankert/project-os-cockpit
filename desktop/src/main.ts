@@ -23,6 +23,8 @@ import {
 import { refreshCodexLaunchers } from './ipc/agent-instrument';
 import { registerDispatchIpc } from './ipc/dispatch-queue';
 import { registerApprovalIpc } from './ipc/approvals';
+import { registerSidecarWriteIpc } from './ipc/sidecar-write';
+import { startLiveSessionSidecars } from './ipc/live-sessions';
 import { registerAgentsFleetIpc } from './ipc/agents-fleet';
 import { registerFleetHealthIpc, stopFleetHealth } from './ipc/fleet-health';
 import { isHomeWindow, openHomeWindow, registerHomeWindowIpc } from './ipc/home-window';
@@ -505,6 +507,10 @@ app.whenReady().then(() => {
   registerTerminalIpc({ getActiveWindow: () => mainWindow });
   registerDispatchIpc();
   registerApprovalIpc();
+  registerSidecarWriteIpc();
+  // A project with a live Claude session gets its sidecar even when it is
+  // not opened, so its card can answer its prompts (FEAT-0171).
+  startLiveSessionSidecars(() => mainWindow);
   registerAgentsFleetIpc();
   // Per-workspace validator state across the fleet (FEAT-0028 / TASK-0248).
   registerFleetHealthIpc({ getAllWindows: () => Array.from(allWindows) });

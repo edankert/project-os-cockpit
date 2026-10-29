@@ -32,3 +32,13 @@ What a person would notice: the first page takes longer to appear after a restar
 
 - The open project's page takes visibly longer to be ready after a restart than before TASK-0755.
 - A sidecar fails to start with a port or file-watcher error.
+
+## Measured 2026-10-29 (TASK-0755)
+
+Three runs each, on Edwin's Mac, with the real repositories' `docs/` folders:
+
+- **The open project's sidecar alone** (project-os-cockpit) answered `/healthz` after 0.54, 0.54 and 0.53 s.
+- **Eight more** (articles, edankert.com, obsidian-supernote-sync, project-os, project-os-bench, project-os-deck, project-os-dev, your-applications.com), started one at a time as the shell does, were all answering 1.1 s later in each run (1.63, 1.71 and 1.63 s from the first start).
+- **Memory:** each extra sidecar used 35 to 50 MB (resident), so eight used about 320 MB.
+
+The shell starts the extra sidecars 4 s after start-up, one at a time, by when the open project's sidecar has been ready for over 3 s. So the first page is not slowed by them. Live sessions on 2026-10-29: 8 of the 11 cockpit terminals ran Claude.

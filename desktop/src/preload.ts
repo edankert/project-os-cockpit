@@ -224,6 +224,10 @@ const api = {
       return () => ipcRenderer.removeListener('dispatch:delivered', handler);
     },
   },
+  // A write for Edwin (TASK-0754): the route and body only. The main
+  // process adds the shell's secret, so the sidecar records it as his.
+  sidecarWrite: (workspaceId: string, path: string, body: unknown) =>
+    ipcRenderer.invoke('sidecar:write', workspaceId, path, body),
   // Permission prompts answered from the cockpit (FEAT-0159). `answer` names
   // the decision only: the main process adds the secret and the actor.
   approvals: {

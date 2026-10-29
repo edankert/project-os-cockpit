@@ -197,6 +197,8 @@ interface CockpitApi {
     onQueueChanged: (cb: (ev: { workspaceId: string; items: QueuedDispatch[] }) => void) => () => void;
     onDelivered: (cb: (ev: { workspaceId: string; item: QueuedDispatch; mode: string; warning?: string }) => void) => () => void;
   };
+  /** A write for Edwin: the main process adds the shell's secret (TASK-0754). */
+  sidecarWrite?: (workspaceId: string, path: string, body: unknown) => Promise<{ status: number; json: unknown; error?: string }>;
   approvals: {
     list: () => Promise<Record<string, ApprovalView[]>>;
     /** The decision only: the main process adds the secret and the actor. */
@@ -2129,14 +2131,10 @@ async function performNoteAction(
   // binding with it ([[RISK-0009]]). `action.endpoint` is empty for every type
   // today, and the branch would be re-added here if one ever needs its own.
   try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/notes/transition`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: noteId, to: action.to, actor: 'user:edwin',
-        ...(note.trim() ? { note: note.trim() } : {}),
-        ...(option.trim() ? { option: option.trim() } : {}),
-      }),
+    const resp = await sidecarPost('/api/notes/transition', {
+      id: noteId, to: action.to,
+      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(option.trim() ? { option: option.trim() } : {}),
     });
     const data = (await resp.json()) as { ok?: boolean; error?: string };
     if (!resp.ok || !data.ok) {
@@ -2302,16 +2300,11 @@ async function submitTick(
   const noteId = currentNoteId;
   if (!sidecarBaseUrl || !noteId) return;
   try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/notes/tick`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: noteId,
-        criterion,
-        evidence: form === 'tick' ? text : '',
-        reason: form === 'reconcile' ? text : '',
-        actor: 'user:edwin',
-      }),
+    const resp = await sidecarPost('/api/notes/tick', {
+      id: noteId,
+      criterion,
+      evidence: form === 'tick' ? text : '',
+      reason: form === 'reconcile' ? text : '',
     });
     const data = (await resp.json()) as { ok?: boolean; error?: string };
     if (!resp.ok || !data.ok) {
@@ -2931,13 +2924,9 @@ docView.addEventListener('change', async (e) => {
   //: case, so leaving it off is safe rather than silent.
   const raw = tgt.dataset.raw;
   try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/notes/check-toggle`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        path: pathOnly, index: idx, checked: desired,
-        ...(typeof raw === 'string' && raw.trim() ? { raw } : {}),
-      }),
+    const resp = await sidecarPost('/api/notes/check-toggle', {
+      path: pathOnly, index: idx, checked: desired,
+      ...(typeof raw === 'string' && raw.trim() ? { raw } : {}),
     });
     if (!resp.ok) {
       tgt.checked = !desired; // revert optimistic update
@@ -7689,12 +7678,31 @@ function buildProposalView(detail: ReviewDetail): HTMLElement {
   return wrap;
 }
 
-async function postJson(path: string, body: unknown): Promise<Record<string, unknown>> {
-  const resp = await fetch(`${sidecarBaseUrl}${path}`, {
+/** POST a write to the active workspace's sidecar for Edwin (TASK-0754).
+ *
+ *  Goes through the main process, which adds the shell's secret, so the
+ *  sidecar records the write as Edwin's. The window never holds the secret
+ *  and names nobody: the sidecar takes the name from the secret. Answers
+ *  with a `Response`, so callers read it as they read `fetch`'s. Outside the
+ *  shell (the test harness) there is no bridge, and the write goes direct and
+ *  is recorded as an agent's. */
+async function sidecarPost(path: string, body: unknown): Promise<Response> {
+  if (cockpitApi?.sidecarWrite && activeId) {
+    const r = await cockpitApi.sidecarWrite(activeId, path, body);
+    if (r.status === 0) throw new TypeError(r.error || "the cockpit's server did not answer");
+    return new Response(JSON.stringify(r.json ?? {}), {
+      status: r.status, headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  return fetch(`${sidecarBaseUrl}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+}
+
+async function postJson(path: string, body: unknown): Promise<Record<string, unknown>> {
+  const resp = await sidecarPost(path, body);
   const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
   if (!resp.ok || data.ok === false) {
     throw new Error(String(data.error || `HTTP ${resp.status}`));
@@ -7773,7 +7781,7 @@ function buildDesignReviewView(detail: ReviewDetail): HTMLElement {
 
   const decide = (accept: boolean, said: string): void => {
     void postJson('/api/notes/decide', {
-      id: note.id, reviewer: 'user:edwin', accept,
+      id: note.id, accept,
     }).then((res) => {
       if (res && (res as { ok?: boolean }).ok === false) {
         say(`Could not record: ${(res as { error?: string }).error}`, true);
@@ -7788,7 +7796,7 @@ function buildDesignReviewView(detail: ReviewDetail): HTMLElement {
   btn('Accept', 'review-btn is-good', () => decide(true, `${note.id} accepted.`));
   btn('Request changes', 'review-btn is-primary', () => {
     void postJson('/api/notes/review', {
-      ids: [note.id], reviewer: 'user:edwin', verdict: 'changes-requested',
+      ids: [note.id], verdict: 'changes-requested',
       comment: comment.value,
     }).then(() => {
       say(`Changes requested on ${note.id}.`);
@@ -7864,7 +7872,6 @@ async function acceptProposalSet(
   for (const item of ticked) {
     await postJson('/api/notes/review', {
       id: item.id,
-      reviewer: 'user:edwin',
       // Deliberately NOT `approved`: that is close-out's verdict, and a
       // plan acceptance must never satisfy the verification gate.
       verdict: 'plan-accepted',
@@ -7890,7 +7897,7 @@ async function rejectProposalSet(
 ): Promise<string> {
   for (const item of items) {
     await postJson('/api/notes/review', {
-      id: item.id, reviewer: 'user:edwin',
+      id: item.id,
       // A rejection records a rejection. An earlier cut stamped
       // `plan-accepted` alongside `cancelled` because the endpoint took
       // only one verdict, which left the durable record reading as an
@@ -8043,7 +8050,7 @@ function buildSingleNoteReview(detail: ReviewDetail): HTMLElement {
       accept.disabled = true;
       decline.disabled = true;
       void postJson('/api/notes/decide', {
-        id: note.id, reviewer: 'user:edwin', accept: isAccept,
+        id: note.id, accept: isAccept,
       }).then((res) => {
         const status = (res.result as { status?: string } | undefined)?.status;
         if (feedback) {
@@ -8560,7 +8567,7 @@ function buildReleasePage(d: ReleasePayload, releaseId: string): HTMLElement {
       err.hidden = true;
       try {
         const res = await postJson('/api/notes/release-prepare',
-          { version, platform: picker.value, actor: 'user:edwin' }) as
+          { version, platform: picker.value }) as
           { ok?: boolean; error?: string };
         if (res && res.ok) {
           showStatus(`Preparing ${version}`, 'info');
@@ -8713,7 +8720,7 @@ function buildReleasePage(d: ReleasePayload, releaseId: string): HTMLElement {
         shipErr.hidden = true;
         try {
           const res = await postJson('/api/notes/release-mark-released',
-            { id: d.id, actor: 'user:edwin' }) as { commands?: string[] };
+            { id: d.id }) as { commands?: string[] };
           // The commands are SHOWN, not run. Displayed in the pane rather
           // than a toast because a person has to copy them.
           const box = document.createElement('pre');
@@ -9087,7 +9094,7 @@ function buildReleasePage(d: ReleasePayload, releaseId: string): HTMLElement {
       if (answer === null) return;
       const verified = answer.split(',').map((v) => v.trim()).filter(Boolean);
       const res = await postJson('/api/notes/release-verified',
-        { id: d.id, verified, actor: 'user:edwin' }) as { ok?: boolean; error?: string };
+        { id: d.id, verified }) as { ok?: boolean; error?: string };
       if (res?.ok) { void renderReleasePage(releaseId); }
       else { showStatus(String(res?.error || 'refused'), 'error'); }
     })());
@@ -9288,7 +9295,7 @@ async function settleReleaseChecks(
       release: d.id,
       checks: rows.map((r) => r.id || r.number).filter(Boolean),
       mark: chosen.verdict, reason: chosen.reason,
-      by: 'user:edwin', platform: d.platform || '',
+      platform: d.platform || '',
     }) as { count?: number; refused?: Array<{ id: string; error: string }> };
     const refused = res.refused ?? [];
     //: **A part-written batch says so.** The ledger is append-only, so the
@@ -9744,7 +9751,7 @@ function buildReleaseIdentity(
     try {
       const res = await postJson('/api/notes/release-update', {
         release: d.id, version: version.value.trim(),
-        platform: picker.value, actor: 'user:edwin',
+        platform: picker.value,
       }) as { changed?: string[]; stale_stem?: boolean; stem?: string };
       const changed = res.changed ?? [];
       showStatus(changed.length
@@ -9838,7 +9845,7 @@ function buildReleaseIdentity(
         try {
           await postJson('/api/notes/release-abandon', {
             release: d.id, reason: why.value.trim(),
-            superseded_by: successor.value.trim(), actor: 'user:edwin',
+            superseded_by: successor.value.trim(),
           });
           showStatus(`${d.id} abandoned — the note and its reason stay`, 'info');
           scheduleHide(6000);
@@ -9881,7 +9888,7 @@ function buildReleaseIdentity(
           }
           try {
             await postJson('/api/notes/release-delete',
-              { release: d.id, actor: 'user:edwin' });
+              { release: d.id });
             showStatus(`${d.id} deleted`, 'info');
             void loadWsNav();
             void navigateTo('~release/next');
@@ -10271,7 +10278,7 @@ async function postCheckVerdict(
       // outright in a repo that keeps ledgers, so the failure is loud rather
       // than a second source for one fact.
       platform,
-      by: 'user:edwin', method: 'manual',
+      method: 'manual',
       ...(evidence.length ? { evidence } : {}),
     });
   } catch (err: unknown) {
@@ -11787,7 +11794,6 @@ function buildTestRunner(detail: ReviewDetail): HTMLElement {
         id: note.id,
         outcome: aborted ? '' : outcome,
         aborted,
-        runner: 'user:edwin',
         mtime: detail.mtime,
         steps: recorded.map((r) => ({
           // `expected` travels so the draft can quote it: the server shapes
@@ -15493,16 +15499,11 @@ function openCapture(opts: { title?: string; body?: string; related?: string[] }
     hint.textContent = 'filing…';
     void (async () => {
       try {
-        const resp = await fetch(`${sidecarBaseUrl}/api/notes/create`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'issue',
-            title,
-            body: opts.body || '',
-            related: seedRelated.map((id) => `[[${id}]]`),
-            actor: 'user:edwin',
-          }),
+        const resp = await sidecarPost('/api/notes/create', {
+          type: 'issue',
+          title,
+          body: opts.body || '',
+          related: seedRelated.map((id) => `[[${id}]]`),
         });
         const data = (await resp.json()) as
           { ok?: boolean; error?: string; result?: { id?: string } };
@@ -18348,11 +18349,7 @@ async function cancelDelivery(d: Delivery): Promise<void> {
   if (!sidecarBaseUrl) return;
   const label = `${d.verb ?? 'default'} ${d.id}`;
   try {
-    const resp = await fetch(`${sidecarBaseUrl}/api/cockpit/deliveries/cancel`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ did: d.did }),
-    });
+    const resp = await sidecarPost('/api/cockpit/deliveries/cancel', { did: d.did });
     const data = await resp.json() as { ok?: boolean; error?: string; delivery?: Delivery & { started_at?: string } };
     if (resp.ok && data.delivery) {
       applyDeliveryEvent(data.delivery);

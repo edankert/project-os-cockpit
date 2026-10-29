@@ -173,15 +173,23 @@ function killSidecarFor(workspaceId: string): void {
   killProcess(record.process);
 }
 
+/** `background`: start the sidecar of a project that is not being opened, so
+ *  its live Claude session can be answered from its card (FEAT-0171). It
+ *  does not mark the project opened, does nothing if a sidecar runs already,
+ *  and reports a failure to the log rather than to the page on screen. */
+interface SpawnOptions { background?: boolean }
+
 async function spawnSidecar(
   workspace: Workspace,
   window: BrowserWindow,
+  opts: SpawnOptions = {},
 ): Promise<void> {
   // If a sidecar already exists for this workspace AND its process is
   // still alive, re-bind the window and re-emit `ready` so the renderer
   // picks up where it left off. No new spawn → no new port consumed.
   const existing = sidecars.get(workspace.id);
   if (existing && existing.process.exitCode == null && existing.process.signalCode == null) {
+    if (opts.background) return;
     existing.windowId = window.id;
     subscribeAgentFocus(window, existing.url, workspace.id);
     setSidecarUrl(workspace.id, existing.url);
@@ -284,12 +292,13 @@ async function spawnSidecar(
         : 'sidecar did not respond to /healthz within 10s',
       stderrTail: stderrTail.slice(-10).join('\n') || undefined,
     };
-    send(window, { kind: 'failed', payload });
+    if (opts.background) console.warn(`[sidecar] ${workspace.id}: ${payload.reason}`);
+    else send(window, { kind: 'failed', payload });
     killProcess(child);
     return;
   }
 
-  await markOpened(workspace.id);
+  if (!opts.background) await markOpened(workspace.id);
   subscribeAgentFocus(window, url, workspace.id);
   // Point the instrumentation scripts (FEAT-0019) at the live sidecar.
   setSidecarUrl(workspace.id, url);
@@ -305,6 +314,16 @@ async function spawnSidecar(
     url,
   };
   send(window, { kind: 'ready', payload: readyPayload });
+}
+
+/** Start a project's sidecar without opening it (FEAT-0171, TASK-0755). */
+export function startSidecarInBackground(workspace: Workspace, window: BrowserWindow): Promise<void> {
+  return spawnSidecar(workspace, window, { background: true });
+}
+
+/** Whether a workspace's sidecar process is running. */
+export function hasLiveSidecar(workspaceId: string): boolean {
+  return sidecarUrlFor(workspaceId) !== null;
 }
 
 /** The approval wait the sidecar is given (FEAT-0159). `null`, no limit,
