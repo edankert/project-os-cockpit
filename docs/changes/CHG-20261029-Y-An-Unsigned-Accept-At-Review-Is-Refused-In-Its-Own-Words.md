@@ -8,7 +8,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0804-An-Unsigned-Accept-At-Review-Is-Refused-In-Its-Own-Words]]"]
-commit: ""
+commit: "6bdf138"
 impacts: ["src/project_os_cockpit/card_item.py"]
 ---
 
