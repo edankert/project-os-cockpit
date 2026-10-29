@@ -2305,7 +2305,7 @@ items:
     ISS-0301:
       file: "docs/issues/ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints.md"
       title: "A web page shown in the cockpit's viewer can change your notes through the sidecar, because the sidecar accepts any request that comes from this machine"
-      status: open
+      status: fixed
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       severity: medium
@@ -4465,7 +4465,7 @@ metrics:
     test_cases_total: 182
     test_cases_passing: 181
     tests_failing: 0
-    issues_open: 19
+    issues_open: 18
     issues_triage: 3
     risks_open: 13
     releases_total: 1

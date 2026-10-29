@@ -3,11 +3,11 @@ type: "[[issue]]"
 id: ISS-0301
 aliases: ["ISS-0301"]
 title: "A web page shown in the cockpit's viewer can change your notes through the sidecar, because the sidecar accepts any request that comes from this machine"
-status: open
+status: fixed
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-09-12
-updated: 2026-10-29
+updated: "2026-10-29"
 reported_by: review
 source: ["Independent review of FEAT-0147/FEAT-0148, 2026-09-12, finding 9: 'the sandbox denies reads, not writes ... a framed page has allow-scripts, knows its sidecar URL from location, and originates on the machine, so _require_loopback passes; it cannot read the reply and does not need to'"]
 severity: medium
@@ -153,3 +153,13 @@ A write sent by a page in a frame, or by a page on another site, is now refused 
 **Still not made:** the shell's secret as the mark of Edwin's answers on every human verb. That is [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]].
 
 **To close this,** as before: Edwin reads this and says so. Then the status goes to `fixed` ([[ISS-0313]]).
+
+## Fixed, 2026-10-29
+
+Edwin saw the fix and accepted it from the bar (card 2b686aca4986, under "Decision record" below), as [[ISS-0313]] requires for a security change. Both layers are in: the sidecar refuses a write whose `Origin` is `null` or whose `Host` is not this machine, `/framed/` pages carry a sandbox policy ([[TASK-0753]]), and every write signed by the shell is recorded as Edwin's ([[TASK-0754]], [[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered|FEAT-0170]], done). TST-0106 walks it.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-29 (user:edwin)
+> Have you seen the fix for ISS-0301, so it can be marked fixed?
+> → Accept
