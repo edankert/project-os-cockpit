@@ -4,18 +4,18 @@ id: ISS-0301
 aliases: ["ISS-0301"]
 title: "A web page shown in the cockpit's viewer can change your notes through the sidecar, because the sidecar accepts any request that comes from this machine"
 status: open
-phase: ""
+phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-09-12
-updated: "2026-10-14"
+updated: "2026-10-29"
 reported_by: review
 source: ["Independent review of FEAT-0147/FEAT-0148, 2026-09-12, finding 9: 'the sandbox denies reads, not writes ... a framed page has allow-scripts, knows its sidecar URL from location, and originates on the machine, so _require_loopback passes; it cannot read the reply and does not need to'"]
 severity: medium
 component: sidecar
 parent: ""
-related: ["[[ADR-0042-What-May-Be-Framed]]", "[[RISK-0008-The-Sandbox-Is-The-Only-Boundary]]", "[[FEAT-0148-One-HTML-Viewer]]", "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]"]
+related: ["[[ADR-0042-What-May-Be-Framed]]", "[[RISK-0008-The-Sandbox-Is-The-Only-Boundary]]", "[[FEAT-0148-One-HTML-Viewer]]", "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]", "[[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]", "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 tests: []
-tasks: ["[[TASK-0668]]"]
+tasks: ["[[TASK-0668]]", "[[TASK-0753]]", "[[TASK-0754]]"]
 ---
 
 # A page shown in the viewer can change your notes through the sidecar
@@ -130,3 +130,12 @@ Edwin reads the above, runs the curl if he wants to, and says so. Then the statu
 [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]] started today. Its first task, [[TASK-0664-The-Sidecar-Requires-The-Shells-Secret-To-Answer-A-Prompt-Or-Deliver-One]], builds the secret this issue's second half asks for, on two routes only: `POST /api/cockpit/approve` and `POST /api/cockpit/deliveries`. That was Edwin's decision. The shell makes the secret per sidecar, gives it on the sidecar's standard input, and sends it in an `X-Cockpit-Secret` header from its main process; the renderer never holds it.
 
 **This issue stays open.** Every other write route still has only the loopback check and the `Content-Type` refusal, so a framed page can still post to them. Extending the secret to them is this issue's remaining work; the mechanism will exist once TASK-0664 is done.
+
+## DES-0018 needs it fixed first (2026-10-29)
+
+Edwin accepted [[DES-0018-One-Way-To-Answer-What-Waits-On-You|DES-0018]], which frames an agent's widget inside the bar above the terminal (D8). He agreed that this issue is fixed before any of that is built. It is now in [[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar|PHASE-047]], and [[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered|FEAT-0170]] fixes it:
+
+- [[TASK-0753-A-Framed-Page-Cannot-Make-A-Write|TASK-0753]] refuses a write from a framed page on every route, by its `Origin` or `Sec-Fetch-Site`, and adds a Content-Security-Policy to framed files.
+- [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]] extends the shell's secret to every route that records Edwin's answer.
+
+The rule from ISS-0313 still holds: this issue goes to `fixed` only after Edwin has seen the change.

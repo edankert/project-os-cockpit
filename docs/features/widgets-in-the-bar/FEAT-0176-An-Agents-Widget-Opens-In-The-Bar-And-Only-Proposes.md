@@ -1,0 +1,65 @@
+---
+type: "[[feature]]"
+id: FEAT-0176
+aliases: ["FEAT-0176"]
+title: "An agent's widget opens framed in the bar; a click in it only proposes an answer, and the cockpit's Send sends it"
+status: backlog
+phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
+owner: user:edwin
+created: 2026-10-29
+updated: 2026-10-29
+source:
+  - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D8 ('Edwin agreed, 2026-10-29'), round 3 scenario 7"
+  - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
+goal: "For a request the cockpit's own cards do not cover, an agent can send a small HTML page that opens framed and sandboxed inside the bar. A click in the widget only proposes an answer; the cockpit's Send button, outside the frame, shows the proposal and sends it. A widget cannot change a note or reach the sidecar."
+requirements: []
+tasks: []
+release: ""
+acceptance_exception: ""
+acceptance: ""
+design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
+reviewed_by: ""
+review_date: ""
+review_verdict: ""
+review_round: ""
+related:
+  - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
+  - "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"
+  - "[[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]"
+  - "[[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]"
+  - "[[ADR-0042-What-May-Be-Framed]]"
+  - "[[RISK-0008-The-Sandbox-Is-The-Only-Boundary]]"
+---
+
+# An agent's widget opens in the bar and only proposes
+
+## Goal
+
+An agent can send a small page into the bar for anything the cockpit's own cards do not cover (D8). The page is framed and sandboxed. A click in it only proposes an answer; Edwin sends it with the cockpit's own Send button, outside the frame.
+
+## Scope
+
+- `cockpit ask --widget <file>` files a card whose body is an HTML file under the project's `docs/`, framed in the bar with the same sandbox as the viewer.
+- The widget proposes by posting a message to the cockpit window. The cockpit shows the proposed answer as text beside Send, and sends nothing until Edwin presses Send.
+- A widget cannot reach the sidecar or change a note (FEAT-0170).
+
+Out of scope: widgets for the phone reader. Widgets from outside the project's `docs/`.
+
+## Acceptance
+
+- A widget card frames the agent's page in the bar with the note above as context.
+- A click in the widget shows its proposed answer beside the cockpit's Send button; nothing is sent until Send is pressed.
+- A widget that tries to post to the sidecar, change a note, or read the cockpit's page fails, and the bar still works.
+- A message to the cockpit window from anything but the bar's current widget frame is ignored.
+- The answer sent is the text shown beside Send, recorded and delivered as in FEAT-0173.
+
+## Findings
+
+- **Prerequisite: FEAT-0170.** Today a framed page can make the sidecar change notes (ISS-0301). Edwin agreed that this is fixed before any of this is built (D8).
+- [[ADR-0042-What-May-Be-Framed]] says the frame's sandbox is the only boundary and that any change to it is a security change, reviewed as one. A message channel from the frame to the cockpit is such a change.
+- Round 3's page draws a widget in scenario 7.
+
+## Open questions
+
+- **An ADR is needed before this is built**: what a framed widget may send to the cockpit window, how the cockpit checks the sender, and what it does with a message it does not expect. It sits beside ADR-0042.
+- Does a widget get `allow-scripts`? Without it, a widget is a static picture and the cockpit's own cards would do.

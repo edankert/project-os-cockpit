@@ -4,8 +4,8 @@ id: DES-0018
 aliases: ["DES-0018"]
 title: "One way to answer what waits on you: a bar above the terminal that agents and you both use, with the passage it is about highlighted in the note above it"
 role: proposal
-status: proposed
-phase: ""
+status: accepted
+phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
@@ -19,6 +19,7 @@ source:
   - "Edwin 2026-10-29, after round 1: 'I don't need 9 different use-cases, the solution should be able to handle all use-cases I would be happy if there were more than 9! We need 9 different types of solutions! Note: it seems to be more and more like we can do all the workflows in the same view ... maybe views can be retired or suggest how else we should be using them, happy to consider different views for different contexts or tools? Research fully and suggest!'"
   - "Second online research on 2026-10-29, on kinds of solution and on merging views: Obsidian Meta Bind and Tasks, Google Docs suggestions, Notion suggested edits, MCP Apps, the OpenAI Apps SDK, Gerrit's attention set, Graphite, the Codex app, GitHub Copilot mission control, Warp's agent panel, Claude Code sandboxing and auto mode, Electron's Notification actions, Linear custom views, VS Code panels and Zen mode, Raskin on modes, Mark et al. (CHI 2008), Meyer et al. (TSE 2018), van der Sijs (2006), Parasuraman and Manzey (2010)"
   - "A survey of the cockpit's views on 2026-10-29: about twenty views and their overlaps, summarised in round 2's third tab"
+  - "Edwin 2026-10-29, accepting round 3: 'I accept, please restart.'"
 asset: "DES-0018-round-3-one-bar.html"
 implements: []
 supersedes: ""
@@ -43,6 +44,7 @@ related:
   - "[[ISS-0285-The-Mark-Dialog-Offers-Verdicts-The-Write-Path-Refuses]]"
   - "[[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]"
   - "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
+  - "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 tags: [design, bar, questions, triage, acceptance, review, agents]
 ---
 
@@ -219,6 +221,7 @@ These are Edwin's. Round 2 adds two that come first:
 
 ## Revisions
 
+- 2026-10-29 — Accepted. Edwin accepted round 3 ("I accept, please restart."). It is built in [[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar|PHASE-047]] by FEAT-0170 to FEAT-0178, with the two prerequisites first: a framed page cannot change a note ([[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints|ISS-0301]]), and a sidecar for every project with a live Claude session (D9). D2 stays recorded as a reading: Edwin accepted the round without objecting to it, and FEAT-0178 asks him to confirm it before it is built.
 - 2026-10-29 — Edwin answered D1 to D6: the five answers as named; D2 "go with the suggestion", recorded as the 24-hour lapse into the stated assumption, never for anything destructive, a prompt or a reserved judgment (a reading, to confirm); keep the status row and the review desk for now; turn Claude Code's question dialog into a card; the agent applies an accepted edit; the bar is B, a card that grows.
 - 2026-10-29 — Edwin agreed D8 (widgets only propose, ISS-0301 first) and D9 (a sidecar for every project with a live session), and answered D7: build without changing the views for now. His question about returning after an answer became D10, and round 3's scenario 9 now does it: an item opened from the overview returns there once answered, with its row gone and the next selected; Esc returns without answering. Checked by key in a hidden Electron window; the ten scenarios still pass with no console errors.
 - 2026-10-29 — Round 1. Written from the survey of 25 interactions, the online research, and twelve candidate ideas narrowed to nine, after Edwin asked to see the experience before commenting. The interactive page is the design; the four plates are screenshots of it for Obsidian and GitHub.
@@ -228,4 +231,4 @@ These are Edwin's. Round 2 adds two that come first:
 
 ## Review
 
-Not reviewed. Every decision, D0 to D10, is answered; D2 is recorded as a reading for Edwin to confirm. It waits for Edwin to accept round 3, after which it becomes a phase with features. D0 is answered by round 3, and D6 (where the bar sits) by Edwin's choice of the bar above the terminal.
+Not reviewed by a second reader. Edwin accepted round 3 on 2026-10-29, which answers D0 and D6. Every decision, D0 to D10, is answered; D2 is recorded as a reading, and [[FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption|FEAT-0178]] asks Edwin to confirm it before the lapse is built. The build is [[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar|PHASE-047]].
