@@ -16,7 +16,10 @@ source:
   - "Edwin 2026-10-29: 'I think I need to see the UX more completely before I can fully comment and did you take into the account the design process and that this should also run fully through the cockpit and should not require opening of third-party web-browsers'"
   - "A survey of the code on 2026-10-29: 25 ways a person decides or answers through the cockpit, listed with file and line in the session's notes and summarised under 'Every way you answer today' below"
   - "Online research on 2026-10-29: LangChain Agent Inbox, MCP elicitation, Claude Code's AskUserQuestion and tool approvals, the OpenAI Agents SDK, Linear Triage, GitHub suggested changes, Gerrit labels, TestRail and Xray, Horvitz (CHI 1999), Amershi et al. (CHI 2019), Iqbal and Bailey (CHI 2008)"
-asset: "DES-0018-one-way-to-answer.html"
+  - "Edwin 2026-10-29, after round 1: 'I don't need 9 different use-cases, the solution should be able to handle all use-cases I would be happy if there were more than 9! We need 9 different types of solutions! Note: it seems to be more and more like we can do all the workflows in the same view ... maybe views can be retired or suggest how else we should be using them, happy to consider different views for different contexts or tools? Research fully and suggest!'"
+  - "Second online research on 2026-10-29, on kinds of solution and on merging views: Obsidian Meta Bind and Tasks, Google Docs suggestions, Notion suggested edits, MCP Apps, the OpenAI Apps SDK, Gerrit's attention set, Graphite, the Codex app, GitHub Copilot mission control, Warp's agent panel, Claude Code sandboxing and auto mode, Electron's Notification actions, Linear custom views, VS Code panels and Zen mode, Raskin on modes, Mark et al. (CHI 2008), Meyer et al. (TSE 2018), van der Sijs (2006), Parasuraman and Manzey (2010)"
+  - "A survey of the cockpit's views on 2026-10-29: about twenty views and their overlaps, summarised in round 2's third tab"
+asset: "DES-0018-round-2-solution-types.html"
 implements: []
 supersedes: ""
 superseded_by: ""
@@ -66,9 +69,44 @@ Five rules shape the design.
 4. **The answer goes into the note and back to whoever asked.** A line under the note's "Decision record", and a prompt to the session that asked, or to the next session when that one has ended.
 5. **Everything happens inside the cockpit.** No step opens a web browser, including design review.
 
-## The design
+## Round 2: kinds of solution
 
-The interactive page is `DES-0018-one-way-to-answer.html`, beside this note. Open it in the cockpit: it is framed in the centre pane like any design page. It draws today's layout from DES-0017 with the bar added, and has nine scenarios. Click into it to use the keys.
+Round 1 drew one kind of solution, the bar, across nine use cases. Edwin asked for at least nine different kinds, each able to handle every use case. Round 2 is [round 2's page](DES-0018-round-2-solution-types.html), the asset this note opens. It has three tabs.
+
+**Kinds of solution.** Eleven kinds, each drawn handling the same three questions, with the products that prove it, what it is good at, what it costs, and which use cases it hands to something else:
+
+1. **The bar above the terminal** — round 1.
+2. **Answer in the note** — the agent writes each question into the note as a marked block with its options; you answer by ticking or editing in the note.
+3. **Cards in the note's margin** — questions and tracked suggestions beside the passage, like comments in Google Docs.
+4. **A "Waiting on you" page** — one list of everything, worked from the keyboard, with the selected item's note beside it.
+5. **Sittings** — non-blocking requests wait for a pass you start on purpose; only blocking ones reach you in between.
+6. **A conversation on each note** — a thread per note in the right pane, with buttons in the agent's messages.
+7. **Widgets the agent ships** — the agent sends a small framed page for each request (MCP Apps).
+8. **Review the change set** — you judge what a session or feature produced as one set; questions are comments on its lines.
+9. **A decision board** — cards in columns: waiting on you, on an agent, later, settled.
+10. **The agent's card is the place** — the worker cards in the right pane carry the question and its buttons.
+11. **A guided walk** — the centre pane asks one thing per screen, in large type, with the passage above it.
+
+Three **layers** cannot hold every use case alone, so they sit on top of whichever kind is chosen: **rules first** (only exceptions reach you; Claude Code's sandboxing cut its own permission prompts by 84%), **notifications with buttons** (Electron supports them today), and **one key for "next decision"** (a palette and single keys on every view).
+
+**Compare.** A table of every kind against the nine use cases, and against four things the research says matter: whether the context stays in view, whether it batches, whether it interrupts, and where the answer is recorded.
+
+**What happens to today's views.** About half of the cockpit's twenty views exist mainly to list or take decisions. One owed item is listed in up to six places; marking a check happens in four, and running a test in three, each writing a different record. The proposal is four ways of working in one window — **Work**, **Sitting**, **Release** and **Fleet** — and three lenses on a note — **read**, **review** (before and after) and **run** (step by step). It retires the review desk (ADR-0020 retired it in August; the route still answers), the acceptance runner (no note in any repository under `~/Dev/repos` has the "Acceptance runs" section it writes), and three pieces of dead code. It merges the Features, Issues and Tests landings' owed rows into saved filters of one "Waiting on you" collection, and the Agents page with the Draft window into "Fleet".
+
+### What I would combine
+
+The research's strongest pattern is one store of waiting items with a few ways in, the same verbs everywhere, and rules to cut the volume. For this cockpit that reads as:
+
+- **Answer in the note (2) as the record.** It is what project-os already is: the note is the source of state, and the question and its answer stay in git and in Obsidian.
+- **Sittings (5) as the rhythm**, with the **bar (1)** only for what blocks an agent while you work.
+- **Review the change set (8) for accepting a finished feature.**
+- **Rules first (layer A)** to cut what reaches you at all.
+
+This is a recommendation, not a decision; the shortlist on the page is for Edwin's own.
+
+## Round 1: the bar
+
+The interactive page is [round 1's page](DES-0018-one-way-to-answer.html), beside this note. Open it in the cockpit: it is framed in the centre pane like any design page. It draws today's layout from DES-0017 with the bar added, and has nine scenarios. Click into it to use the keys.
 
 ![Plate 1 — the agent's three questions arrive as one group in the bar; the first one's passage in REQ-0109 is highlighted and numbered 1, the second's is numbered 2](__attachments__/DES-0018-plate-1-the-agent-asks.png)
 
@@ -137,7 +175,10 @@ Your answers are signed by the shell, never by the request. The shell already se
 
 ## Open decisions
 
-These are Edwin's.
+These are Edwin's. Round 2 adds two that come first:
+
+- **D0. Which kinds of solution, and in what combination.** The page's shortlist is for this; D1 to D6 below were written for the bar and are re-read once D0 is answered.
+- **D7. The views.** Whether to work in four ways of working and three lenses on a note, and which of the retirements and merges on round 2's third tab to make.
 
 - **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match.
 - **D2. An unanswered question.** Either it lapses after a time into the assumption the agent stated (FEAT-0076 defines 24 hours and nothing applies it), or it stays open until answered. Nothing destructive ever lapses.
@@ -155,7 +196,8 @@ These are Edwin's.
 ## Revisions
 
 - 2026-10-29 — Round 1. Written from the survey of 25 interactions, the online research, and twelve candidate ideas narrowed to nine, after Edwin asked to see the experience before commenting. The interactive page is the design; the four plates are screenshots of it for Obsidian and GitHub.
+- 2026-10-29 — Round 2. Edwin asked for different kinds of solution rather than use cases of one, and for a proposal on the views. Eleven kinds and three layers, each checked against the nine use cases, from a second round of research; a survey of the cockpit's twenty views; the proposal of four ways of working and three lenses on a note. The note's asset is now round 2's page; round 1's page stays beside it.
 
 ## Review
 
-Not reviewed. It waits for Edwin's walk through the nine scenarios and his answers to D1 to D6.
+Not reviewed. It waits for Edwin's shortlist (D0), his view on the views (D7), and then D1 to D6.

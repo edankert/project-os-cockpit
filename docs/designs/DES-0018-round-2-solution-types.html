@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DES-0018 round 2 — Kinds of solution</title>
+<!--
+  Round 2 of DES-0018. Eleven different kinds of solution for answering what
+  waits on Edwin, plus three layers that sit on top of any of them, each drawn
+  handling the same your-sudoku questions of 2026-10-29. A second tab compares
+  them across every use case; a third proposes what happens to each of
+  today's views. No network, nothing read from the sidecar; the cockpit frames
+  it (ADR-0042). The shortlist is kept only while the page is open.
+-->
+<style>
+:root {
+  --bg: #ffffff; --surface: #f6f7f8; --surface-2: #eceef0; --elev: #ffffff;
+  --border: #dfe2e6; --border-strong: #c4c9cf;
+  --text: #1f2328; --muted: #5d646c; --faint: #8b929a;
+  --accent: #2b62b8; --accent-soft: #e9eef5;
+  --good: #23724a; --good-soft: #ddf0e4; --bad: #b0352b; --bad-soft: #f8e0dd; --warn: #94600e; --warn-soft: #f7ecd6; --q: #3f44a0; --q-soft: #e4e5f7;
+  --hl: #fff3c4; --hl-edge: #e0a800; --ins: #e3f4e8; --del: #fbe4e2;
+  --term: #1d1f21; --term-text: #c9cdd1;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+}
+:root[data-theme="dark"] {
+  --bg: #1b1d1f; --surface: #222528; --surface-2: #2a2d31; --elev: #232629;
+  --border: #33373b; --border-strong: #464b51;
+  --text: #e4e6e8; --muted: #a4abb2; --faint: #7a828a;
+  --accent: #7fa8ef; --accent-soft: #2a3548;
+  --good: #6fcb97; --good-soft: #1c3527; --bad: #f08a7e; --bad-soft: #3d2220; --warn: #e4b35f; --warn-soft: #3a2e17; --q: #aeb1f5; --q-soft: #262949;
+  --hl: #3d3517; --hl-edge: #c99a1e; --ins: #1c3527; --del: #3d2220;
+  --term: #111314;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.head { padding: 14px 18px 0; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+.head h1 { font-size: 17px; margin: 0 0 4px; }
+.head p { margin: 0 0 8px; color: var(--muted); max-width: 1000px; }
+.tabs { display: flex; gap: 2px; align-items: flex-end; }
+.tabs button { border: 1px solid transparent; border-bottom: none; background: none; padding: 6px 12px; border-radius: 6px 6px 0 0; color: var(--muted); }
+.tabs button.on { border-color: var(--border); background: var(--bg); color: var(--text); font-weight: 600; margin-bottom: -1px; }
+.tabs .grow { flex: 1; }
+.tabs .short { font-size: 12px; color: var(--muted); padding-bottom: 6px; }
+.tabs .short b { color: var(--text); }
+.tabs .theme { border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; margin: 0 0 5px 8px; background: var(--surface); }
+.pane { display: none; padding: 16px 18px 30px; }
+.pane.on { display: block; }
+.lead { max-width: 1000px; margin: 0 0 14px; }
+.lead b { font-weight: 600; }
+
+/* ---------- boards ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+.board { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 12px; display: flex; flex-direction: column; }
+.board.short { outline: 2px solid var(--good); }
+.board .top { display: flex; align-items: baseline; gap: 8px; }
+.board .no { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.board h2 { font-size: 15px; margin: 0; flex: 1; }
+.board .pick { border: 1px solid var(--border-strong); background: var(--elev); border-radius: 12px; padding: 1px 9px; font-size: 12px; }
+.board.short .pick { background: var(--good); color: #fff; border-color: var(--good); }
+.board .idea { margin: 4px 0 8px; }
+.board .proof { font-size: 12px; color: var(--muted); margin: 8px 0 6px; }
+.board .tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; }
+.board .tr div b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.board .cov { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.board .cov span { font-size: 11px; border-radius: 3px; padding: 0 5px; border: 1px solid var(--border); background: var(--bg); }
+.board .cov span.y { border-color: var(--good); color: var(--good); }
+.board .cov span.p { border-color: var(--warn); color: var(--warn); }
+.board .cov span.n { border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
+.board .gap { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.layer { background: var(--bg); }
+h3.sec { font-size: 14px; margin: 26px 0 4px; }
+
+/* ---------- the miniature cockpit each board draws ---------- */
+.mf { position: relative; height: 270px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg); overflow: hidden;
+  display: grid; grid-template-columns: 20% 1fr 22%; grid-template-rows: 1fr 44px; font-size: 10.5px; line-height: 1.35; }
+.mf .l { grid-row: 1 / 3; border-right: 1px solid var(--border); background: var(--surface); padding: 6px; overflow: hidden; }
+.mf .c { padding: 7px 9px; overflow: hidden; position: relative; }
+.mf .r { grid-row: 1 / 3; grid-column: 3; border-left: 1px solid var(--border); background: var(--surface); padding: 6px; overflow: hidden; }
+.mf .t { grid-column: 2; background: var(--term); color: var(--term-text); font: 9.5px/1.4 var(--mono); padding: 4px 7px; overflow: hidden; }
+.mf.wide { grid-template-columns: 20% 1fr 0; } .mf.wide .r { display: none; }
+.mf.full { grid-template-columns: 0 1fr 0; } .mf.full .l, .mf.full .r { display: none; }
+.mf .cap { font-size: 8.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 2px 0 3px; }
+.mf .ln { height: 6px; background: var(--surface-2); border-radius: 2px; margin: 4px 0; }
+.mf .ln.s { width: 60%; } .mf .ln.m { width: 80%; }
+.mf .h { font-weight: 700; font-size: 12px; margin: 1px 0 4px; }
+.mf .id { font-family: var(--mono); color: #b45309; }
+.mf .hl { background: var(--hl); box-shadow: -5px 0 0 -2px var(--hl-edge); padding: 2px 3px; border-radius: 2px; }
+.mf .wait { color: var(--bad); font-weight: 600; }
+.mf .card { border: 1px solid var(--border-strong); background: var(--elev); border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
+.mf .card.acc { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mf .card.warn { border-color: var(--warn); }
+.mf .btns { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 3px; }
+.mf .btns i { font-style: normal; border: 1px solid var(--border-strong); border-radius: 3px; padding: 0 4px; background: var(--bg); }
+.mf .btns i.p { background: var(--text); color: var(--bg); border-color: var(--text); }
+.mf .btns i.g { border-color: var(--good); color: var(--good); }
+.mf .btns i.b { border-color: var(--bad); color: var(--bad); }
+.mf .bar { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--border-strong); background: var(--elev); padding: 4px 8px; }
+.mf .callout { border-left: 3px solid var(--q); background: var(--q-soft); padding: 3px 6px; border-radius: 2px; margin: 4px 0; }
+.mf .callout .k { color: var(--q); font-weight: 700; }
+.mf .radio { display: block; } .mf .radio::before { content: "○ "; } .mf .radio.on::before { content: "● "; color: var(--good); }
+.mf .del { background: var(--del); text-decoration: line-through; } .mf .ins { background: var(--ins); }
+.mf .col { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 3px; }
+.mf .cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; height: 100%; }
+.mf .bubble { border-radius: 6px; padding: 3px 6px; margin: 4px 0; max-width: 92%; }
+.mf .bubble.a { background: var(--surface-2); }
+.mf .bubble.y { background: var(--accent-soft); margin-left: auto; }
+.mf .ov { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 55%, transparent); display: flex; align-items: flex-start; justify-content: center; padding-top: 30px; }
+.mf .pal { width: 70%; background: var(--elev); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / .18); padding: 6px; }
+.mf .pal .in { border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; margin-bottom: 4px; }
+.mf .pal .row { padding: 2px 4px; border-radius: 3px; } .mf .pal .row.on { background: var(--accent-soft); }
+.mf .notif { position: absolute; right: 8px; top: 8px; width: 46%; background: var(--elev); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); padding: 6px 8px; }
+.mf .widget { border: 1px dashed var(--accent); border-radius: 4px; padding: 5px; margin-top: 4px; background: var(--bg); }
+.mf .widget .wh { font-size: 9px; color: var(--accent); margin-bottom: 3px; }
+.mf .opt2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.mf .opt2 > div { border: 1px solid var(--border); border-radius: 3px; padding: 3px; }
+.mf .opt2 > div.on { border-color: var(--good); background: var(--good-soft); }
+.mf .big { font-size: 15px; font-weight: 700; margin: 6px 0; }
+.mf .bigopt { border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 8px; margin: 5px 0; font-size: 12px; }
+.mf .bigopt.on { border-color: var(--accent); background: var(--accent-soft); }
+.mf .margin { position: absolute; right: 6px; top: 34px; width: 38%; }
+.mf .margin .card { font-size: 9.5px; }
+.mf .connector { position: absolute; height: 1px; background: var(--hl-edge); }
+.mf .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); vertical-align: middle; }
+.mf .dot.a { background: var(--warn); } .mf .dot.b { background: #1d4ed8; } .mf .dot.g { background: var(--faint); }
+.mf .list .row { display: grid; grid-template-columns: 10px 1fr; gap: 4px; padding: 3px 4px; border-bottom: 1px solid var(--border); }
+.mf .list .row.on { background: var(--accent-soft); }
+.mf .split { display: grid; grid-template-columns: 42% 1fr; gap: 6px; height: 100%; }
+.mf .split .prev { border-left: 1px solid var(--border); padding-left: 6px; }
+.mf .chg { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.mf .chg .f { border: 1px solid var(--border); border-radius: 3px; padding: 2px 4px; background: var(--bg); }
+.mf .chg .f b { font-family: var(--mono); font-weight: 400; color: var(--accent); }
+
+/* ---------- compare + views ---------- */
+table { border-collapse: collapse; width: 100%; max-width: 1400px; }
+th, td { border: 1px solid var(--border); padding: 5px 7px; vertical-align: top; text-align: left; }
+th { background: var(--surface); font-size: 12px; }
+.scroll { overflow-x: auto; max-width: 100%; }
+td.r { text-align: center; font-size: 14px; }
+td.r .y { color: var(--good); } td.r .p { color: var(--warn); } td.r .n { color: var(--bad); }
+td small { display: block; color: var(--muted); font-size: 11px; line-height: 1.3; }
+tr.layerrow td { background: var(--surface); }
+.fate { font-weight: 600; font-size: 12px; white-space: nowrap; }
+.fate.keep { color: var(--good); } .fate.lens { color: var(--accent); } .fate.merge { color: var(--warn); } .fate.retire { color: var(--bad); }
+.contexts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 10px 0 18px; max-width: 1400px; }
+.contexts > div { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--surface); }
+.contexts h4 { margin: 0 0 4px; font-size: 13px; }
+.legend { font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1>DES-0018 · Round 2 · Kinds of solution</h1>
+  <p>Round 1 drew one solution, the bar. This round draws <b>eleven different kinds of solution</b>, each a different place and rhythm for dealing with what waits on you, plus <b>three layers</b> that sit on top of any of them. Every board shows the same moment: main in your-sudoku has asked your three questions. Mark the ones worth a closer look with "Shortlist".</p>
+  <div class="tabs" id="tabs">
+    <button data-tab="types" class="on">Kinds of solution</button>
+    <button data-tab="compare">Compare across every use case</button>
+    <button data-tab="views">What happens to today's views</button>
+    <span class="grow"></span>
+    <span class="short" id="short">Shortlist: <b>none yet</b></span>
+    <button class="theme" id="theme">Light / dark</button>
+  </div>
+</div>
+
+<!-- ============================================================ TYPES -->
+<div class="pane on" id="pane-types">
+  <p class="lead">Every kind below can hold all nine use cases: an agent's question, a proposed edit to a note, a permission prompt, issue triage, a decision between options, a test walk, a design round, accepting a finished feature, and release checks. Where one does a use case badly, the board says where that case goes instead. <span style="color:var(--good)">Green</span> means it fits naturally, <span style="color:var(--warn)">amber</span> means it works with a compromise, <span style="color:var(--bad)">struck through</span> means it hands that case to something else.</p>
+  <div class="grid" id="grid"></div>
+  <h3 class="sec">Three layers that sit on top of any kind above</h3>
+  <p class="lead">These cannot hold all nine use cases on their own, so they are not solutions by themselves. Each makes whichever kind you choose quieter, faster or easier to notice.</p>
+  <div class="grid" id="layers"></div>
+</div>
+
+<!-- ============================================================ COMPARE -->
+<div class="pane" id="pane-compare">
+  <p class="lead">How each kind handles each use case, and four properties the research says matter: whether it keeps the context in view, whether it batches, whether it interrupts you, and where the answer is recorded.</p>
+  <div class="legend"><span style="color:var(--good)">●</span> natural fit · <span style="color:var(--warn)">◐</span> works with a compromise · <span style="color:var(--bad)">○</span> hands the case to something else</div>
+  <div id="compare"></div>
+</div>
+
+<!-- ============================================================ VIEWS -->
+<div class="pane" id="pane-views">
+  <p class="lead"><b>The finding.</b> The cockpit has about twenty views. Roughly half exist mainly to list or take decisions, so whichever kind of solution you choose, those lists become one collection, "what waits on you", seen through different filters. Some owed items are listed in six places today. Marking a check happens in four places, and running a test in three, each writing a different record.</p>
+  <p class="lead"><b>The proposal</b> is four ways of working in one window, not twenty pages. A way of working is a layout of the same window: what is open in the centre, what the side panes show, and how much may interrupt you. The research's rule of thumb: a separate view is worth keeping when the rhythm, the device or the shape of the task is different, not because a new kind of request exists.</p>
+  <div class="contexts">
+    <div><h4>Work</h4>The note, the terminal and the agents. Requests that block an agent reach you here. This is today's main window.</div>
+    <div><h4>Sitting</h4>Side panes hidden. Everything that waits on you, one item at a time, with its note. You enter it on purpose and it has an obvious way out.</div>
+    <div><h4>Release</h4>The release page and its checks. It has its own rhythm, release by release, and its own actions (prepare, seal, released).</div>
+    <div><h4>Fleet</h4>Every project at once: the Projects panel opened up. It is today's Agents page and the Draft window, merged.</div>
+  </div>
+  <p class="lead"><b>A note gets three ways of showing it, not three pages.</b> <i>Read</i> it, <i>review</i> it as before and after, or <i>run</i> it step by step. The test runner, the acceptance runner and the release test sheet become "run" on the note they belong to.</p>
+  <div id="views"></div>
+</div>
+
+<script>
+'use strict';
+const USE = ['Question', 'Edit', 'Permission', 'Triage', 'Options', 'Test walk', 'Design round', 'Accept feature', 'Release checks'];
+
+// Shared bits of the miniature cockpit.
+const LEFT = `<div class="cap">your-sudoku</div><div><span class="wait">Answer 3</span> REQ-0109…</div><div><span class="wait">Triage 3</span></div><div><span class="wait">Walk 1</span> TST-0103</div><div class="cap" style="margin-top:8px">Projects</div><div class="card"><span class="dot a"></span> your-sudoku<br><span style="color:var(--muted)">main waiting for you</span></div>`;
+const RIGHT = `<div class="cap">Context</div><div class="card"><span class="id">REQ-0109</span> Pro entitlement…</div><div class="cap">Workers</div><div class="card warn"><b>main</b> Opus 5.5<br><span style="color:var(--warn)">Waiting for you · 3</span></div>`;
+const TERM = `● Three questions are waiting for you in the cockpit.`;
+const NOTE = `<div class="id">REQ-0109 · proposed amendments</div><div class="h">Pro entitlement and product identity</div><div class="ln m"></div><div class="ln"></div>`;
+const PASSAGE = `<div class="hl">Criterion 7 says the description mentions "neither ads nor unlimited puzzles". The new description names "unlimited custom puzzles"…</div>`;
+const mf = (o) => `<div class="mf ${o.cls || ''}"><div class="l">${o.l ?? LEFT}</div><div class="c">${o.c}</div><div class="r">${o.r ?? RIGHT}</div><div class="t">${o.t ?? TERM}</div>${o.over || ''}</div>`;
+
+const TYPES = [
+  { id: 1, name: 'The bar above the terminal', idea: 'One card at a time in the strip between the note and the terminal; the note highlights the passage. This is round 1.',
+    mock: mf({ c: NOTE + PASSAGE + `<div class="ln s"></div><div class="bar"><b>Ask 1 of 3</b> · REQ-0109 › Amendments<br>Can the description say "unlimited custom puzzles"?<div class="btns"><i class="g">1 Yes – reword criterion 7</i><i>2 No – drop it</i><i>r Reply</i><i>l Later</i></div></div>` }),
+    proof: 'VS Code and Copilot Keep/Undo on each edit; Claude Code desktop diff Accept/Reject; Warp blocks.',
+    good: 'The answer sits beside its evidence. Fast for one item. Close to where the agent runs.', cost: 'One item at a time. It interrupts the work under it. Rounds you start need a quiet line to begin from.',
+    cov: 'yyyyyyppy', gap: 'Design rounds and feature acceptance squeeze into a strip; the boards and steps are drawn in the note above it.' },
+  { id: 2, name: 'Answer in the note', idea: 'The agent writes each question into the note itself as a marked block with its options. You answer by ticking or editing in the note; the agent reads the file. There is no bar.',
+    mock: mf({ c: NOTE + PASSAGE + `<div class="callout"><span class="k">? Question for Edwin</span> · from main, 10:31<br>Can the description say "unlimited custom puzzles"?<span class="radio on">Yes – reword criterion 7</span><span class="radio">No – drop it from the description</span></div>`, t: '● Asked in REQ-0109 and TASK-0281. I will read your answers there.' }),
+    proof: 'Obsidian Meta Bind (controls in a note that edit it), Obsidian Tasks (checkboxes as state), Jupyter widgets, Notion database properties.',
+    good: 'The question and the answer are the record, in git, readable in Obsidian too. Nothing new to store. It matches project-os, where the notes are the source of state.', cost: 'Nothing tells you a question is waiting unless something else does (the left pane\'s rows, a layer below). Two writers can edit the same note at once.',
+    cov: 'yypyyyyyy', gap: 'A permission prompt belongs to no note; it stays in the Projects panel as today, or reaches you as a notification.' },
+  { id: 3, name: 'Cards in the note\'s margin', idea: 'Each question is a card in the note\'s margin, beside its passage, like a comment in Google Docs. A proposed edit is a tracked suggestion you accept or reject in place.',
+    mock: mf({ cls: 'wide', c: `<div style="width:58%">${NOTE}${PASSAGE}<div class="ln"></div><div><span class="del">puzzle library,</span> <span class="ins">the Stats tab,</span> print and PDF…</div></div>
+      <div class="margin"><div class="card acc"><b>main</b> · question 1 of 3<br>Can the description say "unlimited custom puzzles"?<div class="btns"><i class="g">Yes</i><i>No</i><i>Reply</i></div></div><div class="card"><b>main</b> · suggested edit<br>Pro list: library → Stats tab<div class="btns"><i class="g">✓</i><i class="b">✗</i></div></div></div>` }),
+    proof: 'Google Docs suggesting mode, Word track changes, Notion suggested edits, Figma pinned comments, Hypothesis.',
+    good: 'The most precise for anything about wording. A proposed edit is shown exactly as it would land.', cost: 'Needs width: the right pane folds away while it is open. Questions on other notes are only visible from a list.',
+    cov: 'yynpypyyp', gap: 'Permission prompts have no passage and stay in the Projects panel; test walks and release checks open their note and use the margin step by step.' },
+  { id: 4, name: 'A "Waiting on you" page', idea: 'One page lists everything that waits on you, across kinds. The list is on the left and the selected item\'s note on the right, worked from the keyboard like Linear\'s triage.',
+    mock: mf({ cls: 'wide', c: `<div class="split"><div class="list"><div class="cap">Waiting on you · 7</div><div class="row on"><span class="dot"></span><span>Can the description say "unlimited…"? <span style="color:var(--muted)">REQ-0109</span></span></div><div class="row"><span class="dot"></span><span>Update REQ-0109's Pro list?</span></div><div class="row"><span class="dot"></span><span>Master tile line? <span style="color:var(--muted)">TASK-0281</span></span></div><div class="row"><span class="dot a"></span><span>Triage ISS-0131</span></div><div class="row"><span class="dot a"></span><span>Walk TST-0103</span></div></div>
+      <div class="prev">${NOTE}${PASSAGE}<div class="btns"><i class="g">1 Yes</i><i>2 No</i><i>r Reply</i><i>h Later</i></div></div></div>`, t: '● Three questions filed. Waiting.' }),
+    proof: 'Linear Inbox and Triage (one key per verdict, snooze), LangChain Agent Inbox, Superhuman split inbox, GitHub notifications.',
+    good: 'You see the whole queue and clear it fast. One count. Every kind of item in one place.', cost: 'It is a separate page, so you leave the work to answer. Each row is one step removed from its note until you select it.',
+    cov: 'ypyyyppyy', gap: 'Test walks and design rounds open from the list into their note.' },
+  { id: 5, name: 'Sittings', idea: 'Requests that do not block an agent wait for a sitting: a full-window pass you start on purpose, one item at a time with its note. Between sittings, only blocking requests reach you.',
+    mock: mf({ cls: 'full', c: `<div style="display:flex;justify-content:space-between"><b>Sitting · 3 of 9 · about 6 min left</b><span style="color:var(--muted)">Esc ends the sitting</span></div>${NOTE}${PASSAGE}<div class="big">Can the description say "unlimited custom puzzles"?</div><div class="btns"><i class="g">1 Yes – reword criterion 7</i><i>2 No – drop it</i><i>r Reply</i><i>j Next</i></div>`, t: '● 3 questions queued for your next sitting (none blocks me).' }),
+    proof: 'Gerrit\'s attention set (whose turn it is), inbox zero, a weekly review; interruption research (Mark 2008; Iqbal and Bailey 2008) favours batching at breaks.',
+    good: 'Protects focus. Decisions get your full attention. A natural rhythm: morning and afternoon, say.', cost: 'A blocked agent waits for the sitting, so it needs a rule for what may interrupt. Another way of working to learn.',
+    cov: 'yypyyyyyy', gap: 'Permission prompts never wait for a sitting; they use the bar or a notification.' },
+  { id: 6, name: 'A conversation on each note', idea: 'Each note carries a thread, like a pull request\'s conversation. The agent asks there; you reply or press the buttons in its message. The right pane shows the open note\'s thread.',
+    mock: mf({ c: NOTE + PASSAGE + `<div class="ln"></div><div class="ln s"></div>`, r: `<div class="cap">Conversation · REQ-0109</div><div class="bubble a"><b>main</b> 10:31<br>Can the description say "unlimited custom puzzles"?<div class="btns"><i class="g">Yes</i><i>No</i></div></div><div class="bubble a"><b>main</b> 10:31<br>May I update the Pro list? <u>See the change</u></div><div class="bubble y">Yes to the list, keep the Stats tab wording.</div>` }),
+    proof: 'GitHub pull request conversation and review, Slack threads with buttons (Block Kit), Linear comments, Basecamp.',
+    good: 'Keeps the reasoning behind a decision, beside the note. Good for back and forth.', cost: 'Slow for quick verdicts. A long thread buries the open question. Another place where text accumulates.',
+    cov: 'ypppypppn', gap: 'Test walks and release checks are steps, not conversation; they need a runner (kind 11).' },
+  { id: 7, name: 'Widgets the agent ships', idea: 'For each request the agent sends a small interactive page — a comparison, a board, a runner — and the cockpit shows it framed in the centre pane, sandboxed.',
+    mock: mf({ c: NOTE + `<div class="widget"><div class="wh">Made by main · framed, no network</div><b>Criterion 7: two ways to word it</b><div class="opt2"><div class="on">A · forbid only generated puzzles<br><span style="color:var(--muted)">the description keeps "unlimited custom"</span></div><div>B · no unlimited claim at all<br><span style="color:var(--muted)">the description drops it</span></div></div><div class="btns"><i class="p">Choose A</i><i>Reply</i></div></div>` }),
+    proof: 'MCP Apps (the first official MCP extension: an agent\'s tool returns a framed page), OpenAI Apps SDK widgets, CopilotKit, Vercel generative UI, Claude artifacts.',
+    good: 'Covers the long tail without the cockpit building every screen: a design comparator, a pricing table, a custom checklist.', cost: 'Every widget looks and behaves differently, so keys and habits do not carry over. Sandboxing work; an agent-made page must never answer for you.',
+    cov: 'yynpyyyyy', gap: 'A permission prompt must stay the cockpit\'s own, never an agent\'s page; it uses the Projects panel or the bar.' },
+  { id: 8, name: 'Review the change set', idea: 'You judge what a session or a feature produced as one change set — the notes, statuses and code it changed — and its questions arrive as comments on the lines they are about.',
+    mock: mf({ cls: 'wide', c: `<div style="display:flex;justify-content:space-between"><b>main · this session · 6 notes changed, 3 questions</b><span class="btns"><i class="g">Approve set</i><i>Request changes</i></span></div><div class="chg"><div class="f"><b>REQ-0109</b> criterion 6 <span class="del">puzzle library</span> <span class="ins">Stats tab</span><div class="callout"><span class="k">main asks:</span> May I make this edit?</div></div><div class="f"><b>REQ-0109</b> criterion 7 <div class="callout"><span class="k">main asks:</span> Can the description say "unlimited custom puzzles"?</div></div><div class="f"><b>TASK-0281</b> status doing → review</div><div class="f"><b>CHG-20261029</b> new note</div></div>`, t: '● Session ready for review: 6 notes, 3 questions.' }),
+    proof: 'Gerrit, GitHub "Files changed", Graphite stacks, the Codex app\'s review pane, GitHub Copilot mission control, Cursor\'s per-agent apply/undo.',
+    good: 'One verdict per piece of work. The natural way to accept a finished feature. You see everything the agent did, not only what it asked.', cost: 'Questions asked before any work starts have no change to sit on. Triage and permissions are not changes.',
+    cov: 'pynnpppyp', gap: 'Triage and permission prompts need another place; questions before the work become comments on the plan.' },
+  { id: 9, name: 'A decision board', idea: 'Everything waiting is a card on a board: waiting on you, waiting on an agent, later, settled. Moving a card is a decision; design options sit side by side on the same canvas.',
+    mock: mf({ cls: 'wide', c: `<div class="cols"><div class="col"><div class="cap">Waiting on you</div><div class="card acc">"Unlimited custom puzzles"?<br><span class="id">REQ-0109</span></div><div class="card">Pro list edit</div><div class="card">Master line</div><div class="card">Triage ISS-0131</div></div><div class="col"><div class="cap">On an agent</div><div class="card">TASK-0281 tests</div></div><div class="col"><div class="cap">Later</div><div class="card">ISS-0133</div></div><div class="col"><div class="cap">Settled today</div><div class="card" style="opacity:.6">ADR-0049 → 1</div></div></div>` }),
+    proof: 'Linear\'s board layout, Kanban boards, Figma, FigJam, Miro and tldraw for comparing design rounds.',
+    good: 'Shows the overall state at a glance. The best way to compare options side by side, so design rounds fit well.', cost: 'Poor for exact answers and long text; each card opens to its note for those. Needs the whole centre pane.',
+    cov: 'pnpyppypy', gap: 'Edits and test walks open from the card into their note.' },
+  { id: 10, name: 'The agent\'s card is the place', idea: 'The worker cards in the right pane become where you answer: a card that waits on you shows its question and buttons, and the note highlights the passage.',
+    mock: mf({ c: NOTE + PASSAGE + `<div class="ln"></div>`, r: `<div class="cap">Workers</div><div class="card warn"><b>main</b> · waiting for you · 1 of 3<br>Can the description say "unlimited custom puzzles"?<div class="btns"><i class="g">Yes</i><i>No</i><i>Reply</i></div></div><div class="card"><b>Explore</b> Haiku · working</div><div class="card" style="border-style:dashed">independent-reviewer · next</div>` }),
+    proof: 'Warp\'s agent panel and mailbox, GitHub Copilot mission control, the Codex app\'s threads, Claude Code desktop\'s session sidebar.',
+    good: 'The organising question is "which agent is stuck", which suits several agents running at once. Uses a pane that already exists.', cost: 'The right pane is narrow. Work you start yourself (triage, a walk, a decision) has no agent card to sit on.',
+    cov: 'ypyppnnpn', gap: 'Rounds you start yourself need another kind (4, 5 or 11); the card only carries what an agent asked.' },
+  { id: 11, name: 'A guided walk', idea: 'The centre pane becomes a walk, one question per screen in large type, with the passage quoted above it, until the set is done. The same walk runs a test, a triage round or a design round.',
+    mock: mf({ cls: 'wide', c: `<div style="color:var(--muted)">Question 1 of 3 · from main · REQ-0109</div><div class="hl" style="margin:6px 0">…the description mentions "neither ads nor unlimited puzzles". The new description names "unlimited custom puzzles"…</div><div class="big">Can the store description say "unlimited custom puzzles"?</div><div class="bigopt on">1 · Yes – reword criterion 7</div><div class="bigopt">2 · No – drop it from the description</div><div style="color:var(--muted)">r reply in words · l later · Esc leave the walk</div>` }),
+    proof: 'Claude Code\'s own question dialog and plan mode, Typeform, GOV.UK\'s "one thing per page", TestRail and Microsoft Test Runner for test steps.',
+    good: 'Very accurate: one thing at a time, with room for the context. Turns a vague question into a clear answer. The natural shape of a test walk.', cost: 'Takes over the centre pane while it runs. Shows no overview of what else is waiting.',
+    cov: 'yynyyyyyy', gap: 'A permission prompt cannot wait for a walk; it stays in the Projects panel or uses a notification.' },
+];
+
+const LAYERS = [
+  { id: 'A', name: 'Rules first', idea: 'You write rules once, in a note, and only the exceptions reach you: "always allow the device tests", "accept a review\'s severity on triage", "an unanswered question lapses after 24 h into the stated assumption". Claude Code\'s sandboxing cut its own permission prompts by 84%.',
+    mock: mf({ cls: 'wide', c: `<div class="id">POLICY · how much reaches Edwin</div><div class="h">Rules</div><div class="card">Allow: <code>./gradlew … connectedDebugAndroidTest</code> · in your-sudoku</div><div class="card">Triage: accept the severity the review proposes, unless critical</div><div class="card">A question unanswered for 24 h: proceed on the agent\'s stated assumption, never for anything destructive</div><div style="margin-top:6px;color:var(--muted)">This week: 41 handled by these rules · 6 reached you</div>` }),
+    proof: 'Claude Code sandboxing and auto mode, Codex approval modes, VS Code auto-accept delay, Linear Triage Rules, FEAT-0076\'s escalation defaults (defined, never applied).',
+    good: 'The biggest cut in volume. Scales with more agents.', cost: 'People over-trust automation (Parasuraman and Manzey 2010). The rules need a place to be reviewed; here, a note.' },
+  { id: 'B', name: 'Notifications with buttons', idea: 'A macOS notification with buttons or a reply box, for a yes/no that blocks an agent while the cockpit is behind another window. Electron supports this today. Clicking it opens the cockpit at the item.',
+    mock: mf({ c: NOTE + `<div class="ln"></div><div class="ln m"></div>`, over: `<div class="notif"><b>Cockpit · your-sudoku</b><br>main wants to run <code>./gradlew …connectedDebugAndroidTest</code><div class="btns"><i class="p">Allow</i><i>Deny</i><i>Open</i></div></div>` }),
+    proof: 'macOS actionable notifications; Electron\'s Notification with actions and a reply box; Warp\'s agent toasts and mailbox.',
+    good: 'Reaches you when the cockpit is not in front. Quick for yes or no.', cost: 'Almost no context. Too many and they are ignored: 49–96% of drug-safety alerts are overridden (van der Sijs 2006).' },
+  { id: 'C', name: 'One key for "next decision"', idea: 'A palette (⌘K) and single keys that work on any view: "next thing waiting", accept, decline, later. It adds no place; it makes every place faster.',
+    mock: mf({ c: NOTE + PASSAGE, over: `<div class="ov"><div class="pal"><div class="in">⌘K  next</div><div class="row on">→ Next waiting: "unlimited custom puzzles" · REQ-0109</div><div class="row">→ Start triage (3)</div><div class="row">→ Walk TST-0103</div><div class="row">→ Open the Waiting page</div></div></div>` }),
+    proof: 'Superhuman\'s ⌘K (which teaches the shortcut each time), Linear\'s ⌘K and G-then-T, Raycast.',
+    good: 'The fastest for one expert user. Works on top of any kind.', cost: 'Invisible until learned. It is a way to act, not a place to see.' },
+];
+
+// Compare table, per kind: the nine use cases plus four properties.
+const PROPS = {
+  1: ['yes', 'no', 'yes, one card', 'note + session'],
+  2: ['yes, in the note', 'by note', 'no, it waits', 'the note itself'],
+  3: ['yes, beside the passage', 'by note', 'a little', 'note + session'],
+  4: ['one step away', 'yes', 'no, it waits', 'note + session'],
+  5: ['yes', 'yes', 'only blocking items', 'note + session'],
+  6: ['beside the note', 'no', 'a little', 'the thread'],
+  7: ['the widget\'s own', 'no', 'yes', 'depends on the widget'],
+  8: ['yes, as a diff', 'per piece of work', 'no, at the end', 'review fields + note'],
+  9: ['one step away', 'yes', 'no', 'note + session'],
+  10: ['yes', 'per agent', 'yes', 'note + session'],
+  11: ['yes', 'per walk', 'yes, while it runs', 'note + session'],
+};
+const NOTES_PER = {
+  1: ['', '', '', '', '', 'steps in the strip', 'boards drawn in the note', 'steps in the strip', ''],
+  2: ['', 'a replacement block with Apply', 'stays in the Projects panel', '', 'the ADR\'s own Options', 'checkboxes per step', 'boards in the DES note', '', 'ticks in the check note'],
+  3: ['', 'tracked suggestion', 'no passage', 'card on the issue', '', 'one margin card per step', 'comments pinned on boards', '', 'one card per check'],
+  4: ['', 'preview shows the diff', '', '', '', 'opens the runner', 'opens the boards', 'opens the runner', ''],
+  5: ['', '', 'interrupts; never waits', '', '', '', '', '', ''],
+  6: ['', 'a link to the diff', 'a message, but slow', '', '', 'not a conversation', 'comments, no boards', 'a message per criterion', 'not a conversation'],
+  7: ['', '', 'must stay the cockpit\'s', 'the agent\'s widget', '', '', '', '', ''],
+  8: ['as a comment', '', 'not a change', 'not a change', 'a comment on the ADR', 'run before approving', 'boards as changes', '', 'checks owed by the set'],
+  9: ['opens to the note', 'not on a card', 'a card, slow', '', 'cards side by side', 'not on a card', '', 'a column', ''],
+  10: ['', 'a small diff', '', 'no agent asked', 'narrow', 'no agent card', 'too narrow', 'narrow', 'no agent card'],
+  11: ['', '', 'cannot wait', '', '', '', 'one board per screen', '', ''],
+};
+
+const VIEWS = [
+  ['Note page, with its status row, ticks and header verbs', 'Read a note; change its status; tick a criterion', 'keep', 'The one page every kind works on. It gets three lenses: read, review (before and after) and run (step by step). The status row becomes your chosen kind\'s card.'],
+  ['Overview (~overview)', 'What is happening now, and where the workers are', 'keep', 'The front page of "Work". Its "Waiting on you to verify" list becomes a filter of the one collection.'],
+  ['Phase page (~overview/PHASE)', 'One phase\'s features, criteria and verification', 'keep', 'Its verification panel links to "run" on each test instead of a separate runner.'],
+  ['Intent landing (~design)', 'ADRs and designs to decide; the identity band and the design register', 'lens', 'The Decide rows become a filter of the one collection; the register and identity band stay for reading.'],
+  ['Features, Issues and Tests landings', 'Requirements to approve, features to accept, issues to triage, tests to run', 'merge', 'Their owed rows are the same items as the review desk and the overview. They become saved filters of one "Waiting on you" collection; the landings keep their navigators.'],
+  ['Review desk (~review)', 'Proposals, decisions, agent questions, tests to do', 'retire', 'ADR-0020 already retired it in August; the route still answers. It repeats three landings and holds 2 open requests. Its two defects (Request changes refused, answers to the wrong session) go with it.'],
+  ['Manual test runner (~tests/…/run)', 'Step through a test', 'lens', 'Becomes "run" on the test note.'],
+  ['Acceptance runner (~accept/FEAT)', 'Walk a feature\'s criteria', 'retire', 'No note anywhere in the fleet carries the "Acceptance runs" section it writes; it has never been used. "Run" on the feature note replaces it.'],
+  ['Release test sheet (~release-test)', 'One platform\'s test sheet, section by section', 'lens', 'Becomes "run" on the release, per platform. Its results stop living in the browser until the end.'],
+  ['Acceptance checks list (~checks)', 'Checks by tier and area, with the mark dialog', 'keep', 'Kept for reading (you use it; three issues came from it losing your place). Marking a check uses the same answer as everywhere else.'],
+  ['Release page and release item', 'Prepare, seal, mark released; what a release contains', 'keep', 'The "Release" way of working. Its own rhythm and its own actions.'],
+  ['History (~history)', 'Since you looked; status changes; the contribution grid', 'keep', 'The catch-up rhythm. "Caught up" becomes a notice you mark as seen.'],
+  ['Agents page (~agents)', 'Every project\'s agents, cost, docs health, not pushed', 'merge', 'Merges with the Projects panel and the Draft window into "Fleet": the Projects panel, opened up to fill the window.'],
+  ['Draft window (⇧⌘H)', 'One row of marks per project, on a second window', 'merge', 'Either becomes "Fleet" on a second screen, or the home of sittings on a second screen. Its note still says "Planned, not built" although the code exists.'],
+  ['Session page (~session)', 'What one session did', 'keep', 'Reading. In kind 8 it becomes the change set you review.'],
+  ['Viewer (~view)', 'A framed HTML page, such as this one', 'keep', 'Where design rounds are seen. Kind 7\'s widgets would use the same frame.'],
+  ['Inbox item and tray', 'Store, discard or triage what was dropped in inbox/', 'lens', 'Store and discard become your chosen kind\'s card; the tray stays as the drop zone.'],
+  ['Library', 'The file tree, type groups and pins', 'keep', 'Reading.'],
+  ['Top-bar badges, navigators\' "Needs you" groups, the overview\'s phase rows', 'Counting what waits on you', 'merge', 'One owed item is listed in up to six places today. One collection gives one count, shown once per place that needs it.'],
+  ['Measure panel; annotation stub; old overview helpers', 'Nothing reachable', 'retire', 'Nothing opens the measure panel; the annotation code went with the design bench; the helpers draw sections TASK-0710 removed.'],
+];
+
+/* ---------------------------------------------------------------- render */
+const short = new Set();
+function covHtml(c) { return USE.map((u, i) => `<span class="${c[i]}">${u}</span>`).join(''); }
+function board(t, layer) {
+  return `<div class="board ${layer ? 'layer' : ''} ${short.has(String(t.id)) ? 'short' : ''}" data-id="${t.id}">
+    <div class="top"><span class="no">${layer ? 'Layer ' + t.id : String(t.id).padStart(2, '0')}</span><h2>${t.name}</h2><button class="pick" data-pick="${t.id}">${short.has(String(t.id)) ? 'Shortlisted' : 'Shortlist'}</button></div>
+    <div class="idea">${t.idea}</div>${t.mock}
+    <div class="proof"><b>Proven by:</b> ${t.proof}</div>
+    <div class="tr"><div><b>Good at</b>${t.good}</div><div><b>Costs</b>${t.cost}</div></div>
+    ${t.cov ? `<div class="cov">${covHtml(t.cov)}</div><div class="gap">${t.gap}</div>` : ''}
+  </div>`;
+}
+function renderTypes() {
+  document.getElementById('grid').innerHTML = TYPES.map((t) => board(t)).join('');
+  document.getElementById('layers').innerHTML = LAYERS.map((t) => board(t, true)).join('');
+}
+function renderCompare() {
+  const sym = { y: '<span class="y">●</span>', p: '<span class="p">◐</span>', n: '<span class="n">○</span>' };
+  const head = `<tr><th>Kind</th>${USE.map((u) => `<th>${u}</th>`).join('')}<th>Context in view</th><th>Batches</th><th>Interrupts you</th><th>Answer recorded in</th></tr>`;
+  const rows = TYPES.map((t) => `<tr><td><b>${t.id}. ${t.name}</b></td>${[...t.cov].map((c, i) => `<td class="r">${sym[c]}${NOTES_PER[t.id][i] ? `<small>${NOTES_PER[t.id][i]}</small>` : ''}</td>`).join('')}${PROPS[t.id].map((p) => `<td><small style="color:var(--text)">${p}</small></td>`).join('')}</tr>`).join('');
+  const layerRows = LAYERS.map((l) => `<tr class="layerrow"><td><b>Layer ${l.id}. ${l.name}</b></td><td colspan="13"><small style="color:var(--text)">${l.idea}</small></td></tr>`).join('');
+  document.getElementById('compare').innerHTML = `<div class="scroll"><table style="min-width:1100px">${head}${rows}${layerRows}</table></div>`;
+}
+function renderViews() {
+  const label = { keep: 'Keep', lens: 'Becomes a lens', merge: 'Merge', retire: 'Retire' };
+  document.getElementById('views').innerHTML = `<div class="scroll"><table style="min-width:720px"><tr><th>View today</th><th>What it is for</th><th>Proposal</th><th>Why</th></tr>${VIEWS.map((v) => `<tr><td><b>${v[0]}</b></td><td>${v[1]}</td><td><span class="fate ${v[2]}">${label[v[2]]}</span></td><td>${v[3]}</td></tr>`).join('')}</table></div>`;
+}
+function renderShort() {
+  const ids = [...short];
+  document.getElementById('short').innerHTML = 'Shortlist: <b>' + (ids.length ? ids.map((i) => isNaN(+i) ? 'layer ' + i : i).join(', ') : 'none yet') + '</b>';
+}
+
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('button');
+  if (!t) return;
+  if (t.dataset.tab) {
+    document.querySelectorAll('.tabs button[data-tab]').forEach((b) => b.classList.toggle('on', b === t));
+    document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + t.dataset.tab));
+    return;
+  }
+  if (t.dataset.pick) { const k = t.dataset.pick; short.has(k) ? short.delete(k) : short.add(k); renderTypes(); renderShort(); return; }
+  if (t.id === 'theme') { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; }
+});
+
+(function init() {
+  const m = /[?&]theme=(light|dark)/.exec(location.search);
+  const dark = m ? m[1] === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  renderTypes(); renderCompare(); renderViews(); renderShort();
+})();
+</script>
+</body>
+</html>
