@@ -17,13 +17,16 @@ tasks:
   - "[[TASK-0776-An-ADR-Says-What-A-Framed-Widget-May-Send-To-The-Cockpit]]"
   - "[[TASK-0777-A-Widget-Card-Frames-The-Agents-Page-In-The-Bar]]"
   - "[[TASK-0778-A-Click-In-A-Widget-Only-Proposes-And-The-Cockpits-Send-Sends-It]]"
+  - "[[TASK-0790-The-Reviews-Findings-On-The-Widget-In-The-Bar-Are-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0111-A-Widget-In-The-Bar-Only-Proposes-And-Send-Sends-It]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
+reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+review_date: 2026-10-29
+review_verdict: changes-requested
+review_response: "All five findings that asked for a change are fixed in TASK-0790 (the a key sends, a repaint keeps the frame, the draftFor guard has a test, the Electron test says which check stops which probe, the limits are written down); the two that asked for a record are recorded."
+review_response_date: 2026-10-29
 review_round: ""
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
@@ -71,4 +74,31 @@ Out of scope: widgets for the phone reader. Widgets from outside the project's `
 
 ## Tasks
 
-TASK-0776 to TASK-0778; the order is in `plan/PLAN.md`. TASK-0776 is the ADR.
+TASK-0776 to TASK-0778, then TASK-0790 for the review's findings; the order is in `plan/PLAN.md`. TASK-0776 is the ADR.
+
+## Known limits
+
+- **A local process with no `Origin` header can answer a widget card through the answer route.** The sidecar records it as `agent` and does not deliver it as Edwin's answer. That is the rule "record who, refuse nothing" (Edwin, 2026-10-29, [[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]). A widget itself cannot do this, because a browser always sends its origin.
+- **A widget can navigate its own frame to another page and still propose.** The frame stays sandboxed with an opaque origin wherever it goes, so it can read and write nothing. Edwin still presses Send, and the text he sees beside Send is the text that is sent.
+
+## Review
+
+Two reviewers, each from a clean context, read commit 6c15fde with the `--widget` wiring in `cli.py`. They agreed the five acceptance criteria hold. Seven findings; the fixes are TASK-0790.
+
+| Finding | Verdict | What was done |
+| --- | --- | --- |
+| The `a` key did nothing on Send: the widget's key hook returned null, and the bar then looked for `a` among the offered answers, which the widget had cut to Reply, Decline and Later. The test asserted the wrong thing. | Right | `a` now calls the renderer's `barAnswer('accept')`, as clicking Send does, and does nothing with no proposal or while it has just changed. The test checks that `accept` is sent and fails without the fix. |
+| The widget reloaded whenever any note changed, because each repaint rebuilt the iframe while the proposal beside Send survived. | Right | `barWidgetPaint` in `bar-widget.ts` keeps the frame when the new bar holds an identical frame and replaces only what surrounds it. Node tests: the same card keeps the same frame element, another card or another page replaces it. |
+| The `draftFor` guard in `barOnMessage` had no test. | Right | `tests/bar-widget-repaint.test.mjs` runs the built `barOnMessage` and fails without the guard. The prompt check beside it is redundant (no frame is drawn while a prompt shows); it stays, with a comment saying so. |
+| `cockpit ask --widget` is untested end to end. | Already covered | `tests/test_cli_ask.py::test_ask_with_a_widget_files_a_widget_card_framing_the_page` runs `cockpit ask --note REQ-0109 --widget <page>` against a live sidecar and checks the card's kind and its page path. Nothing added. |
+| The Electron test stays green with only the Origin check removed. | Right about the test, not a defect in either check | Neither check was weakened. The test's docstring says the `Content-Type` check stops the `text/plain` probes and that JSON posts need a preflight the sidecar does not answer; `tests/test_write_origin.py` is the Origin check's proof. |
+| A local process with no `Origin` can answer a widget card, recorded as `agent`. | Recorded | Under Known limits. |
+| A widget can navigate its own frame and still propose. | Recorded | Under Known limits. |
+
+## Verification
+
+- Automated Electron test: `tests/test_card_widget.py::test_a_click_in_a_widget_framed_in_electron_proposes_and_sends_nothing` frames a real widget in a hidden Electron window, has it try to write, read and navigate, and checks that a click proposes and only Send sends.
+- `.venv/bin/python -m pytest -q -p no:cacheprovider -o pythonpath=src tests/test_card_widget.py tests/test_cli_ask.py`: 21 passed (2026-10-29).
+- `cd desktop && npm run build && node --test tests/*.test.mjs`: 460 passed, 0 failed, including `bar-widget.test.mjs` and the new `bar-widget-repaint.test.mjs`.
+- Mutations, each failing a test: the `a` key not sending; the `a` key returning null as before; `paintBar` always rebuilding; `barWidgetPaint` never keeping the frame; `barWidgetPaint` keeping a different card's frame; the `draftFor` check removed.
+- Not walked: [[TST-0111-A-Widget-In-The-Bar-Only-Proposes-And-Send-Sends-It]] is Edwin's walk after a restart.

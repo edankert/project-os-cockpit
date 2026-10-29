@@ -377,7 +377,10 @@ function paintBar(): void {
   html = queueBarLine(queueState) + html;
   const hadFocus = el.contains(document.activeElement);
   el.className = `answer-bar bar-${mode}`;
-  el.innerHTML = html;
+  // The same widget card keeps its frame, so a note changing does not reload
+  // the widget (FEAT-0176). The `typeof` is for tests that load the bar
+  // without bar-widget.js.
+  if (!(mode === 'card' && typeof barWidgetPaint === 'function' && barWidgetPaint(el, html))) el.innerHTML = html;
   const text = el.querySelector<HTMLTextAreaElement>('textarea[data-bar-text]');
   if (text && barState.draft.mode) {
     text.focus();
@@ -630,6 +633,10 @@ document.addEventListener('keydown', (e) => {
 // Send; nothing is sent until Edwin presses it. Named, so
 // `tests/test_card_widget.py` runs this function from the built bundle.
 function barOnMessage(e: MessageEvent): void {
+  // The prompt check is redundant: no frame is drawn while a prompt shows, so
+  // `barWidgetOnMessage` would ignore the message anyway. It is kept so the
+  // two cannot disagree. `draftFor` below is the check that matters: the
+  // draft may still belong to the card before this one.
   const card = barPrompts().length ? null : barCurrent();
   const next = barWidgetOnMessage(e, barEl(), card, barState.draft);
   if (!next || !card || barState.draftFor !== card.card_id) return;

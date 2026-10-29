@@ -146,15 +146,68 @@ function barWidgetOnMessage(
   return { ...draft, extra: { ...draft.extra, proposal: text, proposedAt: now } };
 }
 
+/** Whether two frames are the same widget: the same attributes, so the same
+ *  card, page and sandbox. */
+function barWidgetSameFrame(a: Element, b: Element): boolean {
+  const mine = Array.from(a.attributes).map((x) => `${x.name}=${x.value}`).sort().join('\n');
+  const theirs = Array.from(b.attributes).map((x) => `${x.name}=${x.value}`).sort().join('\n');
+  return mine === theirs;
+}
+
+/** Make `el` show `html` without rebuilding the widget's frame, when the bar
+ *  already shows that same frame; returns false, and leaves `el` alone, when
+ *  it does not. Rebuilding an iframe reloads it, so every repaint (and a note
+ *  changing repaints the bar) would flash the widget and lose its own state
+ *  while the proposal beside Send survived. The frame stays where it is: what
+ *  surrounds it is replaced, level by level, from the frame up to the bar. */
+function barWidgetPaint(el: HTMLElement, html: string): boolean {
+  const old = el.querySelector<HTMLIFrameElement>('iframe[data-bar-widget]');
+  if (!old) return false;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const fresh = tpl.content.querySelector<HTMLIFrameElement>('iframe[data-bar-widget]');
+  if (!fresh || !barWidgetSameFrame(old, fresh)) return false;
+  const chain = (leaf: Node, top: Node): Node[] => {
+    const out: Node[] = [];
+    for (let n: Node | null = leaf; n && n !== top; n = n.parentNode) out.push(n);
+    return out;
+  };
+  const oldPath = chain(old, el);
+  const newPath = chain(fresh, tpl.content);
+  if (oldPath.length !== newPath.length) return false;
+  oldPath.forEach((o, i) => {
+    const n = newPath[i] as Node;
+    const op = o.parentNode as Node;
+    const np = n.parentNode as Node;
+    for (const c of Array.from(op.childNodes)) if (c !== o) op.removeChild(c);
+    const kids = Array.from(np.childNodes);
+    const at = kids.indexOf(n as ChildNode);
+    kids.slice(0, at).forEach((c) => op.insertBefore(c, o));
+    kids.slice(at + 1).forEach((c) => op.appendChild(c));
+    if (i > 0) {
+      const oe = o as Element;
+      const ne = n as Element;
+      for (const a of Array.from(oe.attributes)) if (!ne.hasAttribute(a.name)) oe.removeAttribute(a.name);
+      for (const a of Array.from(ne.attributes)) oe.setAttribute(a.name, a.value);
+    }
+  });
+  return true;
+}
+
 barRegisterKind('widget', {
   body: barWidgetBody,
   // Send is drawn beside the proposal, so the row keeps Reply, Decline, Later.
   answers: (_card, _draft, all) => all.filter((a) => a.verb !== 'accept' && a.verb !== 'change'),
-  // `a` is Send: it does nothing with no proposal, or while the proposal has
-  // just changed. `c` is not offered.
+  // `a` is Send, which the answers row does not offer (the widget draws it
+  // beside the proposal), so the bar's own lookup would never find it: this
+  // sends it, exactly as clicking Send does. With no proposal, or while the
+  // proposal has just changed, it does nothing. `c` is not offered.
   key: (_card, draft, key) => {
     if (key === 'c') return draft;
-    if (key === 'a' && (!barWidgetProposal(draft) || barWidgetHeld(draft))) return draft;
+    if (key === 'a') {
+      if (barWidgetProposal(draft) && !barWidgetHeld(draft) && typeof barAnswer === 'function') void barAnswer('accept');
+      return draft;
+    }
     return null;
   },
   // Send's answer is the text shown beside it, and nothing else.

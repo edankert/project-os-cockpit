@@ -11,7 +11,8 @@
 //   null origin, as text of 1 to 500 characters; anything else is ignored,
 //   and a message claiming to be a widget's is logged, at most 20 times;
 // - the proposal is drawn as escaped text beside Send, Send stays disabled
-//   for half a second after it changes, and `a` does nothing until then;
+//   for half a second after it changes; `a` sends it as Send does, and does
+//   nothing until it has settled;
 // - Send's answer carries the text shown, and nothing else.
 //
 // The frame itself, the sidecar and a real click are tested in Electron by
@@ -29,14 +30,16 @@ const BASE = 'http://127.0.0.1:8770';
 
 let w;
 const warned = [];
+/** The verbs the widget's `a` key sent, through the renderer's barAnswer. */
+const sent = [];
 before(async () => {
   // fail loudly rather than skip
   const bar = await fs.readFile(path.join(dist, 'answer-bar.js'), 'utf-8');
   const widget = await fs.readFile(path.join(dist, 'bar-widget.js'), 'utf-8');
   const fakeConsole = { warn: (msg) => warned.push(msg) };
-  w = new Function('console', `let sidecarBaseUrl = ${JSON.stringify(BASE)};\n${bar}\n${widget}\n`
+  w = new Function('console', 'barAnswer', `let sidecarBaseUrl = ${JSON.stringify(BASE)};\n${bar}\n${widget}\n`
     + 'return { barCardHtml, barAnswerBody, barEmptyDraft, barKind, barWidgetOnMessage, barWidgetSendHtml, '
-    + 'barWidgetHeld, BAR_WIDGET_HOLD_MS, BAR_WIDGET_MAX, BAR_WIDGET_LOG_MAX };')(fakeConsole);
+    + 'barWidgetHeld, BAR_WIDGET_HOLD_MS, BAR_WIDGET_MAX, BAR_WIDGET_LOG_MAX };')(fakeConsole, async (verb) => { sent.push(verb); });
 });
 
 const card = {
@@ -132,16 +135,20 @@ test('the proposal is drawn as text beside Send, which is disabled while it has 
   assert.equal(w.barWidgetHeld(draft, T0 + w.BAR_WIDGET_HOLD_MS), false);
 });
 
-test('the a key sends nothing without a proposal or while it has just changed; c is not offered', () => {
+test('the a key sends a settled proposal as Send does, and nothing while there is none or it just changed; c is not offered', () => {
   const kind = w.barKind(card);
   const empty = w.barEmptyDraft(card);
+  sent.length = 0;
   assert.equal(kind.key(card, empty, 'a'), empty, 'handled: nothing to send');
   const fresh = { ...empty, extra: { proposal: 'B', proposedAt: Date.now() } };
   assert.equal(kind.key(card, fresh, 'a'), fresh, 'handled: the proposal just changed');
+  assert.deepEqual(sent, [], 'nothing was sent without a settled proposal');
   const settled = { ...empty, extra: { proposal: 'B', proposedAt: Date.now() - w.BAR_WIDGET_HOLD_MS - 1 } };
-  assert.equal(kind.key(card, settled, 'a'), null, 'the bar sends it');
+  assert.equal(kind.key(card, settled, 'a'), settled, 'handled: the bar must not look for a among the offered answers');
+  assert.deepEqual(sent, ['accept'], 'a sends the proposal, as a click on Send does');
   assert.equal(kind.key(card, settled, 'c'), settled);
   assert.equal(kind.key(card, settled, 'r'), null, 'Reply is the bar\'s');
+  assert.deepEqual(sent, ['accept']);
 });
 
 test('Send answers with the text shown, and Reply with the words typed', () => {

@@ -18,6 +18,19 @@ note, because the note is the record.
   mouse click in the widget proposes, and the card is still open and the
   note unchanged until Send is pressed. It is skipped where Electron is not
   installed.
+
+**Which check stops which write probe.** The widget posts with both
+`application/json` and `text/plain`. The `text/plain` posts (and `no-cors`
+ones and the beacon, which are all "simple" requests that need no preflight)
+are stopped by the `Content-Type` check: a write must say
+`application/json`. The `application/json` posts need a preflight from the
+browser, which the sidecar does not answer, so they are never sent. Removing
+only the `Origin` check therefore leaves this test green, because the
+`Content-Type` check answers first on the `text/plain` posts. This test
+proves a widget cannot write; it is not the proof of the `Origin` check.
+`tests/test_write_origin.py` is, because it posts with a JSON body and an
+`Origin: null` header directly. Neither check is to be weakened to make the
+other testable.
 """
 
 from __future__ import annotations
