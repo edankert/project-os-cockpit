@@ -757,10 +757,9 @@ def _make_handler(
     # state: pending-ness is runtime, verdicts live in the notes.
     review_store = ReviewStore(project_root)
     approval_store = ApprovalStore(project_root)
-    #: The bar's cards (FEAT-0172). `last_pause` is when a session last
+    #: The bar's cards (FEAT-0172). The store also keeps when a session last
     #: stopped: a card put away with Later comes back at the next pause.
     card_store = cards_mod.CardStore(project_root)
-    last_pause: list[str | None] = [None]
     #: Cards an agent is waiting on with `cockpit ask --wait`, by card ID, and
     #: when it last asked (FEAT-0173). Its answer reaches the agent through
     #: the command's output, so it is not also typed in as a prompt.
@@ -2141,7 +2140,10 @@ def _make_handler(
                 return
             outcome = tracker.ingest(body)
             if body.get("hook_event_name") == "Stop":
-                last_pause[0] = cards_mod._iso(cards_mod._now())
+                # A card put away with Later comes back at the next pause;
+                # the bar hears of it from this event, or not at all.
+                for card in card_store.pause():
+                    bus.publish(ControlEvent("cockpit:card", card))
             # A session the plugin just claimed, or one that ended, moves the
             # prompts addressed to it (FEAT-0158).
             for delivery in tracker.take_delivery_changes():
@@ -3045,8 +3047,10 @@ def _make_handler(
             items = card_store.all()
             self._respond_json({
                 "lapsed": card_lapse.unanswered(items),
-                "cards": card_store.showing(note_mtimes=self._card_mtimes(items),
-                                            last_pause=last_pause[0]),
+                "cards": card_store.showing(note_mtimes=self._card_mtimes(items)),
+                # When the next card put away with Later comes back by the
+                # clock: the bar sets one timer to it.
+                "next_due": card_store.next_due(),
                 "answers": [{"verb": v, "label": label, "key": k} for v, label, k in cards_mod.ANSWERS],
             })
 

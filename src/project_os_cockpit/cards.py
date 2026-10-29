@@ -18,7 +18,9 @@ card keeps the answer so the session that asked can be told (FEAT-0173).
 
 Cards live in `.cockpit/cards.json`, beside the approvals, so they survive a
 sidecar restart. They are runtime state about sessions, not the project's
-record, which is why they are not under `docs/`.
+record, which is why they are not under `docs/`. The file also keeps when a
+session last paused, so a card put away with Later still comes back at the
+next pause after a restart.
 """
 
 from __future__ import annotations
@@ -116,6 +118,9 @@ class CardStore:
         self._path = project_root / STORE_REL
         self._lock = threading.Lock()
         self._items: list[dict[str, Any]] = []
+        #: When a session in the project last paused (its Stop), kept with
+        #: the cards so a restart does not forget it (FEAT-0172 review).
+        self._last_pause: str | None = None
         self._load()
 
     def _load(self) -> None:
@@ -123,14 +128,59 @@ class CardStore:
             raw = json.loads(self._path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
+        # A file written before the pause was kept is a bare list of cards.
+        if isinstance(raw, dict):
+            pause = raw.get("last_pause")
+            self._last_pause = pause if isinstance(pause, str) and pause else None
+            raw = raw.get("cards")
         if isinstance(raw, list):
             self._items = [i for i in raw if isinstance(i, dict) and i.get("card_id")]
 
     def _persist_locked(self) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self._items, indent=2), encoding="utf-8")
+        tmp.write_text(json.dumps({"cards": self._items, "last_pause": self._last_pause}, indent=2),
+                       encoding="utf-8")
         tmp.replace(self._path)
+
+    # ---- the pause ---------------------------------------------------------
+
+    @property
+    def last_pause(self) -> str | None:
+        return self._last_pause
+
+    def pause(self, now: _dt.datetime | None = None) -> list[dict[str, Any]]:
+        """A session in the project paused (its Stop). Returns the cards put
+        away with Later that this pause brings back, for the caller to
+        publish: nothing else tells the bar to look again."""
+        now = now or _now()
+        stamp = _iso(now)
+        with self._lock:
+            before = self._last_pause
+            self._last_pause = stamp
+            back = []
+            waiting = False
+            for item in self._items:
+                if item.get("status") != "later":
+                    continue
+                waiting = True
+                if not self._due(item, {}, before, now) and self._due(item, {}, stamp, now):
+                    back.append(dict(item))
+            # A pause matters only to a card put away before it, so with no
+            # card put away there is nothing to keep.
+            if waiting:
+                self._persist_locked()
+            return back
+
+    def next_due(self, now: _dt.datetime | None = None) -> str | None:
+        """The earliest time a card put away with Later comes back by the
+        clock, or None. The bar sets one timer to it."""
+        now = now or _now()
+        with self._lock:
+            times = [t for t in (_parse((i.get("later") or {}).get("until"))
+                                 for i in self._items if i.get("status") == "later")
+                     if t is not None and t > now]
+        return _iso(min(times)) if times else None
 
     # ---- filing ------------------------------------------------------------
 
@@ -142,6 +192,9 @@ class CardStore:
         """
         if not note_id or not note_rel:
             raise CardError("a card must name the note it is about (note: an ID such as REQ-0109)")
+        # The kinds register when their modules are imported; a caller that
+        # files before anything else asked for them must still see them.
+        _load_kinds()
         kind = _text(raw.get("kind"), 20).lower() or "question"
         if kind not in KINDS and kind not in _HANDLERS:
             raise CardError(f"{kind!r} is not a card kind; one of {', '.join(KINDS)}")
@@ -158,6 +211,12 @@ class CardStore:
                 if (item.get("status") in LIVE and item.get("session_id") == session
                         and item.get("note_id") == note_id and item.get("title") == title
                         and item.get("kind") == kind):
+                    # Asking again about a card put away with Later brings
+                    # it back: the agent still needs the answer.
+                    if item.get("status") == "later":
+                        item["status"] = "open"
+                        item.pop("later", None)
+                        self._persist_locked()
                     return dict(item)
             if sum(1 for i in self._items if i.get("status") in LIVE) >= MAX_OPEN:
                 raise CardError(f"{MAX_OPEN} cards are already waiting in this project")
@@ -220,6 +279,8 @@ class CardStore:
         now = now or _now()
         mt = note_mtimes or {}
         out = []
+        if last_pause is None:
+            last_pause = self._last_pause
         with self._lock:
             for item in self._items:
                 status = item.get("status")
@@ -290,7 +351,10 @@ class CardStore:
             if overturning and verb == "later":
                 raise CardError("a lapsed card is overturned with an answer; Later does not apply")
             chosen = self._option(item, option)
-            answers = self._part_answers(item, parts)
+            # Later and Decline answer the card as a whole; neither needs an
+            # answer to each of its questions (FEAT-0172 review).
+            whole = verb in ("later", "decline") and not parts
+            answers = [] if whole else self._part_answers(item, parts)
             now = _now()
             if verb == "later":
                 item["status"] = "later"

@@ -361,3 +361,102 @@ def test_the_message_to_the_session_names_who_answered() -> None:
     assert cards_mod.delivery_text(card).startswith("agent answered your card")
     card["answer"]["by"] = "user:edwin"
     assert cards_mod.delivery_text(card).startswith("Edwin answered your card")
+
+
+# ---- the review's findings, round 1 (TASK-0787) ----------------------------
+
+_TWO_QUESTIONS = [
+    {"title": "Unlimited puzzles?", "options": ["Yes", "No"]},
+    {"title": "Keep the Master tile line?", "options": ["Keep", "Replace"]},
+]
+
+
+@pytest.mark.parametrize("verb", ["later", "decline"])
+def test_later_and_decline_on_a_card_with_several_questions_need_no_answer_to_each(sidecar, verb) -> None:
+    """The bar keeps Later and Decline enabled before any question is
+    answered, and sends no `parts` for them; the store must take that."""
+    port, note, _ = sidecar
+    cid = _file(port, title="", parts=_TWO_QUESTIONS)[1]["card"]["card_id"]
+    status, body = _post(port, "/api/cockpit/cards/answer", {"card_id": cid, "verb": verb}, SECRET)
+    assert status == 200, body
+    assert body["card"]["status"] == ("later" if verb == "later" else "answered")
+    assert _showing(port) == []
+    assert ("Decline" in note.read_text(encoding="utf-8")) is (verb == "decline")
+
+
+def _later_a_while_ago(port: int, card_id: str, monkeypatch, seconds: int = 10) -> None:
+    """Put a card away with Later as if it happened `seconds` ago, so a pause
+    now is after it (the store's times are to the second)."""
+    earlier = cards_mod._now() - _dt.timedelta(seconds=seconds)
+    monkeypatch.setattr(cards_mod, "_now", lambda: earlier)
+    try:
+        assert _post(port, "/api/cockpit/cards/answer", {"card_id": card_id, "verb": "later"}, SECRET)[0] == 200
+    finally:
+        monkeypatch.undo()
+
+
+def test_a_pause_brings_a_later_card_back_on_screen_through_the_stop_hook(sidecar, monkeypatch) -> None:
+    """A session's Stop reaches the sidecar as a hook. The card comes back in
+    the list, and the bar is told: without the event it would not look."""
+    port, _note, server = sidecar
+    card = _file(port)[1]["card"]
+    _later_a_while_ago(port, card["card_id"], monkeypatch)
+    assert _showing(port) == []
+    published: list = []
+    server.bus.subscribe(lambda ev: published.append(ev))
+    status, _ = _post(port, "/api/agent-hook", {"hook_event_name": "Stop", "session_id": "s-2", "agent": "claude"})
+    assert status == 200
+    assert [c["card_id"] for c in _showing(port)] == [card["card_id"]], "the pause did not bring the card back"
+    told = [ev.data.get("card_id") for ev in published if getattr(ev, "event_type", "") == "cockpit:card"]
+    assert told == [card["card_id"]], "the pause brought the card back but told the bar nothing"
+
+
+def test_the_last_pause_survives_a_sidecar_restart(tmp_path: Path, monkeypatch) -> None:
+    store = cards_mod.CardStore(tmp_path)
+    card = store.file({"title": "q"}, note_id="REQ-1", note_rel="r.md", note_mtime=1.0, asked_by="agent")
+    earlier = cards_mod._now() - _dt.timedelta(seconds=10)
+    monkeypatch.setattr(cards_mod, "_now", lambda: earlier)
+    store.answer(card["card_id"], verb="later", by="user:edwin", note_mtime=1.0)
+    monkeypatch.undo()
+    assert [c["card_id"] for c in store.pause()] == [card["card_id"]]
+    again = cards_mod.CardStore(tmp_path)
+    assert again.last_pause == store.last_pause
+    assert [c["card_id"] for c in again.showing(note_mtimes={"r.md": 1.0})] == [card["card_id"]]
+
+
+def test_the_list_says_when_the_next_later_card_comes_back(sidecar) -> None:
+    port, _note, _ = sidecar
+    assert _get(port, "/api/cockpit/cards")["next_due"] is None
+    card = _file(port)[1]["card"]
+    _post(port, "/api/cockpit/cards/answer", {"card_id": card["card_id"], "verb": "later"}, SECRET)
+    stored = _get(port, f"/api/cockpit/cards?card_id={card['card_id']}")["card"]
+    assert _get(port, "/api/cockpit/cards")["next_due"] == stored["later"]["until"]
+
+
+def test_asking_again_brings_back_a_card_put_away_with_later(sidecar) -> None:
+    port, _note, _ = sidecar
+    card = _file(port)[1]["card"]
+    _post(port, "/api/cockpit/cards/answer", {"card_id": card["card_id"], "verb": "later"}, SECRET)
+    assert _showing(port) == []
+    again = _file(port)[1]["card"]
+    assert again["card_id"] == card["card_id"] and again["status"] == "open"
+    assert [c["card_id"] for c in _showing(port)] == [card["card_id"]]
+
+
+def test_a_direct_caller_can_file_a_kind_that_its_module_registers(tmp_path: Path, monkeypatch) -> None:
+    """The kinds register when `_load_kinds` imports their modules; `file`
+    must load them before it checks the kind, not rely on a route having
+    asked for them first."""
+    monkeypatch.delitem(cards_mod._HANDLERS, "probe", raising=False)
+
+    def load() -> None:
+        cards_mod._HANDLERS.setdefault("probe", cards_mod.KindHandlers())
+
+    monkeypatch.setattr(cards_mod, "_load_kinds", load)
+    try:
+        store = cards_mod.CardStore(tmp_path)
+        card = store.file({"title": "q", "kind": "probe"}, note_id="REQ-1", note_rel="r.md",
+                          note_mtime=1.0, asked_by="agent")
+        assert card["kind"] == "probe"
+    finally:
+        cards_mod._HANDLERS.pop("probe", None)

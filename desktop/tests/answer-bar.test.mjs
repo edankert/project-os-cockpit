@@ -28,7 +28,8 @@ const dist = path.join(here, '..', 'dist', 'renderer');
 let bar;
 before(async () => {
   const src = await fs.readFile(path.join(dist, 'answer-bar.js'), 'utf-8');   // fail loudly rather than skip
-  bar = new Function(`${src}\nreturn { barQuietHtml, barPromptHtml, barCardHtml, barAnswerBody, barPick, barStarts, barEmptyDraft, barWhere, barRegisterKind, barKind };`)();
+  bar = new Function(`${src}\nreturn { barQuietHtml, barPromptHtml, barCardHtml, barAnswerBody, barPick, barStarts, barEmptyDraft, barWhere, barRegisterKind, barKind,
+    barPromptStep, barAnswerEnabled, barOffered, barDueDelay, barQuoteSpans };`)();
 });
 
 const card = {
@@ -168,4 +169,55 @@ test('the assumption of a lapsed card is escaped', () => {
   const lapsed = { ...card, lapse: { assumption: '<img src=x onerror=1>', hours: 24 } };
   const html = bar.barCardHtml(lapsed, 0, 1, bar.barEmptyDraft(lapsed));
   assert.ok(!html.includes('<img'));
+});
+
+// ---- the review's findings, round 1 (TASK-0787) ----
+
+test('a prompt shows Claude\'s line on why and the step its session is on, and nothing it does not have', () => {
+  const p = { approval_id: 'ap1', session_id: 's-1', tool: 'Bash', prompt: 'npm test', status: 'open',
+    input: { command: 'npm test', description: 'Run the <desktop> suite' } };
+  const now = { source: 'prompt', item: { id: 'TASK-0787', title: "The review's findings are fixed" } };
+  const step = bar.barPromptStep(p, 's-1', now);
+  const html = bar.barPromptHtml(p, 0, step);
+  assert.match(html, /Why, in Claude's words: Run the &lt;desktop&gt; suite/);
+  assert.match(html, /Working on TASK-0787 The review's findings are fixed/);
+  // Another session's trail, an agent's call, or only the focus: no step.
+  assert.equal(bar.barPromptStep(p, 's-2', now), null);
+  assert.equal(bar.barPromptStep({ ...p, agent_id: 'ag1' }, 's-1', now), null);
+  assert.equal(bar.barPromptStep(p, 's-1', { ...now, source: 'focus' }), null);
+  const bare = bar.barPromptHtml({ ...p, input: { command: 'ls' } }, 0, null);
+  assert.doesNotMatch(bare, /bar-why|bar-step/);
+});
+
+test('on a card with several questions only Later and Decline can be sent before each has an answer', () => {
+  const multi = { ...card, options: [], parts: [{ title: 'One?', options: ['Y', 'N'] }, { title: 'Two?', options: ['A', 'B'] }] };
+  const draft = bar.barEmptyDraft(multi);
+  const enabled = ['accept', 'change', 'reply', 'decline', 'later'].filter((v) => bar.barAnswerEnabled(multi, draft, v));
+  assert.deepEqual(enabled, ['decline', 'later']);
+  const done = bar.barPick(multi, bar.barPick(multi, draft, 1), 2);
+  assert.equal(bar.barAnswerEnabled(multi, done, 'accept'), true);
+  assert.equal(bar.barAnswerEnabled(card, bar.barEmptyDraft(card), 'accept'), true);
+  // The drawing follows the same rule.
+  const html = bar.barCardHtml(multi, 0, 1, draft);
+  assert.match(html, /data-bar-answer="accept" disabled/);
+  assert.doesNotMatch(html, /data-bar-answer="later" disabled/);
+  // A lapsed card offers no Later, to the keys as to the eye.
+  assert.ok(!bar.barOffered({ ...card, lapse: { assumption: 'x' } }, bar.barEmptyDraft(card)).some((a) => a.verb === 'later'));
+});
+
+test('the bar waits until the next Later card is due, plus a second, and no timer without one', () => {
+  const now = Date.parse('2026-10-29T10:00:00Z');
+  assert.equal(bar.barDueDelay('2026-10-29T11:00:00Z', now), 3600 * 1000 + 1000);
+  assert.equal(bar.barDueDelay('2026-10-29T09:00:00Z', now), 1000, 'a time already past looks again at once');
+  assert.equal(bar.barDueDelay(null, now), null);
+  assert.equal(bar.barDueDelay('not a time', now), null);
+});
+
+test('a quote is found across runs of spaces and newlines, and the raw characters are marked', () => {
+  const texts = ['Intro.   \n\n  The   description\n mentions ', 'neither ads', '  nor\n  unlimited puzzles.  End'];
+  const spans = bar.barQuoteSpans(texts, 'description mentions neither ads nor unlimited puzzles');
+  const marked = spans.map((s) => texts[s.node].slice(s.from, s.to));
+  assert.deepEqual(marked, ['description\n mentions ', 'neither ads', '  nor\n  unlimited puzzles']);
+  assert.deepEqual(bar.barQuoteSpans(['a   b'], 'nothing here'), []);
+  assert.deepEqual(bar.barQuoteSpans(['x'], '   '), []);
 });
