@@ -20,7 +20,7 @@ features:
   - "[[FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It]]"
   - "[[FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption]]"
 requirements: []
-tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]"]
+tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]", "[[TASK-0756]]", "[[TASK-0757]]", "[[TASK-0758]]", "[[TASK-0759]]", "[[TASK-0760]]", "[[TASK-0761]]", "[[TASK-0762]]", "[[TASK-0763]]", "[[TASK-0764]]", "[[TASK-0765]]", "[[TASK-0766]]", "[[TASK-0767]]", "[[TASK-0768]]", "[[TASK-0769]]", "[[TASK-0770]]", "[[TASK-0771]]", "[[TASK-0772]]", "[[TASK-0773]]", "[[TASK-0774]]", "[[TASK-0775]]", "[[TASK-0776]]", "[[TASK-0777]]", "[[TASK-0778]]", "[[TASK-0779]]", "[[TASK-0780]]", "[[TASK-0781]]", "[[TASK-0782]]", "[[TASK-0783]]"]
 issues: ["[[ISS-0301]]"]
 design: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 related:
@@ -51,7 +51,7 @@ The design is [[DES-0018-One-Way-To-Answer-What-Waits-On-You|DES-0018]], round 3
 
 ## Scope
 
-Nine features, prerequisites first. Only the first two have tasks; the rest are feature notes at `backlog` until their turn (feature-scaffold, "A feature filed for later").
+Nine features, prerequisites first. Every feature has tasks: FEAT-0170 and FEAT-0171 are built; FEAT-0172 is `doing` (TASK-0756 to TASK-0762); FEAT-0173 to FEAT-0178 are broken into TASK-0763 to TASK-0783 at `backlog`. Each task lists the files it touches, and each feature's `plan/PLAN.md` says which can run in parallel.
 
 1. [[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered|FEAT-0170]]: a page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it. Fixes [[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints|ISS-0301]] and the design's "Who answered" rule. Prerequisite.
 2. [[FEAT-0171-A-Project-With-A-Live-Claude-Session-Has-A-Sidecar|FEAT-0171]]: a project with a live Claude session has a sidecar even before it is opened (D9). Prerequisite.
@@ -94,7 +94,7 @@ Nine features, prerequisites first. Only the first two have tasks; the rest are 
 
 ## Notes
 
-- **Focus.** `focus.phase` stays on [[PHASE-045-The-Cockpit-In-Layers|PHASE-045]] and `focus.feature` on FEAT-0167, which is still `doing`. The session that starts [[TASK-0753-A-Framed-Page-Cannot-Make-A-Write|TASK-0753]] or [[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session|TASK-0755]] moves focus here.
+- **Focus.** Since 2026-10-29 focus is on this phase: FEAT-0172 and its first task, TASK-0756. FEAT-0167 in [[PHASE-045-The-Cockpit-In-Layers|PHASE-045]] is still `doing`.
 - **Space.** The bar sits in the space above the terminal that DES-0017 emptied when [[TASK-0703]] removed the band. Nothing else claims it.
 - **Built on.** [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit|FEAT-0159]] (the approval record and the shell's secret), [[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For|FEAT-0165]] (the overview's rows under each phase), [[FEAT-0076-Escalation-With-Defaults|FEAT-0076]] (the 24-hour lapse), [[FEAT-0097-A-Decision-Offers-Its-Options|FEAT-0097]] (a decision's options). FEAT-0159 and FEAT-0165 are still `doing`, waiting for walks and reviews; this phase does not wait for them to close, but FEAT-0172 changes the project card FEAT-0159 drew.
 - **Constraints checked** (impact analysis, 2026-10-29): [[REQ-0026-Only-Human-Owned-Transitions|REQ-0026]], [[REQ-0027-Every-Write-Guarded|REQ-0027]], [[REQ-0028-Evidence-Names-Its-Witness|REQ-0028]], [[ADR-0037-A-Verdict-Is-An-Event|ADR-0037]] and [[ADR-0042-What-May-Be-Framed|ADR-0042]]. No requirement is contradicted. Two need care: ADR-0042 makes any change to the frame's sandbox a security change, so FEAT-0176 needs its own ADR; and REQ-0028 is broken today where seven places write `user:edwin` whoever acted, which FEAT-0170 fixes.

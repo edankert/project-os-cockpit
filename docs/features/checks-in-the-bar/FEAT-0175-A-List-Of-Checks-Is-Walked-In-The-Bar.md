@@ -13,7 +13,10 @@ source:
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
 goal: "An acceptance check or a short list of checks is walked in the bar one step at a time. The test note above highlights the current step; number keys record pass, partial, fail, blocked or not applicable; a failure asks for one line, which becomes an issue at triage. The run writes the same verdict events to the release ledger as the walk page."
 requirements: []
-tasks: []
+tasks:
+  - "[[TASK-0773-A-Test-Notes-Steps-Become-A-Checks-Card]]"
+  - "[[TASK-0774-The-Bar-Walks-The-Steps-One-At-A-Time]]"
+  - "[[TASK-0775-Send-Writes-The-Walk-Pages-Ledger-Events-And-A-Fail-Drafts-An-Issue]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -63,3 +66,7 @@ Out of scope: retiring the walk page, the acceptance runner or the release test 
 
 - Which writer does the bar call: the walk page's route, or the single-check verdict route? They must not diverge.
 - Does a walk started from the bar need a release to be open, as the walk page does?
+
+## Tasks
+
+TASK-0773 to TASK-0775; the order is in `plan/PLAN.md`. TASK-0773 answers both questions above.

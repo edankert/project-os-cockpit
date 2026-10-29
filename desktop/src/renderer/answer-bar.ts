@@ -1,0 +1,233 @@
+// The bar above the terminal: the one place Edwin answers what waits on him
+// in the open project (FEAT-0172, DES-0018 round 3).
+//
+// A card that grows (D6, option B). With nothing waiting it is one quiet
+// line that offers what he can start. With something waiting it is a card:
+// the request, the note and passage it is about, its options, and the five
+// answers, Accept, Change, Reply, Decline and Later (D1), each with a key.
+// A permission prompt in the open project comes first; the same prompt stays
+// in its project card on the left, and answering either clears both.
+//
+// Pure: these functions turn data into HTML strings and decide what is
+// showing. `renderer.ts` fetches, mounts and sends. Declares no imports and
+// no exports, as `renderer.ts` is loaded as a plain <script>; these are
+// globals, tested in `tests/answer-bar.test.mjs`.
+
+interface BarAnswer { verb: string; label: string; key: string }
+interface BarPart { title: string; passage?: { quote?: string; heading?: string }; options?: string[] }
+interface BarCard {
+  card_id: string;
+  kind: string;
+  note_id: string;
+  note_rel: string;
+  passage?: { quote?: string; heading?: string };
+  title: string;
+  body?: string;
+  options?: string[];
+  parts?: BarPart[];
+  asked_by?: string;
+  assumption?: string;
+  changed_since_asked?: boolean;
+  payload?: Record<string, unknown>;
+}
+interface BarPrompt { approval_id: string; tool: string; prompt: string; agent?: string; status: string; session_id?: string }
+interface BarStart { verb: string; count: number }
+/** What the person has chosen so far on the card on screen. */
+interface BarDraft {
+  option: number | null; parts: ({ option: number | null; text: string } | null)[]; part: number; mode: '' | 'change' | 'reply'; text: string;
+  /** A kind's own state while the card is on screen: a step's result, a
+   *  chosen board (TASK-0761). Sent as the answer's `payload`. */
+  extra: Record<string, unknown>;
+}
+
+/** What one kind of card adds to the bar (TASK-0761). Every field is
+ *  optional: a kind with no entry, or a field left out, behaves as a
+ *  question. A kind lives in its own `bar-<kind>.ts`, loaded after this file,
+ *  and calls `barRegisterKind` once. */
+interface BarKind {
+  /** HTML drawn under the request, in place of the question's options. */
+  body?: (card: BarCard, draft: BarDraft) => string;
+  /** The answers this kind offers, if not the five. */
+  answers?: (card: BarCard, draft: BarDraft, all: BarAnswer[]) => BarAnswer[];
+  /** A key the kind handles while the bar has focus: the new draft, or null
+   *  to let the bar handle it. */
+  key?: (card: BarCard, draft: BarDraft, key: string) => BarDraft | null;
+  /** A click on an element in the card with `data-bar-kind="…"`: the new
+   *  draft, or null. */
+  click?: (card: BarCard, draft: BarDraft, target: HTMLElement) => BarDraft | null;
+  /** Fields added to the answer's body. */
+  answerBody?: (card: BarCard, draft: BarDraft, verb: string) => Record<string, unknown>;
+  /** After the bar is drawn: for a kind that mounts something (a frame). */
+  mounted?: (bar: HTMLElement, card: BarCard, draft: BarDraft) => void;
+  /** After the card's note is drawn above the bar and its passage marked:
+   *  for a kind that draws into the note (a tracked change). */
+  noteShown?: (doc: HTMLElement, card: BarCard, draft: BarDraft) => void;
+}
+
+const BAR_KINDS: Record<string, BarKind> = {};
+
+function barRegisterKind(kind: string, handlers: BarKind): void {
+  BAR_KINDS[kind] = handlers;
+}
+
+/** The kind's handlers; a kind with none is a question. */
+function barKind(card: BarCard | null): BarKind {
+  return (card && BAR_KINDS[card.kind]) || {};
+}
+
+const BAR_ANSWERS_DEFAULT: BarAnswer[] = [
+  { verb: 'accept', label: 'Accept', key: 'a' },
+  { verb: 'change', label: 'Change', key: 'c' },
+  { verb: 'reply', label: 'Reply', key: 'r' },
+  { verb: 'decline', label: 'Decline', key: 'd' },
+  { verb: 'later', label: 'Later', key: 'l' },
+];
+
+/** What a card asks for, in words, by kind. */
+const BAR_KIND_LABEL: Record<string, string> = {
+  question: 'asks', accept: 'asks you to accept', edit: 'proposes an edit', checks: 'asks you to check',
+  design: 'asks you to choose', widget: 'sent a widget', triage: 'asks you to triage',
+};
+
+function barEsc(s: unknown): string {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function barEmptyDraft(card: BarCard | null): BarDraft {
+  return { option: null, parts: (card?.parts ?? []).map(() => null), part: 0, mode: '', text: '', extra: {} };
+}
+
+/** Who asked, as a person reads it: `agent` and `model:…` labels shortened. */
+function barWho(asked: string | undefined): string {
+  const a = (asked || '').trim();
+  if (!a || a === 'agent') return 'An agent';
+  if (a.startsWith('model:')) return a.slice('model:'.length);
+  return a.replace(/^agent:/, '');
+}
+
+/** The note and passage a card is about, as a trail: `REQ-0109 › "…"`. */
+function barWhere(card: BarCard, part?: BarPart): string {
+  const p = part?.passage && (part.passage.quote || part.passage.heading) ? part.passage : card.passage;
+  const bit = p?.heading ? p.heading : p?.quote ? `“${p.quote.length > 60 ? `${p.quote.slice(0, 57)}…` : p.quote}”` : '';
+  return `${card.note_id}${bit ? ` › ${bit}` : ''}`;
+}
+
+/** The quiet line: nothing waits here; what can be started, with the same
+ *  counts the left pane's rows give; prompts waiting in other projects. */
+function barQuietHtml(project: string, starts: BarStart[], elsewhere: number): string {
+  const startBtns = starts.filter((s) => s.count > 0)
+    .map((s) => `<button type="button" class="bar-start" data-bar-start="${barEsc(s.verb)}">${barEsc(s.verb)} ${s.count}</button>`).join('');
+  const other = elsewhere > 0
+    ? `<span class="bar-elsewhere">${elsewhere} prompt${elsewhere === 1 ? '' : 's'} in other projects, in their cards on the left</span>` : '';
+  return `<div class="bar-quiet"><span class="bar-quiet-text">Nothing waits on you in ${barEsc(project || 'this project')}.</span>${startBtns}${other}`
+    + '<button type="button" class="bar-ask" data-bar-act="ask-agent">Ask the agent…</button></div>';
+}
+
+/** A permission prompt, at the front of the bar. Approve · Deny, as on its
+ *  project card; both answer the one approval record. */
+function barPromptHtml(p: BarPrompt, more: number): string {
+  const handed = p.status === 'handed-to-terminal';
+  return `<div class="bar-card bar-prompt" data-approval="${barEsc(p.approval_id)}">`
+    + `<div class="bar-top"><b>${barEsc(p.agent || 'Claude')}</b> wants to run <span class="bar-tool">${barEsc(p.tool)}</span>`
+    + `${more > 0 ? `<span class="bar-more">and ${more} more waiting</span>` : ''}</div>`
+    + `<pre class="bar-cmd">${barEsc(p.prompt)}</pre>`
+    + (handed
+      ? '<div class="bar-note">Claude stopped waiting for the cockpit: answer in the terminal.</div>'
+      : '<div class="bar-opts"><button type="button" class="bar-opt go" data-bar-act="approve"><kbd>a</kbd>Approve</button>'
+        + '<button type="button" class="bar-opt" data-bar-act="deny"><kbd>d</kbd>Deny</button></div>')
+    + '</div>';
+}
+
+/** One card: who asks and about what, the request, its options and the
+ *  five answers. Several questions are shown one at a time, with pips. */
+function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraft,
+  answers: BarAnswer[] = BAR_ANSWERS_DEFAULT, busy = false): string {
+  const parts = card.parts ?? [];
+  const part = parts.length ? parts[Math.min(draft.part, parts.length - 1)] : undefined;
+  const options = part ? part.options ?? [] : card.options ?? [];
+  const chosen = part ? draft.parts[draft.part]?.option ?? null : draft.option;
+  const pips = parts.length > 1
+    ? `<span class="bar-pips">${parts.map((_, k) => `<span class="${draft.parts[k] ? 'done' : k === draft.part ? 'cur' : ''}"></span>`).join('')}</span>` : '';
+  const count = total > 1 ? `<span class="bar-count">${index + 1} of ${total}</span>` : '';
+  const top = `<div class="bar-top"><b>${barEsc(barWho(card.asked_by))}</b> ${barEsc(BAR_KIND_LABEL[card.kind] || 'asks')}`
+    + `${parts.length > 1 ? ` · question ${draft.part + 1} of ${parts.length}` : ''} ${pips}`
+    + `<a class="bar-where" href="#" data-bar-act="open-note">${barEsc(barWhere(card, part))}</a>`
+    + (card.changed_since_asked ? '<span class="bar-changed" title="The note was edited after this was asked">changed since asked</span>' : '')
+    + `${count}<span class="bar-grow"></span><span class="bar-keys">j / k move · Esc closes words</span></div>`;
+  const title = `<div class="bar-q">${barEsc(part ? part.title : card.title)}</div>`;
+  // The questions already answered stay on screen, so an answer given a
+  // moment ago can be read back before the card is sent.
+  const given = parts.map((p, k) => {
+    const a = draft.parts[k];
+    if (!a || k === draft.part) return '';
+    const said = a.option ? (p.options ?? [])[a.option - 1] ?? '' : a.text;
+    return `<li><span class="bar-given-q">${barEsc(p.title)}</span> → ${barEsc(said)}</li>`;
+  }).join('');
+  const answered = given ? `<ol class="bar-given">${given}</ol>` : '';
+  const body = !part && card.body ? `<div class="bar-body">${barEsc(card.body)}</div>` : '';
+  const assume = card.assumption ? `<div class="bar-assume">If you do not answer: ${barEsc(card.assumption)}</div>` : '';
+  const kind = barKind(card);
+  const opts = kind.body ? '' : options.map((o, k) =>
+    `<button type="button" class="bar-opt${chosen === k + 1 ? ' sel' : ''}" data-bar-option="${k + 1}"><kbd>${k + 1}</kbd>${barEsc(o)}</button>`).join('');
+  const all = parts.length === 0 || draft.parts.every((p) => p !== null);
+  const offered = kind.answers ? kind.answers(card, draft, answers) : answers;
+  const ans = offered.map((a) => {
+    const needsAll = parts.length > 0 && !all && a.verb !== 'later' && a.verb !== 'decline';
+    return `<button type="button" class="bar-ans bar-ans-${barEsc(a.verb)}" data-bar-answer="${barEsc(a.verb)}"${busy || needsAll ? ' disabled' : ''}><kbd>${barEsc(a.key)}</kbd>${barEsc(a.label)}</button>`;
+  }).join('');
+  const words = draft.mode
+    ? `<div class="bar-words"><textarea class="bar-text" data-bar-text placeholder="${draft.mode === 'change' ? 'What to change' : 'Your reply'}">${barEsc(draft.text)}</textarea>`
+      + `<button type="button" class="bar-opt go" data-bar-act="send-words"${busy ? ' disabled' : ''}><kbd>⌘⏎</kbd>Send ${draft.mode === 'change' ? 'the change' : 'the reply'}</button></div>`
+    : '';
+  return `<div class="bar-card" data-card="${barEsc(card.card_id)}">${top}${answered}${title}${body}${assume}`
+    + (kind.body ? `<div class="bar-kind bar-kind-${barEsc(card.kind)}">${kind.body(card, draft)}</div>` : '')
+    + (opts ? `<div class="bar-opts">${opts}</div>` : '')
+    + `<div class="bar-answers">${ans}</div>${words}</div>`;
+}
+
+/** The body a card's answer is sent with, from the draft and the verb. */
+function barAnswerBody(card: BarCard, draft: BarDraft, verb: string): Record<string, unknown> {
+  const body: Record<string, unknown> = { card_id: card.card_id, verb };
+  if ((card.parts ?? []).length) {
+    if (verb !== 'later' && verb !== 'decline') {
+      body.parts = draft.parts.map((p) => p ?? { option: null, text: '' });
+    } else if (draft.parts.every((p) => p !== null)) {
+      body.parts = draft.parts;
+    }
+  } else if (draft.option) {
+    body.option = draft.option;
+  }
+  if (draft.text.trim()) body.text = draft.text.trim();
+  const kind = barKind(card);
+  if (kind.answerBody) Object.assign(body, kind.answerBody(card, draft, verb));
+  else if (Object.keys(draft.extra).length) body.payload = draft.extra;
+  return body;
+}
+
+/** Pick an option on the card on screen. With several questions it answers
+ *  the current one and moves to the next unanswered. */
+function barPick(card: BarCard, draft: BarDraft, n: number): BarDraft {
+  const parts = card.parts ?? [];
+  if (!parts.length) {
+    const max = (card.options ?? []).length;
+    return n >= 1 && n <= max ? { ...draft, option: draft.option === n ? null : n } : draft;
+  }
+  const part = parts[draft.part];
+  if (!part || n < 1 || n > (part.options ?? []).length) return draft;
+  const answered = draft.parts.slice();
+  answered[draft.part] = { option: n, text: '' };
+  const next = answered.findIndex((p) => p === null);
+  return { ...draft, parts: answered, part: next >= 0 ? next : draft.part };
+}
+
+/** The verbs the waiting rows count, as the quiet bar's starts: one per
+ *  verb, in the order the rows first give them. */
+function barStarts(items: { verb: string; counted?: boolean }[]): BarStart[] {
+  const out: BarStart[] = [];
+  for (const it of items) {
+    if (it.counted === false || !it.verb) continue;
+    const found = out.find((s) => s.verb === it.verb);
+    if (found) found.count += 1; else out.push({ verb: it.verb, count: 1 });
+  }
+  return out;
+}

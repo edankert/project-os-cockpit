@@ -521,6 +521,21 @@ def _append_decision_record(body: str, *, verb: str, actor: str, note: str) -> s
     return f"{trimmed}\n\n{DECISION_RECORD_HEADING}\n\n{block}\n"
 
 
+def append_decision(index: Index, note_id: str, *, verb: str, actor: str, text: str) -> dict[str, Any]:
+    """Write one answer into a note as a dated Decision record line
+    (FEAT-0172, DES-0018). The status is left alone: the bar's answer is a
+    record of what Edwin said; a card that moves a status does so through
+    `stamp_transition`, which keeps REQ-0026."""
+    if not (text or "").strip():
+        raise WriteError("an answer written into a note needs words")
+    path = resolve_note(index, note_id)
+    fm_lines, body = _split_frontmatter(path.read_text(encoding="utf-8"))
+    fm_lines = _set_field(fm_lines, "updated", _today())
+    body = _append_decision_record(body, verb=verb, actor=actor, note=text)
+    _write(path, fm_lines, body)
+    return {"id": note_id, "verb": verb, "actor": actor, "date": _today()}
+
+
 def stamp_transition(
     index: Index,
     note_id: str,

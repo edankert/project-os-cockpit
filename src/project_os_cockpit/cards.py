@@ -1,0 +1,486 @@
+"""What waits on Edwin, as cards for the bar above the terminal (FEAT-0172,
+DES-0018).
+
+A card is one request for Edwin's judgment: an agent's question, an item to
+accept, a proposed edit, a list of checks, a design round, an agent's widget.
+**Every card names the note it is about.** On 2026-10-29 a session left three
+bare questions in a terminal with nothing to read them against; a card that
+names no note is refused, so that cannot happen through the bar.
+
+Each card is answered with one of five answers (D1): Accept, Change, Reply,
+Decline and Later, plus any options it carries. Later is not a no: the card
+comes back at the next pause, after an hour, or when its note changes,
+whichever comes first.
+
+The card is the question; the note is the record of the answer. An answer is
+written into the note as a dated Decision record line (`note_writes`), and the
+card keeps the answer so the session that asked can be told (FEAT-0173).
+
+Cards live in `.cockpit/cards.json`, beside the approvals, so they survive a
+sidecar restart. They are runtime state about sessions, not the project's
+record, which is why they are not under `docs/`.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import importlib
+import json
+import pkgutil
+import threading
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+STORE_REL = Path(".cockpit") / "cards.json"
+
+#: The five answers every card takes (DES-0018 D1), in the order the bar
+#: shows them, with the key that answers each.
+ANSWERS: tuple[tuple[str, str, str], ...] = (
+    ("accept", "Accept", "a"),
+    ("change", "Change", "c"),
+    ("reply", "Reply", "r"),
+    ("decline", "Decline", "d"),
+    ("later", "Later", "l"),
+)
+VERBS = tuple(v for v, _label, _key in ANSWERS)
+
+#: What a card can ask for. A kind's own behaviour lives in a module named
+#: `card_<kind>.py` beside this one (TASK-0761, below); a kind named here
+#: with no module is filed, drawn and answered as a question.
+KINDS = ("question", "accept", "edit", "checks", "design", "widget", "triage")
+
+#: Statuses. `open` is showing; `later` is put away until it is due again;
+#: the rest are finished.
+LIVE = ("open", "later")
+FINISHED = ("answered", "lapsed", "withdrawn")
+
+#: How long Later puts a card away when nothing else brings it back.
+LATER_SECONDS = 3600
+
+#: Limits, so one agent cannot fill the bar or the file.
+MAX_OPEN = 50
+MAX_TEXT = 4000
+MAX_OPTIONS = 9
+
+
+class CardError(ValueError):
+    """A card or an answer the store refuses, with the reason in words."""
+
+
+def _now() -> _dt.datetime:
+    return _dt.datetime.now(_dt.timezone.utc)
+
+
+def _iso(t: _dt.datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse(ts: Any) -> _dt.datetime | None:
+    if not isinstance(ts, str) or not ts:
+        return None
+    try:
+        return _dt.datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+def _text(value: Any, limit: int = MAX_TEXT) -> str:
+    return str(value or "").strip()[:limit]
+
+
+def _passage(raw: Any) -> dict[str, str]:
+    """A quote from the note, or a heading in it. Either may be empty."""
+    if isinstance(raw, str):
+        return {"quote": _text(raw, 600)} if raw.strip() else {}
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for key in ("quote", "heading"):
+        if _text(raw.get(key), 600):
+            out[key] = _text(raw.get(key), 600)
+    return out
+
+
+def _options(raw: Any) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    return [_text(o, 200) for o in raw if _text(o, 200)][:MAX_OPTIONS]
+
+
+class CardStore:
+    """The cards of one project, persisted."""
+
+    def __init__(self, project_root: Path) -> None:
+        self._path = project_root / STORE_REL
+        self._lock = threading.Lock()
+        self._items: list[dict[str, Any]] = []
+        self._load()
+
+    def _load(self) -> None:
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(raw, list):
+            self._items = [i for i in raw if isinstance(i, dict) and i.get("card_id")]
+
+    def _persist_locked(self) -> None:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self._path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self._items, indent=2), encoding="utf-8")
+        tmp.replace(self._path)
+
+    # ---- filing ------------------------------------------------------------
+
+    def file(self, raw: dict[str, Any], *, note_id: str, note_rel: str,
+             note_mtime: float | None, asked_by: str) -> dict[str, Any]:
+        """Add a card. `note_id`/`note_rel` are the note the caller resolved;
+        the store refuses a card without one. Idempotent while open: the same
+        session asking the same thing about the same note gets the same card.
+        """
+        if not note_id or not note_rel:
+            raise CardError("a card must name the note it is about (note: an ID such as REQ-0109)")
+        kind = _text(raw.get("kind"), 20).lower() or "question"
+        if kind not in KINDS and kind not in _HANDLERS:
+            raise CardError(f"{kind!r} is not a card kind; one of {', '.join(KINDS)}")
+        title = _text(raw.get("title") or raw.get("question"), 500)
+        parts = self._parts(raw.get("parts"))
+        if not title and not parts:
+            raise CardError("a card needs a title: the request in one line")
+        if not title:
+            title = f"{len(parts)} questions" if len(parts) > 1 else parts[0]["title"]
+        session = _text(raw.get("session_id"), 200)
+        payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}
+        with self._lock:
+            for item in self._items:
+                if (item.get("status") in LIVE and item.get("session_id") == session
+                        and item.get("note_id") == note_id and item.get("title") == title
+                        and item.get("kind") == kind):
+                    return dict(item)
+            if sum(1 for i in self._items if i.get("status") in LIVE) >= MAX_OPEN:
+                raise CardError(f"{MAX_OPEN} cards are already waiting in this project")
+            card = {
+                "card_id": uuid.uuid4().hex[:12],
+                "kind": kind,
+                "note_id": note_id,
+                "note_rel": note_rel,
+                "note_mtime": note_mtime,
+                "passage": _passage(raw.get("passage")),
+                "title": title,
+                "body": _text(raw.get("body")),
+                "options": _options(raw.get("options")),
+                "parts": parts,
+                "assumption": _text(raw.get("assumption"), 1000),
+                "reserved": bool(raw.get("reserved")),
+                "destructive": bool(raw.get("destructive")),
+                "payload": payload,
+                "asked_by": asked_by,
+                "session_id": session,
+                "status": "open",
+                "created": _iso(_now()),
+            }
+            self._items.append(card)
+            self._persist_locked()
+            return dict(card)
+
+    @staticmethod
+    def _parts(raw: Any) -> list[dict[str, Any]]:
+        """Several questions answered together (round 3, scenario 2)."""
+        if not isinstance(raw, list):
+            return []
+        out = []
+        for p in raw[:MAX_OPTIONS]:
+            if not isinstance(p, dict) or not _text(p.get("title") or p.get("question"), 500):
+                continue
+            out.append({
+                "title": _text(p.get("title") or p.get("question"), 500),
+                "passage": _passage(p.get("passage")),
+                "options": _options(p.get("options")),
+                "assumption": _text(p.get("assumption"), 1000),
+            })
+        return out
+
+    # ---- reading -----------------------------------------------------------
+
+    def get(self, card_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            for item in self._items:
+                if item.get("card_id") == card_id:
+                    return dict(item)
+        return None
+
+    def showing(self, *, note_mtimes: dict[str, float | None] | None = None,
+                last_pause: str | None = None, now: _dt.datetime | None = None) -> list[dict[str, Any]]:
+        """The cards the bar shows, oldest first. A card put away with Later
+        shows again when it is due. `note_mtimes` maps a note's rel path to its
+        file's mtime now; a card whose note changed since it was asked says so.
+        """
+        now = now or _now()
+        mt = note_mtimes or {}
+        out = []
+        with self._lock:
+            for item in self._items:
+                status = item.get("status")
+                if status == "later" and not self._due(item, mt, last_pause, now):
+                    continue
+                if status not in LIVE:
+                    continue
+                card = dict(item)
+                current = mt.get(item.get("note_rel") or "")
+                asked = item.get("note_mtime")
+                card["changed_since_asked"] = bool(
+                    current is not None and asked is not None and current > float(asked) + 0.5)
+                out.append(card)
+        return out
+
+    @staticmethod
+    def _due(item: dict[str, Any], mt: dict[str, float | None], last_pause: str | None,
+             now: _dt.datetime) -> bool:
+        later = item.get("later") or {}
+        until = _parse(later.get("until"))
+        if until is None or now >= until:
+            return True
+        current = mt.get(item.get("note_rel") or "")
+        if current is not None and later.get("note_mtime") is not None \
+                and current > float(later["note_mtime"]) + 0.5:
+            return True
+        put_away = _parse(later.get("at"))
+        paused = _parse(last_pause)
+        return bool(put_away and paused and paused > put_away)
+
+    def all(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(i) for i in self._items]
+
+    # ---- answering ---------------------------------------------------------
+
+    def answer(self, card_id: str, *, verb: str, option: Any = None, text: str = "",
+               parts: Any = None, by: str, note_mtime: float | None = None,
+               payload: Any = None) -> dict[str, Any]:
+        """Record an answer on the card. Later puts it away; anything else
+        finishes it. Writing the answer into the note is the caller's, so a
+        refused note write leaves the card open (see `server`)."""
+        verb = _text(verb, 20).lower()
+        if verb not in VERBS:
+            raise CardError(f"{verb!r} is not an answer; one of {', '.join(VERBS)}")
+        with self._lock:
+            item = next((i for i in self._items if i.get("card_id") == card_id), None)
+            if item is None:
+                raise CardError(f"no card {card_id!r}")
+            if item.get("status") not in LIVE:
+                raise CardError(f"card {card_id} is already {item.get('status')}")
+            chosen = self._option(item, option)
+            answers = self._part_answers(item, parts)
+            now = _now()
+            if verb == "later":
+                item["status"] = "later"
+                item["later"] = {
+                    "at": _iso(now),
+                    "until": _iso(now + _dt.timedelta(seconds=LATER_SECONDS)),
+                    "note_mtime": note_mtime,
+                }
+            else:
+                if verb in ("change", "reply") and not _text(text) and not answers:
+                    raise CardError(f"{verb.capitalize()} needs words: what to change, or the reply")
+                item["status"] = "answered"
+                item["answer"] = {
+                    "verb": verb, "option": chosen, "text": _text(text),
+                    "parts": answers, "by": by, "at": _iso(now),
+                }
+                if isinstance(payload, dict) and payload:
+                    # What a kind's own answer carries (a step's result, a
+                    # chosen board); its handler reads it (TASK-0761).
+                    item["answer"]["payload"] = payload
+                item.pop("later", None)
+            self._persist_locked()
+            return dict(item)
+
+    @staticmethod
+    def _option(item: dict[str, Any], option: Any) -> int | None:
+        if option is None or option == "":
+            return None
+        try:
+            n = int(option)
+        except (TypeError, ValueError):
+            raise CardError(f"option {option!r} is not a number") from None
+        if not 1 <= n <= len(item.get("options") or []):
+            raise CardError(f"this card offers {len(item.get('options') or [])} options; {n} is not one")
+        return n
+
+    @staticmethod
+    def _part_answers(item: dict[str, Any], parts: Any) -> list[dict[str, Any]]:
+        """One answer per part, each an option number or words."""
+        want = item.get("parts") or []
+        if not want:
+            return []
+        if not isinstance(parts, list) or len(parts) != len(want):
+            raise CardError(f"this card asks {len(want)} questions; answer each one")
+        out = []
+        for k, (p, a) in enumerate(zip(want, parts), start=1):
+            a = a if isinstance(a, dict) else {}
+            text = _text(a.get("text"), 2000)
+            opt = a.get("option")
+            if opt not in (None, ""):
+                try:
+                    opt = int(opt)
+                except (TypeError, ValueError):
+                    raise CardError(f"question {k}: option {opt!r} is not a number") from None
+                if not 1 <= opt <= len(p.get("options") or []):
+                    raise CardError(f"question {k} offers {len(p.get('options') or [])} options; {opt} is not one")
+            else:
+                opt = None
+            if opt is None and not text:
+                raise CardError(f"question {k} has no answer")
+            out.append({"option": opt, "text": text})
+        return out
+
+    def finish(self, card_id: str, status: str) -> dict[str, Any] | None:
+        """Withdraw or lapse a card (FEAT-0173, FEAT-0178)."""
+        if status not in FINISHED:
+            raise CardError(f"{status!r} is not a finished status")
+        with self._lock:
+            for item in self._items:
+                if item.get("card_id") == card_id and item.get("status") in LIVE:
+                    item["status"] = status
+                    item["finished"] = _iso(_now())
+                    self._persist_locked()
+                    return dict(item)
+        return None
+
+    def update(self, card_id: str, **fields: Any) -> dict[str, Any] | None:
+        """Set bookkeeping fields (delivery, lapse) on a card."""
+        with self._lock:
+            for item in self._items:
+                if item.get("card_id") == card_id:
+                    item.update(fields)
+                    self._persist_locked()
+                    return dict(item)
+        return None
+
+
+def answer_words(card: dict[str, Any]) -> str:
+    """The answer in one line, for the note and for the session that asked."""
+    ans = card.get("answer") or {}
+    verb = ans.get("verb") or ""
+    label = next((lab for v, lab, _k in ANSWERS if v == verb), verb.capitalize())
+    pieces: list[str] = []
+    parts = card.get("parts") or []
+    if parts and ans.get("parts"):
+        for k, (p, a) in enumerate(zip(parts, ans["parts"]), start=1):
+            chosen = a.get("option")
+            said = (p.get("options") or [])[chosen - 1] if chosen else ""
+            words = " — ".join(x for x in (said, a.get("text") or "") if x)
+            pieces.append(f"{k}. {p['title']} → {words}")
+        head = label if verb != "reply" else "Answered"
+        return head + ":\n" + "\n".join(pieces)
+    chosen = ans.get("option")
+    if chosen:
+        pieces.append(f"option {chosen}: {(card.get('options') or [])[chosen - 1]}")
+    if ans.get("text"):
+        pieces.append(ans["text"])
+    return f"{label}" + (f" — {'; '.join(pieces)}" if pieces else "")
+
+
+def delivery_text(card: dict[str, Any]) -> str:
+    """What the session that asked is told, typed in as its next prompt."""
+    # Who answered is the record's word for it (FEAT-0170): an unsigned
+    # answer is an agent's, whatever it claims, and is never called Edwin's.
+    by = str((card.get("answer") or {}).get("by") or "")
+    who = "Edwin" if by.startswith("user:") else (by or "an agent")
+    return (f"{who} answered your card in the cockpit about {card.get('note_id')} "
+            f"(card {card.get('card_id')}): {card.get('title')}\n{answer_words(card)}\n"
+            f"It is written into {card.get('note_id')} under \"Decision record\".")
+
+
+# ---- each kind in one place (TASK-0761) ------------------------------------
+#
+# A kind of card registers two handlers in its own module, `card_<kind>.py`:
+# `check`, run when an agent files the card, and `answer`, run once Edwin has
+# answered it (Later excepted). The routes in `server.py` call them and hold
+# no code for any one kind, so FEAT-0174, FEAT-0175 and FEAT-0176 each add a
+# file rather than a branch in the same function.
+
+
+@dataclass
+class FileContext:
+    """What a kind's `check` may read: the note the card names."""
+    index: Any
+    docs_root: Path
+    note_id: str
+    note_rel: str
+
+
+@dataclass
+class AnswerContext:
+    """What a kind's `answer` may use. `record` writes the answer into the
+    note as a Decision record line; `deliver` sends it to the session that
+    asked. The question kind does both, in that order, and a kind that
+    wants the same calls them itself."""
+    index: Any
+    docs_root: Path
+    who: str
+    signed: bool
+    record: Callable[[dict[str, Any]], None]
+    deliver: Callable[[dict[str, Any]], dict[str, Any] | None]
+    update: Callable[..., dict[str, Any] | None]
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+#: `check(raw, ctx)` returns the payload to keep on the card, or None to keep
+#: the one sent; it raises `CardError` to refuse the card.
+CheckFn = Callable[[dict[str, Any], FileContext], "dict[str, Any] | None"]
+#: `answer(card, ctx)` acts on the answer and returns the card as it now is,
+#: or None. Raising `CardError` (or `note_writes.WriteError`) puts the card
+#: back to open and tells Edwin why.
+AnswerFn = Callable[[dict[str, Any], AnswerContext], "dict[str, Any] | None"]
+
+
+@dataclass
+class KindHandlers:
+    check: CheckFn | None = None
+    answer: AnswerFn | None = None
+
+
+_HANDLERS: dict[str, KindHandlers] = {}
+
+
+def register_kind(kind: str, *, check: CheckFn | None = None, answer: AnswerFn | None = None) -> None:
+    """Called by a `card_<kind>.py` module when it is imported."""
+    _HANDLERS[kind] = KindHandlers(check=check, answer=answer)
+
+
+def _answer_question(card: dict[str, Any], ctx: AnswerContext) -> dict[str, Any] | None:
+    ctx.record(card)
+    return ctx.deliver(card)
+
+
+register_kind("question", answer=_answer_question)
+
+_loaded = False
+
+
+def _load_kinds() -> None:
+    """Import every `card_<kind>.py` in this package once, so each registers
+    itself. Found by name, so adding a kind edits no list."""
+    global _loaded
+    if _loaded:
+        return
+    _loaded = True
+    package = __name__.rsplit(".", 1)[0]
+    here = Path(__file__).resolve().parent
+    for mod in sorted(pkgutil.iter_modules([str(here)]), key=lambda m: m.name):
+        if mod.name.startswith("card_"):
+            importlib.import_module(f"{package}.{mod.name}")
+
+
+def handlers(kind: str) -> KindHandlers:
+    """A kind's handlers. A kind with no module is a question: its check is
+    none and its answer is recorded and delivered."""
+    _load_kinds()
+    found = _HANDLERS.get(kind)
+    question = _HANDLERS["question"]
+    if found is None:
+        return question
+    return KindHandlers(check=found.check, answer=found.answer or question.answer)

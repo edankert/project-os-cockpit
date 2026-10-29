@@ -252,7 +252,11 @@ def test_every_guarded_endpoint_refuses_a_remote_peer(remote_server) -> None:
     #: **32 -> 34 the same day**: [[FEAT-0159]]'s `/api/cockpit/approvals/ask`
     #: and `/api/cockpit/approvals/handed-back`, through which the cockpit
     #: plugin offers a Claude permission ask and gives it back to the terminal.
-    assert (len(guarded), len(open_)) == (34, 5), (
+    #: **34 -> 36 on 2026-10-29**, deliberately: [[FEAT-0172]]'s card
+    #: routes, `/api/cockpit/cards` (an agent files a card) and
+    #: `/api/cockpit/cards/answer` (Edwin answers it). An answer writes into a
+    #: note and can type into a Claude session, so both are loopback-only.
+    assert (len(guarded), len(open_)) == (36, 5), (
         f"the dispatch split moved: {len(guarded)} guarded / {len(open_)} open. "
         "That is not automatically wrong — but it must be a deliberate edit here."
     )
@@ -338,7 +342,11 @@ def test_no_guard_call_has_its_answer_discarded() -> None:
     # 41 -> 42 on 2026-10-24, deliberately: [[FEAT-0162]]'s project row route
     # (TASK-0682), a read kept loopback-only like the line and test-run routes
     # it stands in for. `tests/test_project_row.py` sends it a remote peer.
-    assert sites == 42, f"expected 42 guard call sites, found {sites}"
+    # 42 -> 45 on 2026-10-29, deliberately: [[FEAT-0172]]'s card list, card
+    # filing and card answer. The list is loopback-only because a card carries
+    # an agent's question and its answer. `tests/test_cards.py` sends the list
+    # a remote peer.
+    assert sites == 45, f"expected 45 guard call sites, found {sites}"
 
 
 def test_the_refusal_says_why(remote_server) -> None:

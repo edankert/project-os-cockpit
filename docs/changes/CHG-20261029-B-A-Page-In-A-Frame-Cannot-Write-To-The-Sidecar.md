@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0753-A-Framed-Page-Cannot-Make-A-Write]]"]
-commit: ""
+commit: "67c9cd1"
 pr: ""
 impacts: ["src/project_os_cockpit/server.py", "tests/test_write_origin.py"]
 platforms: []

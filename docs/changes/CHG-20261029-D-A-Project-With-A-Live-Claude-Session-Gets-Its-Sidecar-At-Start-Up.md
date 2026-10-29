@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session]]"]
-commit: ""
+commit: "9e3af22"
 pr: ""
 impacts: ["desktop/src/ipc/live-sessions.ts", "desktop/src/ipc/sidecar.ts", "desktop/src/ipc/terminal.ts", "desktop/src/main.ts", "desktop/tests/live-sessions.test.mjs"]
 platforms: []

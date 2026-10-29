@@ -13,7 +13,9 @@ source:
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
 goal: "An agent's question that Edwin leaves unanswered for 24 hours proceeds on the assumption the agent stated with it. That assumption is written where the answer would have gone, marked as a lapse, and shown to Edwin. A permission prompt, anything destructive and any judgment reserved for Edwin never lapse; they wait."
 requirements: []
-tasks: []
+tasks:
+  - "[[TASK-0782-A-Card-With-An-Assumption-Lapses-After-24-Hours]]"
+  - "[[TASK-0783-A-Lapsed-Card-Is-Listed-And-Can-Be-Overturned]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -58,3 +60,7 @@ An agent's question that Edwin leaves unanswered for 24 hours does not stall the
 
 - **Confirm D2 before building.** Edwin's answer was "go with the suggestion", and the note never named one. DES-0018 records the reading above: lapse after 24 hours into the stated assumption, never for prompts, destructive actions or reserved judgments. Edwin accepted round 3 without objecting, but the note keeps it as a reading, so this feature asks him once before it starts.
 - Where is the lapse shown: the History page's digest, the overview, or both?
+
+## Tasks
+
+TASK-0782 and TASK-0783; the order is in `plan/PLAN.md`. The lapse ships behind D2's caveat, which each task states: built behind one constant that turns it off, and this feature does not reach `done` until Edwin confirms D2.

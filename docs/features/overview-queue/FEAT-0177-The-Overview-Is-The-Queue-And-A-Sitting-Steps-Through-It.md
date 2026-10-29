@@ -13,7 +13,10 @@ source:
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
 goal: "The overview's list of what waits on Edwin is the queue: selecting a row puts that item in the bar with its note above. Once answered he is back on the list, the answered row gone and the next selected; Esc goes back without answering. A sitting steps through the whole list with the side panes hidden, one item at a time, and a blocking permission prompt still reaches him."
 requirements: []
-tasks: []
+tasks:
+  - "[[TASK-0779-The-Sidecar-Makes-A-Card-For-Any-Row-That-Waits-On-Edwin]]"
+  - "[[TASK-0780-An-Overview-Row-Opens-In-The-Bar-And-Answering-Returns-To-The-List]]"
+  - "[[TASK-0781-A-Sitting-Steps-Through-The-Queue-With-The-Side-Panes-Hidden]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -66,3 +69,7 @@ Out of scope: retiring or merging views (D7). Notifications with buttons and a "
 ## Open questions
 
 - Does a sitting cover every project or only the open one? Round 3 draws the open project.
+
+## Tasks
+
+TASK-0779 to TASK-0781; the order is in `plan/PLAN.md`. TASK-0781 assumes the open project only.

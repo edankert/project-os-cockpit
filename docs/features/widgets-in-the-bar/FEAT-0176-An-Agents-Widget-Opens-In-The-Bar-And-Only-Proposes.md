@@ -13,7 +13,10 @@ source:
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
 goal: "For a request the cockpit's own cards do not cover, an agent can send a small HTML page that opens framed and sandboxed inside the bar. A click in the widget only proposes an answer; the cockpit's Send button, outside the frame, shows the proposal and sends it. A widget cannot change a note or reach the sidecar."
 requirements: []
-tasks: []
+tasks:
+  - "[[TASK-0776-An-ADR-Says-What-A-Framed-Widget-May-Send-To-The-Cockpit]]"
+  - "[[TASK-0777-A-Widget-Card-Frames-The-Agents-Page-In-The-Bar]]"
+  - "[[TASK-0778-A-Click-In-A-Widget-Only-Proposes-And-The-Cockpits-Send-Sends-It]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -63,3 +66,7 @@ Out of scope: widgets for the phone reader. Widgets from outside the project's `
 
 - **An ADR is needed before this is built**: what a framed widget may send to the cockpit window, how the cockpit checks the sender, and what it does with a message it does not expect. It sits beside ADR-0042.
 - Does a widget get `allow-scripts`? Without it, a widget is a static picture and the cockpit's own cards would do.
+
+## Tasks
+
+TASK-0776 to TASK-0778; the order is in `plan/PLAN.md`. TASK-0776 is the ADR.

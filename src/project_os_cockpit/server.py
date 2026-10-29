@@ -56,6 +56,7 @@ from .watermark import Watermark
 from . import obligations as _obligations
 from . import review
 from . import approvals as approvals_mod
+from . import cards as cards_mod
 from .approvals import ApprovalStore
 from . import escalation
 from .review import ReviewStore
@@ -745,6 +746,34 @@ def _make_handler(
     # state: pending-ness is runtime, verdicts live in the notes.
     review_store = ReviewStore(project_root)
     approval_store = ApprovalStore(project_root)
+    #: The bar's cards (FEAT-0172). `last_pause` is when a session last
+    #: stopped: a card put away with Later comes back at the next pause.
+    card_store = cards_mod.CardStore(project_root)
+    last_pause: list[str | None] = [None]
+
+    def after_card_answer(card: dict[str, Any], *, signed: bool) -> dict[str, Any] | None:
+        """Send an answer to the session that asked (FEAT-0172). A live
+        session gets it as a delivery, which its plugin types in at its next
+        pause; otherwise the card keeps the answer for the next session
+        (FEAT-0173).
+
+        Only a signed answer is delivered. A delivery types a prompt into a
+        Claude session, and `POST /api/cockpit/deliveries` needs the shell's
+        secret for that reason (FEAT-0159); an answer without it would be
+        the same prompt by another door. It is still written into the note.
+        """
+        if not signed:
+            return card_store.update(card["card_id"], delivery={"state": "not-sent", "reason": "unsigned"})
+        sid = card.get("session_id") or ""
+        message = cards_mod.delivery_text(card)
+        known = sid and any(s.get("session_id") == sid and s.get("live")
+                            for s in tracker.sessions_payload())
+        if not known:
+            return card_store.update(card["card_id"], delivery={"state": "waiting"})
+        delivery, reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
+        if delivery is None:
+            return card_store.update(card["card_id"], delivery={"state": "waiting", "reason": reason})
+        return card_store.update(card["card_id"], delivery={"state": "sent", "did": delivery.get("did")})
     # Lazy-instantiated; ttyd doesn't actually spawn until the first
     # /api/terminal request (the JS client only fetches when the user
     # opens the bottom panel). cockpit_url is propagated into the
@@ -846,6 +875,12 @@ def _make_handler(
                 return
             if path == "/api/cockpit/approve":
                 self._serve_approve()
+                return
+            if path == "/api/cockpit/cards":
+                self._serve_card_file()
+                return
+            if path == "/api/cockpit/cards/answer":
+                self._serve_card_answer()
                 return
             if path == "/api/cockpit/approvals/ask":
                 self._serve_approval_ask()
@@ -1119,6 +1154,9 @@ def _make_handler(
 
             # Permission prompts as durable state (ISS-0094) — so they can be
             # answered from here and counted by the same clock as the queue.
+            if path == "/api/cockpit/cards":
+                self._serve_cards()
+                return
             if path == "/api/cockpit/approvals":
                 # Loopback-only: a record carries the command it asks to run
                 # (FEAT-0159). With `approval_id`, that one record: the
@@ -1996,6 +2034,8 @@ def _make_handler(
                 )
                 return
             outcome = tracker.ingest(body)
+            if body.get("hook_event_name") == "Stop":
+                last_pause[0] = cards_mod._iso(cards_mod._now())
             # A session the plugin just claimed, or one that ended, moves the
             # prompts addressed to it (FEAT-0158).
             for delivery in tracker.take_delivery_changes():
@@ -2817,6 +2857,147 @@ def _make_handler(
                                    status=HTTPStatus.BAD_REQUEST)
                 return
             self._respond_json({"ok": True, "result": result})
+
+        # ---- the bar's cards (FEAT-0172, DES-0018) -------------------------
+
+        def _card_note(self, ref: Any) -> tuple[str, str, float | None]:
+            """The note a card names: (ID, rel path under docs/, mtime)."""
+            text = str(ref or "").strip()
+            if not text:
+                return "", "", None
+            try:
+                path = note_writes.resolve_note(index, text)
+            except note_writes.WriteError:
+                return "", "", None
+            record = index.get(path)
+            note_id = (record.note_id if record and record.note_id else text) if record else text
+            try:
+                rel = path.resolve().relative_to(docs_root.resolve()).as_posix()
+                mtime = path.stat().st_mtime
+            except (ValueError, OSError):
+                return "", "", None
+            return note_id, rel, mtime
+
+        def _card_mtimes(self, items: list[dict[str, Any]]) -> dict[str, float | None]:
+            out: dict[str, float | None] = {}
+            for item in items:
+                rel = item.get("note_rel") or ""
+                if rel and rel not in out:
+                    try:
+                        out[rel] = (docs_root / rel).stat().st_mtime
+                    except OSError:
+                        out[rel] = None
+            return out
+
+        def _publish_card(self, card: dict[str, Any]) -> None:
+            bus.publish(ControlEvent("cockpit:card", card))
+
+        def _serve_cards(self) -> None:
+            """``GET /api/cockpit/cards`` — the cards the bar shows, oldest
+            first, each saying whether its note changed since it was asked.
+            With ``?all=1``, every card, answered ones too."""
+            if not self._require_loopback("cards"):
+                return
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            if (query.get("all") or [""])[0] == "1":
+                self._respond_json({"cards": card_store.all()})
+                return
+            items = card_store.all()
+            self._respond_json({
+                "cards": card_store.showing(note_mtimes=self._card_mtimes(items),
+                                            last_pause=last_pause[0]),
+                "answers": [{"verb": v, "label": label, "key": k} for v, label, k in cards_mod.ANSWERS],
+            })
+
+        def _serve_card_file(self) -> None:
+            """``POST /api/cockpit/cards`` — an agent files a card. Refused
+            when it names no note the index knows (DES-0018)."""
+            if not self._require_loopback():
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            note_id, rel, mtime = self._card_note(body.get("note"))
+            if not note_id:
+                named = str(body.get("note") or "").strip()
+                self._respond_json(
+                    {"ok": False, "error": (
+                        f"a card must name the note it is about; {named!r} is not a note in this project"
+                        if named else
+                        "a card must name the note it is about (note: an ID such as REQ-0109)")},
+                    status=HTTPStatus.BAD_REQUEST)
+                return
+            kind = str(body.get("kind") or "question").strip().lower()
+            try:
+                check = cards_mod.handlers(kind).check
+                if check is not None:
+                    payload = check(body, cards_mod.FileContext(
+                        index=index, docs_root=docs_root, note_id=note_id, note_rel=rel))
+                    if payload is not None:
+                        body = {**body, "payload": payload}
+                card = card_store.file(body, note_id=note_id, note_rel=rel, note_mtime=mtime,
+                                       asked_by=self._who(body.get("asked_by")))
+            except cards_mod.CardError as exc:
+                self._respond_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            self._publish_card(card)
+            self._respond_json({"ok": True, "card": card})
+
+        def _serve_card_answer(self) -> None:
+            """``POST /api/cockpit/cards/answer`` — Edwin answers a card.
+
+            Body: ``{card_id, verb, option?, text?, parts?}``. Later puts the
+            card away. Any other answer is written into the card's note as a
+            Decision record line and then goes to the session that asked; if
+            the note cannot be written, the card stays open and says why.
+            """
+            if not self._require_loopback():
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            card_id = str(body.get("card_id") or "")
+            before = card_store.get(card_id)
+            if before is None:
+                self._respond_json({"ok": False, "error": f"no card {card_id!r}"},
+                                   status=HTTPStatus.NOT_FOUND)
+                return
+            mtime = self._card_mtimes([before]).get(before.get("note_rel") or "")
+            who = self._who(None)
+            try:
+                card = card_store.answer(
+                    card_id, verb=str(body.get("verb") or ""), option=body.get("option"),
+                    text=str(body.get("text") or ""), parts=body.get("parts"), by=who,
+                    note_mtime=mtime, payload=body.get("payload"))
+            except cards_mod.CardError as exc:
+                self._respond_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            if card.get("status") == "answered":
+                signed = self._has_shell_secret()
+
+                def record(c: dict[str, Any]) -> None:
+                    asker = c.get("asked_by") or "an agent"
+                    note_writes.append_decision(
+                        index, c["note_id"],
+                        verb=f"Answered in the bar, asked by {asker}", actor=who,
+                        text=f"{c['title']}\n→ {cards_mod.answer_words(c)}")
+
+                ctx = cards_mod.AnswerContext(
+                    index=index, docs_root=docs_root, who=who, signed=signed, record=record,
+                    deliver=lambda c: after_card_answer(c, signed=signed),
+                    update=lambda **fields: card_store.update(card_id, **fields))
+                act = cards_mod.handlers(str(card.get("kind") or "question")).answer
+                try:
+                    card = (act(card, ctx) if act else None) or card_store.get(card_id) or card
+                except (note_writes.WriteError, cards_mod.CardError, OSError) as exc:
+                    card_store.update(card_id, status="open", answer=None)
+                    message = exc.message if isinstance(exc, note_writes.WriteError) else str(exc)
+                    self._respond_json(
+                        {"ok": False, "error": f"the answer was not written into {card['note_id']}: {message}"},
+                        status=HTTPStatus.CONFLICT)
+                    return
+            self._publish_card(card)
+            self._respond_json({"ok": True, "card": card})
 
         def _serve_approve(self) -> None:
             """``POST /api/cockpit/approve`` — answer a permission prompt.

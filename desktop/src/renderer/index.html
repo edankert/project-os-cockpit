@@ -228,6 +228,9 @@
         <article id="doc-view" class="doc-view cockpit-centre" hidden aria-label="Note"></article>
         <div id="status-bar" class="status-bar" hidden></div>
       </div>
+      <!-- The bar above the terminal (FEAT-0172, DES-0018): the one place to
+           answer what waits on you. ⌘J focuses it; its keys work while it has focus. -->
+      <div id="answer-bar" class="answer-bar" hidden tabindex="0" aria-label="What waits on you"></div>
       <div id="terminal-pane" class="terminal-pane" hidden>
         <div id="terminal-divider" class="terminal-divider" title="Drag to resize"></div>
         <div id="terminal-mount" class="terminal-mount"></div>
@@ -348,6 +351,11 @@
   <!-- The right pane's context on every page (FEAT-0166). -->
   <script src="./context-pane.js"></script>
   <script src="./link-target.js"></script>
+  <script src="./answer-bar.js"></script>
+  <!-- One file per card kind (TASK-0761), each calling barRegisterKind. -->
+  <script src="./bar-edit.js"></script>
+  <script src="./bar-checks.js"></script>
+  <script src="./bar-widget.js"></script>
   <script src="./renderer.js"></script>
 </body>
 </html>

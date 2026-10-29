@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0172
 aliases: ["FEAT-0172"]
 title: "The bar above the terminal is a card that grows, names the note and passage each request is about, and takes the five answers; a permission prompt is in both the bar and its project card"
-status: backlog
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -13,7 +13,14 @@ source:
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
 goal: "Everything that waits on Edwin in the open project arrives in one bar between the note and the terminal, one card at a time. Each card names a note and a passage, the note above scrolls there and highlights it, and the card takes Accept, Change, Reply, Decline or Later plus its own options. A permission prompt for the open project is in the bar and in its project card from one approval record, so answering either clears both."
 requirements: []
-tasks: []
+tasks:
+  - "[[TASK-0756-The-Sidecar-Keeps-The-Cards-And-Writes-Each-Answer-Into-Its-Note]]"
+  - "[[TASK-0757-The-Bar-Shows-A-Quiet-Line-A-Prompt-Or-The-Current-Card-And-Answers-By-Key]]"
+  - "[[TASK-0758-The-Bar-Is-One-Quiet-Line-And-A-Card-That-Grows-And-Fits-At-700px]]"
+  - "[[TASK-0759-The-Bars-Drawing-And-Keys-Are-Tested-In-Node]]"
+  - "[[TASK-0760-The-Status-Row-And-The-Review-Desk-Use-The-Five-Answers]]"
+  - "[[TASK-0761-Each-Card-Kind-Plugs-Into-The-Bar-In-One-Place]]"
+  - "[[TASK-0762-The-Bars-Acceptance-Check-Is-Written-And-Walked]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -65,7 +72,14 @@ Out of scope: an agent filing cards (FEAT-0173), the other card kinds (FEAT-0174
 - The status row offers the server's legal moves (FEAT-0059, FEAT-0060), and a decision's options are parsed by FEAT-0097. Both are inputs to a card, not things to rebuild.
 - Round 3's page draws the bar in scenarios 1 and 3: `docs/designs/DES-0018-round-3-one-bar.html`.
 
+## Tasks
+
+The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it had a task; TASK-0760 to TASK-0762 are what remains.
+
 ## Open questions
 
-- Where is a card stored: in the sidecar's memory, in a ledger file under the project, or in the note itself? It must survive a sidecar restart, and the note is the record of the answer, not of the question.
-- How does the bar fit beside the terminal at 700 px high, where round 3 was checked?
+1. ~~Where is a card stored?~~ Answered by the build (TASK-0756): in `.cockpit/cards.json` under the project, beside the approvals. It is gitignored and survives a sidecar restart. The note keeps the answer, not the question.
+2. How does the bar fit beside the terminal at 700 px high, where round 3 was checked? TASK-0758 measures it.
+3. **Does a card that arrives take the page?** The scope above says opening a card opens its note. The build does not navigate away from a note Edwin is reading when a card arrives; it opens the card's note only when no note is open, or when he presses o or the card's link. This follows D10's "came to you where you already were". Recommendation: keep it.
+4. **Does D1's rename cover permission prompts?** The bar and the project card both offer Approve and Deny for a prompt, not the five answers. D1 says every surface is renamed. Recommendation: keep Approve and Deny, because a prompt's record (`granted`, `denied`) belongs to FEAT-0159 and Claude Code, and Change, Reply and Later have no meaning for it.
+5. **What does Defer become?** An issue at triage offers Accept, Defer and Decline. Defer writes `deferred`, which no answer means. TASK-0760 keeps Defer as the card's own option; the alternative is to make it Later.

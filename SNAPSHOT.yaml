@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 755
+  TASK: 783
   TST: 107
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -107,7 +107,7 @@ focus:
   # 2026-10-25: Edwin chose option A for the strip above the terminal, a 'Now' band with a phase, feature and task trail and one row per worker naming the tickets it reads, writes and creates (FEAT-0163), and a new phase section for the overview (FEAT-0164, PHASE-016 reopened). Edwin answered the three open questions the same day ('1. agree, meters in the panel 2. yes 3. your suggestion'), so FEAT-0165 (needs you by phase, ADR-0044) is planned too. TASK-0690 starts now; nothing waits on Edwin.
   # 2026-10-26: Edwin asked for notes read through cat and grep to count on the worker rows. TASK-0701 did it (CHG-20261026-A-Note-Read-Through-Cat-Or-Grep-Shows-On-The-Workers-Row); the cockpit needs a restart to pick it up.
   # 2026-10-26: Edwin accepted DES-0017 ("I am happy, please write up the design and then split up the build into tasks"). The build is four new features in PHASE-045 (FEAT-0166 context on every page, FEAT-0167 worker cards, FEAT-0168 the overview, FEAT-0169 project cards, top bar and footer) plus FEAT-0165, moved from PHASE-016. FEAT-0164 is cancelled; its layout is replaced by DES-0017. TASK-0702 is first. FEAT-0163 still waits for TST-0099 and its review, and TASK-0703 removes its band.
-  task: "TASK-0753"
+  task: "TASK-0756"
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
   # TASK-0629 moved occasional walk navigation under Walk options and sitting state/equipment into required setup. The focused renderer suite passes 77 cases, and standalone Chrome rendered the current Android payload at desktop and narrow widths. Full Electron and Edwin walks remain open.
@@ -121,10 +121,11 @@ focus:
   # TASK-0630 is also adding build identity and an optional PNG attachment at authored evidence prompts. The existing note attachment endpoint stores the PNG under the affected check.
   # 2026-10-14, late: focus moves to FEAT-0157 (Edwin: "Can we first implement the rest of the features in this phase and then test!"). FEAT-0159 stays doing, waiting on TST-0096 step 9 and its review. FEAT-0157 waits on project-os-dev FEAT-0041 TASK-0198 for its line segment; TASK-0671, TASK-0672 and TASK-0675 can be built before that.
   # 2026-10-24: Edwin does not want the project facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, made taller to show a test run in progress and CI. FEAT-0162 plans the move; Edwin answered question 1 ('hide the whole line in cockpit terminals'); the tasks wait on questions 2 and 3 (FEAT-0162, Open questions). FEAT-0157 is narrowed by it.
-  feature: "FEAT-0170"
+  feature: "FEAT-0172"
   phase: "PHASE-047"
   issue: ""
   # 2026-10-29: Edwin set the goal "implement and test" PHASE-047 (DES-0018) fully. Focus moves to FEAT-0170 / TASK-0753; FEAT-0167 stays doing.
+  # 2026-10-29, later: FEAT-0170 is built and FEAT-0171 waits on its TST-0107 walk. Focus moves to FEAT-0172 / TASK-0756: the bar's card store and the bar itself were written before they had a task. TASK-0756 to TASK-0759 record what is built (doing); TASK-0760 to TASK-0762 are what remains. FEAT-0173 to FEAT-0178 are broken into TASK-0763 to TASK-0783 (backlog).
   note: "2026-10-27, latest: Edwin's first look after the restart gave TASK-0722 to TASK-0724. TASK-0722 is done (CHG-20261027-The-Now-In-Detail-Cards-Share-The-Width-And-A-Phases-ID-Opens-Its-Page): the Now, in detail cards share the width, and a phase's ID in the left pane opens its page. TASK-0723 is done (CHG-20261027-A-Selected-Card-Shows-It-Is-Selected-While-Its-Prompt-Is-Held): a held worker card shows when it is selected. TASK-0724 is done (CHG-20261027-The-Last-Active-Project-Is-First-And-The-Left-Edge-Is-Straight): the Projects panel lists the last active project first, and the red edge is straight. Edwin then agreed the left edge's status bar and asked for the owed walks and reviews on the overview: TASK-0725 to TASK-0727. TASK-0725 is done (CHG-20261027-The-Overview-Icon-Opens-The-Project-Overview-From-A-Phase-Page): the Overview icon opens the project's overview from a phase's page. TASK-0726 is done (CHG-20261027-Each-Project-Card-Has-A-Status-Bar-On-Its-Left-Edge): each project card has one status bar on its left edge. TASK-0728 is done (CHG-20261027-The-Project-Cards-Lose-The-Left-Bar-And-Get-The-Dot-Back): Edwin undid TASK-0726's bar; the dot is back and no card has a coloured edge. TASK-0731 is done (CHG-20261027-Session-Details-Open-Under-The-Worker-Cards): Session details open under the worker cards, not above the terminal (Edwin). TASK-0733 is done (CHG-20261027-A-Click-On-A-Worker-Card-Is-Not-Lost-To-A-Redraw): a click on a worker card, or a project card, is no longer lost when the cards are redrawn mid-click; this is why main could not be selected again (Edwin). TASK-0750 is done (CHG-20261028-A-Stop-From-An-Unknown-Agent-Draws-No-Card): a stop from an agent nobody saw start and nothing names draws no card; your-sudoku had 13 such blanks in ten minutes after TASK-0748. TASK-0749 is done (CHG-20261028-A-Phases-Bar-Sits-Under-Its-Title): an active phase's bar on the overview starts under its title and is thicker, Edwin's option B of six. TASK-0748 is done (CHG-20261028-An-Agent-Stays-Listed-When-It-Compacts): ISS-0328 is fixed; a background agent that compacts stays in the workers pane, and one the sidecar missed is added back when it next works. TASK-0747 is done (CHG-20261028-The-Projects-Panel-Has-A-Divider-You-Drag): the line above the Projects panel drags it taller and shorter, remembers the height, and a double-click fits it to its cards again (Edwin: 'Can we make the projects section divider slide up and down?'). TASK-0746 is done (CHG-20261028-The-Footer-Shows-Usage-On-The-Left): the footer starts with the usage bars, the page address is gone, and the sidecar shows only while it is not ready (Edwin: 'what is this supposed to represent?'). TASK-0745 is done (CHG-20261028-A-Cards-Dot-Pulses-While-Its-Session-Waits-For-You): a card's red dot pulses however long its session has needed you, and its amber dot for the first hour of waiting (Edwin: 'amber should not pulse at any age, just do this for the hour period'). TASK-0744 is done (CHG-20261028-The-Since-Line-Stays-When-A-Project-Is-Opened-And-At-Start-Up): the since-line no longer goes for up to 30 s when a project is opened, and shows at once after a restart (Edwin: it came and went on start-up and on selecting). TASK-0743 is done (CHG-20261028-A-Project-Cards-Dot-Shows-A-Waiting-Session-However-Long-It-Has-Waited): the card's dot shows a waiting session however long it has waited, and the open ring is gone (Edwin's review of the dots). TASK-0742 is done (CHG-20261028-A-Project-Card-Keeps-Its-Size-When-A-Project-Is-Opened): opening a project no longer makes its card change size twice, and a failed digest read keeps the need-you line (Edwin saw cards jump). TASK-0741 is done (CHG-20261028-An-Old-Reading-Is-An-Open-Grey-Dot-And-One-Missed-Read-Changes-Nothing): the seen line is gone, an old reading is an open grey ring, and one missed read no longer changes a card (Edwin found the line distracting). TASK-0740 is done (CHG-20261028-A-Project-Card-With-No-Active-Session-Has-A-Grey-Dot): a project card with no active session has a grey dot, as its rail icon does (Edwin: the cards without one looked unanchored). TASK-0739 is done (CHG-20261028-A-Permission-Prompt-Sits-In-Its-Project-Card): a permission prompt sits in its project's card in place of its worker's line, boxed, with no IDs (Edwin chose layout C of five drawn). TASK-0738 is done (CHG-20261027-Each-Project-Card-Has-A-Line-Around-It): each project card has a line around it (Edwin chose option A of four drawn). TASK-0737 is done (CHG-20261027-The-Project-Card-Has-One-Job-Per-Line-And-Each-Part-Opens-Its-Page): the project card has one job per line and each part opens its own page (Edwin asked for a review of the cards, then for every part to go to its page). TASK-0736 is done (CHG-20261027-A-Project-Seen-Before-Its-Session-State-Is-Placed-By-Its-Session): a project whose session state arrives late is still placed by its session (found while rendering the cards for Edwin's review). TASK-0735 is done (CHG-20261027-Projects-Are-Ordered-By-Their-Last-Change): the Projects panel orders projects by their last change, not by being opened (Edwin did not like them moving when selected). TASK-0734 is done (CHG-20261027-The-Next-Worker-Card-Selects-Like-The-Others): the dashed next-worker card selects like the others instead of opening its note, which is why main could not be selected again after the independent reviewer (Edwin, twice). TASK-0732 is done (CHG-20261027-A-Session-Waiting-For-You-Still-Counts-As-Running): a session waiting for you stays live while its Claude process runs, past the ten-minute rule and across a restart; Edwin's your-trainer card said no session was running. TASK-0730 is done (CHG-20261027-Opening-A-Project-Redraws-The-Projects-Panel-At-Once): opening a project redraws the Projects panel at once, so the card gets its outline and moves to the top straight away (Edwin asked why it did not). TASK-0729 is done (CHG-20261027-Unopened-Projects-Show-Their-Last-CI-Tests-And-Session): unopened projects show their last CI, tests and session from start-up, from saved facts and the cold pass, with no sidecar started (Edwin's correction to the first draft). Earlier: TASK-0727 is done (CHG-20261027-The-Overview-Lists-The-Walks-And-Reviews-That-Wait-On-You): the overview opens with the acceptance tests and reviews that wait on Edwin, 13 here. Earlier, 2026-10-27: TASK-0718 is done (CHG-20261027-The-Tests-Page-Shows-The-Acceptance-Debt): the Tests page shows the acceptance debt (73 here: 55 unverified, 4 unresolved, 14 evidence-free), counted on no badge. DES-0017 is built; FEAT-0165 to FEAT-0169 wait for Edwin to walk TST-0101 to TST-0105 and for their independent reviews. Earlier, 2026-10-27: TASK-0717 is done (CHG-20261027-The-Footer-Shows-Usage-And-The-Left-Panes-Usage-Block-Goes): the usage bars moved to the footer, an unknown reading reads \"–\", and FEAT-0169 is built with its eight criteria proved and TST-0105 active. DES-0017 is built; FEAT-0165 to FEAT-0169 wait for Edwin to walk TST-0101 to TST-0105 and for their independent reviews. Next: TASK-0718. Earlier, 2026-10-27: TASK-0716 is done (CHG-20261027-The-Top-Bar-Holds-Only-The-Page-Icons-And-Search): the test run and CI left the top bar for the project cards; the page badges were already right (TASK-0697, ADR-0045). Next: TASK-0717. Earlier, 2026-10-27: TASK-0715 is done (CHG-20261027-The-Projects-Panel-Shows-Each-Projects-Workers-And-Health): the left pane's bottom panel is headed Projects; prompts name their worker and wait; each project card shows its worker dots, cost, summary, since-line (opens History) and health line, a red edge for failed CI and a blue outline for the open project. A project gets a card on today's terms or for a worker at work or a failed CI run, my reading of DES-0017. Next: TASK-0716. Earlier, 2026-10-27: TASK-0714 is done (CHG-20261027-The-Shell-Gathers-Each-Projects-Health-Line-And-Workers): each project's fleet-health row now carries its sidecar's facts (CI, the latest test run, sidecar_stale, the live session), and projectHealth in the renderer turns a row into the card's worker dots, total cost, summary and health line. Nothing is drawn yet. FEAT-0169 is doing. Next: TASK-0715. Earlier, 2026-10-27: TASK-0721 is done (CHG-20261027-The-Since-You-Looked-Digest-Moves-To-The-History-Page): Edwin answered FEAT-0168 open question 1 with (b); the digest and Caught up moved to the top of the History page, and TASK-0715 opens it from the project card since-line. Next: TASK-0714. Earlier, 2026-10-27: TASK-0713 is done (CHG-20261027-The-Overview-Ends-With-Since-The-Last-Push): the overview ends with Since the last push, commits by feature and the Push button; FEAT-0168 is built and its ten criteria proved, and stays doing until Edwin walks TST-0104 and the independent review. Earlier, 2026-10-27: TASK-0712 is done (CHG-20261027-The-Sidecar-Groups-The-Commits-Not-Pushed-By-Feature): /api/cockpit/unpushed groups the commits not pushed by feature under FEAT-0168 decision 3; on this repo 24 of 63 are no feature, nearly all the Records-the-commit commits. Earlier, 2026-10-27: TASK-0711 is done (CHG-20261027-The-Overview-Shows-Where-The-Workers-Are): below Now, in detail, a row of squares per phase a worker is on, each worker's ring on its note; on the overview a click on a phase in the left pane adds its row instead of opening the phase's page. Earlier, 2026-10-27: TASK-0710 is done (CHG-20261027-The-Overviews-Centre-Opens-On-Now-In-Detail): the overview's centre opens on Now, in detail, a card per worker with its feature's tasks as a checklist; the counters, focus card, phase section and History tile left. The Since you looked digest stays until Edwin answers FEAT-0168 open question 1, because it holds the only Caught up button. Earlier, 2026-10-27: TASK-0699 is done (CHG-20261027-Needs-You-By-Phase-Is-Built): FEAT-0165 is built and proved; it stays doing until Edwin walks TST-0101 (now active) and the independent review is done. Next in DES-0017's build: TASK-0710. Earlier, 2026-10-27: TASK-0719 is done (CHG-20261027-The-Open-Agent-Requests-Wait-On-You-Under-No-Phase): the review ledger's open proposals and questions count on the overview's badge and are one Review row under No phase; this repo's total is 7. Next: TASK-0699, FEAT-0165's close-out, then TASK-0710. Earlier, 2026-10-27: TASK-0698 is done (CHG-20261027-What-Waits-On-You-Sits-Under-Its-Phase): what waits on you is drawn under its phase, on the overview with a No phase line, a grey Planned count and the badges' total on the heading, and on the features page at the top of each phase's group. Next in DES-0017's build: TASK-0699, then TASK-0710. Earlier, 2026-10-27: TASK-0709 is done (CHG-20261027-The-Overviews-Left-Pane-Lists-The-Active-Phases): on the overview the left pane lists each active phase in two lines with its workers' dots, a bar and a close-out hint, then folded Planned and Completed lines; each worker's on carries its phase. FEAT-0168 is doing. Next in DES-0017's build: TASK-0698, which draws the waiting rows under each phase. Earlier, 2026-10-27: TASK-0697 is done (CHG-20261027-A-Decision-For-A-Planned-Phase-Stops-Counting-And-Commits-Not-Pushed-Leave-The-Badges): a decision whose phases are all planned or deferred rests (ADR-0044), every row on /api/cockpit/obligations carries phases and group, and commits not pushed or deployed leave the badges (ADR-0045); this repo's badges went from 57 to 5. FEAT-0165 is doing. Next in DES-0017's build: TASK-0709 (FEAT-0168, the phase rows), then TASK-0698, which draws the waiting rows under them. Earlier, 2026-10-27: TASK-0708 is done (CHG-20261027-A-Context-Cards-Finished-Rows-Fold-Into-One-Line): a context card that mixes open and finished rows folds the finished ones into one line of the overview's squares, and /api/cockpit/context items carry square. Every FEAT-0166 task is done, its 6 criteria name their tests and TST-0102 is active; FEAT-0166 and FEAT-0167 wait for Edwin to restart the app, walk TST-0102 and TST-0103, and for their independent reviews. Next in DES-0017's build: TASK-0697 (FEAT-0165), whose push line waits on FEAT-0165 open question 1. Earlier, 2026-10-27: TASK-0707 is done (CHG-20261027-A-Finished-Agent-Stays-Until-The-Next-Prompt-And-The-Next-Worker-Has-A-Dashed-Card): a finished agent's card stays until the next prompt, and the next worker has a dashed card; an acceptance test now counts as run by the release ledger, fixing TASK-0706's rule. Every FEAT-0167 task is done and its 11 criteria name their tests; TST-0103 is active. FEAT-0167 stays doing until Edwin restarts the app, walks TST-0103, and the feature is independently reviewed. Earlier, 2026-10-27: TASK-0706 is done (CHG-20261027-The-Sidecar-Names-The-Worker-That-Comes-Next): /api/cockpit/state serves next_worker, the independent reviewer for a focus feature at review or with every task finished and no verdict, with the manual tests it waits for. Nothing draws it yet. Next in DES-0017's build: TASK-0707 (the fade and the dashed card). Earlier, 2026-10-27: TASK-0705 is done (CHG-20261027-A-Worker-Cards-Third-Line-Shows-The-Tasks-Of-Its-Feature): line 3 of each worker card shows the tasks of the worker's feature as the overview's squares, its own note ringed in the worker's colour, and /api/cockpit/state names the note each worker is on (on, squares). Edwin needs to restart the app to see it. Next in DES-0017's build: TASK-0706. Earlier, 2026-10-27: Edwin chose to infer each worker's list from the notes rather than read Claude Code's to-do list (FEAT-0167 open question 3, option A). TASK-0720 retired TASK-0704's reader (CHG-20261027-The-Sidecar-Stops-Reading-Claudes-To-Do-List) and RISK-0014 is closed. TASK-0705 is rewritten: line 3 shows the tasks of the worker's feature, drawn with the overview's squares (DES-0004). Next: TASK-0705. Earlier, 2026-10-27: TASK-0704 is done (CHG-20261027-The-Sidecar-Keeps-Each-Workers-To-Do-List): /api/cockpit/state serves each Claude worker's to-do list as todos, read at PostToolUse from TaskCreate/TaskUpdate or TodoWrite. Claude Code 2.1.311 offers those tools only with CLAUDE_CODE_ENABLE_TODO_TOOLS=1, so most sessions have none: FEAT-0167 open question 3 asks Edwin whether the cockpit's terminals set it. Next: TASK-0705 (the squares). Earlier, 2026-10-27: TASK-0703 is done (CHG-20261027-Each-Worker-Has-A-Card-In-The-Right-Pane-And-The-Band-Above-The-Terminal-Is-Gone): each worker has a card in the right pane below the context, and the band above the terminal is gone; the queue chip, undocumented and the session details moved under the cards. Edwin agreed both homes for the record column's lost facts: TASK-0718 (acceptance debt on the Tests page) and TASK-0719 (a Review row under No phase). Next in DES-0017's build: TASK-0704 (the sidecar keeps each worker's to-do list). Earlier, 2026-10-26: TASK-0702 is done (CHG-20261026-The-Right-Pane-Shows-One-Notes-Context-On-Every-Page): the right pane shows one note's context on every page, main's note where no note is open, and the overview's record column is gone. ADR-0045 amends ADR-0044 so pushes stop counting, and TST-0098/0099 are retired. Next in DES-0017's build: TASK-0703. Put to Edwin: acceptance debt and the open review requests have no place in the shell now. Earlier, 2026-10-26: Edwin saw the band after the restart and asked for each row to carry its own context, cache and cost again, and for the test run and CI to move elsewhere. TASK-0700 did both (CHG-20261026-Each-Row-Above-The-Terminal-Shows-That-Workers-Context-Cache-And-Cost): meters on every worker row, each agent's read from its own transcript, and the test run and CI at the right of the top bar. Edwin needs to restart the app to see it. FEAT-0163 still waits for the TST-0099 walk and its review. 2026-10-25, later: FEAT-0163's four tasks are done (CHG-20261025-The-Strip-Above-The-Terminal-Shows-What-Each-Worker-Is-Working-On): the strip above the terminal is now the Now band, with the trail and one row per worker naming the tickets it reads, writes and creates. FEAT-0163 stays doing until Edwin walks TST-0099 after restarting the app, and its independent review. Next: FEAT-0164 (TASK-0694) and FEAT-0165 in PHASE-016. Earlier the same day: TASK-0690 is next. It makes the sidecar record, for the main session and for each agent, the ticket notes it reads, writes and creates (FEAT-0163). Then TASK-0691 and TASK-0692; the overview (FEAT-0164) and needs you by phase (FEAT-0165, ADR-0044 accepted) follow in PHASE-016. Edwin answered every open question on 2026-10-25. FEAT-0162 still waits for the TST-0098 walk; FEAT-0163 retires its criteria 1, 2, 10 and 11, so only the steps it keeps need walking (FEAT-0163, Impact analysis). Earlier, 2026-10-21: every PHASE-046 feature is built and has been through independent review, two rounds each (FEAT-0157, FEAT-0159 here; project-os-dev FEAT-0041). Every code finding is fixed and pushed nowhere yet beyond what Edwin asked; each verdict stays changes-requested only for its walk. What is left is Edwin's: restart the app (it has run since 2026-10-14, dist is current), then walk TST-0096 step 9, project-os-dev TST-0047 and TST-0097, and decide FEAT-0159 open question 1 (refuse cockpit answers while a debugging port is open). Then the three features can close. The TST-0096 step 7 deny hook is still in project-os-deck/.claude/settings.local.json; remove it after the walks."
 
 items:
@@ -149,18 +150,18 @@ items:
     FEAT-0172:
       file: "docs/features/the-bar/FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer.md"
       title: "The bar above the terminal is a card that grows, names the note and passage each request is about, and takes the five answers; a permission prompt is in both the bar and its project card"
-      status: backlog
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: []
-      note: "BACKLOG 2026-10-29 from DES-0018 (D1, D3, D6 B, rules 1 to 3). Feature note only (feature-scaffold short path). After FEAT-0170 and FEAT-0171."
+      tasks: [TASK-0756, TASK-0757, TASK-0758, TASK-0759, TASK-0760, TASK-0761, TASK-0762]
+      note: "DOING 2026-10-29. The card store and its three routes (TASK-0756), the bar (TASK-0757), its styles (TASK-0758) and its node tests (TASK-0759) were written before they had a task; all four are doing and uncommitted. What remains: the status row and review desk renamed to the five answers (TASK-0760), one place for each card kind to plug in (TASK-0761, which lets FEAT-0174 to FEAT-0176 be built in parallel), and the acceptance check and walk (TASK-0762). Earlier: BACKLOG from DES-0018 (D1, D3, D6 B, rules 1 to 3)."
     FEAT-0173:
       file: "docs/features/agent-asks/FEAT-0173-An-Agent-Asks-You-Through-The-Bar.md"
       title: "An agent asks Edwin through the bar with cockpit ask; the answer is written as a dated Decision record line and sent to the session that asked"
       status: backlog
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: []
+      tasks: [TASK-0763, TASK-0764, TASK-0765, TASK-0766, TASK-0767, TASK-0768]
       note: "BACKLOG 2026-10-29 from DES-0018 (rule 4, D4, 'What the agent does'). Feature note only. Claude Code's question dialog becomes a card only after a live test (D4). After FEAT-0172."
     FEAT-0174:
       file: "docs/features/judged-from-the-bar/FEAT-0174-A-Proposed-Edit-A-Whole-Item-Or-A-Design-Round-Is-Judged-From-The-Bar.md"
@@ -168,7 +169,7 @@ items:
       status: backlog
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: []
+      tasks: [TASK-0769, TASK-0770, TASK-0771, TASK-0772]
       note: "BACKLOG 2026-10-29 from DES-0018 (D5, round 3 scenarios 4, 5, 8). Feature note only. The agent applies an accepted edit (D5). After FEAT-0173."
     FEAT-0175:
       file: "docs/features/checks-in-the-bar/FEAT-0175-A-List-Of-Checks-Is-Walked-In-The-Bar.md"
@@ -176,7 +177,7 @@ items:
       status: backlog
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: []
+      tasks: [TASK-0773, TASK-0774, TASK-0775]
       note: "BACKLOG 2026-10-29 from DES-0018 (round 3 scenario 6). Feature note only. Constrained by REQ-0028 and ADR-0037. After FEAT-0172."
     FEAT-0176:
       file: "docs/features/widgets-in-the-bar/FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes.md"
@@ -184,7 +185,7 @@ items:
       status: backlog
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: []
+      tasks: [TASK-0776, TASK-0777, TASK-0778]
       note: "BACKLOG 2026-10-29 from DES-0018 D8 (Edwin agreed). Feature note only. Needs FEAT-0170 (ISS-0301) first, and an ADR beside ADR-0042 for the frame-to-bar channel."
     FEAT-0177:
       file: "docs/features/overview-queue/FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It.md"
@@ -192,7 +193,7 @@ items:
       status: backlog
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: []
+      tasks: [TASK-0779, TASK-0780, TASK-0781]
       note: "BACKLOG 2026-10-29 from DES-0018 (D10, round 3 scenarios 9 and 10). Feature note only. D7: no view is retired or merged. After FEAT-0172 and the card kinds."
     FEAT-0178:
       file: "docs/features/question-lapses/FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption.md"
@@ -200,7 +201,7 @@ items:
       status: backlog
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: []
+      tasks: [TASK-0782, TASK-0783]
       note: "BACKLOG 2026-10-29 from DES-0018 D2, recorded as a reading for Edwin to confirm. Reuses FEAT-0076's lapse rule. Feature note only. After FEAT-0173."
     FEAT-0163:
       file: "docs/features/strip-now-band/FEAT-0163-The-Strip-Shows-What-The-Session-And-Each-Agent-Is-Working-On.md"
@@ -1117,6 +1118,146 @@ items:
       file: docs/features/sidecar-for-live-sessions/plan/tasks/TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session.md
       status: doing
       parent: FEAT-0171
+      phase: "[[PHASE-047]]"
+    TASK-0756:
+      file: docs/features/the-bar/plan/tasks/TASK-0756-The-Sidecar-Keeps-The-Cards-And-Writes-Each-Answer-Into-Its-Note.md
+      status: doing
+      parent: FEAT-0172
+      phase: "[[PHASE-047]]"
+    TASK-0757:
+      file: docs/features/the-bar/plan/tasks/TASK-0757-The-Bar-Shows-A-Quiet-Line-A-Prompt-Or-The-Current-Card-And-Answers-By-Key.md
+      status: doing
+      parent: FEAT-0172
+      phase: "[[PHASE-047]]"
+    TASK-0758:
+      file: docs/features/the-bar/plan/tasks/TASK-0758-The-Bar-Is-One-Quiet-Line-And-A-Card-That-Grows-And-Fits-At-700px.md
+      status: doing
+      parent: FEAT-0172
+      phase: "[[PHASE-047]]"
+    TASK-0759:
+      file: docs/features/the-bar/plan/tasks/TASK-0759-The-Bars-Drawing-And-Keys-Are-Tested-In-Node.md
+      status: doing
+      parent: FEAT-0172
+      phase: "[[PHASE-047]]"
+    TASK-0760:
+      file: docs/features/the-bar/plan/tasks/TASK-0760-The-Status-Row-And-The-Review-Desk-Use-The-Five-Answers.md
+      status: backlog
+      parent: FEAT-0172
+      phase: "[[PHASE-047]]"
+    TASK-0761:
+      file: docs/features/the-bar/plan/tasks/TASK-0761-Each-Card-Kind-Plugs-Into-The-Bar-In-One-Place.md
+      status: done
+      parent: FEAT-0172
+      phase: "[[PHASE-047]]"
+    TASK-0762:
+      file: docs/features/the-bar/plan/tasks/TASK-0762-The-Bars-Acceptance-Check-Is-Written-And-Walked.md
+      status: backlog
+      parent: FEAT-0172
+      phase: "[[PHASE-047]]"
+    TASK-0763:
+      file: docs/features/agent-asks/plan/tasks/TASK-0763-Cockpit-Ask-Files-A-Card-From-Any-Terminal.md
+      status: backlog
+      parent: FEAT-0173
+      phase: "[[PHASE-047]]"
+    TASK-0764:
+      file: docs/features/agent-asks/plan/tasks/TASK-0764-An-Answer-Reaches-The-Next-Session-When-The-One-That-Asked-Has-Ended.md
+      status: backlog
+      parent: FEAT-0173
+      phase: "[[PHASE-047]]"
+    TASK-0765:
+      file: docs/features/agent-asks/plan/tasks/TASK-0765-A-Live-Test-Decides-Whether-Refusing-The-Question-Dialog-Works.md
+      status: backlog
+      parent: FEAT-0173
+      phase: "[[PHASE-047]]"
+    TASK-0766:
+      file: docs/features/agent-asks/plan/tasks/TASK-0766-In-A-Cockpit-Terminal-The-Question-Dialog-Becomes-A-Card.md
+      status: backlog
+      parent: FEAT-0173
+      phase: "[[PHASE-047]]"
+    TASK-0767:
+      file: docs/features/agent-asks/plan/tasks/TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder.md
+      status: backlog
+      parent: FEAT-0173
+      phase: "[[PHASE-047]]"
+    TASK-0768:
+      file: docs/features/agent-asks/plan/tasks/TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written.md
+      status: backlog
+      parent: FEAT-0173
+      phase: "[[PHASE-047]]"
+    TASK-0769:
+      file: docs/features/judged-from-the-bar/plan/tasks/TASK-0769-A-Proposed-Edit-Is-Drawn-In-The-Note-As-A-Tracked-Change.md
+      status: backlog
+      parent: FEAT-0174
+      phase: "[[PHASE-047]]"
+    TASK-0770:
+      file: docs/features/judged-from-the-bar/plan/tasks/TASK-0770-An-Accepted-Edit-Is-Applied-By-The-Agent-And-The-Card-Closes-When-The-Note-Matches.md
+      status: backlog
+      parent: FEAT-0174
+      phase: "[[PHASE-047]]"
+    TASK-0771:
+      file: docs/features/judged-from-the-bar/plan/tasks/TASK-0771-A-Whole-Item-Is-Accepted-Or-Sent-Back-From-The-Bar.md
+      status: backlog
+      parent: FEAT-0174
+      phase: "[[PHASE-047]]"
+    TASK-0772:
+      file: docs/features/judged-from-the-bar/plan/tasks/TASK-0772-A-Design-Rounds-Board-Is-Chosen-And-Its-Comments-Sent-From-The-Bar.md
+      status: backlog
+      parent: FEAT-0174
+      phase: "[[PHASE-047]]"
+    TASK-0773:
+      file: docs/features/checks-in-the-bar/plan/tasks/TASK-0773-A-Test-Notes-Steps-Become-A-Checks-Card.md
+      status: backlog
+      parent: FEAT-0175
+      phase: "[[PHASE-047]]"
+    TASK-0774:
+      file: docs/features/checks-in-the-bar/plan/tasks/TASK-0774-The-Bar-Walks-The-Steps-One-At-A-Time.md
+      status: backlog
+      parent: FEAT-0175
+      phase: "[[PHASE-047]]"
+    TASK-0775:
+      file: docs/features/checks-in-the-bar/plan/tasks/TASK-0775-Send-Writes-The-Walk-Pages-Ledger-Events-And-A-Fail-Drafts-An-Issue.md
+      status: backlog
+      parent: FEAT-0175
+      phase: "[[PHASE-047]]"
+    TASK-0776:
+      file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0776-An-ADR-Says-What-A-Framed-Widget-May-Send-To-The-Cockpit.md
+      status: backlog
+      parent: FEAT-0176
+      phase: "[[PHASE-047]]"
+    TASK-0777:
+      file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0777-A-Widget-Card-Frames-The-Agents-Page-In-The-Bar.md
+      status: backlog
+      parent: FEAT-0176
+      phase: "[[PHASE-047]]"
+    TASK-0778:
+      file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0778-A-Click-In-A-Widget-Only-Proposes-And-The-Cockpits-Send-Sends-It.md
+      status: backlog
+      parent: FEAT-0176
+      phase: "[[PHASE-047]]"
+    TASK-0779:
+      file: docs/features/overview-queue/plan/tasks/TASK-0779-The-Sidecar-Makes-A-Card-For-Any-Row-That-Waits-On-Edwin.md
+      status: backlog
+      parent: FEAT-0177
+      phase: "[[PHASE-047]]"
+    TASK-0780:
+      file: docs/features/overview-queue/plan/tasks/TASK-0780-An-Overview-Row-Opens-In-The-Bar-And-Answering-Returns-To-The-List.md
+      status: backlog
+      parent: FEAT-0177
+      phase: "[[PHASE-047]]"
+    TASK-0781:
+      file: docs/features/overview-queue/plan/tasks/TASK-0781-A-Sitting-Steps-Through-The-Queue-With-The-Side-Panes-Hidden.md
+      status: backlog
+      parent: FEAT-0177
+      phase: "[[PHASE-047]]"
+    TASK-0782:
+      file: docs/features/question-lapses/plan/tasks/TASK-0782-A-Card-With-An-Assumption-Lapses-After-24-Hours.md
+      status: backlog
+      parent: FEAT-0178
+      phase: "[[PHASE-047]]"
+    TASK-0783:
+      file: docs/features/question-lapses/plan/tasks/TASK-0783-A-Lapsed-Card-Is-Listed-And-Can-Be-Overturned.md
+      status: backlog
+      parent: FEAT-0178
       phase: "[[PHASE-047]]"
     TASK-0752:
       file: docs/features/answerable-approvals/plan/tasks/TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered.md
@@ -3281,7 +3422,7 @@ items:
       owner: user:edwin
       goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
       features: ["FEAT-0170", "FEAT-0171", "FEAT-0172", "FEAT-0173", "FEAT-0174", "FEAT-0175", "FEAT-0176", "FEAT-0177", "FEAT-0178"]
-      tasks: [TASK-0753, TASK-0754, TASK-0755]
+      tasks: [TASK-0753, TASK-0754, TASK-0755, TASK-0756, TASK-0757, TASK-0758, TASK-0759, TASK-0760, TASK-0761, TASK-0762, TASK-0763, TASK-0764, TASK-0765, TASK-0766, TASK-0767, TASK-0768, TASK-0769, TASK-0770, TASK-0771, TASK-0772, TASK-0773, TASK-0774, TASK-0775, TASK-0776, TASK-0777, TASK-0778, TASK-0779, TASK-0780, TASK-0781, TASK-0782, TASK-0783]
       note: "OPENED 2026-10-29 as ACTIVE when Edwin accepted DES-0018 round 3 ('I accept, please restart.'). Nine features, prerequisites first: FEAT-0170 (a framed page cannot change a note, ISS-0301, and the record says who answered) and FEAT-0171 (a sidecar for every live Claude session, D9) are planned with tasks; FEAT-0172 to FEAT-0178 are backlog, feature notes only. D3 and D7 change nothing: the status row, the review desk and the views stay. focus.phase stays PHASE-045 because FEAT-0167 is still doing; the main loop moves focus when it starts TASK-0753."
     PHASE-016:
       file: "docs/phases/PHASE-016-The-Overview-Answers-Questions.md"
@@ -4327,8 +4468,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 177
     features_done: 136
-    tasks_total: 749
-    tasks_done: 706
+    tasks_total: 777
+    tasks_done: 707
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

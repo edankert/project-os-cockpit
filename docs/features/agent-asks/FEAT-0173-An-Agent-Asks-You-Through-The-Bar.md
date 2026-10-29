@@ -13,7 +13,13 @@ source:
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
 goal: "An agent that needs Edwin's judgment files a card with cockpit ask, naming the note, quoting the passage and giving its options or proposal. Edwin's answer is written into the note as a dated Decision record line and sent as a prompt to the session that asked, or to the next session in that project when it has ended. In a cockpit terminal, Claude Code's own question dialog becomes a card too."
 requirements: []
-tasks: []
+tasks:
+  - "[[TASK-0763-Cockpit-Ask-Files-A-Card-From-Any-Terminal]]"
+  - "[[TASK-0764-An-Answer-Reaches-The-Next-Session-When-The-One-That-Asked-Has-Ended]]"
+  - "[[TASK-0765-A-Live-Test-Decides-Whether-Refusing-The-Question-Dialog-Works]]"
+  - "[[TASK-0766-In-A-Cockpit-Terminal-The-Question-Dialog-Becomes-A-Card]]"
+  - "[[TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder]]"
+  - "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -62,4 +68,9 @@ An agent that needs Edwin's judgment asks through the bar, not at the end of its
 ## Open questions
 
 - **D4 needs a live test before it is built.** Refusing the dialog's tool call from a hook may make the agent try again, or ask in plain text. The test decides whether the refusal works or the rule and the reminder must do the job.
-- Is the plugin's reminder a hook response or a line in the band, and does it spend tokens?
+- Is the plugin's reminder a hook response or a line in the band, and does it spend tokens? TASK-0767 decides.
+- **Which note does a card from Claude Code's dialog name?** The dialog names none, and a card must. TASK-0766 assumes the note the session last focused, then the snapshot's focus item, and lets the dialog through when neither exists.
+
+## Tasks
+
+TASK-0763 to TASK-0768; the order is in `plan/PLAN.md`.

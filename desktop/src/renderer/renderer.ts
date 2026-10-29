@@ -271,6 +271,290 @@ interface XtermFitAddon {
 // file is plain typed code.
 const cockpitApi = (window as unknown as { cockpit: CockpitApi }).cockpit;
 
+// ----------------------------------------------------------------------
+// The bar above the terminal (FEAT-0172, DES-0018 round 3). The drawing is
+// `answer-bar.ts`; this fetches the cards, opens a card's note with its
+// passage highlighted, and sends the answers. Its keys work while the bar
+// has focus (⌘J), so a letter typed while reading never answers a card.
+
+const barState = {
+  cards: [] as BarCard[],
+  answers: BAR_ANSWERS_DEFAULT as BarAnswer[],
+  index: 0,
+  draft: barEmptyDraft(null),
+  draftFor: '',
+  busy: false,
+  /** The card whose note was last opened from the bar, so a re-paint does
+   *  not navigate again. */
+  opened: '',
+};
+
+function barEl(): HTMLDivElement | null {
+  return document.getElementById('answer-bar') as HTMLDivElement | null;
+}
+
+function barCurrent(): BarCard | null {
+  return barState.cards[barState.index] ?? null;
+}
+
+function barPrompts(): ApprovalView[] {
+  if (!activeId) return [];
+  return (approvalsByWs.get(activeId) ?? []).filter((p) => p.status === 'open' || p.status === 'handed-to-terminal');
+}
+
+async function refreshBarCards(): Promise<void> {
+  const ws = activeId;
+  if (!sidecarBaseUrl || !ws) { barState.cards = []; paintBar(); return; }
+  try {
+    const r = await fetch(`${sidecarBaseUrl}/api/cockpit/cards`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json() as { cards?: BarCard[]; answers?: BarAnswer[] };
+    if (ws !== activeId) return;
+    barState.cards = data.cards ?? [];
+    if (data.answers?.length) barState.answers = data.answers;
+  } catch {
+    barState.cards = [];
+  }
+  if (barState.index >= barState.cards.length) barState.index = Math.max(0, barState.cards.length - 1);
+  const card = barCurrent();
+  if ((card?.card_id ?? '') !== barState.draftFor) {
+    barState.draft = barEmptyDraft(card);
+    barState.draftFor = card?.card_id ?? '';
+  }
+  paintBar();
+  // A card that arrives while no note is open opens its note; one that
+  // arrives while Edwin reads another note waits for him (o, or the link).
+  if (card && card.card_id !== barState.opened && (!currentRel || currentRel.startsWith('~'))) {
+    barOpenNote(card);
+  }
+}
+
+function paintBar(): void {
+  const el = barEl();
+  if (!el) return;
+  if (!activeId || !sidecarBaseUrl) { el.hidden = true; return; }
+  el.hidden = false;
+  const prompts = barPrompts();
+  let mode = 'quiet';
+  let html: string;
+  if (prompts.length) {
+    mode = 'prompt';
+    html = barPromptHtml(prompts[0] as BarPrompt, prompts.length - 1 + barState.cards.length);
+  } else if (barState.cards.length) {
+    mode = 'card';
+    html = barCardHtml(barState.cards[barState.index], barState.index, barState.cards.length,
+      barState.draft, barState.answers, barState.busy);
+  } else {
+    const ws = workspaces.find((w) => w.id === activeId);
+    let elsewhere = 0;
+    for (const [id, list] of approvalsByWs) if (id !== activeId) elsewhere += list.length;
+    html = barQuietHtml(ws?.name ?? '', barStarts(phaseListItems), elsewhere);
+  }
+  const hadFocus = el.contains(document.activeElement);
+  el.className = `answer-bar bar-${mode}`;
+  el.innerHTML = html;
+  const text = el.querySelector<HTMLTextAreaElement>('textarea[data-bar-text]');
+  if (text && barState.draft.mode) {
+    text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
+  } else if (hadFocus) {
+    el.focus();
+  }
+  const shown = mode === 'card' ? barCurrent() : null;
+  if (shown) barKind(shown).mounted?.(el, shown, barState.draft);
+}
+
+/** Open the card's note above the bar; the render marks the passage. */
+function barOpenNote(card: BarCard): void {
+  barState.opened = card.card_id;
+  if (stripFragment(currentRel || '') === card.note_rel) { barMarkPassage(); return; }
+  void navigateTo(card.note_rel);
+}
+
+/** Wrap the text of `quote`, found in the note's text whatever elements
+ *  split it, in marks; the first mark is returned. */
+function barMarkQuote(root: HTMLElement, quote: string): HTMLElement | null {
+  const want = quote.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!want) return null;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  let flat = '';
+  const starts: number[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n as Text;
+    starts.push(flat.length);
+    nodes.push(t);
+    flat += t.data.replace(/\s+/g, ' ');
+  }
+  const lower = flat.toLowerCase();
+  const at = lower.indexOf(want);
+  if (at < 0) return null;
+  const end = at + want.length;
+  let first: HTMLElement | null = null;
+  nodes.forEach((t, k) => {
+    const s0 = starts[k];
+    const s1 = s0 + t.data.replace(/\s+/g, ' ').length;
+    if (s1 <= at || s0 >= end || t.data.length !== s1 - s0) {
+      if (s1 <= at || s0 >= end) return;
+    }
+    const from = Math.max(0, at - s0);
+    const to = Math.min(t.data.length, end - s0);
+    if (to <= from) return;
+    const range = document.createRange();
+    range.setStart(t, from);
+    range.setEnd(t, to);
+    const mark = document.createElement('mark');
+    mark.className = 'bar-passage';
+    range.surroundContents(mark);
+    first = first ?? mark;
+  });
+  return first;
+}
+
+/** Highlight the shown card's passage in the open note, if it is its note. */
+function barMarkPassage(): void {
+  const card = barCurrent();
+  if (!card || barPrompts().length) return;
+  if (stripFragment(currentRel || '') !== card.note_rel) return;
+  docView.querySelectorAll('mark.bar-passage').forEach((m) => m.replaceWith(...Array.from(m.childNodes)));
+  docView.querySelectorAll('.bar-passage-heading').forEach((h) => h.classList.remove('bar-passage-heading'));
+  const part = (card.parts ?? [])[barState.draft.part];
+  const p = part?.passage && (part.passage.quote || part.passage.heading) ? part.passage : card.passage;
+  let target: HTMLElement | null = null;
+  if (p?.quote) target = barMarkQuote(docView, p.quote);
+  if (!target && p?.heading) {
+    const want = p.heading.trim().toLowerCase();
+    target = Array.from(docView.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))
+      .find((h) => (h.textContent ?? '').trim().toLowerCase().includes(want)) ?? null;
+    target?.classList.add('bar-passage-heading');
+  }
+  target?.scrollIntoView({ block: 'center' });
+  barKind(card).noteShown?.(docView, card, barState.draft);
+}
+
+function barMove(step: number): void {
+  if (!barState.cards.length) return;
+  barState.index = (barState.index + step + barState.cards.length) % barState.cards.length;
+  const card = barCurrent();
+  barState.draft = barEmptyDraft(card);
+  barState.draftFor = card?.card_id ?? '';
+  paintBar();
+  if (card) barOpenNote(card);
+}
+
+async function barAnswer(verb: string): Promise<void> {
+  const card = barCurrent();
+  if (!card || barState.busy) return;
+  if ((verb === 'change' || verb === 'reply') && !barState.draft.text.trim()) {
+    barState.draft = { ...barState.draft, mode: verb };
+    paintBar();
+    return;
+  }
+  barState.busy = true;
+  paintBar();
+  try {
+    const r = await sidecarPost('/api/cockpit/cards/answer', barAnswerBody(card, barState.draft, verb));
+    const data = await r.json() as { ok?: boolean; error?: string };
+    if (!r.ok || data.ok === false) {
+      showStatus(data.error || `The answer was not sent: HTTP ${r.status}`, 'error');
+    } else {
+      showStatus(verb === 'later' ? 'Put away until the next pause, an hour, or a change to its note'
+        : `Answered; written into ${card.note_id}`);
+      scheduleHide(3000);
+      barState.draft = barEmptyDraft(null);
+      barState.draftFor = '';
+      barState.opened = '';
+    }
+  } catch (err) {
+    showStatus(`The answer was not sent: ${(err as Error).message}`, 'error');
+  } finally {
+    barState.busy = false;
+  }
+  await refreshBarCards();
+  const next = barCurrent();
+  if (next) barOpenNote(next);
+}
+
+async function barAnswerPrompt(decision: 'granted' | 'denied'): Promise<void> {
+  const p = barPrompts()[0];
+  if (!p || !activeId || p.status !== 'open') return;
+  const result = await cockpitApi.approvals.answer(activeId, p.approval_id, decision);
+  if (!result.ok) showStatus(result.error || `The answer was not sent: HTTP ${result.status}`, 'error');
+}
+
+function barOnClick(e: MouseEvent): void {
+  const t = e.target as HTMLElement;
+  const card = barCurrent();
+  const own = t.closest<HTMLElement>('[data-bar-kind]');
+  if (own && card) {
+    const next = barKind(card).click?.(card, barState.draft, own) ?? null;
+    if (next) { barState.draft = next; paintBar(); barMarkPassage(); return; }
+  }
+  const opt = t.closest<HTMLElement>('[data-bar-option]');
+  if (opt && card) { barState.draft = barPick(card, barState.draft, Number(opt.dataset.barOption)); paintBar(); barMarkPassage(); return; }
+  const ans = t.closest<HTMLButtonElement>('[data-bar-answer]');
+  if (ans && !ans.disabled) { void barAnswer(ans.dataset.barAnswer || ''); return; }
+  const act = t.closest<HTMLElement>('[data-bar-act]')?.dataset.barAct;
+  if (act === 'approve') { void barAnswerPrompt('granted'); return; }
+  if (act === 'deny') { void barAnswerPrompt('denied'); return; }
+  if (act === 'open-note' && card) { e.preventDefault(); barState.opened = ''; barOpenNote(card); return; }
+  if (act === 'send-words' && barState.draft.mode) { void barAnswer(barState.draft.mode); return; }
+  // Asking the agent is typing to it: the bar hands the keyboard to the terminal.
+  if (act === 'ask-agent') { if (!terminalPane.hidden) term?.focus(); return; }
+  const start = t.closest<HTMLElement>('[data-bar-start]')?.dataset.barStart;
+  if (start) {
+    const item = phaseListItems.find((i) => i.verb === start && i.counted !== false);
+    if (item?.rel) void navigateTo(item.rel);
+  }
+}
+
+function barOnKey(e: KeyboardEvent): void {
+  const el = barEl();
+  const target = e.target as HTMLElement;
+  if (target.matches('textarea[data-bar-text]')) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void barAnswer(barState.draft.mode); }
+    if (e.key === 'Escape') { e.preventDefault(); barState.draft = { ...barState.draft, mode: '', text: '' }; paintBar(); el?.focus(); }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (barPrompts().length) {
+    if (k === 'a') { e.preventDefault(); void barAnswerPrompt('granted'); }
+    if (k === 'd') { e.preventDefault(); void barAnswerPrompt('denied'); }
+    return;
+  }
+  const card = barCurrent();
+  if (!card) return;
+  const handled = barKind(card).key?.(card, barState.draft, k) ?? null;
+  if (handled) { e.preventDefault(); barState.draft = handled; paintBar(); barMarkPassage(); return; }
+  if (/^[1-9]$/.test(k)) { e.preventDefault(); barState.draft = barPick(card, barState.draft, Number(k)); paintBar(); barMarkPassage(); return; }
+  const answer = barState.answers.find((a) => a.key === k);
+  if (answer) { e.preventDefault(); void barAnswer(answer.verb); return; }
+  if (k === 'j') { e.preventDefault(); barMove(1); return; }
+  if (k === 'k') { e.preventDefault(); barMove(-1); return; }
+  if (k === 'o') { e.preventDefault(); barState.opened = ''; barOpenNote(card); }
+}
+
+// Attached now, not on DOMContentLoaded: the bar's element is already in the
+// page when this script runs, and a page that loads the script late (the live
+// harness) would otherwise never get the listeners.
+(() => {
+  const el = barEl();
+  if (!el) return;
+  el.addEventListener('click', barOnClick);
+  el.addEventListener('keydown', barOnKey);
+  el.addEventListener('input', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.matches('textarea[data-bar-text]')) barState.draft = { ...barState.draft, text: (t as HTMLTextAreaElement).value };
+  });
+})();
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'j') {
+    const el = barEl();
+    if (el && !el.hidden) { e.preventDefault(); el.focus(); }
+  }
+});
+
 /** Live permission prompts by workspace (FEAT-0159); declared up here because
  *  the Needs you panel can be painted before the code that fills it runs. */
 const approvalsByWs = new Map<string, ApprovalView[]>();
@@ -1090,6 +1374,7 @@ cockpitApi.sidecar.onEvent((ev) => {
       // sidecar's event stream now that we know its URL.
       attachSidecarEventStream(p.url);
       startTabStateHeartbeat();
+      void refreshBarCards();
       // In-workspace nav populates as soon as the sidecar is up
       // (TASK-0083). Default landing for the centre pane: README.md
       // — UNLESS the user is in Overview mode, where loadWsNav() will
@@ -1613,6 +1898,8 @@ async function navigateToInner(
   placeholder.hidden = true;
   currentRel = normalised;
   lastDocRel = normalised;   // the doc tab points here (TASK-0159)
+  // The bar's card names this note: mark its passage (FEAT-0172).
+  barMarkPassage();
 
   // The actuator row (TASK-0281) — drawn from the server's answer for this
   // note's current status, absent when nothing is owed.
@@ -15582,11 +15869,15 @@ function attachSidecarEventStream(baseUrl: string): void {
   es.addEventListener('cockpit:review-request', () => {
     void refreshObligationBadges();
   });
+  // The bar's cards (FEAT-0172): a card filed or answered. A changed note,
+  // which a card put away with Later may wait on, refreshes them below.
+  es.addEventListener('cockpit:card', () => { void refreshBarCards(); });
   es.addEventListener('file-changed', () => {
     scheduleSoftReload();
     // A worker card's squares are its feature's notes (TASK-0705), so a note
     // edited anywhere, by a session or by hand, redraws them.
     scheduleAgentSnapshotRefresh();
+    void refreshBarCards();
   });
   // Status transitions (FEAT-0036 / TASK-0162): live-migrate rows in the
   // Active nav mode and flash the changed item.
@@ -18023,6 +18314,7 @@ function buildApprovalRow(wsId: string, a: ApprovalView, inCard = false): HTMLEl
 function setApprovals(wsId: string, list: ApprovalView[]): void {
   if (list.length) approvalsByWs.set(wsId, list); else approvalsByWs.delete(wsId);
   refreshAttention();
+  paintBar();
   // A held prompt turns its worker's card red (TASK-0703).
   if (wsId === activeId) drawWorkerCards();
 }

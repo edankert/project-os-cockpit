@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered]]"]
-commit: ""
+commit: "9e3af22"
 pr: ""
 impacts: ["src/project_os_cockpit/server.py", "desktop/src/ipc/sidecar-write.ts", "desktop/src/main.ts", "desktop/src/preload.ts", "desktop/src/renderer/renderer.ts", "tests/test_who_answered.py", "desktop/tests/sidecar-write.test.mjs"]
 platforms: []

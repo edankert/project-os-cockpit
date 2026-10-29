@@ -13,7 +13,11 @@ source:
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
 goal: "Three kinds of card judge a note rather than answer a question. A proposed edit is drawn in the note above as a tracked change and accepted or declined in the bar; the agent applies an accepted edit. A finished item, such as a feature at review, is accepted or sent back as a whole. A design round's boards are framed above, comments are pinned to a board, and the bar picks one and sends the round back."
 requirements: []
-tasks: []
+tasks:
+  - "[[TASK-0769-A-Proposed-Edit-Is-Drawn-In-The-Note-As-A-Tracked-Change]]"
+  - "[[TASK-0770-An-Accepted-Edit-Is-Applied-By-The-Agent-And-The-Card-Closes-When-The-Note-Matches]]"
+  - "[[TASK-0771-A-Whole-Item-Is-Accepted-Or-Sent-Back-From-The-Bar]]"
+  - "[[TASK-0772-A-Design-Rounds-Board-Is-Chosen-And-Its-Comments-Sent-From-The-Bar]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -63,4 +67,9 @@ Out of scope: agent widgets (FEAT-0176). The release lifecycle's own page.
 ## Open questions
 
 - How does the agent learn that an edit was accepted if its session has ended? FEAT-0173's "next session" rule probably covers it.
-- How is a tracked change drawn when the passage moved after the card was filed?
+- How is a tracked change drawn when the passage moved after the card was filed? TASK-0769 assumes: the card says so and draws nothing.
+- **What does accepting a feature at review do? (Edwin)** The acceptance line above says it makes "the same status change and record as the status row", and round 3's scenario 5 writes "review → done". The status row offers no move for a feature, and [[REQ-0026-Only-Human-Owned-Transitions|REQ-0026]] keeps `done` for the agent's close-out behind the verification gate. Readings: (a) Accept records Edwin's review verdict and asks the agent to close the feature out; (b) the cockpit gains a human move from `review` to `done`, which needs REQ-0026 amended. Recommendation: (a). TASK-0771 is blocked for features until this is answered; other types can be built.
+
+## Tasks
+
+TASK-0769 to TASK-0772; the order is in `plan/PLAN.md`.
