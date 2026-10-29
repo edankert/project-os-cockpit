@@ -47,8 +47,8 @@ The desktop application rebuilt from these sources (`npm run build` in `desktop/
 1. In the project's terminal run `claude`. Ask it to run `touch /tmp/tst-0096-step1.txt` with Bash. (Until 2026-10-21 this step said `ls -la`, which may be allowed without asking; the first run used `touch` instead.) Watch the Needs you list.
 2. Press Approve on the card.
 3. Ask it to run `echo hello` with Bash. Press Deny on the card.
-4. Ask it to run `date` with Bash, and do not touch the cockpit. Watch the terminal for ten seconds, then look at the card.
-5. Look at the card again, then choose Yes in the terminal.
+4. Ask it to run `touch /tmp/tst-0096-step4.txt` with Bash, and do not touch the cockpit. Watch the terminal for thirty seconds, then look at the card.
+5. With that card still waiting, quit the cockpit app (⌘Q). Watch the terminal. Choose Yes there, then start the app again. (Steps 4 and 5 were rewritten on 2026-10-29 for [[TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]]: the prompt no longer leaves the cockpit after 5 s. The first run below walked the old steps.)
 6. Ask it to run a Bash command longer than one line, for example a `for` loop over ten file names with `echo` in the body. Read the card before answering.
 7. Add the deny hook from Setup. Ask Claude to run `echo cockpit-deny-me`. Watch the Needs you list.
 8. In a plain terminal, find the sidecar's port (`cat .cockpit/url` in the project). Ask Claude to run another command, and while its card is showing, run `curl -s -X POST -H 'Content-Type: application/json' -d '{"approval_id":"<the id from GET /api/cockpit/approvals>","decision":"granted","actor":"user:edwin"}' <url>/api/cockpit/approve`.
@@ -59,8 +59,8 @@ The desktop application rebuilt from these sources (`npm run build` in `desktop/
 - In step 1 a card appears within a second, naming the project, Claude, `Bash` and the full command `touch /tmp/tst-0096-step1.txt`, with Approve and Deny. The terminal shows no permission dialog while the card is up.
 - In step 2 the card leaves the list, the status line says "Approved Bash", and Claude runs the command without asking in the terminal.
 - In step 3 Claude does not run the command and reports that it was denied in the cockpit by you.
-- In step 4 the terminal's own permission dialog appears about 5 seconds after Claude asked. The card stays, without buttons, and says "Answer in the terminal: the cockpit's 5 s wait ran out".
-- In step 5 the card still has no Approve or Deny, so it cannot be answered from the cockpit. Answering in the terminal works as it always has, and the card leaves the list when the command has run. (Until 2026-10-14 this step said to press Approve on the card anyway. A card handed to the terminal has no buttons, so there is nothing to press. A click that lands in the moment before the card redraws gets the same sentence in the status line, and `tests/test_approval_ask.py` covers that 409.) (A prompt refused in the terminal with No or Esc leaves its card until your next message to Claude, because Claude Code reports nothing on a refusal.)
+- In step 4 the terminal shows no permission dialog for the whole thirty seconds, and the card still has Approve and Deny.
+- In step 5 the terminal's own permission dialog appears within about 2 seconds of quitting. Answering Yes there runs the command. When the app is back, the card is gone or says "Answer in the terminal: Claude stopped waiting for the cockpit" without buttons until the command has run. *(Until 2026-10-29 this line described a card handed back after the 5 s wait.)*
 - In step 6 the card shows every line of the command. Nothing is cut off.
 - In step 7 no card appears, and Claude reports that a hook blocked the command. The command never runs.
 - In step 8 `curl` gets 403 and the card is still there, waiting. The request did not answer it.

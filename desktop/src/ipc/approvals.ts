@@ -27,7 +27,7 @@ export interface ApprovalView {
   prompt: string;
   status: string;
   ts?: string;
-  wait_ms?: number;
+  wait_ms?: number | null;
 }
 
 /** The statuses a card is drawn for, as `approvals.LIVE` in the sidecar. */

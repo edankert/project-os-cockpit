@@ -307,10 +307,12 @@ async function spawnSidecar(
   send(window, { kind: 'ready', payload: readyPayload });
 }
 
-/** The approval wait the sidecar is given: 5000 ms unless the workspace says
- *  otherwise, clamped to 0..30000 (FEAT-0159). */
-export function approvalWaitMs(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 5000;
+/** The approval wait the sidecar is given (FEAT-0159). `null`, no limit,
+ *  unless the workspace sets a number, which is clamped to 0..30000; 0 turns
+ *  cockpit answering off. The default was 5000 until TASK-0752 (Edwin,
+ *  2026-10-29: "not sure why we would want this"). */
+export function approvalWaitMs(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return Math.max(0, Math.min(30000, Math.round(value)));
 }
 

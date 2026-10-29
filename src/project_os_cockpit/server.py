@@ -472,7 +472,7 @@ class DocsServer:
         self, *, docs_root: Path, bind: str, port: int,
         shell_assets: Path | None = None,
         shell_secret: str | None = None,
-        approval_wait_ms: int = 5000,
+        approval_wait_ms: int | None = None,
     ) -> None:
         self.docs_root = docs_root.resolve(strict=True)
         if not self.docs_root.is_dir():
@@ -699,7 +699,7 @@ def _make_handler(
     shell_assets: Path | None = None,
     watermark: Watermark | None = None,
     shell_secret: str | None = None,
-    approval_wait_ms: int = 5000,
+    approval_wait_ms: int | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     """Build a request handler class with the per-server collaborators baked in."""
     marker = watermark or Watermark(docs_root.parent)
@@ -2799,7 +2799,9 @@ def _make_handler(
 
             Body ``{session_id, tool, input, tool_use_id, agent_id?}``. Answers
             ``{approval_id, wait_ms}``: how long the plugin waits before the
-            terminal shows its own prompt. ``wait_ms`` 0 and no record when the
+            terminal shows its own prompt, ``null`` for no limit (TASK-0752:
+            the plugin waits until the prompt is answered or the sidecar stops
+            answering). ``wait_ms`` 0 and no record when the
             workspace turned this off or the input is too long to show whole.
             No secret: an ask grants nothing.
             """
@@ -2816,7 +2818,7 @@ def _make_handler(
                     {"ok": False, "error": "an ask needs session_id, tool and tool_use_id"},
                     status=HTTPStatus.BAD_REQUEST)
                 return
-            if approval_wait_ms <= 0:
+            if approval_wait_ms is not None and approval_wait_ms <= 0:
                 self._respond_json({"ok": True, "approval_id": None, "wait_ms": 0})
                 return
             record = approval_store.ask(

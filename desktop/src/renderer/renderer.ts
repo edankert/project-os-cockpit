@@ -17887,7 +17887,8 @@ interface ApprovalView {
   prompt: string;
   status: string;
   ts?: string;
-  wait_ms?: number;
+  /** The plugin's limit; null for none (TASK-0752). */
+  wait_ms?: number | null;
 }
 
 
@@ -17898,13 +17899,15 @@ function approvalCardText(a: ApprovalView): {
 } {
   const who = a.agent_id ? 'A Claude subagent' : 'Claude';
   const what = a.tool === 'Bash' ? 'run a command' : `use ${a.tool}`;
-  const seconds = Number(((a.wait_ms ?? 5000) / 1000).toFixed(1));
   const actionable = a.status === 'open';
   return {
     title: `${who} asks to ${what}`,
     command: a.prompt,
     actionable,
-    note: actionable ? '' : `Answer in the terminal: the cockpit's ${seconds} s wait ran out`,
+    // A prompt reaches the terminal when the session stopped waiting: the
+    // cockpit stopped answering, the turn ended, or a limit the workspace set
+    // ran out. With no limit there is no wait to quote (TASK-0752).
+    note: actionable ? '' : 'Answer in the terminal: Claude stopped waiting for the cockpit',
   };
 }
 

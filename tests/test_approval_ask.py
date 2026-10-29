@@ -39,11 +39,13 @@ def test_an_ask_is_recorded_once_per_tool_call_with_its_command_in_full(tmp_path
     server.bus.subscribe(lambda e: events.append(getattr(e, "event_type", "")))
     try:
         status, first = _ask(port)
-        assert status == 200 and first["wait_ms"] == 5000
+        # TASK-0752: no limit unless the workspace sets one.
+        assert status == 200 and first["wait_ms"] is None
         _, again = _ask(port)
         assert again["approval_id"] == first["approval_id"], "one tool call is one approval"
         record = _record(port, first["approval_id"])
         assert (record["status"], record["prompt"], record["tool_use_id"]) == ("open", "rm -rf build", "toolu_1")
+        assert record["wait_ms"] is None, "the record says there is no limit (TASK-0752)"
         assert "cockpit:approval" in events
         live = _get(port, "/api/cockpit/approvals")["approvals"]
         assert [a["approval_id"] for a in live] == [first["approval_id"]]
@@ -91,6 +93,17 @@ def test_a_long_command_is_not_offered(tmp_path: Path):
         command = "y" * (MAX_INPUT_BYTES - 100)
         _, ok = _ask(port, tool_use_id="toolu_2", input={"command": command})
         assert _record(port, ok["approval_id"])["prompt"] == command
+    finally:
+        httpd.shutdown()
+
+
+def test_a_workspace_that_sets_a_limit_gets_it_back(tmp_path: Path):
+    docs = _make_workspace(tmp_path)
+    _server, httpd, port = _spin_up(docs, shell_secret=SECRET, approval_wait_ms=1200)
+    try:
+        _, body = _ask(port)
+        assert body["wait_ms"] == 1200
+        assert _record(port, body["approval_id"])["wait_ms"] == 1200
     finally:
         httpd.shutdown()
 

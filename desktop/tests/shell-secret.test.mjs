@@ -125,14 +125,15 @@ test('a spawned sidecar gets its secret on stdin and requires it', { timeout: 30
   }
 });
 
-test('the line on stdin carries the wait, defaulted and clamped', () => {
+test('the line on stdin carries the wait: no limit unless set, and clamped', () => {
   const s = load({ id: 'unused', root: os.tmpdir() });
   const read = (wait) => JSON.parse(s.shellLine('k', wait));
-  assert.deepEqual(read(undefined), { secret: 'k', approval_wait_ms: 5000 });
+  // TASK-0752: absent is no limit, sent as null; it was 5000.
+  assert.deepEqual(read(undefined), { secret: 'k', approval_wait_ms: null });
   assert.equal(read(1200).approval_wait_ms, 1200);
   assert.equal(read(0).approval_wait_ms, 0);
   assert.equal(read(-1).approval_wait_ms, 0);
   assert.equal(read(120000).approval_wait_ms, 30000);
-  assert.equal(read('5000').approval_wait_ms, 5000);
+  assert.equal(read('5000').approval_wait_ms, null, 'not a number: no limit');
   assert.ok(s.shellLine('k', 1).endsWith('\n'));
 });

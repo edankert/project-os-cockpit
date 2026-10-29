@@ -42,9 +42,10 @@
 //
 // And it lets the person answer a permission prompt from the cockpit
 // (FEAT-0159). When Claude Code's own rules, mode and PreToolUse hooks answer
-// `ask`, the plugin offers the call to the sidecar and waits for the
-// workspace's wait (5 s unless set) for a click. A grant or a denial there is
-// the answer; otherwise the terminal shows its own prompt as before. An
+// `ask`, the plugin offers the call to the sidecar and waits for a click,
+// until it comes unless the workspace sets a limit (TASK-0752). A grant or a
+// denial there is the answer; when the sidecar stops answering, the record is
+// closed or a limit runs out, the terminal shows its own prompt as before. An
 // `allow` or a `deny` from beneath is never changed. The plugin never holds
 // the shell's secret: it offers and reads, it does not answer. The flow is in
 // docs/features/answerable-approvals/plan/PLAN.md.
@@ -181,6 +182,11 @@ async function preToolUsePayload($: EngineInterface, e: Payload): Promise<Payloa
 /** How often the plugin reads an offered approval while it waits. */
 const APPROVAL_POLL_MS = 250
 
+/** Reads in a row that may fail before the plugin stops waiting: about 2 s.
+ *  With no limit on the wait (TASK-0752), this is what hands a prompt to the
+ *  terminal when the app has quit and nobody can answer in the cockpit. */
+const APPROVAL_MISSES = 8
+
 /** Tools whose ask a hook can only tighten: a question put to the person and
  *  a plan to approve. A hook's allow does not dismiss their dialog, so they
  *  are never offered to the cockpit. */
@@ -245,15 +251,29 @@ async function askCockpit(
     agent_id: e.agentId,
   })
   const id = offer?.status === 200 ? offer.json.approval_id : undefined
+  // `null` is no limit: wait until the person answers (TASK-0752). An older
+  // sidecar always sends a number, and one without `wait_ms` offers nothing.
+  const untilAnswered = offer?.json.wait_ms === null
   const waitMs = Number(offer?.json.wait_ms ?? 0)
-  if (typeof id !== 'string' || !id || !(waitMs > 0)) return asked
+  if (typeof id !== 'string' || !id || !(untilAnswered || waitMs > 0)) return asked
   try {
-    const until = (await $.clock.now()) + waitMs
+    const until = untilAnswered ? Infinity : (await $.clock.now()) + waitMs
+    let misses = 0
     while ((await $.clock.now()) < until) {
       await $.clock.sleep(APPROVAL_POLL_MS, { signal })
       const read = await sidecarCall($, `/api/cockpit/approvals?approval_id=${encodeURIComponent(id)}`)
-      const answer = cockpitVerdict(read?.json.approval)
+      const record = read?.status === 200
+        ? read.json.approval as { status?: unknown } | null | undefined : undefined
+      const answer = cockpitVerdict(record)
       if (answer) return answer
+      if (!record) {
+        if (++misses >= APPROVAL_MISSES) break
+        continue
+      }
+      misses = 0
+      // Closed by the session's turn ending, or handed back already: no click
+      // can answer it now.
+      if (record.status !== 'open') break
     }
   } catch {
     // Interrupted, or the clock failed: fall through and give it back.

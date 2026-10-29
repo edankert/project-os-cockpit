@@ -23,6 +23,7 @@ tasks:
   - "[[TASK-0677-The-Secret-Leak-Test-Runs-On-Python-3-11-And-3-12]]"
   - "[[TASK-0680-FEAT-0159-Review-Round-1-Fixes]]"
   - "[[TASK-0688-The-Hosted-Ask-Test-Checks-The-Plugins-Rule-Directly]]"
+  - "[[TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0096-A-Permission-Prompt-Is-Answered-From-The-Needs-You-Card]]"
@@ -63,7 +64,7 @@ review_round: 2
 
 1. **The secret guards two routes.** It is required on `POST /api/cockpit/approve` (the answer) and on `POST /api/cockpit/deliveries` (the route that puts a prompt into a Claude session, [[RISK-0012-A-Local-Request-Can-Put-A-Prompt-Into-A-Claude-Session]]). Not on every write route; the rest stays under ISS-0301. The `cockpit dispatch` command is unaffected: it posts a note ID and a verb to `/api/cockpit/dispatch`, and the shell's main process turns that into a delivery and sends the secret itself.
 2. **`agent:principal` may answer a prompt that runs a command.** `approvals.answer` keeps accepting it. **Assumption that follows:** the route still requires the shell's secret, and only the shell's main process holds it and always answers as the person. So a delegated principal can answer only through a path that holds the secret, and this feature builds none. This resolves the tension with [[ADR-0009-The-Principal-Is-A-Role]] that PHASE-046's impact analysis recorded.
-3. **The wait is 5 seconds, configurable per workspace.** After it, the plugin returns the original `ask` and the terminal prompt appears as today. The value is `approvalWaitMs` on the workspace's record in the shell's `workspaces.json`; 0 turns cockpit answering off. No settings screen in this feature.
+3. **The wait is 5 seconds, configurable per workspace.** *Changed 2026-10-29 by Edwin ([[TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]]): no limit unless the workspace sets one; the prompt goes to the terminal when the cockpit stops answering.* Originally: After it, the plugin returns the original `ask` and the terminal prompt appears as today. The value is `approvalWaitMs` on the workspace's record in the shell's `workspaces.json`; 0 turns cockpit answering off. No settings screen in this feature.
 
 ## Acceptance Criteria
 
@@ -71,7 +72,7 @@ Written 2026-10-21, after round 1 of the review found the note had none. They re
 
 1. When Claude Code's own rules, mode and hooks answer `ask` for a tool call in manual or acceptEdits mode, the call appears in the cockpit's Needs you list within a second, naming the project, the agent, the tool and the whole command, with Approve and Deny.
 2. Approve or Deny on that row is the session's answer, and the terminal shows no prompt of its own while the row waits.
-3. With no click within the workspace's wait (5 s unless set; 0 turns this off), the terminal shows its own prompt as before, and the row says to answer there and offers no buttons.
+3. The row waits for a click with no limit unless the workspace sets one (0 turns this off). When the cockpit stops answering for about 2 s, the turn ends, or a set limit runs out, the terminal shows its own prompt as before, and the row says to answer there and offers no buttons. *(Until 2026-10-29, TASK-0752: "With no click within the workspace's wait (5 s unless set…)".)*
 4. An `allow` or a `deny` from beneath the plugin, a PreToolUse hook's deny among them, is never changed.
 5. `POST /api/cockpit/approve` and `POST /api/cockpit/deliveries` refuse a request without the shell's secret. The secret reaches the sidecar on stdin only, never in its arguments, environment, responses or files, and only the shell's main process reads it.
 6. An `agent:` actor other than `agent:principal` cannot answer, even with the secret.

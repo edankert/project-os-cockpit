@@ -22,7 +22,8 @@ type Sidecar = {
   status: string
   /** What handed-back finds when it runs: a click may land first. */
   statusAtHandBack?: string
-  waitMs: number
+  /** The wait the sidecar answers with; `null` is no limit (TASK-0752). */
+  waitMs: number | null
   unreachable: boolean
 }
 
@@ -38,7 +39,7 @@ function world(on: On, beneath: Beneath, sidecar: Partial<Sidecar> = {}): Sideca
     const record = () => ({ approval_id: 'a-1', status: s.status, decided_by: 'user:edwin' })
     let text = '{"ok":true}'
     if (path === '/api/cockpit/approvals/ask') {
-      text = JSON.stringify({ ok: true, approval_id: s.waitMs > 0 ? 'a-1' : null, wait_ms: s.waitMs })
+      text = JSON.stringify({ ok: true, approval_id: s.waitMs === null || s.waitMs > 0 ? 'a-1' : null, wait_ms: s.waitMs })
     } else if (path.startsWith('/api/cockpit/approvals?approval_id=')) {
       text = JSON.stringify({ ok: true, approval: record() })
     } else if (path === '/api/cockpit/approvals/handed-back') {
@@ -249,5 +250,77 @@ describe('an ask offered to the cockpit', () => {
     world(on, { decision: 'ask', reason: 'Bash needs permission' }, { unreachable: true })
     await inMode($, 'default')
     expect(await checkOver($, clock, call)).toEqual({ decision: 'ask', reason: 'Bash needs permission' })
+  })
+})
+
+describe('an ask with no limit on the wait (TASK-0752)', () => {
+  test('it waits as long as the person takes, and their click answers', async ($, on) => {
+    mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+    const clock = mock.clock(on, { now: 0 })
+    const s = world(on, { decision: 'ask' }, { waitMs: null })
+    await inMode($, 'default')
+    let settled = false
+    const result = $.tool.check(call).finally(() => { settled = true })
+    for (let t = 0; t < 120_000; t += 250) await clock.advance(250)
+    expect(settled).toBe(false)
+    expect(posted(s, '/api/cockpit/approvals/handed-back')).toEqual([])
+    s.status = 'granted'
+    await clock.advance(250)
+    expect(await result).toEqual({ decision: 'allow', reason: 'Approved in the cockpit by user:edwin.' })
+  })
+
+  test('it goes to the terminal about 2 s after the sidecar stops answering', async ($, on) => {
+    mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+    const clock = mock.clock(on, { now: 0 })
+    const beneath: Beneath = { decision: 'ask', reason: 'Bash needs permission' }
+    const s = world(on, beneath, { waitMs: null })
+    await inMode($, 'default')
+    let settled = false
+    const result = $.tool.check(call).finally(() => { settled = true })
+    for (let t = 0; t < 30_000; t += 250) await clock.advance(250)
+    expect(settled).toBe(false)
+    s.unreachable = true
+    for (let t = 0; t < 1750 && !settled; t += 250) await clock.advance(250)
+    expect(settled).toBe(false)
+    for (let t = 0; t < 1000 && !settled; t += 250) await clock.advance(250)
+    expect(settled).toBe(true)
+    expect(await result).toEqual(beneath)
+  })
+
+  test('failed reads that are not in a row do not send it to the terminal', async ($, on) => {
+    mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+    const clock = mock.clock(on, { now: 0 })
+    const s = world(on, { decision: 'ask' }, { waitMs: null })
+    await inMode($, 'default')
+    let settled = false
+    const result = $.tool.check(call).finally(() => { settled = true })
+    await clock.advance(1000)   // the offer is made while the sidecar answers
+    expect(settled).toBe(false)
+    // Every other read fails for 10 s: 20 misses, never two in a row.
+    for (let t = 0; t < 10_000; t += 250) {
+      s.unreachable = (t / 250) % 2 === 0
+      await clock.advance(250)
+    }
+    s.unreachable = false
+    expect(settled).toBe(false)
+    s.status = 'granted'
+    await clock.advance(250)
+    expect(await result).toEqual({ decision: 'allow', reason: 'Approved in the cockpit by user:edwin.' })
+  })
+
+  test('a record closed while it waits sends it to the terminal at once', async ($, on) => {
+    mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+    const clock = mock.clock(on, { now: 0 })
+    const beneath: Beneath = { decision: 'ask', reason: 'Bash needs permission' }
+    const s = world(on, beneath, { waitMs: null })
+    await inMode($, 'default')
+    let settled = false
+    const result = $.tool.check(call).finally(() => { settled = true })
+    for (let t = 0; t < 10_000; t += 250) await clock.advance(250)
+    s.status = 'closed'
+    await clock.advance(250)
+    await clock.advance(250)
+    expect(settled).toBe(true)
+    expect(await result).toEqual(beneath)
   })
 })

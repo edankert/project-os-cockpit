@@ -182,7 +182,9 @@ def test_the_secret_is_in_no_state_response(tmp_path: Path):
 
 def test_the_shell_line_gives_the_secret_and_the_wait():
     assert entry.read_shell_line(json.dumps({"secret": SECRET, "approval_wait_ms": 1200})) == (SECRET, 1200)
-    assert entry.read_shell_line(json.dumps({"secret": SECRET})) == (SECRET, 5000)
+    # TASK-0752: absent or null is no limit; it was 5000.
+    assert entry.read_shell_line(json.dumps({"secret": SECRET})) == (SECRET, None)
+    assert entry.read_shell_line(json.dumps({"secret": SECRET, "approval_wait_ms": None})) == (SECRET, None)
 
 
 @pytest.mark.parametrize("wait, expect", [(-5, 0), (0, 0), (99999, 30000)])
@@ -224,6 +226,9 @@ def test_without_the_flag_stdin_is_not_read(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(entry.DocsServer, "run", lambda self: servers.append(self))
     assert entry.main([str(docs), "--port", "0"]) == 0
     assert servers[0].shell_secret is None
+    # Nobody can press Approve without the secret, so nothing is offered:
+    # with no limit (TASK-0752) a prompt would otherwise wait for nothing.
+    assert servers[0].approval_wait_ms == 0
 
 
 def test_the_flag_hands_the_secret_to_the_server(tmp_path: Path, monkeypatch):

@@ -80,13 +80,15 @@ test('a prompt is a tinted box with no line, with its answer as two words, not b
   assert.doesNotMatch(build.toString(), /ws-approval-session|text\.session|session_id/, 'the session line is back');
 });
 
-test('a prompt handed to the terminal offers no answer, and says why in its own number', () => {
+test('a prompt handed to the terminal offers no answer, and quotes no wait it may not have had', () => {
   const text = extractFunction('approvalCardText');
   const card = text({ ...open, status: 'handed-to-terminal' });
   assert.equal(card.actionable, false);
-  assert.equal(card.note, "Answer in the terminal: the cockpit's 5 s wait ran out");
-  assert.equal(text({ ...open, status: 'handed-to-terminal', wait_ms: 2500 }).note,
-    "Answer in the terminal: the cockpit's 2.5 s wait ran out");
+  // TASK-0752: with no limit a prompt reaches the terminal because the
+  // session stopped waiting, so the note names no number of seconds.
+  assert.equal(card.note, 'Answer in the terminal: Claude stopped waiting for the cockpit');
+  assert.equal(text({ ...open, status: 'handed-to-terminal', wait_ms: null }).note, card.note);
+  assert.equal(text({ ...open }).note, '', 'an open prompt has no note');
   assert.equal(text({ ...open, tool: 'Write', agent_id: 'agent-12345678' }).title, 'A Claude subagent asks to use Write');
 });
 

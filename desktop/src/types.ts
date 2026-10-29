@@ -35,7 +35,8 @@ export interface Workspace {
   /**
    * How long a Claude session's plugin waits for a cockpit answer to a
    * permission prompt before the terminal shows its own (FEAT-0159). Edited
-   * in workspaces.json; absent means 5000, 0 turns cockpit answering off.
+   * in workspaces.json; absent means no limit (TASK-0752), 0 turns cockpit
+   * answering off, and a positive number is a limit in milliseconds.
    * Read when the sidecar is spawned.
    */
   approvalWaitMs?: number;

@@ -55,7 +55,7 @@ LIVE = ("open", "handed-to-terminal")
 MAX_INPUT_BYTES = 16 * 1024
 
 #: The refusal for a click that arrived after the plugin gave up waiting.
-HANDED_BACK = "Answer in the terminal: the cockpit's wait ran out"
+HANDED_BACK = "Answer in the terminal: Claude stopped waiting for the cockpit"
 
 
 def summary(tool: str, tool_input: Any) -> str:
@@ -130,7 +130,7 @@ class ApprovalStore:
 
     def ask(
         self, *, session_id: str, tool: str, tool_input: Any, tool_use_id: str,
-        agent_id: str = "", wait_ms: int = 0,
+        agent_id: str = "", wait_ms: int | None = 0,
     ) -> dict[str, Any] | None:
         """The cockpit plugin offers a permission ask (FEAT-0159 / TASK-0665).
 
@@ -158,9 +158,8 @@ class ApprovalStore:
                 "tool_use_id": str(tool_use_id),
                 "input": tool_input,
                 "prompt": summary(str(tool), tool_input),
-                # How long the plugin waits, so a card handed back to the
-                # terminal can say so in this workspace's own number.
-                "wait_ms": int(wait_ms),
+                # How long the plugin waits; None for no limit (TASK-0752).
+                "wait_ms": None if wait_ms is None else int(wait_ms),
                 "options": [],
                 "status": "open",
                 "ts": _now(),

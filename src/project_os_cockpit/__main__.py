@@ -95,7 +95,7 @@ def _build_parser() -> argparse.ArgumentParser:
 APPROVAL_WAIT_MAX_MS = 30000
 
 
-def read_shell_line(line: str) -> tuple[str, int]:
+def read_shell_line(line: str) -> tuple[str, int | None]:
     """The secret and the approval wait from the shell's one line on stdin.
 
     The shell writes it at spawn and closes stdin (TASK-0664). Standard input,
@@ -112,7 +112,11 @@ def read_shell_line(line: str) -> tuple[str, int]:
     secret = data.get("secret")
     if not isinstance(secret, str) or len(secret) < 32:
         raise ValueError("the line on standard input has no usable secret")
-    wait = data.get("approval_wait_ms", 5000)
+    # Absent or null: no limit, the plugin waits until the prompt is answered
+    # (TASK-0752). A number is a limit, as before.
+    wait = data.get("approval_wait_ms")
+    if wait is None:
+        return secret, None
     if isinstance(wait, bool) or not isinstance(wait, int):
         raise ValueError("approval_wait_ms must be a whole number of milliseconds")
     return secret, max(0, min(APPROVAL_WAIT_MAX_MS, wait))
@@ -153,7 +157,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         shell_assets = None
 
     shell_secret: str | None = None
-    approval_wait_ms = 5000
+    # Without the shell's secret nobody can press Approve, so a prompt offered
+    # here would wait for nothing: answering from the cockpit is off.
+    approval_wait_ms: int | None = 0
     if args.secret_stdin:
         try:
             shell_secret, approval_wait_ms = read_shell_line(sys.stdin.readline())

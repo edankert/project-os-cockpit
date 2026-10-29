@@ -100,6 +100,8 @@ This resolves the tension recorded in PHASE-046's impact analysis.
 
 Edwin, 2026-10-14: 5 seconds, configurable per workspace.
 
+**Changed 2026-10-29 ([[TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]], [[CHG-20261029-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]]).** Edwin: "can we remove that timeout from the prompt, not sure why we would want this?" Absent now means **no limit**: the shell sends `approval_wait_ms: null`, the sidecar answers an ask with `wait_ms: null`, and the plugin waits until the person answers in the cockpit. It still hands the prompt to the terminal when 8 reads in a row fail (about 2 s: the app quit or the sidecar died), when the record is closed (the turn ended, or Esc), or when a limit the workspace set runs out. A sidecar started without `--secret-stdin` offers nothing (`wait_ms` 0), because nobody can press Approve there. The bullets below describe the setting as first built; 0 and a positive number still behave as they say.
+
 - The value is `approvalWaitMs` on the workspace's record in the shell's `workspaces.json` (in the app's user data folder). Absent means 5000. 0 turns cockpit answering off for that workspace: the plugin is told `wait_ms: 0` and returns the `ask` at once. Values are clamped to 0 to 30000.
 - The shell passes it to the sidecar on the same standard-input line as the secret. The sidecar returns it on every `ask`. So a change takes effect when the sidecar is next spawned.
 - **No settings screen in this feature.** The value is edited in `workspaces.json`. A screen can come later if Edwin wants one.
