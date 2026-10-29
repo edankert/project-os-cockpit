@@ -174,7 +174,7 @@ items:
     FEAT-0175:
       file: "docs/features/checks-in-the-bar/FEAT-0175-A-List-Of-Checks-Is-Walked-In-The-Bar.md"
       title: "A list of checks is walked in the bar one step at a time, with the step highlighted in the test note, writing the same ledger record as the walk page"
-      status: backlog
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0773, TASK-0774, TASK-0775]
@@ -1196,17 +1196,17 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0773:
       file: docs/features/checks-in-the-bar/plan/tasks/TASK-0773-A-Test-Notes-Steps-Become-A-Checks-Card.md
-      status: backlog
+      status: done
       parent: FEAT-0175
       phase: "[[PHASE-047]]"
     TASK-0774:
       file: docs/features/checks-in-the-bar/plan/tasks/TASK-0774-The-Bar-Walks-The-Steps-One-At-A-Time.md
-      status: backlog
+      status: done
       parent: FEAT-0175
       phase: "[[PHASE-047]]"
     TASK-0775:
       file: docs/features/checks-in-the-bar/plan/tasks/TASK-0775-Send-Writes-The-Walk-Pages-Ledger-Events-And-A-Fail-Drafts-An-Issue.md
-      status: backlog
+      status: done
       parent: FEAT-0175
       phase: "[[PHASE-047]]"
     TASK-0776:
@@ -4459,7 +4459,7 @@ metrics:
     features_total: 177
     features_done: 136
     tasks_total: 777
-    tasks_done: 713
+    tasks_done: 716
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

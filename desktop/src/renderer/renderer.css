@@ -6860,3 +6860,31 @@ mark.bar-passage { background: color-mix(in srgb, var(--severity-medium) 28%, tr
 .bar-widget-send { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; min-height: 24px; }
 .bar-widget-proposal { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); max-height: 6em; overflow: auto; }
 .bar-widget-none { color: var(--text-muted); }
+
+/* ---- The checks card in the bar (FEAT-0175) ---- */
+.checks-progress { color: var(--text-muted); font-size: 12px; margin: 2px 0 4px; display: flex; align-items: center; gap: 6px; }
+.checks-step { display: flex; gap: 8px; align-items: baseline; margin: 2px 0 2px; }
+.checks-n { flex: none; min-width: 1.4em; text-align: center; font: 600 11px ui-monospace, Menlo, monospace; color: var(--text-faint); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+.checks-text { font-size: 14px; font-weight: 600; }
+.checks-expect { color: var(--text-muted); margin: 0 0 4px 30px; }
+.checks-expect span { color: var(--text-faint); text-transform: uppercase; font-size: 10.5px; letter-spacing: .04em; margin-right: 4px; }
+.checks-had { color: var(--text-muted); font-size: 12px; margin: 0 0 4px 30px; }
+.checks-results { margin-left: 30px; }
+.checks-r-pass.sel, .checks-r-chip.checks-r-pass { border-color: var(--status-done); }
+.checks-r-fail.sel, .checks-r-chip.checks-r-fail { border-color: var(--status-blocked); }
+.checks-r-partial.sel, .checks-r-blocked.sel, .checks-r-chip.checks-r-partial, .checks-r-chip.checks-r-blocked { border-color: var(--severity-medium); }
+.checks-line { margin-left: 30px; }
+.checks-rows { margin: 4px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.checks-row { display: flex; gap: 8px; align-items: baseline; cursor: pointer; padding: 1px 4px; border-radius: 4px; }
+.checks-row:hover { background: var(--accent-soft); }
+.checks-row .checks-text { font-size: 13px; font-weight: 400; flex: 1; min-width: 0; }
+.checks-r-chip { flex: none; font-size: 11px; border: 1px solid var(--border); border-radius: 9px; padding: 0 7px; }
+.checks-why { flex-basis: 100%; margin-left: 30px; color: var(--text-muted); font-size: 12px; }
+.checks-row { flex-wrap: wrap; }
+.checks-write { color: var(--text-muted); margin: 4px 0; }
+.checks-write ul { margin: 2px 0 0; padding-left: 18px; }
+/* The steps in the test note above the bar: the one on screen, and the ones with a result. */
+mark.bar-passage.checks-mark-current { background: color-mix(in srgb, var(--severity-medium) 38%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--severity-medium) 38%, transparent); }
+mark.bar-passage.checks-mark-pass { background: color-mix(in srgb, var(--status-done) 22%, transparent); }
+mark.bar-passage.checks-mark-fail { background: color-mix(in srgb, var(--status-blocked) 26%, transparent); }
+mark.bar-passage.checks-mark-partial, mark.bar-passage.checks-mark-blocked, mark.bar-passage.checks-mark-na { background: color-mix(in srgb, var(--severity-medium) 16%, transparent); }

@@ -2294,6 +2294,16 @@ async function mountTestRunButton(
       ? `last run ${detail.last_run}` : 'never run from here';
     btn.addEventListener('click', () => void navigateTo(`~tests/${noteId}/run`));
     row.append(label, btn);
+    // An acceptance test can also be checked in the bar (FEAT-0175).
+    if (String(frontmatter.level || '').toLowerCase() === 'acceptance') {
+      const inBar = document.createElement('button');
+      inBar.type = 'button';
+      inBar.className = 'note-action-btn';
+      inBar.textContent = 'Check in the bar ▸';
+      inBar.title = 'One step at a time in the bar above the terminal; the results go to the ledger';
+      inBar.addEventListener('click', () => void barChecksStart(noteId));
+      row.append(inBar);
+    }
   }
 
 
