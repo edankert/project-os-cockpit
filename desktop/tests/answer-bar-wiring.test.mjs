@@ -44,12 +44,24 @@ class FakeEl {
 }
 
 /** The bar block, run with a card and optionally a held prompt. */
-function load({ prompt = false, docView = null, cards = null, lapsed = [] } = {}) {
+function load({ prompt = false, docView = null, cards = null, card: shown = null, nextDue = null, lapsed = [] } = {}) {
   // What the sidecar answers; a test changes it between refreshes.
   const feed = { cards: cards ?? [], lapsed };
   const bar = new FakeEl();
+  // Just enough of a document for `barMarkQuote`: a tree walker over a fake
+  // root's text nodes, and a range that records what it would wrap.
+  const marked = [];
   const doc = { listeners: {}, activeElement: null, addEventListener(kind, fn) { (this.listeners[kind] ??= []).push(fn); },
-    getElementById: (id) => (id === 'answer-bar' ? bar : null) };
+    getElementById: (id) => (id === 'answer-bar' ? bar : null),
+    createTreeWalker: (root) => { let k = -1; return { nextNode: () => root.texts[++k] ?? null }; },
+    createRange: () => {
+      const r = {};
+      return { setStart(t, i) { r.t = t; r.from = i; }, setEnd(_t, i) { r.to = i; },
+        surroundContents(mark) { marked.push(r.t.data.slice(r.from, r.to)); mark.wrapped = true; } };
+    },
+    createElement: () => ({}) };
+  const timers = [];
+  let fetches = 0;
   const calls = [];
   const env = {
     document: doc,
@@ -68,15 +80,20 @@ function load({ prompt = false, docView = null, cards = null, lapsed = [] } = {}
     showStatus: () => {}, scheduleHide: () => {}, navigateTo: async () => {}, stripFragment: (s) => s,
     currentRel: 'requirements/REQ-0109.md', docView: docView ?? { querySelectorAll: () => [], prepend() {} }, terminalPane: { hidden: true }, term: null,
     NodeFilter: { SHOW_TEXT: 4 },
-    fetch: async () => ({ ok: true, json: async () => ({ cards: feed.cards, answers: [], lapsed: feed.lapsed }) }),
+    fetch: async () => { fetches += 1; return { ok: true, json: async () => ({ cards: feed.cards, answers: [], lapsed: feed.lapsed, next_due: nextDue }) }; },
+    // The Now trail the strip reads (FEAT-0163); none in these tests.
+    lastAgentSnap: null,
+    setTimeout: (fn, ms) => { timers.push({ fn, ms, cleared: false }); return timers.length; },
+    clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; },
   };
   const names = Object.keys(env);
-  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards, barMarkPassage, setActive: (v) => { activeId = v; } };`);
+  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards, barMarkPassage, barMarkQuote, setActive: (v) => { activeId = v; } };`);
   const api = run(...names.map((n) => env[n]));
-  const card = { card_id: 'c1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
+  const card = shown ?? { card_id: 'c1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
     title: 'Unlimited puzzles?', options: ['Yes', 'No'], asked_by: 'agent' };
   api.barState.cards = [card];
-  api.barState.draftFor = 'c1';
+  api.barState.draftFor = card.card_id;
+  api.barState.draft = { ...api.barState.draft, parts: (card.parts ?? []).map(() => null) };
   api.paintBar();
   const key = (target, k, mods = {}) => {
     const e = { key: k, target: { matches: () => false }, preventDefault() {}, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods };
@@ -87,7 +104,7 @@ function load({ prompt = false, docView = null, cards = null, lapsed = [] } = {}
       preventDefault() {} };
     for (const fn of bar.listeners.click ?? []) fn(e);
   };
-  return { bar, doc, calls, api, key, click, feed };
+  return { bar, doc, calls, api, key, click, feed, timers, marked, fetches: () => fetches };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -135,6 +152,53 @@ test('once the last card is answered, its highlight leaves the note', async () =
   const { api } = load({ docView, cards: [] });
   await api.refreshBarCards();
   assert.deepEqual(unwrapped, ['mark', 'bar-passage-heading'], 'the marks stay when no card follows');
+});
+
+// ---- the review's findings, round 1 (TASK-0787) ----
+
+test('a key does nothing for an answer the bar draws disabled; Later still goes', async () => {
+  const card = { card_id: 'c2', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
+    title: '2 questions', options: [], asked_by: 'agent',
+    parts: [{ title: 'One?', options: ['Y', 'N'] }, { title: 'Two?', options: ['A', 'B'] }] };
+  const { bar, calls, api, key } = load({ card });
+  assert.match(bar.innerHTML, /data-bar-answer="accept" disabled/);
+  key(bar, 'a');
+  key(bar, 'r');
+  key(bar, 'c');
+  await settle();
+  assert.deepEqual(calls, [], 'a key sent an answer the bar draws disabled');
+  assert.equal(api.barState.draft.mode, '', 'a disabled Reply opened its text box');
+  key(bar, 'l');
+  await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['answer', { card_id: 'c2', verb: 'later' }]]);
+});
+
+test('the bar looks again when the next card put away with Later is due, with one timer', async () => {
+  const due = new Date(Date.now() + 60_000).toISOString();
+  const { api, timers, fetches } = load({ nextDue: due });
+  await api.refreshBarCards();
+  const live = timers.filter((t) => !t.cleared);
+  assert.equal(live.length, 1, 'no timer to the next Later card');
+  assert.ok(live[0].ms > 59_000 && live[0].ms <= 61_500, `the timer is set to ${live[0].ms} ms`);
+  await api.refreshBarCards();
+  assert.equal(timers.filter((t) => !t.cleared).length, 1, 'a second refresh left two timers');
+  const before = fetches();
+  timers.filter((t) => !t.cleared)[0].fn();
+  await settle();
+  assert.equal(fetches(), before + 1, 'the timer did not fetch the cards again');
+});
+
+test('the real barMarkQuote marks the quoted characters in nodes with runs of spaces and newlines', () => {
+  const { api, marked } = load();
+  const root = { texts: [
+    { data: 'Intro.   \n\n  The   description\n mentions ' },
+    { data: 'neither ads' },
+    { data: '  nor\n  unlimited puzzles.  End' },
+  ] };
+  const first = api.barMarkQuote(root, 'description mentions neither ads nor unlimited puzzles');
+  assert.ok(first && first.wrapped, 'no mark was returned');
+  assert.equal(first.className, 'bar-passage');
+  assert.deepEqual(marked, ['description\n mentions ', 'neither ads', '  nor\n  unlimited puzzles']);
 });
 
 // ---- the lapsed view has a way out (FEAT-0178, TASK-0788) ----

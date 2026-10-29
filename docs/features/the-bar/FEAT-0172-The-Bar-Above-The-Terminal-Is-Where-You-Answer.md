@@ -21,14 +21,17 @@ tasks:
   - "[[TASK-0760-The-Status-Row-And-The-Review-Desk-Use-The-Five-Answers]]"
   - "[[TASK-0761-Each-Card-Kind-Plugs-Into-The-Bar-In-One-Place]]"
   - "[[TASK-0762-The-Bars-Acceptance-Check-Is-Written-And-Walked]]"
+  - "[[TASK-0787-The-Reviews-Findings-Are-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+review_date: 2026-10-29
+review_verdict: changes-requested
+review_round: "1"
+review_response: "All ten findings acted on in TASK-0787: seven defects fixed with tests that fail when each fix is undone, the criteria and TST-0114 reworded, and the permission prompt shows Claude's line on why and the session's step, while the agent's last message has no source and is recorded as a known limit."
+review_response_date: 2026-10-29
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]"
@@ -49,7 +52,7 @@ The bar above the terminal is the one place Edwin answers what waits on him in t
 - **The bar and its card store.** One list of waiting cards per project, served by the sidecar. Each card names its note, the passage (a quote or a heading), who asked, and what answers it takes. A card that names no note is refused; on its own that would have prevented the 2026-10-29 incident.
 - **The five answers (D1).** Accept, Change, Reply, Decline and Later, plus the options a card offers. Later puts the card away until the next pause, for an hour, or until the note changes; it is not a no.
 - **The note as context.** Opening a card opens its note in the centre pane, scrolls to the passage and highlights it. "Changed since asked" shows an edit made after the card was filed.
-- **Permission prompts in both places.** The open project's prompt is at the front of the bar, with the command in full, what the agent said just before, and the step it is doing. Every project's prompt stays in its project card (TASK-0739). Both read one approval record, so answering in either clears both.
+- **Permission prompts in both places.** The open project's prompt is at the front of the bar, with the command in full, Claude's own line on why when the call carries one (a Bash or Agent call's `description`), and the item the session works on now (FEAT-0163's Now trail, when the session wrote it). Every project's prompt stays in its project card (TASK-0739). Both read one approval record, so answering in either clears both. The scope first promised "what the agent said just before"; no source carries it (see Known limits).
 - **The status row and the review desk stay (D3).** Their verbs are renamed to the five answers (D1), and they write the same record as the bar.
 - **The quiet bar** offers what Edwin can start: a triage round, a decision, a walk, with the same counts as the left pane's rows, and "Ask the agent…".
 
@@ -57,13 +60,13 @@ Out of scope: an agent filing cards (FEAT-0173), the other card kinds (FEAT-0174
 
 ## Acceptance
 
-- With nothing waiting, the bar is one line no taller than today's empty space above the terminal.
-- A card filed with a note and a quote opens the note above the bar scrolled to that quote, with the quote highlighted.
-- A card filed with no note is refused by the sidecar with a message saying a note is required.
-- Each card offers exactly Accept, Change, Reply, Decline and Later, plus any options it carries; a key answers each.
-- A permission prompt raised in the open project appears in the bar and in its project card; answering in either removes it from both within a second.
-- The status row and the review desk use the same five words and write the same record as the bar.
-- Later hides a card and brings it back at the next pause, after an hour, or when its note changes, whichever comes first.
+1. With nothing waiting, the bar is one line, 35 px high, taken from the note area. Nothing sat between the note and the terminal before, so the bar's height is new space taken from the note. Edwin, 2026-10-29: "that is fine". *Was: "one line no taller than today's empty space above the terminal", which was 0 px and so could not hold (TASK-0758).*
+2. A card filed with a note and a quote, arriving while no note is open, opens the note above the bar scrolled to that quote, with the quote highlighted. A card that arrives while Edwin reads another note waits for him: the page stays until he presses o or the card's link. Edwin, 2026-10-29: "wait". *Was: "opens the note above the bar scrolled to that quote", which did not say what happens when another note is open (open question 3).*
+3. A card filed with no note is refused by the sidecar with a message saying a note is required.
+4. Each card offers exactly Accept, Change, Reply, Decline and Later, plus any options it carries; a key answers each.
+5. A permission prompt raised in the open project appears in the bar and in its project card; answering in either removes it from both within a second.
+6. The status row and the review desk use the same five words. The bar and the status row both write a dated Decision record line into the note, signed by whoever answered; the status row also changes the note's status, and the bar's answer to a question does not. *Was: "write the same record as the bar", which did not say what the record is.*
+7. Later hides a card and brings it back at the next pause, after an hour, or when its note changes, whichever comes first.
 
 ## Findings
 
@@ -72,9 +75,32 @@ Out of scope: an agent filing cards (FEAT-0173), the other card kinds (FEAT-0174
 - The status row offers the server's legal moves (FEAT-0059, FEAT-0060), and a decision's options are parsed by FEAT-0097. Both are inputs to a card, not things to rebuild.
 - Round 3's page draws the bar in scenarios 1 and 3: `docs/designs/DES-0018-round-3-one-bar.html`.
 
+## Known limits
+
+- **A permission prompt does not show what the agent said just before the call.** The approval record (`approvals.ask`) keeps the session, the tool, its input and the command. The plugin's offer (`askCockpit` in `desktop/plugin/claude-code/hooks/register.ts`) sends nothing more. The session tracker keeps the prompts Edwin typed, the calls running and the tickets touched, not Claude's own text. Claude Code hands over `last_assistant_message` only at the end of a turn (Stop), after the call has run. The text is in the session's transcript file, whose path the tracker keeps; reading it is not built. What the bar shows instead is Claude's line on why, which a Bash or Agent call carries as `description`, and the session's Now item.
+- **An answer is saved on the card before it is written into the note.** `CardStore.answer` records the answer, and then the route writes the Decision record line. A sidecar killed between the two leaves a card marked answered with no line in its note. A write the note refuses is handled (the card goes back to open); a crash is not.
+- **`append_decision` takes no stale-file check.** It only appends a dated line under "Decision record", so it cannot overwrite an edit made since the note was read, and the bar sends no file time for it.
+
+## Review
+
+Round 1, 2026-10-29: two reviewers, each from a clean context, read commits 1e379d9, e8c0883 and f8cf278. The verdict is changes-requested. Every finding was acted on in [[TASK-0787-The-Reviews-Findings-Are-Fixed]].
+
+| # | Claim | Verdict | What was done |
+| --- | --- | --- | --- |
+| 1 | Later and Decline are refused on a card with several questions until each question is answered, though the bar keeps both enabled and sends no answers for them. | Confirmed defect | `CardStore.answer` takes Later and Decline without per-question answers. `test_later_and_decline_on_a_card_with_several_questions_need_no_answer_to_each` covers both verbs. |
+| 2 | A key sends an answer the bar draws disabled, so `a` on a card with unanswered questions reaches the server and fails. | Confirmed defect | `barAnswerEnabled` and `barOffered` in `answer-bar.ts` decide for both the drawing and `barOnKey`. A wiring test presses a, r and c on such a card and sees nothing sent, then l sends Later. |
+| 3 | A card put away with Later never comes back on screen at the next pause or after an hour: the Stop sets a time and tells no one, and the bar has no timer. | Confirmed defect | A Stop now publishes `cockpit:card` for each card it brings back. `GET /api/cockpit/cards` gives `next_due`, and the bar sets one timer to it. Tests go through the Stop hook route and fail when the pause publishes nothing or is not recorded; a wiring test fails without the timer. |
+| 4 | The last pause lives only in memory, so after a sidecar restart a Later card waits for the next Stop. | Confirmed defect | The last pause is kept in `.cockpit/cards.json` beside the cards. The file is now `{cards, last_pause}`; a file in the old shape, a bare list, still loads. |
+| 5 | The passage highlight counts offsets on whitespace-collapsed text and applies them to the raw text, so a run of spaces before the quote marks the wrong characters. | Confirmed defect | `barQuoteSpans` maps each matched character back to its node and raw offset. A node test runs the real `barMarkQuote` on nodes with runs of spaces and newlines; the old function fails it. |
+| 6 | The same agent asking the same question again while its card is put away gets the hidden card back, still hidden. | Confirmed defect | Refiling reopens a card put away with Later. Tested. |
+| 7 | `CardStore.file` checks the kind before the kinds are loaded, so a direct caller is refused a kind its module registers. | Confirmed defect | `file` loads the kinds first. Tested. |
+| 8 | The scope promises a prompt shows what the agent said just before and the step it is doing; the bar shows neither. | Partly confirmed | The step is shown from the Now trail, and Claude's own line on why from the call's `description`. The agent's last message has no source the bar can read; the scope says so and Known limits explains why. |
+| 9 | Criteria 1, 2 and 6 no longer say what was decided; TST-0114 step 6 and step 7 are wrong. | Confirmed | The criteria are reworded with the earlier wording kept in italics. TST-0114 step 6 expects Accept and Decline only; step 7 says not to edit any note while waiting. |
+| 10 | The answer is saved before the note is written; `append_decision` has no stale-file check. | Not a defect | Both recorded under Known limits. |
+
 ## Tasks
 
-The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it had a task; TASK-0760 to TASK-0762 are what remains.
+The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it had a task; TASK-0760 to TASK-0762 are what remains. TASK-0787 fixes the first review's findings.
 
 ## Open questions
 

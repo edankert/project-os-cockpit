@@ -32,7 +32,18 @@ interface BarCard {
   lapse?: { assumption?: string; hours?: number; at?: string };
   payload?: Record<string, unknown>;
 }
-interface BarPrompt { approval_id: string; tool: string; prompt: string; agent?: string; status: string; session_id?: string }
+interface BarPrompt {
+  approval_id: string; tool: string; prompt: string; agent?: string; status: string; session_id?: string;
+  /** Set when an agent inside the session made the call. */
+  agent_id?: string;
+  /** The call's arguments as the approval record keeps them. A Bash or an
+   *  Agent call carries `description`: Claude's own line on why. */
+  input?: { description?: unknown } | null;
+}
+/** The item a session works on now, as the sidecar's Now trail names it
+ *  (FEAT-0163): `source` is `prompt` or `session` when the session wrote it,
+ *  `focus` when it is only the snapshot's focus. */
+interface BarNow { source?: string; item?: { id: string; title: string } | null }
 interface BarStart { verb: string; count: number }
 /** What the person has chosen so far on the card on screen. */
 interface BarDraft {
@@ -133,19 +144,104 @@ function barQuietHtml(project: string, starts: BarStart[], elsewhere: number, la
     + '<button type="button" class="bar-ask" data-bar-act="ask-agent">Ask the agent…</button></div>';
 }
 
+/** The step the prompt's session is on, when the Now trail is that
+ *  session's own and the call is the main session's. An agent's call, or a
+ *  trail that is only the snapshot's focus, names no step. */
+function barPromptStep(p: BarPrompt, sessionId: string | null | undefined,
+  now: BarNow | null | undefined): { id: string; title: string } | null {
+  if (!now?.item || (now.source !== 'prompt' && now.source !== 'session')) return null;
+  if (!sessionId || p.session_id !== sessionId || p.agent_id) return null;
+  return now.item;
+}
+
 /** A permission prompt, at the front of the bar. Approve · Deny, as on its
- *  project card; both answer the one approval record. */
-function barPromptHtml(p: BarPrompt, more: number): string {
+ *  project card; both answer the one approval record. Under the command:
+ *  Claude's own line on why, when the call carries one, and the step the
+ *  session is on. The agent's last message is not shown: neither the
+ *  approval record nor the session tracker keeps it (FEAT-0172, Known
+ *  limits). */
+function barPromptHtml(p: BarPrompt, more: number, step: { id: string; title: string } | null = null): string {
   const handed = p.status === 'handed-to-terminal';
+  const why = typeof p.input?.description === 'string' ? p.input.description.trim() : '';
   return `<div class="bar-card bar-prompt" data-approval="${barEsc(p.approval_id)}">`
     + `<div class="bar-top"><b>${barEsc(p.agent || 'Claude')}</b> wants to run <span class="bar-tool">${barEsc(p.tool)}</span>`
     + `${more > 0 ? `<span class="bar-more">and ${more} more waiting</span>` : ''}</div>`
+    + (why ? `<div class="bar-why">Why, in Claude's words: ${barEsc(why)}</div>` : '')
+    + (step ? `<div class="bar-step">Working on ${barEsc(step.id)} ${barEsc(step.title)}</div>` : '')
     + `<pre class="bar-cmd">${barEsc(p.prompt)}</pre>`
     + (handed
       ? '<div class="bar-note">Claude stopped waiting for the cockpit: answer in the terminal.</div>'
       : '<div class="bar-opts"><button type="button" class="bar-opt go" data-bar-act="approve"><kbd>a</kbd>Approve</button>'
         + '<button type="button" class="bar-opt" data-bar-act="deny"><kbd>d</kbd>Deny</button></div>')
     + '</div>';
+}
+
+/** The answers a card offers: its kind's, or the five; a lapsed card has no
+ *  Later. The drawing and the keys both read this. */
+function barOffered(card: BarCard, draft: BarDraft, answers: BarAnswer[] = BAR_ANSWERS_DEFAULT): BarAnswer[] {
+  const kind = barKind(card);
+  const given = kind.answers ? kind.answers(card, draft, answers) : answers;
+  return card.lapse ? given.filter((a) => a.verb !== 'later') : given;
+}
+
+/** Whether an answer can be sent now. On a card with several questions,
+ *  every answer but Later and Decline waits until each question has one.
+ *  A button drawn disabled and its key both follow this (FEAT-0172 review:
+ *  the key used to send what the button refused). */
+function barAnswerEnabled(card: BarCard, draft: BarDraft, verb: string): boolean {
+  const parts = card.parts ?? [];
+  if (!parts.length || verb === 'later' || verb === 'decline') return true;
+  return draft.parts.length === parts.length && draft.parts.every((p) => p !== null);
+}
+
+/** How long to wait before looking again for a card put away with Later,
+ *  from the sidecar's `next_due`, or null for no timer. A second is added:
+ *  the sidecar's times are to the second, and a card is due at its time,
+ *  not before it. */
+function barDueDelay(nextDue: string | null | undefined, now: number): number | null {
+  if (!nextDue) return null;
+  const at = Date.parse(nextDue);
+  if (Number.isNaN(at)) return null;
+  return Math.min(Math.max(0, at - now) + 1000, 2 ** 31 - 1);
+}
+
+/** Where a quote sits in a run of text nodes: for each node it touches, the
+ *  characters to mark. The quote is matched with whitespace collapsed and
+ *  case folded, as a reader sees the note; the offsets are the raw text's,
+ *  so a run of spaces or a newline before or inside the quote is counted
+ *  as it is in the node. */
+function barQuoteSpans(texts: string[], quote: string): { node: number; from: number; to: number }[] {
+  const want = quote.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!want) return [];
+  let flat = '';
+  // For each character of `flat`, the node and the offset it came from.
+  const from: [number, number][] = [];
+  let space = false;
+  texts.forEach((t, n) => {
+    for (let i = 0; i < t.length; i += 1) {
+      if (/\s/.test(t[i])) {
+        if (space) continue;
+        space = true;
+        flat += ' ';
+        from.push([n, i]);
+        continue;
+      }
+      space = false;
+      const low = t[i].toLowerCase();
+      for (let j = 0; j < low.length; j += 1) { flat += low[j]; from.push([n, i]); }
+    }
+  });
+  const at = flat.indexOf(want);
+  if (at < 0) return [];
+  const [n0, i0] = from[at];
+  const [n1, i1] = from[at + want.length - 1];
+  const out: { node: number; from: number; to: number }[] = [];
+  for (let n = n0; n <= n1; n += 1) {
+    const a = n === n0 ? i0 : 0;
+    const b = n === n1 ? i1 + 1 : texts[n].length;
+    if (b > a) out.push({ node: n, from: a, to: b });
+  }
+  return out;
 }
 
 /** One card: who asks and about what, the request, its options and the
@@ -181,12 +277,9 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
   const kind = barKind(card);
   const opts = kind.body ? '' : options.map((o, k) =>
     `<button type="button" class="bar-opt${chosen === k + 1 ? ' sel' : ''}" data-bar-option="${k + 1}"><kbd>${k + 1}</kbd>${barEsc(o)}</button>`).join('');
-  const all = parts.length === 0 || draft.parts.every((p) => p !== null);
-  const given2 = kind.answers ? kind.answers(card, draft, answers) : answers;
-  const offered = card.lapse ? given2.filter((a) => a.verb !== 'later') : given2;
-  const ans = offered.map((a) => {
-    const needsAll = parts.length > 0 && !all && a.verb !== 'later' && a.verb !== 'decline';
-    return `<button type="button" class="bar-ans bar-ans-${barEsc(a.verb)}" data-bar-answer="${barEsc(a.verb)}"${busy || needsAll ? ' disabled' : ''}><kbd>${barEsc(a.key)}</kbd>${barEsc(a.label)}</button>`;
+  const ans = barOffered(card, draft, answers).map((a) => {
+    const off = busy || !barAnswerEnabled(card, draft, a.verb);
+    return `<button type="button" class="bar-ans bar-ans-${barEsc(a.verb)}" data-bar-answer="${barEsc(a.verb)}"${off ? ' disabled' : ''}><kbd>${barEsc(a.key)}</kbd>${barEsc(a.label)}</button>`;
   }).join('');
   // A lapsed card is a view Edwin chose to enter; it has its own way out
   // (TASK-0788). A card that is not lapsed says how many are lapsed, so the

@@ -293,7 +293,18 @@ const barState = {
   showLapsed: false,
   /** The project `lapsed` was read for. */
   lapsedFor: '',
+  /** One timer to the moment the earliest card put away with Later comes
+   *  back by the clock; nothing else would make the bar look again. */
+  dueTimer: null as ReturnType<typeof setTimeout> | null,
 };
+
+/** Look again when the sidecar's next Later card falls due (`next_due`). */
+function barScheduleDue(nextDue: string | null | undefined): void {
+  if (barState.dueTimer !== null) { clearTimeout(barState.dueTimer); barState.dueTimer = null; }
+  const wait = barDueDelay(nextDue, Date.now());
+  if (wait === null) return;
+  barState.dueTimer = setTimeout(() => { barState.dueTimer = null; void refreshBarCards(); }, wait);
+}
 
 /** The overview as the queue, and the sitting (FEAT-0177): what was opened
  *  from the list, and where answering goes back to. `overview-queue.ts`
@@ -320,11 +331,11 @@ function barPrompts(): ApprovalView[] {
 async function refreshBarCards(): Promise<void> {
   const ws = activeId;
   queueFollowWorkspace(ws ?? '');
-  if (!sidecarBaseUrl || !ws) { barState.cards = []; paintBar(); return; }
+  if (!sidecarBaseUrl || !ws) { barState.cards = []; barScheduleDue(null); paintBar(); return; }
   try {
     const r = await fetch(`${sidecarBaseUrl}/api/cockpit/cards`);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const data = await r.json() as { cards?: BarCard[]; answers?: BarAnswer[]; lapsed?: BarCard[] };
+    const data = await r.json() as { cards?: BarCard[]; answers?: BarAnswer[]; lapsed?: BarCard[]; next_due?: string | null };
     if (ws !== activeId) return;
     // The lapsed view belongs to one project: leaving it is part of
     // switching (TASK-0788).
@@ -334,9 +345,11 @@ async function refreshBarCards(): Promise<void> {
     barState.showLapsed = view.show;
     barState.cards = view.cards;
     if (data.answers?.length) barState.answers = data.answers;
+    barScheduleDue(data.next_due);
   } catch {
     barState.cards = [];
     barState.lapsed = [];
+    barScheduleDue(null);
   }
   queuePlaceBar();
   if (barState.index >= barState.cards.length) barState.index = Math.max(0, barState.cards.length - 1);
@@ -367,7 +380,9 @@ function paintBar(): void {
   let html: string;
   if (prompts.length) {
     mode = 'prompt';
-    html = barPromptHtml(prompts[0] as BarPrompt, prompts.length - 1 + barState.cards.length);
+    const p = prompts[0] as BarPrompt;
+    html = barPromptHtml(p, prompts.length - 1 + barState.cards.length,
+      barPromptStep(p, lastAgentSnap?.session?.session_id, lastAgentSnap?.now));
   } else if (barState.cards.length) {
     mode = 'card';
     html = barCardHtml(barState.cards[barState.index], barState.index, barState.cards.length,
@@ -407,42 +422,22 @@ function barOpenNote(card: BarCard): void {
 }
 
 /** Wrap the text of `quote`, found in the note's text whatever elements
- *  split it, in marks; the first mark is returned. */
+ *  split it, in marks; the first mark is returned. `barQuoteSpans` maps the
+ *  match back to each node's own characters, runs of whitespace included. */
 function barMarkQuote(root: HTMLElement, quote: string): HTMLElement | null {
-  const want = quote.replace(/\s+/g, ' ').trim().toLowerCase();
-  if (!want) return null;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
-  let flat = '';
-  const starts: number[] = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const t = n as Text;
-    starts.push(flat.length);
-    nodes.push(t);
-    flat += t.data.replace(/\s+/g, ' ');
-  }
-  const lower = flat.toLowerCase();
-  const at = lower.indexOf(want);
-  if (at < 0) return null;
-  const end = at + want.length;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
   let first: HTMLElement | null = null;
-  nodes.forEach((t, k) => {
-    const s0 = starts[k];
-    const s1 = s0 + t.data.replace(/\s+/g, ' ').length;
-    if (s1 <= at || s0 >= end || t.data.length !== s1 - s0) {
-      if (s1 <= at || s0 >= end) return;
-    }
-    const from = Math.max(0, at - s0);
-    const to = Math.min(t.data.length, end - s0);
-    if (to <= from) return;
+  for (const span of barQuoteSpans(nodes.map((t) => t.data), quote)) {
     const range = document.createRange();
-    range.setStart(t, from);
-    range.setEnd(t, to);
+    range.setStart(nodes[span.node], span.from);
+    range.setEnd(nodes[span.node], span.to);
     const mark = document.createElement('mark');
     mark.className = 'bar-passage';
     range.surroundContents(mark);
     first = first ?? mark;
-  });
+  }
   return first;
 }
 
@@ -612,10 +607,14 @@ function barOnKey(e: KeyboardEvent): void {
   const handled = barKind(card).key?.(card, barState.draft, k) ?? null;
   if (handled) { e.preventDefault(); barState.draft = handled; paintBar(); barMarkPassage(); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); barState.draft = barPick(card, barState.draft, Number(k)); paintBar(); barMarkPassage(); return; }
-  // Only the answers the card offers answer by key (TASK-0761's `answers`).
-  const offered = barKind(card).answers?.(card, barState.draft, barState.answers) ?? barState.answers;
-  const answer = offered.find((a) => a.key === k);
-  if (answer) { e.preventDefault(); void barAnswer(answer.verb); return; }
+  // Only the answers the card offers answer by key (TASK-0761's `answers`),
+  // and a key does nothing for one the bar draws disabled.
+  const answer = barOffered(card, barState.draft, barState.answers).find((a) => a.key === k);
+  if (answer) {
+    e.preventDefault();
+    if (barAnswerEnabled(card, barState.draft, answer.verb)) void barAnswer(answer.verb);
+    return;
+  }
   if (k === 'j') { e.preventDefault(); barMove(1); return; }
   if (k === 'k') { e.preventDefault(); barMove(-1); return; }
   if (k === 'o') { e.preventDefault(); barState.opened = ''; barOpenNote(card); }

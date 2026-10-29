@@ -18,7 +18,7 @@ const dist = path.join(here, '..', 'dist', 'renderer');
 
 /** The renderer functions the queue runs through, cut out by name. */
 const FROM_RENDERER = [
-  'stripFragment', 'isCompletedStatus', 'barCurrent', 'barPrompts', 'refreshBarCards', 'paintBar',
+  'stripFragment', 'isCompletedStatus', 'barCurrent', 'barPrompts', 'refreshBarCards', 'barScheduleDue', 'paintBar',
   'barOpenNote', 'barAnswer', 'barAnswerPrompt', 'barOnKey', 'answerApproval',
   'queueDispatch', 'queuePlaceBar', 'queueHoldsPage', 'queueFollowWorkspace', 'queueAnswered',
   'queueFocusSelected', 'queueCurrentRows', 'queueFetchRowCard', 'queueOpenItem', 'queueOpenRow',
@@ -117,9 +117,9 @@ export async function makeWindow({ items = ITEMS, phases = PHASES, cards = [], a
     + 'var activeId = "p1"; var sidecarBaseUrl = "http://127.0.0.1:1"; var currentRel = "~overview";\n'
     + `var workspaces = [{ id: "p1", name: "your-sudoku" }, { id: "p2", name: "your-trainer" }];\n`
     + 'var approvalsByWs = new Map(); var scopePhaseList = null; var phaseListWorkers = []; var phaseListItems = [];\n'
-    + 'var storeCards = [];\n'
+    + 'var storeCards = []; var lastAgentSnap = null;\n'
     + 'var appEl = { classList: null }; var wsNavContent = { querySelectorAll: () => [] };\n'
-    + 'var barState = { cards: [], answers: BAR_ANSWERS_DEFAULT, index: 0, draft: barEmptyDraft(null), draftFor: "", busy: false, opened: "", lapsed: [], showLapsed: false };\n'
+    + 'var barState = { cards: [], answers: BAR_ANSWERS_DEFAULT, index: 0, draft: barEmptyDraft(null), draftFor: "", busy: false, opened: "", lapsed: [], showLapsed: false, dueTimer: null };\n'
     + 'var queueState = queueInitial("p1");\n'
     + FROM_RENDERER.map((n) => cut(src.renderer, n)).join('\n')
     + '\nglobalThis.__t = { set: (k, v) => { eval(k + " = v"); }, get: (k) => eval(k) };\n'
