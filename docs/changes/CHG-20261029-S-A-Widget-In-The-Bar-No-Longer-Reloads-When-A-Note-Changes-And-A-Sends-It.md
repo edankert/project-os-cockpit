@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0790-The-Reviews-Findings-On-The-Widget-In-The-Bar-Are-Fixed]]"]
-commit: ""
+commit: "24dd09a"
 pr: ""
 impacts: ["desktop/src/renderer/bar-widget.ts", "desktop/src/renderer/renderer.ts", "tests/test_card_widget.py"]
 platforms: []
