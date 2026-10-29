@@ -75,7 +75,7 @@ before(async () => {
     events: [], navigated: [],
   });
   vm.runInContext(`${completed}\n${phaseList}\n`
-    + 'var currentNavMode = "overview"; var overviewScope = null; var currentRel = "~overview";\n'
+    + 'var currentNavMode = "overview"; var activeId = "p1"; var overviewScope = null; var currentRel = "~overview";\n'
     + 'var scopePhaseList = null; var phaseListWorkers = []; var scopePlannedOpen = false; var scopeCompletedOpen = false;\n'
     + 'var phaseListItems = []; var phaseListTotal = 0;\n'
     + 'var whereShownPhases = new Set(); var toggled = []; function togglePhaseRow(id) { toggled.push(id); }\n'

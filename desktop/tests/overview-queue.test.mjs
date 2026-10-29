@@ -91,8 +91,8 @@ test('answering returns to the overview with the row gone, the next row selected
   await w.call('barAnswer("accept")');
   await w.settle();
   assert.equal(w.get('currentRel'), '~overview', 'answering did not go back to the overview');
-  assert.ok(w.list().answered.has('DES-0017'), 'the answered row is still on the list');
-  assert.deepEqual(plain(w.call('phaseListVisible(phaseListItems).map((i) => i.id)')), ['REQ-0041', 'ADR-0026', 'ISS-0300', 'REQ-0032']);
+  assert.ok(w.hidden().includes('DES-0017'), 'the answered row is still on the list');
+  assert.deepEqual(plain(w.call('phaseListVisible(phaseListItems, "p1").map((i) => i.id)')), ['REQ-0041', 'ADR-0026', 'ISS-0300', 'REQ-0032']);
   assert.equal(w.list().selected, 'ADR-0026', 'the next row is not selected');
   assert.match(w.bar.innerHTML, /Done: DES-0017, Accept\./);
   assert.ok(!w.bar.innerHTML.includes(FROM_LINE), 'the bar still says where he came from');
@@ -117,7 +117,7 @@ test('Esc returns to the overview without answering, and the row is still there'
   assert.equal(w.key('Escape'), true, 'Esc was not the bar\'s to handle');
   await w.settle();
   assert.equal(w.get('currentRel'), '~overview');
-  assert.equal(w.list().answered.size, 0, 'Esc took the row off the list');
+  assert.equal(w.hidden().length, 0, 'Esc took the row off the list');
   assert.equal(w.list().selected, 'ADR-0026', 'the row Edwin left is not selected');
   assert.ok(!w.log.posts.some(([p]) => p === '/api/cockpit/cards/answer'), 'Esc sent an answer');
   // With nothing opened from a list, Esc is not the queue's.
@@ -137,13 +137,13 @@ test('an item with several parts goes back only once the last part is sent', asy
   await w.call('barAnswer("accept")');
   await w.settle();
   assert.equal(w.get('currentRel'), 'x/REQ-0041.md', 'it went back before the last part was sent');
-  assert.equal(w.list().answered.size, 0);
+  assert.equal(w.hidden().length, 0);
   w.key('1');
   assert.doesNotMatch(w.bar.innerHTML, /data-bar-answer="accept" disabled/);
   await w.call('barAnswer("accept")');
   await w.settle();
   assert.equal(w.get('currentRel'), '~overview');
-  assert.ok(w.list().answered.has('REQ-0041'));
+  assert.ok(w.hidden().includes('REQ-0041'));
 });
 
 test('an item that came to Edwin where he was keeps him there, and a prompt never moves him', async () => {
@@ -154,7 +154,7 @@ test('an item that came to Edwin where he was keeps him there, and a prompt neve
   await w.call('barAnswer("accept")');
   await w.settle();
   assert.deepEqual(w.log.navigated, [], 'answering an agent\'s card moved him');
-  assert.equal(w.list().answered.size, 0);
+  assert.equal(w.hidden().length, 0);
 
   const prompt = { approval_id: 'ap1', tool: 'Bash', prompt: 'ls', status: 'open', session_id: 's' };
   const p = await makeWindow({ server: sidecar(), approvals: { p1: [prompt] } });
@@ -191,8 +191,11 @@ test('a row no card answers offers Later only, and Later goes back with the row 
   w.key('l');
   await w.settle();
   assert.equal(w.get('currentRel'), '~overview');
-  assert.equal(w.list().answered.size, 0, 'Later took the row off the list');
-  assert.equal(w.list().selected, 'REQ-0032', 'the row after it is not selected');
+  assert.equal(w.hidden().length, 0, 'Later took the row off the list');
+  // ISS-0300 is the last counted row. REQ-0032 after it rests under a
+  // planned phase and is not owed, so Later leaves ISS-0300 selected, as
+  // "Sit through all N" counts (TASK-0791, finding 7).
+  assert.equal(w.list().selected, 'ISS-0300', 'Later stepped to a row that is not counted');
   assert.ok(!w.log.posts.some(([p]) => p === '/api/cockpit/cards/answer'), 'a card that is not filed was answered');
   assert.deepEqual(ITEMS.map((i) => i.id).slice(-2), ['ISS-0300', 'REQ-0032']);
 });
@@ -205,5 +208,160 @@ test('answering another card while a row is open does not go back to the list', 
   assert.equal(fx.handled, false);
   assert.equal(fx.go, '');
   assert.equal(w.get('queueState').from.rowId, 'ADR-0026', 'the row open from the list was forgotten');
-  assert.equal(w.list().answered.size, 0);
+  assert.equal(w.hidden().length, 0);
+});
+
+// ---- the round-one review's findings (TASK-0791) ---------------------------
+
+test('a row answered in one project is not hidden in another that has the same ID', async () => {
+  // Finding 1: fleet repos share IDs, so the answered rows are per project.
+  const w = await makeWindow({ server: sidecar() });
+  await openRow(w, 'DES-0017');
+  await w.call('barAnswer("accept")');
+  await w.settle();
+  assert.deepEqual(w.hidden('p1'), ['DES-0017']);
+  // The other project lists its own DES-0017.
+  w.set('activeId', 'p2');
+  w.call('queueFollowWorkspace("p2")');
+  assert.deepEqual(w.hidden('p2'), [], 'p1\'s answer hides a row in p2');
+  assert.ok(plain(w.call('phaseListVisible(phaseListItems, "p2").map((i) => i.id)')).includes('DES-0017'),
+    'p2\'s DES-0017 is not drawn');
+  assert.equal(w.call('phaseSitCount(phaseListItems, "p2")'), 4, 'p2\'s sitting count lost the row p1 answered');
+  assert.equal(w.call('phaseSitCount(phaseListItems, "p1")'), 3);
+});
+
+test('the next overview payload settles a hidden row: a row the sidecar still lists comes back', async () => {
+  // Finding 1, second half: an entry answered before a payload was asked
+  // for is settled by it; one answered after it waits for the next.
+  const w = await makeWindow({ server: sidecar() });
+  w.call('phaseListHide("p1", "ADR-0026")');
+  const since = w.call('phaseListQueue.tick');
+  w.call('phaseListHide("p1", "ISS-0300")');
+  assert.equal(w.call(`phaseListSettle("p1", ${since})`), true);
+  assert.deepEqual(w.hidden('p1'), ['ISS-0300'], 'a payload fetched before the answer settled it');
+  // Through the badges' own refresh: the sidecar still lists ISS-0300.
+  w.set('listed', ITEMS);
+  await w.call('refreshObligationBadges()');
+  assert.deepEqual(w.hidden('p1'), [], 'the row the sidecar still lists stays hidden');
+  assert.ok(plain(w.call('phaseListVisible(phaseListItems, "p1").map((i) => i.id)')).includes('ISS-0300'));
+});
+
+test('an answer the sidecar recorded without deciding the item leaves its row, and the bar says it still waits', async () => {
+  // Finding 2: Accept on a feature at review records a verdict and moves no
+  // status; the overview still lists it after the answer.
+  const w = await makeWindow({ server: sidecar() });
+  await openRow(w, 'DES-0017');
+  w.set('listed', ITEMS);
+  await w.call('barAnswer("accept")');
+  await w.settle();
+  assert.equal(w.get('currentRel'), '~overview', 'the answer did not go back to the list');
+  assert.deepEqual(w.hidden(), [], 'a row the sidecar still lists was taken off the list');
+  assert.match(w.bar.innerHTML, /Recorded: DES-0017, Accept\. It still waits on you\./);
+  assert.doesNotMatch(w.bar.innerHTML, /Done: DES-0017/);
+  assert.equal(w.list().selected, 'ADR-0026', 'the row after it is not selected');
+  // Decided: the sidecar no longer lists it, and the row goes.
+  const d = await makeWindow({ server: sidecar() });
+  await openRow(d, 'DES-0017');
+  d.set('listed', ITEMS.filter((i) => i.id !== 'DES-0017'));
+  await d.call('barAnswer("accept")');
+  await d.settle();
+  assert.deepEqual(d.hidden(), ['DES-0017']);
+  assert.match(d.bar.innerHTML, /Done: DES-0017, Accept\./);
+});
+
+test('a badge\'s Needs you list opens its rows in the bar, names itself, and answering returns to it', async () => {
+  // Finding 3: a view's Needs you list is the rows its badge counts.
+  const w = await makeWindow({ server: sidecar() });
+  w.set('currentNavMode', 'issues');
+  w.set('currentRel', '~issues');
+  const listeners = [];
+  const li = (id) => ({ dataset: { id }, classList: { toggle() {} } });
+  const section = {
+    querySelectorAll: () => [li('ISS-0300'), li('ADR-0026')],
+    addEventListener: (type, f, capture) => listeners.push([type, f, capture]),
+  };
+  w.call('queueWireList')(section, w.call('queueListName("issues")'), ['ISS-0300', 'ADR-0026']);
+  assert.equal(listeners.length, 1);
+  assert.equal(listeners[0][2], true, 'the card must be asked for before the row\'s own click opens the note');
+  const click = (target) => listeners[0][1]({ target });
+  // A row's button (Walk ▸) is not an open.
+  click({ closest: (sel) => (sel === 'button' ? {} : null) });
+  assert.equal(w.get('queueState').from, null, 'a button on the row opened the row');
+  click({ closest: (sel) => (sel === 'li[data-id]' ? { dataset: { id: 'ISS-0300' } } : null) });
+  await w.settle();
+  w.store([w.shown()]);
+  assert.equal(w.shown().card_id, 'c-ISS-0300');
+  w.call('paintBar()');
+  assert.ok(w.bar.innerHTML.startsWith('<div class="bar-from">← From Needs you on Issues · answering brings you back'),
+    w.bar.innerHTML.slice(0, 120));
+  w.set('currentRel', 'x/ISS-0300.md');
+  const loads = w.log.navLoads;
+  await w.call('barAnswer("decline")');
+  await w.settle();
+  assert.equal(w.get('currentRel'), '~issues', 'answering did not go back to the Issues page');
+  assert.equal(w.list().selected, 'ADR-0026', 'the next row of the Needs you list is not selected');
+  assert.ok(w.log.navLoads > loads, 'the Needs you list was not drawn again without the answered row');
+  assert.deepEqual(w.hidden(), ['ISS-0300']);
+  // Enter on the selected row opens it from the same list.
+  assert.deepEqual(plain(w.call('queueListHere()')), { name: 'Needs you on Issues', ids: ['ISS-0300', 'ADR-0026'] });
+});
+
+test('the quiet bar\'s count button opens its first item in the bar and names the button', async () => {
+  // Finding 3: "Approve 1" in the quiet bar is a count of what waits.
+  const w = await makeWindow({ server: sidecar() });
+  w.call('barOnClick')({ target: { closest: (sel) => (sel === '[data-bar-start]' ? { dataset: { barStart: 'Approve' } } : null) }, preventDefault() {} });
+  await w.settle();
+  assert.equal(w.shown().card_id, 'c-REQ-0041', 'the count button did not put its item in the bar');
+  assert.deepEqual(w.log.navigated, ['x/REQ-0041.md']);
+  w.call('paintBar()');
+  assert.match(w.bar.innerHTML, /← From the bar's Approve button · answering brings you back/);
+  // REQ-0032 is approved too, but rests for a planned phase: not counted.
+  assert.deepEqual(plain(w.get('queueState').from.rows), ['REQ-0041']);
+});
+
+test('Esc withdraws the row\'s card and writes nothing, and an agent\'s card is never withdrawn', async () => {
+  // Finding 4: a row's card left unanswered does not stay open in the store.
+  const w = await makeWindow({ server: sidecar() });
+  await openRow(w, 'ADR-0026');
+  w.key('Escape');
+  await w.settle();
+  assert.deepEqual(plain(w.log.posts.at(-1)), ['/api/cockpit/cards/row/withdraw', { card_id: 'c-ADR-0026' }]);
+  assert.ok(!w.log.posts.some(([p]) => p === '/api/cockpit/cards/answer'));
+  // Opening another row while one is open leaves the first: withdrawn.
+  await openRow(w, 'ADR-0026');
+  await openRow(w, 'ISS-0300');
+  const withdrawn = () => plain(w.log.posts).filter(([p]) => p === '/api/cockpit/cards/row/withdraw').map(([, b]) => b.card_id);
+  assert.deepEqual(withdrawn(), ['c-ADR-0026', 'c-ADR-0026'], 'the row left for another was not withdrawn');
+  // Opening the same row again keeps its card.
+  const before = w.log.posts.filter(([p]) => p.endsWith('/withdraw')).length;
+  await openRow(w, 'ISS-0300');
+  assert.equal(w.log.posts.filter(([p]) => p.endsWith('/withdraw')).length, before, 'reopening a row withdrew its own card');
+  // An agent's card is not the overview's to withdraw.
+  const agent = { card_id: 'a1', kind: 'question', note_id: 'REQ-0041', note_rel: 'x/REQ-0041.md', title: 'Reword 7?', asked_by: 'agent', options: ['y'] };
+  assert.equal(w.call(`queueRowCardId(${JSON.stringify(agent)})`), '');
+});
+
+test('Later on a row\'s card withdraws it after the answer, and the row stays', async () => {
+  const w = await makeWindow({ server: sidecar() });
+  await openRow(w, 'ADR-0026');
+  await w.call('barAnswer("later")');
+  await w.settle();
+  const paths = w.log.posts.map(([p]) => p);
+  assert.deepEqual(paths.slice(-2), ['/api/cockpit/cards/answer', '/api/cockpit/cards/row/withdraw']);
+  assert.deepEqual(w.hidden(), []);
+  assert.equal(w.list().selected, 'ISS-0300');
+});
+
+test('a return selects among the counted rows, as "Sit through all N" counts them', async () => {
+  // Finding 7: REQ-0032 rests under a planned phase and is never selected.
+  const w = await makeWindow({ server: sidecar() });
+  await openRow(w, 'ISS-0300');
+  assert.deepEqual(plain(w.get('queueState').from.rows), ['REQ-0041', 'DES-0017', 'ADR-0026', 'ISS-0300']);
+  await w.call('barAnswer("accept")');
+  await w.settle();
+  assert.equal(w.list().selected, 'ADR-0026', 'the answered last row selected a resting row');
+  // A resting row opened on purpose is in its own list, so Later keeps it.
+  const r = await makeWindow({ server: sidecar() });
+  await openRow(r, 'REQ-0032');
+  assert.deepEqual(plain(r.get('queueState').from.rows), ['REQ-0041', 'DES-0017', 'ADR-0026', 'ISS-0300', 'REQ-0032']);
 });

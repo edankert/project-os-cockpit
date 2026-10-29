@@ -95,7 +95,7 @@ test('a sitting starts from the overview', async () => {
     navigateTo: () => Promise.resolve(), shortNoteId: (id) => id,
   });
   vm.runInContext(`${completed}\n${phaseList}\n`
-    + 'var currentNavMode = "overview"; var overviewScope = null; var whereShownPhases = new Set(); var currentRel = "~overview"; var scopePlannedOpen = false; var scopeCompletedOpen = false; var phaseListWorkers = []; var phaseListTotal = 4;\n'
+    + 'var currentNavMode = "overview"; var activeId = "p1"; var overviewScope = null; var whereShownPhases = new Set(); var currentRel = "~overview"; var scopePlannedOpen = false; var scopeCompletedOpen = false; var phaseListWorkers = []; var phaseListTotal = 4;\n'
     + `var scopePhaseList = ${JSON.stringify(PHASES)}; var phaseListItems = ${JSON.stringify(ITEMS)};\n`
     + 'var wsNavPlaceholder = { hidden: false }; var wsNavContent = document.createElement("div"); var COMPLETED_STATUSES = new Set(["done"]);\n'
     + 'function togglePhaseRow() {}\n'
@@ -128,7 +128,7 @@ test('a sitting hides the side panes and shows one item at a time until the queu
   assert.equal(w.get('currentRel'), '~overview', 'the sitting did not end where it started');
   assert.match(w.bar.innerHTML, /Sitting over: 4 decided\./);
   // Answered rows leave the list; the one put off with Later stays.
-  assert.deepEqual([...w.list().answered].sort(), ['ADR-0026', 'ISS-0300', 'REQ-0041']);
+  assert.deepEqual(w.hidden().sort(), ['ADR-0026', 'ISS-0300', 'REQ-0041']);
 });
 
 test('Esc ends a sitting part way, and the panes return', async () => {
@@ -190,4 +190,58 @@ test('a three-question group moves on only after the third answer is sent', asyn
   await answer(w, 'accept');
   assert.equal(w.get('queueState').pass.at, 1);
   assert.equal(w.shown().card_id, 'c-REQ-0041');
+});
+
+// ---- the round-one review's findings (TASK-0791) ---------------------------
+
+test('in a sitting, an answer the sidecar only recorded is not counted as decided, and its row stays', async () => {
+  const w = await sittingWindow({ agent: [] });
+  w.set('listed', ITEMS);
+  await w.call('queueStartPass()');
+  await w.settle();
+  await answer(w, 'accept');
+  assert.equal(w.get('queueState').pass.decided, 0, 'a recorded answer counted as decided');
+  assert.deepEqual(w.hidden(), []);
+  assert.match(w.bar.innerHTML, /Recorded: REQ-0041, Accept\. It still waits on you\./);
+});
+
+test('Esc in a sitting withdraws the open row\'s card', async () => {
+  const w = await sittingWindow({ agent: [] });
+  await w.call('queueStartPass()');
+  await w.settle();
+  assert.equal(w.shown().card_id, 'c-REQ-0041');
+  w.key('Escape');
+  await w.settle();
+  assert.deepEqual(plain(w.log.posts.at(-1)), ['/api/cockpit/cards/row/withdraw', { card_id: 'c-REQ-0041' }]);
+});
+
+test('Later in a sitting withdraws the row\'s card before the next row\'s card is asked for', async () => {
+  const w = await sittingWindow({ agent: [] });
+  await w.call('queueStartPass()');
+  await w.settle();
+  await answer(w, 'later');
+  const paths = w.log.posts.map(([p, b]) => `${p} ${b.card_id ?? b.id ?? ''}`);
+  assert.deepEqual(paths.slice(-3), [
+    '/api/cockpit/cards/answer c-REQ-0041', '/api/cockpit/cards/row/withdraw c-REQ-0041', '/api/cockpit/cards/row DES-0017',
+  ]);
+  assert.equal(w.shown().card_id, 'c-DES-0017');
+});
+
+test('the next row\'s card is asked for only once the withdrawal has been answered', async () => {
+  // The sidecar answers requests on threads, so a row's card asked for while
+  // the last one is being withdrawn could be handed the card being closed.
+  const w = await sittingWindow({ agent: [] });
+  await w.call('queueStartPass()');
+  await w.settle();
+  const post = w.get('sidecarPost');
+  const seen = [];
+  let withdrawn = false;
+  w.set('sidecarPost', async (p, b) => {
+    if (p.endsWith('/withdraw')) { await new Promise((r) => setTimeout(r, 5)); withdrawn = true; }
+    if (p === '/api/cockpit/cards/row') seen.push(withdrawn);
+    return post(p, b);
+  });
+  await w.call('barAnswer("later")');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(seen, [true], 'the next row\'s card was asked for before the withdrawal was answered');
 });

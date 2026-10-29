@@ -142,6 +142,19 @@ updated: 2026-10-29
 # Pro entitlement
 """
 
+REQ_PROPOSED = """---
+type: "[[requirement]]"
+id: REQ-0110
+aliases: ["REQ-0110"]
+title: "Sync between devices"
+status: proposed
+created: 2026-10-29
+updated: 2026-10-29
+---
+
+# Sync between devices
+"""
+
 
 @pytest.fixture()
 def sidecar(tmp_path: Path):
@@ -153,6 +166,7 @@ def sidecar(tmp_path: Path):
     issue.write_text(ISSUE, encoding="utf-8")
     (docs / "features" / "FEAT-0021-Puzzle-Library.md").write_text(FEATURE, encoding="utf-8")
     (docs / "requirements" / "REQ-0109-Pro.md").write_text(REQ, encoding="utf-8")
+    (docs / "requirements" / "REQ-0110-Sync.md").write_text(REQ_PROPOSED, encoding="utf-8")
     ReviewStore(tmp_path).add("question", title="Should the library sort by date?", agent="main")
     server, httpd, port = _spin_up(docs, shell_secret=SECRET)
     try:
@@ -328,3 +342,102 @@ def test_the_moves_are_read_from_the_servers_table() -> None:
     labels = [m["label"] for m in card_triage.moves()]
     assert labels[-2:] == ["Defer", "Decline"]
     assert all(lab.startswith("Accept as ") for lab in labels[:-2])
+
+
+# ---- the round-one review's findings (TASK-0791) ---------------------------
+
+
+def _answer_row(port: int, row_id: str, verb: str = "accept", **extra) -> dict:
+    status, body = _row(port, row_id)
+    assert status == 200 and body["filed"], body
+    status, body = _post(port, "/api/cockpit/cards/answer",
+                         {"card_id": body["card"]["card_id"], "verb": verb, **extra}, SECRET)
+    assert status == 200, body
+    return body["card"]
+
+
+def test_accepting_a_proposed_requirements_row_drops_it_from_the_next_overview(sidecar) -> None:
+    """Finding 2: the row goes because the answer decided it, not because the
+    window hid it. The overview's next payload, the one the window reads
+    after an answer, no longer lists it."""
+    port, _, _ = sidecar
+    assert "REQ-0110" in _overview_ids(port)
+    card = _answer_row(port, "REQ-0110")
+    assert card["answer"]["to"] == "approved"
+    assert "REQ-0110" not in _overview_ids(port), "the accepted requirement is still on the overview"
+
+
+def test_a_row_answered_without_a_decision_stays_on_the_overview(sidecar) -> None:
+    """Finding 2: an answer that is only recorded leaves the row listed, so
+    the window must not say it is gone. Accept on a feature at review
+    records Edwin's verdict and moves no status; Change on a requirement
+    sends it back and moves none either."""
+    port, _, _ = sidecar
+    _answer_row(port, "FEAT-0021")
+    assert "FEAT-0021" in _overview_ids(port)
+    _answer_row(port, "REQ-0110", "change", text="Say which devices.")
+    assert "REQ-0110" in _overview_ids(port)
+
+
+def test_leaving_a_rows_card_withdraws_it(sidecar) -> None:
+    """Finding 4: Esc on a row's card closes the card, so the store and
+    Deck keep no open card for a row nobody answered."""
+    port, _, _ = sidecar
+    first = _row(port, "REQ-0110")[1]["card"]
+    status, body = _post(port, "/api/cockpit/cards/row/withdraw", {"card_id": first["card_id"]})
+    assert status == 200 and body["card"]["status"] == "withdrawn", body
+    assert _get(port, "/api/cockpit/cards")["cards"] == [], "the card left with Esc is still served"
+    assert "REQ-0110" in _overview_ids(port), "withdrawing the card took the row off the overview"
+    # Opened again, the row gets a new card, and still only one is open.
+    again = _row(port, "REQ-0110")[1]["card"]
+    assert again["card_id"] != first["card_id"]
+    assert [c["card_id"] for c in _get(port, "/api/cockpit/cards")["cards"]] == [again["card_id"]]
+
+
+def test_withdrawing_a_rows_card_writes_nothing_into_the_note(sidecar) -> None:
+    port, issue, _ = sidecar
+    before = issue.read_text(encoding="utf-8")
+    card = _triage(port)
+    assert _post(port, "/api/cockpit/cards/row/withdraw", {"card_id": card["card_id"]})[0] == 200
+    assert issue.read_text(encoding="utf-8") == before
+
+
+def test_an_agents_card_is_not_withdrawn_by_leaving_it(sidecar) -> None:
+    port, _, _ = sidecar
+    filed = _post(port, "/api/cockpit/cards", {"note": "REQ-0109", "title": "Reword criterion 7?",
+                                               "session_id": "s-1"})[1]["card"]
+    status, body = _post(port, "/api/cockpit/cards/row/withdraw", {"card_id": filed["card_id"]})
+    assert status == 400 and "not the overview" in body["error"]
+    assert [c["card_id"] for c in _get(port, "/api/cockpit/cards")["cards"]] == [filed["card_id"]]
+
+
+def test_a_triage_option_out_of_range_is_refused_with_a_message() -> None:
+    """Finding 5: an option past the moves is a refusal, not an IndexError
+    (a 500 from the answer route)."""
+    listed = card_triage.moves()
+    for bad in (len(listed) + 1, -1, "x"):
+        card = {"answer": {"verb": "accept", "option": bad}, "payload": {"moves": listed}}
+        with pytest.raises(cards_mod.CardError):
+            card_triage._move(card)
+    last = {"answer": {"verb": "decline", "option": len(listed)}, "payload": {"moves": listed}}
+    assert card_triage._move(last)["to"] == "declined"
+
+
+def test_a_rows_answer_is_never_given_to_a_session(sidecar) -> None:
+    """Finding 6: Edwin asked a row's card himself, so its answer is not
+    handed to the next session started as an earlier session's card."""
+    from test_card_delivery import _deliveries, _start
+
+    port, _, _ = sidecar
+    _answer_row(port, "REQ-0110")
+    _start(port, "s-next")
+    assert _deliveries(port, "s-next") == [], "a row's answer was typed into a new session"
+
+
+def test_the_store_leaves_row_cards_out_of_deliveries(tmp_path) -> None:
+    store = cards_mod.CardStore(tmp_path)
+    for asker in (card_rows.ASKER, "agent:main"):
+        card = store.file({"title": asker}, note_id="REQ-1", note_rel="r.md", note_mtime=1.0, asked_by=asker)
+        store.update(card["card_id"], status="answered", answer={"verb": "accept", "at": "2026-10-29T10:00:00Z"},
+                     delivery={"state": "waiting"})
+    assert [c["title"] for c in store.deliveries("waiting")] == ["agent:main"]

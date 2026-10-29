@@ -65,7 +65,14 @@ def _move(card: dict[str, Any]) -> dict[str, str] | None:
     listed = (card.get("payload") or {}).get("moves") or moves()
     chosen = ans.get("option")
     if chosen and verb in ("accept", "decline"):
-        return listed[int(chosen) - 1]
+        try:
+            n = int(chosen)
+        except (TypeError, ValueError):
+            raise cards_mod.CardError(f"option {chosen!r} is not a number") from None
+        if not 1 <= n <= len(listed):
+            raise cards_mod.CardError(
+                f"this triage card offers {len(listed)} moves; option {n} is not one of them")
+        return listed[n - 1]
     if verb == "accept":
         # The plain Accept move, with no severity.
         if any(m["to"] == "open" for m in listed):

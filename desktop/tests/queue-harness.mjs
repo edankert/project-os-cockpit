@@ -22,7 +22,8 @@ const FROM_RENDERER = [
   'barOpenNote', 'barAnswer', 'barAnswerPrompt', 'barOnKey', 'answerApproval',
   'queueDispatch', 'queuePlaceBar', 'queueHoldsPage', 'queueFollowWorkspace', 'queueAnswered',
   'queueFocusSelected', 'queueCurrentRows', 'queueFetchRowCard', 'queueOpenItem', 'queueOpenRow',
-  'queueStartPass',
+  'queueStartPass', 'queueStillListed', 'queueWithdraw', 'queueListHere', 'queueWireList', 'barOnClick',
+  'refreshObligationBadges',
 ];
 
 let sources;
@@ -86,21 +87,31 @@ class FakeClassList {
  *  answers: `server[path](body)` returns `[status, json]`. */
 export async function makeWindow({ items = ITEMS, phases = PHASES, cards = [], approvals = {}, server = {} } = {}) {
   const src = await load();
-  const log = { navigated: [], posts: [], answered: [], status: [], paneDraws: 0 };
+  const log = { navigated: [], posts: [], answered: [], status: [], paneDraws: 0, navLoads: 0 };
   const barElement = {
     hidden: true, className: '', innerHTML: '', focused: 0,
     contains: () => false, querySelector: () => null, focus() { this.focused += 1; },
   };
   const ctx = vm.createContext({
     console, log, Promise, Map, Set, JSON, String, Number, Array, Object, Math, Error, TypeError,
-    document: { activeElement: null, addEventListener() {}, dispatchEvent() { return true; } },
+    document: { activeElement: null, addEventListener() {}, dispatchEvent() { return true; }, querySelectorAll: () => [] },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     sidecarPost: async (p, body) => {
       log.posts.push([p, body]);
-      const [status, json] = server[p] ? server[p](body) : [404, { ok: false, error: `no ${p}` }];
+      // Withdrawing a row's card succeeds unless a test says otherwise.
+      const [status, json] = server[p] ? server[p](body)
+        : p === '/api/cockpit/cards/row/withdraw' ? [200, { ok: true, card: null }]
+        : [404, { ok: false, error: `no ${p}` }];
       return { ok: status < 400, status, json: async () => json };
     },
-    fetch: async () => ({ ok: true, status: 200, json: async () => ({ cards: ctx.__cards() }) }),
+    // The overview's payload is `listed`, the rows the sidecar lists now
+    // (none unless a test sets it); every other GET is the card list.
+    fetch: async (url) => ({
+      ok: true, status: 200,
+      json: async () => (String(url).includes('/api/cockpit/obligations')
+        ? { items: ctx.__listed(), total: ctx.__listed().length } : { cards: ctx.__cards() }),
+    }),
+    loadWsNav: () => { log.navLoads += 1; return Promise.resolve(); },
     navigateTo: (rel) => { log.navigated.push(rel); ctx.__t.set('currentRel', rel); return Promise.resolve(); },
     showStatus: (text, kind) => { log.status.push([text, kind ?? 'info']); },
     scheduleHide: () => {},
@@ -117,13 +128,15 @@ export async function makeWindow({ items = ITEMS, phases = PHASES, cards = [], a
     + 'var activeId = "p1"; var sidecarBaseUrl = "http://127.0.0.1:1"; var currentRel = "~overview";\n'
     + `var workspaces = [{ id: "p1", name: "your-sudoku" }, { id: "p2", name: "your-trainer" }];\n`
     + 'var approvalsByWs = new Map(); var scopePhaseList = null; var phaseListWorkers = []; var phaseListItems = [];\n'
-    + 'var storeCards = []; var lastAgentSnap = null;\n'
+    + 'var storeCards = []; var lastAgentSnap = null; var listed = []; var currentNavMode = "overview"; var queueNeedsYou = null;\n'
+    + 'var phaseListItemsKey = ""; var phaseListTotal = 0;\n'
     + 'var appEl = { classList: null }; var wsNavContent = { querySelectorAll: () => [] };\n'
     + 'var barState = { cards: [], answers: BAR_ANSWERS_DEFAULT, index: 0, draft: barEmptyDraft(null), draftFor: "", busy: false, opened: "", lapsed: [], showLapsed: false, dueTimer: null };\n'
     + 'var queueState = queueInitial("p1");\n'
     + FROM_RENDERER.map((n) => cut(src.renderer, n)).join('\n')
     + '\nglobalThis.__t = { set: (k, v) => { eval(k + " = v"); }, get: (k) => eval(k) };\n'
-    + 'globalThis.__cards = () => storeCards;\n', ctx);
+    + 'globalThis.__cards = () => storeCards;\n'
+    + 'globalThis.__listed = () => listed;\n', ctx);
   ctx.__t.set('appEl', { classList: new FakeClassList() });
   ctx.__t.set('scopePhaseList', phases);
   ctx.__t.set('phaseListItems', items);
@@ -140,6 +153,8 @@ export async function makeWindow({ items = ITEMS, phases = PHASES, cards = [], a
     shown: () => t.get('barCurrent()'),
     sitting: () => t.get('appEl').classList.contains('queue-pass'),
     list: () => t.get('phaseListQueue'),
+    /** The rows project `ws` hides now, answered from the bar. */
+    hidden: (ws = 'p1') => [...t.get(`phaseListHidden(${JSON.stringify(ws)})`)],
     /** The store's open cards, as the sidecar would list them now. */
     store: (list) => t.set('storeCards', list),
     /** Press a key in the bar. */

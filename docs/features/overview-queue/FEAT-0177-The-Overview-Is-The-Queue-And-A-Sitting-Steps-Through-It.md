@@ -17,14 +17,17 @@ tasks:
   - "[[TASK-0779-The-Sidecar-Makes-A-Card-For-Any-Row-That-Waits-On-Edwin]]"
   - "[[TASK-0780-An-Overview-Row-Opens-In-The-Bar-And-Answering-Returns-To-The-List]]"
   - "[[TASK-0781-A-Sitting-Steps-Through-The-Queue-With-The-Side-Panes-Hidden]]"
+  - "[[TASK-0791-The-Reviews-Findings-Are-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+review_date: 2026-10-29
+review_verdict: changes-requested
+review_round: "1"
+review_response: "All eight findings were checked at main 9a4fe71 and fixed under TASK-0791: answered rows are kept per project and come back when the sidecar still lists them, a row goes only when the answer decided it, a badge's Needs you list and the quiet bar's count buttons open items the same way, a row's card left unanswered is withdrawn, a triage option out of range is refused, a row card's answer goes to no session, and a return steps through counted rows only."
+review_response_date: 2026-10-29
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For]]"
@@ -70,6 +73,40 @@ Out of scope: retiring or merging views (D7). Notifications with buttons and a "
 
 - Does a sitting cover every project or only the open one? Round 3 draws the open project.
 
+## Which rows an answer decides
+
+A row leaves the overview only when the answer decided it. After an answer the window asks the sidecar for the overview again. A row it still lists stays, and the bar says "Recorded: <ID>, <answer>. It still waits on you." This is how each kind of row behaves at main 9a4fe71, since FEAT-0174's `card_item.py` and FEAT-0175's `card_checks.py` landed.
+
+- **A requirement at draft or proposed, an ADR or decision at proposed, a design at proposed.** Accept and Decline make the status row's move (`card_item.py`), so the row goes. Checked through the routes for a requirement and a design (`tests/test_card_rows.py`).
+- **An issue at triage.** Each option is one of the server's moves (`card_triage.py`): Accept as a severity, Defer, Decline. The row goes.
+- **A feature at review.** Accept records Edwin's review verdict and asks the agent to close the feature out; no status moves, so the row stays and the bar says it still waits. A feature at any other status has no human move, so its row gets the Later-only card.
+- **A test to walk.** Send records the results as the release test page does (`card_checks.py`). Whether the row goes depends on the results; the window asks the sidecar.
+- **Change and Reply, on any card.** Written into the note and sent back; nothing moves, so the row stays.
+- **A standing document, a release gate, an agent's request in the review ledger.** The Later-only card: the bar cannot answer them.
+
+## Where an item is opened from (D10)
+
+D10 names three lists an item can be opened from: an overview row, a project card and a badge. At main 9a4fe71:
+
+- **An overview row** opens in the bar, and answering returns to the overview.
+- **A badge** sits on a view's button and opens that view's page. The page's left pane starts with a Needs you list, the rows the badge counts. A row there now opens in the bar the same way, the bar's first line says "From Needs you on Issues" (or the view's name), and answering returns to that page with the next row selected. The quiet bar's count buttons, such as "Approve 3", are counts too: one opens its first item in the bar, and the first line names the button.
+- **A project card** opens nothing that waits on Edwin. Its parts open the overview, the terminal, History, the Tests page, a session's page, or a worker's note in the right pane. A permission prompt in a card is answered where it is and never moves him. So nothing on a project card goes through the open-and-return path.
+
 ## Tasks
 
-TASK-0779 to TASK-0781 are done; the order is in `plan/PLAN.md`. TASK-0781 assumes the open project only. [[TST-0112-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It|TST-0112]] walks the six acceptance lines, and Edwin has not walked it yet. Until FEAT-0174's `card_item.py` and FEAT-0175's `card_checks.py` land, an `accept` or `checks` card from a row is answered as a question: the answer is written into the note and the status does not change.
+TASK-0779 to TASK-0781 are done; the order is in `plan/PLAN.md`. TASK-0781 assumes the open project only. [[TASK-0791-The-Reviews-Findings-Are-Fixed|TASK-0791]] fixes the round-one review's findings. [[TST-0112-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It|TST-0112]] walks the six acceptance lines, and Edwin has not walked it yet.
+
+## Review
+
+Round one, 2026-10-29: two reviewers read commit 87ad359 from a clean context. One read it before FEAT-0174 (`card_item.py`, ef88663) was merged, so each finding was checked again at main 9a4fe71. Verdict: changes requested. Every finding is fixed under TASK-0791, and each fix was broken on purpose to show a test fails.
+
+| # | Claim | Verdict at 9a4fe71 | What was done |
+|---|---|---|---|
+| 1 | An answered row is hidden in every project, because the window keeps bare IDs and fleet repos share them. It also stays hidden after the sidecar shows the answer did not decide it. | Confirmed. | The answered rows are kept per project. Each carries the number of the answer that hid it, and the next overview payload fetched after that answer settles it: a row the sidecar still lists comes back. Desktop tests for both. |
+| 2 | "Answering returns with that row gone" is false for accept-kind rows: the answer was only recorded. | Partly fixed by FEAT-0174 before this round: Accept on a requirement or design now moves its status and the row goes. Still true for a feature at review, and for Change and Reply. | The window asks the sidecar after an answer. A row still listed stays, and the bar says "Recorded: … It still waits on you."; a sitting does not count it as decided. "Which rows an answer decides" above lists each type. Python tests through `/api/cockpit/cards/row` and `/api/cockpit/cards/answer`; desktop tests. |
+| 3 | Only the overview row is built; D10 also names a project card and a badge, and the first line always says "the overview". | Confirmed. | A view's Needs you list (what its badge counts) and the quiet bar's count buttons open items through the same path and name themselves in the first line. The project card opens nothing that waits on Edwin; "Where an item is opened from" above says so. Desktop tests. |
+| 4 | A row's card left with Esc stays open in the card store, and `GET /api/cockpit/cards` keeps serving it to Deck. | Confirmed. Filing the same row again already returned the same open card, so it was one stray card per row, not a pile. | Esc, Later, opening another row and starting a sitting each withdraw the row's card through the new `POST /api/cockpit/cards/row/withdraw`, which writes nothing into the note and refuses an agent's card. Python and desktop tests. |
+| 5 | `card_triage._move` indexes the moves without a range check, so an option out of range is a server error. | Confirmed in `_move`. Through the answer route the store's own option check refused it first, because a triage card's options are its moves; `_move` itself had no guard. | `_move` refuses an option that is not a number or not one of the moves, with a message. Python test. |
+| 6 | A row's card has no session, so its answer waits and FEAT-0173's `deliver_waiting_answers` could hand it to the next session as "an earlier session's card". | Confirmed: the answer's delivery was `waiting`, and a new session was given it. | `CardStore.deliveries` leaves out cards the overview asked for, so no session is given one. `server.py`'s delivery code is unchanged. Python tests. |
+| 7 | Later selects the next row even when it rests under a planned phase, while the sitting counts only counted rows. | Confirmed. | A return steps through the counted rows, as "Sit through all N" counts them, plus the opened row if it was resting. The old test expected REQ-0032, a resting row; it now expects the row to stay selected. |
+| 8 | TST-0112 has never been walked. | Confirmed; it is Edwin's walk. | Not marked. TST-0112 has a Verification section listing the automated tests behind each line. |

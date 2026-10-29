@@ -1080,6 +1080,9 @@ def _make_handler(
             if path == "/api/cockpit/cards/row":
                 self._serve_card_for_row()
                 return
+            if path == "/api/cockpit/cards/row/withdraw":
+                self._serve_card_row_withdraw()
+                return
             if path == "/api/cockpit/approve":
                 self._serve_approve()
                 return
@@ -3309,6 +3312,30 @@ def _make_handler(
             if found["filed"]:
                 self._publish_card(found["card"])
             self._respond_json({"ok": True, **found})
+
+        def _serve_card_row_withdraw(self) -> None:
+            """``POST /api/cockpit/cards/row/withdraw`` — Edwin left a row's
+            card without answering it (Esc, or Later on a row).
+
+            Body: ``{card_id}``. The card is closed as `withdrawn` and nothing
+            is written into its note, so the store keeps no open card for a
+            row nobody answered. Only a card the overview asked for
+            (`card_rows.ASKER`) is withdrawn this way; an agent's is refused.
+            """
+            if not self._require_loopback():
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            from . import card_rows
+            try:
+                card = card_rows.withdraw(str(body.get("card_id") or ""), store=card_store)
+            except cards_mod.CardError as exc:
+                self._respond_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            if card is not None:
+                self._publish_card(card)
+            self._respond_json({"ok": True, "card": card})
 
         def _serve_approve(self) -> None:
             """``POST /api/cockpit/approve`` — answer a permission prompt.

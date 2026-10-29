@@ -30,8 +30,17 @@ release gate, the review ledger's agent requests, any type with no entry in
 TASK-0771 refuses notes with no human move). Opening it never fails.
 
 A card made here is asked by `ASKER`, "the overview". The bar shows such a
-card only while it is open from the list, so pressing Esc on it leaves
-nothing behind in the bar.
+card only while it is open from the list. Pressing Esc on it, or Later,
+withdraws it (`withdraw`), so the store, and Deck reading
+`GET /api/cockpit/cards`, keep no open card for a row nobody answered. The
+row itself stays on the overview. Filing the same row again while its card
+is open returns that card, so there is at most one per row.
+
+Edwin asked such a card himself, by selecting the row, so its answer is
+delivered to no session: it is written into the note and nothing else.
+`CardStore.deliveries` leaves these cards out, so FEAT-0173's
+`deliver_waiting_answers` never hands one to the next session as "an
+earlier session's card".
 """
 
 from __future__ import annotations
@@ -42,8 +51,9 @@ from typing import Any
 from . import cards as cards_mod
 from . import note_writes, obligations
 
-#: Who asked, on every card made from a row.
-ASKER = "the overview"
+#: Who asked, on every card made from a row. Edwin asked it himself, so its
+#: answer goes to no session (`cards.ROW_ASKER`, `CardStore.deliveries`).
+ASKER = cards_mod.ROW_ASKER
 
 #: The card kind each row type becomes. A type not here gets the Later-only
 #: card. `cards.KINDS` accepts all three, so each is filed even before its
@@ -176,3 +186,19 @@ def card_for_row(row_id: str, *, index: Any, docs_root: Path,
                                            "Open it to act on it there, or put it off with Later."),
                 "filed": False, "reason": str(exc)}
     return {"card": card, "filed": True, "reason": ""}
+
+
+def withdraw(card_id: str, *, store: cards_mod.CardStore) -> dict[str, Any] | None:
+    """Close a row's card that was left unanswered, writing nothing into its
+    note. Returns the card, or None when it was already finished. Refuses a
+    card the overview did not ask for, so an agent's question is never
+    withdrawn by leaving it."""
+    want = (card_id or "").strip()
+    card = store.get(want) if want else None
+    if card is None:
+        raise cards_mod.CardError(f"no card {want!r}")
+    if card.get("asked_by") != ASKER:
+        raise cards_mod.CardError(
+            f"card {want} was asked by {card.get('asked_by') or 'an agent'}, not the overview; "
+            "only a row's own card is withdrawn by leaving it")
+    return store.finish(want, "withdrawn")
