@@ -518,8 +518,14 @@ async function barAnswer(verb: string): Promise<void> {
   }
   // Opened from a list, or in a sitting: back to the list, or on to the
   // next item (FEAT-0177). Otherwise Edwin stays where he is.
-  if (said && await queueAnswered(card, verb, said)) { await refreshBarCards(); return; }
+  const handled = !!said && await queueAnswered(card, verb, said);
   await refreshBarCards();
+  // What waits on you is counted again, as after a status-row change: the
+  // top bar's badges and the left pane's total stayed at their old numbers
+  // after answers from the bar (TASK-0805). After `queueAnswered`, so the
+  // rows it just hid are settled by this fetch.
+  if (said) void refreshObligationBadges();
+  if (handled) return;
   const next = barCurrent();
   if (next) barOpenNote(next);
 }

@@ -18,6 +18,7 @@ tasks:
   - "[[TASK-0780-An-Overview-Row-Opens-In-The-Bar-And-Answering-Returns-To-The-List]]"
   - "[[TASK-0781-A-Sitting-Steps-Through-The-Queue-With-The-Side-Panes-Hidden]]"
   - "[[TASK-0791-The-Reviews-Findings-Are-Fixed]]"
+  - "[[TASK-0805-The-Counts-Follow-An-Answer-From-The-Bar]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""

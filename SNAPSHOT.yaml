@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 804
+  TASK: 805
   TST: 114
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -193,7 +193,7 @@ items:
       status: review
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: [TASK-0779, TASK-0780, TASK-0781, TASK-0791]
+      tasks: [TASK-0779, TASK-0780, TASK-0781, TASK-0791, TASK-0805]
       note: "BACKLOG 2026-10-29 from DES-0018 (D10, round 3 scenarios 9 and 10). Feature note only. D7: no view is retired or merged. After FEAT-0172 and the card kinds."
     FEAT-0178:
       file: "docs/features/question-lapses/FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption.md"
@@ -3412,7 +3412,7 @@ items:
       owner: user:edwin
       goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
       features: ["FEAT-0170", "FEAT-0171", "FEAT-0172", "FEAT-0173", "FEAT-0174", "FEAT-0175", "FEAT-0176", "FEAT-0177", "FEAT-0178"]
-      tasks: [TASK-0753, TASK-0754, TASK-0755, TASK-0756, TASK-0757, TASK-0758, TASK-0759, TASK-0760, TASK-0761, TASK-0762, TASK-0763, TASK-0764, TASK-0765, TASK-0766, TASK-0767, TASK-0768, TASK-0769, TASK-0770, TASK-0771, TASK-0772, TASK-0773, TASK-0774, TASK-0775, TASK-0776, TASK-0777, TASK-0778, TASK-0779, TASK-0780, TASK-0781, TASK-0782, TASK-0783, TASK-0784, TASK-0790, TASK-0788, TASK-0792, TASK-0793, TASK-0787, TASK-0789, TASK-0791, TASK-0785, TASK-0786, TASK-0794, TASK-0795, TASK-0796, TASK-0797, TASK-0802, TASK-0803, TASK-0804, TASK-0798, TASK-0799]
+      tasks: [TASK-0753, TASK-0754, TASK-0755, TASK-0756, TASK-0757, TASK-0758, TASK-0759, TASK-0760, TASK-0761, TASK-0762, TASK-0763, TASK-0764, TASK-0765, TASK-0766, TASK-0767, TASK-0768, TASK-0769, TASK-0770, TASK-0771, TASK-0772, TASK-0773, TASK-0774, TASK-0775, TASK-0776, TASK-0777, TASK-0778, TASK-0779, TASK-0780, TASK-0781, TASK-0782, TASK-0783, TASK-0784, TASK-0790, TASK-0788, TASK-0792, TASK-0793, TASK-0787, TASK-0789, TASK-0791, TASK-0785, TASK-0786, TASK-0794, TASK-0795, TASK-0796, TASK-0797, TASK-0802, TASK-0803, TASK-0804, TASK-0798, TASK-0799, TASK-0805]
       note: "OPENED 2026-10-29 as ACTIVE when Edwin accepted DES-0018 round 3 ('I accept, please restart.'). Nine features, prerequisites first: FEAT-0170 (a framed page cannot change a note, ISS-0301, and the record says who answered) and FEAT-0171 (a sidecar for every live Claude session, D9) are planned with tasks; FEAT-0172 to FEAT-0178 are backlog, feature notes only. D3 and D7 change nothing: the status row, the review desk and the views stay. focus.phase stays PHASE-045 because FEAT-0167 is still doing; the main loop moves focus when it starts TASK-0753."
     PHASE-016:
       file: "docs/phases/PHASE-016-The-Overview-Answers-Questions.md"
@@ -4458,8 +4458,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 177
     features_done: 136
-    tasks_total: 796
-    tasks_done: 749
+    tasks_total: 797
+    tasks_done: 750
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

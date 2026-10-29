@@ -77,6 +77,8 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
     queueAnswered: () => {}, queueDispatch: () => {}, queueFollowWorkspace: () => {}, queuePlaceBar: () => {},
     queueHoldsPage: () => false, queueFocusSelected: () => {}, queueCurrentRows: () => [],
     queueFetchRowCard: async () => null, queueOpenItem: async () => {}, queueOpenRow: () => {}, queueStartPass: async () => {},
+    // The counts are fetched again after an answer (TASK-0805); outside the bar's block.
+    refreshObligationBadges: async () => {},
     approvalsByWs: new Map(prompt ? [['ws1', [{ approval_id: 'ap1', tool: 'Bash', prompt: 'ls', status: 'open' }]]] : []),
     cockpitApi: { approvals: { answer: async (ws, id, decision) => { calls.push(['prompt', id, decision]); return { ok: true }; } } },
     sidecarPost: async (p, body) => { calls.push(['answer', body]); return { ok: true, json: async () => ({ ok: true }) }; },

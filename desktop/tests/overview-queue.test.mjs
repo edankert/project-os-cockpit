@@ -256,6 +256,9 @@ test('an answer the sidecar recorded without deciding the item leaves its row, a
   await w.settle();
   assert.equal(w.get('currentRel'), '~overview', 'the answer did not go back to the list');
   assert.deepEqual(w.hidden(), [], 'a row the sidecar still lists was taken off the list');
+  // The counts are fetched again after the answer, as after a status-row
+  // change (TASK-0805): the badges and the left pane's total follow them.
+  assert.equal(w.get('phaseListTotal'), 5, 'the counts were not fetched again after the answer');
   assert.match(w.bar.innerHTML, /Recorded: DES-0017, Accept\. It still waits on you\./);
   assert.doesNotMatch(w.bar.innerHTML, /Done: DES-0017/);
   assert.equal(w.list().selected, 'ADR-0026', 'the row after it is not selected');
@@ -265,7 +268,11 @@ test('an answer the sidecar recorded without deciding the item leaves its row, a
   d.set('listed', ITEMS.filter((i) => i.id !== 'DES-0017'));
   await d.call('barAnswer("accept")');
   await d.settle();
-  assert.deepEqual(d.hidden(), ['DES-0017']);
+  // The refetched list no longer has the row, so the bar's own hide is
+  // settled and the row stays gone (TASK-0805).
+  assert.deepEqual(plain(d.call('phaseListVisible(phaseListItems, "p1").map((i) => i.id)')), ['REQ-0041', 'ADR-0026', 'ISS-0300', 'REQ-0032']);
+  assert.deepEqual(d.hidden(), [], 'the answered row was not settled by the refetched list');
+  assert.equal(d.get('phaseListTotal'), 4, 'the total still counts the answered row');
   assert.match(d.bar.innerHTML, /Done: DES-0017, Accept\./);
 });
 

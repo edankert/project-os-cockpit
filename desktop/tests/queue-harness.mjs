@@ -104,13 +104,18 @@ export async function makeWindow({ items = ITEMS, phases = PHASES, cards = [], a
         : [404, { ok: false, error: `no ${p}` }];
       return { ok: status < 400, status, json: async () => json };
     },
-    // The overview's payload is `listed`, the rows the sidecar lists now
-    // (none unless a test sets it); every other GET is the card list.
-    fetch: async (url) => ({
-      ok: true, status: 200,
-      json: async () => (String(url).includes('/api/cockpit/obligations')
-        ? { items: ctx.__listed(), total: ctx.__listed().length } : { cards: ctx.__cards() }),
-    }),
+    // The overview's payload is `listed`, the rows the sidecar lists now.
+    // Until a test sets it the sidecar has no payload to give (503): a row
+    // asked about counts as gone, and the counts the bar refetches after an
+    // answer (TASK-0805) change nothing. Every other GET is the card list.
+    fetch: async (url) => {
+      const rows = String(url).includes('/api/cockpit/obligations');
+      if (rows && ctx.__listed() === null) return { ok: false, status: 503, json: async () => ({}) };
+      return {
+        ok: true, status: 200,
+        json: async () => (rows ? { items: ctx.__listed(), total: ctx.__listed().length } : { cards: ctx.__cards() }),
+      };
+    },
     loadWsNav: () => { log.navLoads += 1; return Promise.resolve(); },
     navigateTo: (rel) => { log.navigated.push(rel); ctx.__t.set('currentRel', rel); return Promise.resolve(); },
     showStatus: (text, kind) => { log.status.push([text, kind ?? 'info']); },
@@ -128,7 +133,7 @@ export async function makeWindow({ items = ITEMS, phases = PHASES, cards = [], a
     + 'var activeId = "p1"; var sidecarBaseUrl = "http://127.0.0.1:1"; var currentRel = "~overview";\n'
     + `var workspaces = [{ id: "p1", name: "your-sudoku" }, { id: "p2", name: "your-trainer" }];\n`
     + 'var approvalsByWs = new Map(); var scopePhaseList = null; var phaseListWorkers = []; var phaseListItems = [];\n'
-    + 'var storeCards = []; var lastAgentSnap = null; var listed = []; var currentNavMode = "overview"; var queueNeedsYou = null;\n'
+    + 'var storeCards = []; var lastAgentSnap = null; var listed = null; var currentNavMode = "overview"; var queueNeedsYou = null;\n'
     + 'var phaseListItemsKey = ""; var phaseListTotal = 0;\n'
     + 'var appEl = { classList: null }; var wsNavContent = { querySelectorAll: () => [] };\n'
     + 'var barState = { cards: [], answers: BAR_ANSWERS_DEFAULT, index: 0, draft: barEmptyDraft(null), draftFor: "", busy: false, opened: "", lapsed: [], showLapsed: false, dueTimer: null };\n'
