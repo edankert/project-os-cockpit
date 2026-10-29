@@ -79,13 +79,12 @@ def test_release_happy_path_writes_expected_files(tmp_path: Path) -> None:
     the script's guard would refuse, and that's the previous test's job
     anyway. We only assert the *content* expectations under clean conditions.
     """
-    canon_clean = subprocess.run(
-        ["git", "diff", "--quiet"], cwd=REPO_ROOT
-    ).returncode == 0
-    canon_staged_clean = subprocess.run(
-        ["git", "diff", "--cached", "--quiet"], cwd=REPO_ROOT
-    ).returncode == 0
-    if not (canon_clean and canon_staged_clean):
+    # The script's own question (ISS-0329): `git diff --quiet` ignores
+    # untracked files, which still make the script refuse.
+    canon_status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=REPO_ROOT, capture_output=True, text=True
+    ).stdout
+    if canon_status.strip():
         pytest.skip("canonical tree dirty — happy-path test requires clean tree")
 
     project_os = _make_fake_project_os(tmp_path)
