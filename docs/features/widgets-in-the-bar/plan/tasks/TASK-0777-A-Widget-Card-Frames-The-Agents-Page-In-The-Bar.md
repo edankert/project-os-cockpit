@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0777
 aliases: ["TASK-0777"]
 title: "A widget card frames the agent's page in the bar with the viewer's sandbox"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -23,7 +23,7 @@ tests: ["[[TST-0111-A-Widget-In-The-Bar-Only-Proposes-And-Send-Sends-It]]"]
 `cockpit ask --widget <file>` files a card whose body is a small HTML page from the project's `docs/`. The bar frames it with the sandbox the ADR names, and the card's note is open above it.
 
 ## Definition of Done
-- [ ] `cockpit ask --widget docs/…/file.html` files a `widget` card. A path outside the project's `docs/` is refused. **Not yet true:** `cockpit ask` is TASK-0763's and was not in this branch. The option and the body it adds are built as `add_widget_option` and `apply_widget_option` in `cli.py`, and the sidecar refuses a page outside `docs/`. The box is true once `cmd_ask` calls the two helpers (two lines, written in the comment above them).
+- [x] `cockpit ask --widget docs/…/file.html` files a `widget` card. A path outside the project's `docs/` is refused. **Not yet true:** `cockpit ask` is TASK-0763's and was not in this branch. The option and the body it adds are built as `add_widget_option` and `apply_widget_option` in `cli.py`, and the sidecar refuses a page outside `docs/`. The box is true once `cmd_ask` calls the two helpers (two lines, written in the comment above them). **Done at merge (2026-10-29):** `cockpit ask` calls `add_widget_option` and `apply_widget_option`; `test_ask_with_a_widget_files_a_widget_card_framing_the_page` and `test_ask_with_a_widget_that_is_not_html_posts_nothing` run it through the CLI.
 - [x] The bar frames the page with the sandbox TASK-0776's ADR names. The card's note is open above as context. The frame is `sandbox="allow-scripts"` from `/framed/<path>`; the note opens above it as for every card (FEAT-0172).
 - [x] A widget that tries to post to the sidecar, change a note, or read the cockpit's page fails, and the bar still works. Shown in Electron by `test_a_click_in_a_widget_framed_in_electron_proposes_and_sends_nothing`.
 - [x] Python and node tests cover each line: `tests/test_card_widget.py` (8) and `desktop/tests/bar-widget.test.mjs` (9).

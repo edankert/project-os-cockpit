@@ -165,8 +165,8 @@ def test_reply_decline_and_later_work_as_for_a_question(sidecar) -> None:
 # ---- `cockpit ask --widget` --------------------------------------------------
 
 def test_the_widget_option_makes_a_widget_card_with_an_absolute_path(tmp_path) -> None:
-    """`cmd_ask` (TASK-0763) is not in this tree yet; the helper it calls is
-    tested directly, and its parser option through argparse."""
+    """The helper `cockpit ask` calls, tested directly, and its parser option
+    through argparse; `tests/test_cli_ask.py` runs it through `cockpit ask`."""
     page = tmp_path / "docs" / "w.html"
     page.parent.mkdir()
     page.write_text("<p>x</p>", encoding="utf-8")

@@ -12,8 +12,10 @@ Example::
     cockpit focus docs/features/cockpit/FEAT-0006-Cockpit-Layout.md
     cockpit focus /docs/changes/CHG-20260522-Foo.md
 
-Subcommands are intentionally minimal in v1 (``focus`` only); ``pin``,
-``toggle``, ``query`` etc. are reserved for follow-ups.
+``cockpit ask`` files a card that Edwin answers in the bar above the
+terminal (FEAT-0173)::
+
+    cockpit ask --note REQ-0109 --quote "..." --option A --option "*B" "Which entitlement?"
 """
 
 from __future__ import annotations
@@ -24,9 +26,12 @@ from . import agents
 import json
 import os
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 
 def _walk_up_for_discovery(start: Path) -> str:
@@ -132,10 +137,9 @@ def _get_json(base: str, path: str) -> tuple[int, dict]:
 
 # ---- `cockpit ask --widget` (FEAT-0176, TASK-0777) -------------------------
 #
-# Kept apart from `cmd_ask` (TASK-0763) so the two merge cleanly. `cmd_ask`
-# needs two lines: `add_widget_option(p_ask)` on its parser, and
-# `apply_widget_option(body, args.widget)` before it posts, printing the
-# `ValueError` it may raise and exiting non-zero.
+# Kept apart from `cmd_ask` (TASK-0763) so the two merged cleanly: `_ask_parser`
+# calls `add_widget_option`, and `_ask_body` calls `apply_widget_option` and
+# reports the `ValueError` it may raise, so `cockpit ask` exits 2.
 
 def add_widget_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
@@ -233,6 +237,187 @@ def cmd_focus(args: argparse.Namespace) -> int:
         return 1
     print(f"cockpit -> {body.get('url')}")
     return 0
+
+
+#: How often `cockpit ask --wait` looks at its card. The sidecar counts the
+#: agent as waiting for 10 s after each look (server.CARD_WAITER_FRESH_SECONDS).
+ASK_POLL_SECONDS = 2.0
+#: Looks in a row that may fail before `--wait` gives up: about a minute,
+#: long enough for the sidecar to restart.
+ASK_MISSES = 30
+#: The mark an option carries to say it is the agent's proposal.
+PROPOSED_MARK = "*"
+PROPOSED_SUFFIX = " (proposed)"
+_sleep = time.sleep
+
+
+def _ask_parser(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> argparse.ArgumentParser:
+    """Every argument of ``cockpit ask`` (FEAT-0173), in one place."""
+    p = sub.add_parser(
+        "ask",
+        help="Ask Edwin through the bar above the terminal: a card about a note.",
+        description=(
+            "File a card that Edwin answers in the cockpit's bar. The card must name a note. "
+            "His answer is written into that note under 'Decision record' and arrives as your "
+            "next prompt, so end your turn after asking (or use --wait)."
+        ),
+    )
+    p.add_argument("question", nargs="?", default=None,
+                   help="The request in one line. Optional with --json.")
+    p.add_argument("--note", default=None, help="The note the question is about (required), e.g. REQ-0109.")
+    p.add_argument("--quote", default=None, help="The passage in the note the question is about, quoted.")
+    p.add_argument("--heading", default=None, help="The heading in the note, in place of a quote.")
+    p.add_argument("--option", action="append", default=None, dest="options",
+                   help="One option, repeated. A leading '*' marks your proposal: --option '*Keep it'.")
+    p.add_argument("--body", default=None, help="More context, under the request.")
+    p.add_argument("--assume", default=None, dest="assumption",
+                   help="What you will assume if Edwin does not answer (FEAT-0178).")
+    p.add_argument("--reserved", action="store_true", help="A judgment reserved for Edwin: never lapses.")
+    p.add_argument("--destructive", action="store_true", help="Destructive if wrong: never lapses.")
+    p.add_argument("--kind", default=None, help="The card's kind (default: question).")
+    p.add_argument("--json", default=None, dest="json_file", metavar="FILE",
+                   help="The card's fields as JSON ('-' reads stdin): several questions as 'parts', "
+                        "a proposed edit as 'kind' and 'payload'. Flags given override its fields.")
+    p.add_argument("--session", default=None,
+                   help="The asking session's ID (default: $CLAUDE_CODE_SESSION_ID).")
+    p.add_argument("--asked-by", default=None, help="Who asks, as the record names them (default: agent:claude in Claude Code).")
+    p.add_argument("--wait", action="store_true",
+                   help="Stay until Edwin answers and print the answer. Ctrl-C stops waiting; the card stays open.")
+    p.set_defaults(func=cmd_ask)
+    add_widget_option(p)   # FEAT-0176
+    return p
+
+
+def _mark_proposed(options: Any) -> Any:
+    """'*B' becomes 'B (proposed)': the bar shows it, and the note records it."""
+    if not isinstance(options, list):
+        return options
+    out = []
+    for o in options:
+        text = str(o).strip()
+        if text.startswith(PROPOSED_MARK) and text[1:].strip():
+            text = text[1:].strip() + PROPOSED_SUFFIX
+        out.append(text)
+    return out
+
+
+def _ask_body(args: argparse.Namespace) -> tuple[dict[str, Any] | None, str]:
+    """The card ``cockpit ask`` files, or None and why not."""
+    body: dict[str, Any] = {}
+    if args.json_file:
+        try:
+            raw = sys.stdin.read() if args.json_file == "-" else Path(args.json_file).read_text(encoding="utf-8")
+            body = json.loads(raw)
+        except (OSError, ValueError) as exc:
+            return None, f"cannot read {args.json_file}: {exc}"
+        if not isinstance(body, dict):
+            return None, f"{args.json_file} must hold a JSON object: the card's fields"
+    if args.note:
+        body["note"] = args.note
+    if args.question:
+        body["title"] = args.question
+    passage = body.get("passage") if isinstance(body.get("passage"), dict) else {}
+    if isinstance(body.get("passage"), str):
+        passage = {"quote": body["passage"]}
+    if args.quote:
+        passage["quote"] = args.quote
+    if args.heading:
+        passage["heading"] = args.heading
+    if passage:
+        body["passage"] = passage
+    if args.options:
+        body["options"] = args.options
+    body["options"] = _mark_proposed(body.get("options") or [])
+    if isinstance(body.get("parts"), list):
+        body["parts"] = [{**p, "options": _mark_proposed(p.get("options") or [])} if isinstance(p, dict) else p
+                         for p in body["parts"]]
+    for key in ("body", "assumption", "kind"):
+        if getattr(args, key):
+            body[key] = getattr(args, key)
+    if args.reserved:
+        body["reserved"] = True
+    if args.destructive:
+        body["destructive"] = True
+    session = args.session or body.get("session_id") or os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if session:
+        body["session_id"] = session
+    asked_by = args.asked_by or body.get("asked_by") or ("agent:claude" if os.environ.get("CLAUDECODE") else "")
+    if asked_by:
+        body["asked_by"] = asked_by
+    if not str(body.get("note") or "").strip():
+        return None, ("a card must name the note it is about: add --note with its ID, such as "
+                      "--note REQ-0109, and quote the passage with --quote")
+    if not str(body.get("title") or "").strip() and not body.get("parts"):
+        return None, "say what you are asking: the question in one line, or 'parts' in --json"
+    try:
+        apply_widget_option(body, getattr(args, "widget", None))   # FEAT-0176
+    except ValueError as exc:
+        return None, str(exc)
+    return body, ""
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    """``cockpit ask --note ID [--quote …] [--option …] "question"``: file a
+    card for Edwin to answer in the bar (FEAT-0173, DES-0018)."""
+    body, why = _ask_body(args)
+    if body is None:
+        print(f"cockpit ask: {why}", file=sys.stderr)
+        return 2
+    base = args.cockpit_url or _default_base_url()
+    status, reply = _post_json(base, "/api/cockpit/cards", body)
+    if status == 0:
+        return 1
+    if status >= 400 or not reply.get("ok"):
+        print(f"cockpit ask: {reply.get('error') or f'HTTP {status}'}", file=sys.stderr)
+        return 1
+    card = reply.get("card") or {}
+    card_id = str(card.get("card_id") or "")
+    print(f"cockpit ask: card {card_id} about {card.get('note_id')} is in the bar above the terminal.")
+    if not args.wait:
+        print("Edwin's answer will arrive as your next prompt and is written into the note. End your turn now.")
+        return 0
+    return _wait_for_answer(base, card_id)
+
+
+def _wait_for_answer(base: str, card_id: str) -> int:
+    """Look at the card until it is answered, lapses or is withdrawn, then
+    print what happened. Ctrl-C stops waiting and leaves the card open."""
+    from . import cards as cards_mod
+
+    print("Waiting for Edwin's answer. Ctrl-C stops waiting; the card stays open.", flush=True)
+    path = f"/api/cockpit/cards?card_id={urllib.parse.quote(card_id)}&waiting=1"
+    misses = 0
+    try:
+        while True:
+            status, reply = _get_json(base, path)
+            card = reply.get("card") if status == 200 else None
+            if not isinstance(card, dict):
+                if status == 404:
+                    print(f"cockpit ask: card {card_id} is gone from the cockpit.", file=sys.stderr)
+                    return 1
+                misses += 1
+                if misses >= ASK_MISSES:
+                    print(f"cockpit ask: the cockpit stopped answering. Card {card_id} stays open; "
+                          "the answer will arrive as your next prompt.", file=sys.stderr)
+                    return 1
+            else:
+                misses = 0
+                state = card.get("status")
+                if state == "answered":
+                    print(cards_mod.delivery_text(card))
+                    return 0
+                if state == "lapsed":
+                    print(f"Card {card_id} lapsed unanswered. Your assumption stands: "
+                          f"{card.get('assumption') or '(none was given)'}")
+                    return 0
+                if state == "withdrawn":
+                    print(f"cockpit ask: card {card_id} was withdrawn unanswered.", file=sys.stderr)
+                    return 1
+            _sleep(ASK_POLL_SECONDS)
+    except KeyboardInterrupt:
+        print(f"\ncockpit ask: stopped waiting. Card {card_id} stays open; "
+              "Edwin's answer will arrive as your next prompt.", file=sys.stderr)
+        return 130
 
 
 def cmd_state(args: argparse.Namespace) -> int:
@@ -357,6 +542,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Note ID (FEAT-0006), docs-rel path, or full URL (/docs/...).",
     )
     p_focus.set_defaults(func=cmd_focus)
+
+    _ask_parser(sub)
 
     p_state = sub.add_parser(
         "state",

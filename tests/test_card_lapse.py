@@ -248,3 +248,20 @@ def test_a_failed_overturn_leaves_the_card_lapsed(sidecar, monkeypatch) -> None:
                           {"card_id": card["card_id"], "verb": "accept"}, SECRET)
     assert status == 409
     assert len(_get(port, "/api/cockpit/cards")["lapsed"]) == 1
+
+
+def test_a_lapse_whose_session_ended_reaches_the_next_session(sidecar, monkeypatch) -> None:  # noqa: F811
+    """TASK-0782: a lapse with no live session waits, and the next session
+    started in the project is told, in the same fixed words (FEAT-0173)."""
+    from test_card_delivery import _start
+
+    port, _note, _server = sidecar
+    card = _ask(port, session_id="s-gone")
+    _later(monkeypatch, 25)
+    [lapsed] = _get(port, "/api/cockpit/cards")["lapsed"]
+    assert lapsed["delivery"]["state"] == "waiting"
+    _start(port, "s-next")
+    [delivery] = _get(port, "/api/cockpit/deliveries?session=s-next")["deliveries"]
+    assert delivery["prompt"].startswith("An earlier session in this project filed this card. No answer came")
+    assert card["card_id"] in delivery["prompt"] and ASSUME not in delivery["prompt"]
+    assert _get(port, f"/api/cockpit/cards?card_id={card['card_id']}")["card"]["delivery"]["session"] == "s-next"

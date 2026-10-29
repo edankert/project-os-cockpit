@@ -158,7 +158,7 @@ items:
     FEAT-0173:
       file: "docs/features/agent-asks/FEAT-0173-An-Agent-Asks-You-Through-The-Bar.md"
       title: "An agent asks Edwin through the bar with cockpit ask; the answer is written as a dated Decision record line and sent to the session that asked"
-      status: backlog
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0763, TASK-0764, TASK-0765, TASK-0766, TASK-0767, TASK-0768]
@@ -1146,32 +1146,32 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0763:
       file: docs/features/agent-asks/plan/tasks/TASK-0763-Cockpit-Ask-Files-A-Card-From-Any-Terminal.md
-      status: backlog
+      status: done
       parent: FEAT-0173
       phase: "[[PHASE-047]]"
     TASK-0764:
       file: docs/features/agent-asks/plan/tasks/TASK-0764-An-Answer-Reaches-The-Next-Session-When-The-One-That-Asked-Has-Ended.md
-      status: backlog
+      status: done
       parent: FEAT-0173
       phase: "[[PHASE-047]]"
     TASK-0765:
       file: docs/features/agent-asks/plan/tasks/TASK-0765-A-Live-Test-Decides-Whether-Refusing-The-Question-Dialog-Works.md
-      status: backlog
+      status: done
       parent: FEAT-0173
       phase: "[[PHASE-047]]"
     TASK-0766:
       file: docs/features/agent-asks/plan/tasks/TASK-0766-In-A-Cockpit-Terminal-The-Question-Dialog-Becomes-A-Card.md
-      status: backlog
+      status: done
       parent: FEAT-0173
       phase: "[[PHASE-047]]"
     TASK-0767:
       file: docs/features/agent-asks/plan/tasks/TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder.md
-      status: backlog
+      status: done
       parent: FEAT-0173
       phase: "[[PHASE-047]]"
     TASK-0768:
       file: docs/features/agent-asks/plan/tasks/TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written.md
-      status: backlog
+      status: doing
       parent: FEAT-0173
       phase: "[[PHASE-047]]"
     TASK-0769:
@@ -1181,7 +1181,7 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0770:
       file: docs/features/judged-from-the-bar/plan/tasks/TASK-0770-An-Accepted-Edit-Is-Applied-By-The-Agent-And-The-Card-Closes-When-The-Note-Matches.md
-      status: doing
+      status: done
       parent: FEAT-0174
       phase: "[[PHASE-047]]"
     TASK-0771:
@@ -1216,7 +1216,7 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0777:
       file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0777-A-Widget-Card-Frames-The-Agents-Page-In-The-Bar.md
-      status: doing
+      status: done
       parent: FEAT-0176
       phase: "[[PHASE-047]]"
     TASK-0778:
@@ -1241,7 +1241,7 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0782:
       file: docs/features/question-lapses/plan/tasks/TASK-0782-A-Card-With-An-Assumption-Lapses-After-24-Hours.md
-      status: doing
+      status: done
       parent: FEAT-0178
       phase: "[[PHASE-047]]"
     TASK-0783:
@@ -4459,7 +4459,7 @@ metrics:
     features_total: 177
     features_done: 136
     tasks_total: 778
-    tasks_done: 722
+    tasks_done: 730
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

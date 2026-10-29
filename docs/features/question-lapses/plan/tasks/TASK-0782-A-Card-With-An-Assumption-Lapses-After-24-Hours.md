@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0782
 aliases: ["TASK-0782"]
 title: "A card with an assumption lapses into it after 24 hours unanswered; prompts, destructive cards and reserved judgments never lapse"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -31,7 +31,7 @@ A card that carries an assumption and stays unanswered for 24 hours closes as la
 ## Definition of Done
 - [x] A card with an assumption, unanswered 24 hours after it was filed, closes as `lapsed`. The 24 hours come from `escalation.DEFAULT_POLICY["question"]`, not a second constant.
 - [x] Its note gains a Decision record line naming the assumption, the word "lapsed", and that the lapse rests on D2 as a reading.
-- [ ] The session that asked, or the next one, receives the assumption as its answer, marked as a lapse (TASK-0764's path). **Open:** the lapse goes through `after_card_answer`, so a live session gets it now and a card whose session has ended is marked `delivery: waiting`. It reaches the next session only once TASK-0764 delivers waiting cards; this box stays unticked until then.
+- [x] The session that asked, or the next one, receives the assumption as its answer, marked as a lapse (TASK-0764's path). **Open:** the lapse goes through `after_card_answer`, so a live session gets it now and a card whose session has ended is marked `delivery: waiting`. It reaches the next session only once TASK-0764 delivers waiting cards; this box stays unticked until then. **Done at merge (2026-10-29):** `CardStore.deliveries` now takes a lapsed card, so a lapse whose session ended goes to the next session started in the project, which is told the card was an earlier session's (`test_a_lapse_whose_session_ended_reaches_the_next_session`). Narrowing the filter back to answered cards fails it.
 - [x] These never lapse: a permission prompt (not a card; escalation's `permission` policy already alarms), a card marked `destructive`, a card marked `reserved`, and any `accept` card, because it asks for a human-owned transition (REQ-0026).
 - [x] A card put away with Later still counts its 24 hours from when it was filed. (Assumption; written here so it can be disputed.)
 - [x] The sweep runs when the cards are served and on a timer, so a lapse happens without the window open.

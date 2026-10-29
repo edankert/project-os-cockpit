@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0770
 aliases: ["TASK-0770"]
 title: "An accepted edit is applied by the agent, and the card closes when the note matches"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -23,7 +23,7 @@ tests: ["[[TST-0109-A-Proposed-Edit-A-Whole-Item-And-A-Design-Round-Are-Judged-F
 Edwin chose that the agent applies an accepted edit, not the cockpit (D5). On Accept, the cockpit sends the agent a prompt to apply the edit, and closes the card once the note's text matches the proposal.
 
 ## Definition of Done
-- [ ] Accept sends the session that asked, or the next one, a prompt naming the note, the old text and the new text, and asking it to apply them. The cockpit writes nothing into the note's text.
+- [x] Accept sends the session that asked, or the next one, a prompt naming the note, the old text and the new text, and asking it to apply them. The cockpit writes nothing into the note's text. **Done at merge (2026-10-29):** `CardStore.deliveries` now takes an accepted edit that is still open, so its request goes to the next session when the one that asked has ended (`test_an_accepted_edit_whose_session_ended_reaches_the_next_session`). Narrowing the filter back to answered cards fails it.
 - [x] The card waits, shown as "accepted, waiting for the edit", until the note contains the new text. Then it closes.
 - [x] Decline writes a Decision record line and leaves the note's text alone.
 - [x] Change sends Edwin's words to the agent as a revised proposal.

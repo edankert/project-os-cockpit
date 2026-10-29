@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0173
 aliases: ["FEAT-0173"]
 title: "An agent asks Edwin through the bar with cockpit ask; the answer is written as a dated Decision record line and sent to the session that asked"
-status: backlog
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -22,7 +22,7 @@ tasks:
   - "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]"
 release: ""
 acceptance_exception: ""
-acceptance: ""
+acceptance: "[[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Next-Prompt]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
 reviewed_by: ""
 review_date: ""
@@ -64,12 +64,14 @@ An agent that needs Edwin's judgment asks through the bar, not at the end of its
 
 - Dispatch submits a prompt to a named session (FEAT-0158), and the plugin reports session events (FEAT-0156). Both are the delivery path.
 - The 2026-10-29 incident: a your-sudoku session ended its turn with three questions about REQ-0109 and TASK-0281, two of which named no note.
+- **Refusing the question dialog works (D4, TASK-0765).** On Claude Code 2.1.312 with Opus 5.5, a PreToolUse hook refused `AskUserQuestion` in six interactive runs. Every time the agent called the dialog once, did not call it again, and ended its turn. In three of the first five it repeated the questions in the terminal; a last sentence in the refusal ("do not repeat the questions here: say in one line that they wait in the cockpit") stopped that in the sixth. Recommendation, followed: build TASK-0766. Headless `claude -p` does not offer the dialog at all, so the test needs an interactive session.
+- **The refusal must come from a classic PreToolUse hook.** A plugin's `tool.check` deny reaches the model as Claude Code's generic "Permission to use AskUserQuestion has been denied", which invites a workaround; a PreToolUse deny reaches it as the plugin's own words.
+- **End to end, live (2026-10-29).** With this feature's plugin and sidecar in a scratch project: the dialog became a card about the focused note, Edwin's signed answer was written into the note and arrived as the session's next prompt, the plugin's reminder fired once when the agent then ended asking in text, and an answer given after `/exit` arrived as a new session's first prompt.
+- **An inferred note can be the wrong one.** In one run the agent pointed out that the card's note, the project's last focused note, was not the task it was asking about. `cockpit ask --note` names the note the agent means, which is why the reminder and the proposed rule point there first.
 
 ## Open questions
 
-- **D4 needs a live test before it is built.** Refusing the dialog's tool call from a hook may make the agent try again, or ask in plain text. The test decides whether the refusal works or the rule and the reminder must do the job.
-- Is the plugin's reminder a hook response or a line in the band, and does it spend tokens? TASK-0767 decides.
-- **Which note does a card from Claude Code's dialog name?** The dialog names none, and a card must. TASK-0766 assumes the note the session last focused, then the snapshot's focus item, and lets the dialog through when neither exists.
+- None open. TASK-0767 decided the reminder (a Stop hook's block, once per session), and TASK-0766 decided the dialog's note (the last focused note, then the snapshot's focus item).
 
 ## Tasks
 

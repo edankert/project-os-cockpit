@@ -284,6 +284,164 @@ async function askCockpit(
   return cockpitVerdict(back?.json.approval) ?? asked
 }
 
+// ---------------------------------------------------------------------------
+// Edwin is asked through the bar above the terminal (FEAT-0173, DES-0018).
+//
+// Claude Code's question dialog becomes a card (D4, TASK-0766). In a cockpit
+// terminal the plugin refuses the AskUserQuestion call, files its questions
+// and options as one card, and tells the agent the answer comes as its next
+// prompt; the sidecar sends it there (TASK-0764). A live test on Claude Code
+// 2.1.312 refused the dialog six times: each time the agent ended its turn
+// and asked nothing again (TASK-0765). The dialog is let through whenever no
+// card can be filed, so a question is never lost.
+//
+// And a turn that ends with a question to Edwin in the terminal, with no card
+// filed, is sent back once per session to file it (TASK-0767).
+
+/** The tool whose dialog becomes a card. */
+export const DIALOG_TOOL = 'AskUserQuestion'
+
+/** A card's fields, from the dialog's questions. */
+export type DialogCard = {
+  title?: string
+  options?: string[]
+  parts?: { title: string; options: string[] }[]
+}
+
+/** One option as the card shows it: its label, then its description. */
+function optionText(o: unknown): string {
+  if (typeof o === 'string') return o.trim()
+  const r = (o ?? {}) as { label?: unknown; description?: unknown }
+  const label = typeof r.label === 'string' ? r.label.trim() : ''
+  const description = typeof r.description === 'string' ? r.description.trim() : ''
+  return label && description ? `${label}: ${description}` : label || description
+}
+
+/** The dialog's questions as a card: one question with its options, or
+ *  several as parts. Undefined when the call carries no question. */
+export function dialogCard(input: unknown): DialogCard | undefined {
+  const questions = (input as { questions?: unknown } | null)?.questions
+  if (!Array.isArray(questions)) return undefined
+  const parts: { title: string; options: string[] }[] = []
+  for (const q of questions) {
+    const r = (q ?? {}) as { question?: unknown; options?: unknown; multiSelect?: unknown }
+    const question = typeof r.question === 'string' ? r.question.trim() : ''
+    if (!question) continue
+    const options = Array.isArray(r.options) ? r.options.map(optionText).filter(Boolean) : []
+    parts.push({ title: r.multiSelect === true ? `${question} (any number may be chosen)` : question, options })
+  }
+  if (!parts.length) return undefined
+  return parts.length === 1 ? { title: parts[0].title, options: parts[0].options } : { parts }
+}
+
+/** Where an inferred note came from, in the words the card and the agent read. */
+export const INFERRED_FROM = {
+  focus: 'the note last opened in this project with cockpit focus',
+  snapshot: "the snapshot's focus item",
+} as const
+
+/** The notes a dialog's card may name, best first, from what
+ *  `GET /api/cockpit/state` answers. The dialog names none, so the plugin
+ *  uses the note last focused with `cockpit focus`, then the snapshot's
+ *  focus item (FEAT-0173, open question 3). */
+export function dialogNotes(state: unknown): { note: string; from: keyof typeof INFERRED_FROM }[] {
+  const s = (state ?? {}) as {
+    agent_focus?: { target?: unknown } | null
+    now?: { is_focus?: unknown; item?: { id?: unknown } | null; focus?: { id?: unknown } | null } | null
+  }
+  const out: { note: string; from: keyof typeof INFERRED_FROM }[] = []
+  const focused = s.agent_focus?.target
+  if (typeof focused === 'string' && focused.trim()) out.push({ note: focused.trim(), from: 'focus' })
+  const focusId = s.now?.is_focus === true ? s.now.item?.id : s.now?.focus?.id
+  if (typeof focusId === 'string' && focusId && !out.some(c => c.note === focusId)) {
+    out.push({ note: focusId, from: 'snapshot' })
+  }
+  return out
+}
+
+/** What the agent reads when its dialog is refused. Its last sentence was
+ *  the one the live test needed: without it, three runs of five repeated the
+ *  questions in the terminal (TASK-0765). */
+export function dialogRefusal(cardId: string, note: string, from: keyof typeof INFERRED_FROM): string {
+  return `Edwin answers questions in the cockpit, not in this dialog. Your questions were filed as card ${cardId} `
+    + `about ${note} (${INFERRED_FROM[from]}), and he answers them in the bar above the terminal. `
+    + 'His answer arrives as your next prompt. Do not ask again, in this dialog or in text, and do not repeat '
+    + 'the questions here: say in one line that they wait in the cockpit, then end your turn.'
+}
+
+/** File the dialog's questions as a card. Returns the refusal the agent
+ *  reads, or undefined when no card was filed and the dialog must show. */
+async function dialogToCard($: EngineInterface, input: unknown): Promise<string | undefined> {
+  const card = dialogCard(input)
+  if (!card) return undefined
+  const state = await sidecarCall($, '/api/cockpit/state')
+  if (state?.status !== 200) return undefined
+  const sessionId = await $.session.id()
+  for (const { note, from } of dialogNotes(state.json)) {
+    const filed = await sidecarCall($, '/api/cockpit/cards', {
+      ...card,
+      note,
+      body: `Asked with Claude Code's question dialog. The dialog names no note, so this card is about ${note}, `
+        + `${INFERRED_FROM[from]}.`,
+      payload: { asked_with: DIALOG_TOOL, note_inferred_from: from },
+      session_id: sessionId,
+      asked_by: 'agent:claude',
+    })
+    const filedCard = filed?.status === 200 ? filed.json.card as { card_id?: unknown; note_id?: unknown } | undefined : undefined
+    if (typeof filedCard?.card_id === 'string' && filedCard.card_id) {
+      asking.cardFiled = true
+      const noteId = typeof filedCard.note_id === 'string' && filedCard.note_id ? filedCard.note_id : note
+      return dialogRefusal(filedCard.card_id, noteId, from)
+    }
+  }
+  return undefined
+}
+
+/** Whether a call is one the plugin turns into a card: the dialog, which
+ *  no settings hook beneath has refused or let through already. */
+export function cardable(e: { tool: string }, beneath: { allow?: unknown; deny?: unknown }): boolean {
+  return e.tool === DIALOG_TOOL && !beneath.deny && !beneath.allow
+}
+
+/** Whether a command files a card. */
+export const FILES_A_CARD = /(^|[\s;&|(])cockpit\s+ask(\s|$)/
+
+/** Phrases that ask Edwin for an answer without a question mark. */
+const ASKS = /\b(tell me (which|whether|if)|let me know|say (go|yes|which)|reply with|which (one|option)? ?do you (want|prefer)|once you('ve)? (answer|choose|confirm|decide|settle|agree|pick)\w*|when you (agree|settle|decide)\w*)\b/i
+
+/** How many lines of prose at the end of a message are read for a question. */
+const ASKING_LINES = 3
+
+/** Whether the last message to the person ends by asking them something: a
+ *  sentence ending in a question mark, or a phrase such as "tell me which",
+ *  in its last three lines of prose (code blocks skipped; a URL's `?` is not
+ *  a question). Checked against the 248 turn ends of 20 recent transcripts,
+ *  93 of which asked Edwin: 7 false alarms and 6 misses. The last line alone
+ *  had no false alarms and missed 54, because an agent usually adds a
+ *  sentence after its question (TASK-0767). */
+export function endsWithQuestion(text: unknown): boolean {
+  if (typeof text !== 'string') return false
+  let inFence = false
+  const prose: string[] = []
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; continue }
+    if (!inFence && line.trim()) prose.push(line)
+  }
+  const tail = prose.slice(-ASKING_LINES).join('\n')
+  return /\?(?=[\s*_`"'”’)\]]|$)/u.test(tail) || ASKS.test(tail)
+}
+
+/** What the agent is told, once per session, when it asked in the terminal. */
+export const REMINDER = 'You ended your turn with a question for Edwin in the terminal. In the cockpit he answers '
+  + 'in the bar above the terminal, with the note in front of him. File the question there and end your turn: '
+  + '`cockpit ask --note <ID> --quote "<the passage>" --option "<A>" --option "*<your proposal>" "<the question>"` '
+  + '(`cockpit ask --help` has the rest). Where that command is not installed yet, ask with your question dialog '
+  + 'instead: the cockpit turns it into a card. Do not repeat the question here. This reminder comes once per session.'
+
+/** One session's asking: whether this turn filed a card, and whether the
+ *  session has had its reminder. */
+const asking: { cardFiled: boolean; reminded: boolean } = { cardFiled: false, reminded: false }
+
 /** How often the plugin asks the sidecar for prompts addressed to its session. */
 const DELIVERY_POLL_MS = 1000
 
@@ -525,6 +683,8 @@ export const register: Register = on => {
   const st: DeliveryState = { mainTurnRunning: false, interrupted: false, polling: false }
 
   on('session.start', ($, e, next) => {
+    asking.cardFiled = false
+    asking.reminded = false
     ensurePoll($, st)
     void registerCommands($)
     return next(e)
@@ -535,6 +695,7 @@ export const register: Register = on => {
     // whether the session is idle.
     if (e.agentId === undefined) {
       st.mainTurnRunning = true
+      asking.cardFiled = false
       // A turn the plugin did not start is the person's input: after an
       // interruption, that is what lets a plugin's prompt in again.
       if (!st.sending) st.interrupted = false
@@ -590,15 +751,49 @@ export const register: Register = on => {
   on('classic.PostToolUseFailure', forward)
   on('classic.Notification', forward)
   on('classic.PermissionRequest', forward)
-  on('classic.Stop', forward)
+  // A turn that ends asking Edwin in the terminal, with no card filed, is
+  // sent back once per session to file one (TASK-0767). `block` is the
+  // classic Stop hook's re-prompt: the agent carries on with the reminder
+  // as its instruction, at the cost of one more request (the context is
+  // cached); it is the only way the agent hears it before Edwin must answer.
+  on('classic.Stop', async ($, e, next) => {
+    const result = await forward($, e, next)
+    try {
+      if (asking.reminded || asking.cardFiled || e.stop_hook_active) return result
+      if (!endsWithQuestion(e.last_assistant_message)) return result
+      if (!(await sidecarUrl($))) return result
+      asking.reminded = true
+      return { ...result, block: REMINDER }
+    } catch {
+      return result
+    }
+  })
   on('classic.SubagentStart', forward)
   on('classic.SubagentStop', forward)
 
   on('tool.call', ($, e, next) => {
+    const command = (e as { command?: unknown }).command
+    if (e.tool === 'Bash' && typeof command === 'string' && FILES_A_CARD.test(command)) asking.cardFiled = true
     void preToolUsePayload($, e as unknown as Payload)
       .then(body => post($, body))
       .catch(() => undefined)
     return next(e)
+  })
+
+  // Claude Code's question dialog becomes a card (TASK-0766). It is refused
+  // from PreToolUse because only a classic hook's deny reaches the model as
+  // its own words; a `tool.check` deny reaches it as Claude Code's generic
+  // "Permission to use AskUserQuestion has been denied", which invites a
+  // workaround. With no card filed, the dialog shows as before.
+  on('classic.PreToolUse', async ($, e, next) => {
+    const beneath = await next(e)
+    if (!cardable(e, beneath)) return beneath
+    try {
+      const reason = await dialogToCard($, (e as unknown as { questions?: unknown }))
+      return reason ? { deny: reason } : beneath
+    } catch {
+      return beneath
+    }
   })
 
   on('classic.SessionEnd', async ($, e, next) => {

@@ -262,3 +262,21 @@ def test_applied_counts_the_new_text_against_the_filing() -> None:
     assert card_edit.applied("x a b c y", p)
     assert not card_edit.applied("a b c", {**p, "new_seen": 1})
     assert card_edit.applied("x y", {"old": "a b", "new": "", "new_seen": 0})
+
+
+def test_an_accepted_edit_whose_session_ended_reaches_the_next_session(sidecar) -> None:
+    """TASK-0770: "the session that asked, or the next one". The accepted edit
+    stays open while it waits for the agent, and its request still reaches
+    the next session started in the project (FEAT-0173's waiting answers)."""
+    from test_card_delivery import _start
+
+    port, note, _ = sidecar
+    card = _file(port, session_id="s-gone")[1]["card"]
+    status, body = _answer(port, card, "accept")
+    assert status == 200, body
+    assert body["card"]["status"] == "open" and body["card"]["delivery"]["state"] == "waiting"
+    _start(port, "s-next")
+    [delivery] = _get(port, "/api/cockpit/deliveries?session=s-next")["deliveries"]
+    assert delivery["prompt"].startswith("An earlier session in this project filed this card. Edwin accepted")
+    assert f"----- new text -----\n{NEW}\n" in delivery["prompt"]
+    assert note.read_text(encoding="utf-8") == REQ

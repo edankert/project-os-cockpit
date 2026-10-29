@@ -254,6 +254,20 @@ class CardStore:
         with self._lock:
             return [dict(i) for i in self._items]
 
+    def deliveries(self, state: str) -> list[dict[str, Any]]:
+        """Cards whose answer or lapse is in delivery `state`, the oldest
+        first (FEAT-0173). `waiting` is one no session has been given yet;
+        `sent` is one handed to a session as a delivery, whose `did` names it
+        in the tracker. Besides answered cards this takes a card that lapsed
+        (FEAT-0178) and an accepted edit still open while the agent applies it
+        (FEAT-0174): both carry a message for the session that asked."""
+        with self._lock:
+            found = [dict(i) for i in self._items
+                     if (i.get("answer") or i.get("lapse"))
+                     and (i.get("delivery") or {}).get("state") == state]
+        return sorted(found, key=lambda c: ((c.get("answer") or {}).get("at") or (c.get("lapse") or {}).get("at") or "",
+                                            c.get("created") or ""))
+
     # ---- answering ---------------------------------------------------------
 
     def answer(self, card_id: str, *, verb: str, option: Any = None, text: str = "",
@@ -387,20 +401,26 @@ def answer_words(card: dict[str, Any]) -> str:
     return f"{label}" + (f" — {'; '.join(pieces)}" if pieces else "")
 
 
-def delivery_text(card: dict[str, Any]) -> str:
-    """What the session that asked is told, typed in as its next prompt."""
+def delivery_text(card: dict[str, Any], to_session: str | None = None) -> str:
+    """What a session is told, typed in as its next prompt: the session that
+    asked, or, when it has ended, the next one started in the project
+    (FEAT-0173), which is told the card was an earlier session's."""
+    asked = card.get("session_id") or ""
+    earlier = bool(to_session and to_session != asked)
+    lead = "An earlier session in this project filed this card. " if earlier else ""
     if card.get("lapse") and not card.get("answer"):
-        return str(card["lapse"].get("delivery_text") or "")
+        return lead + str(card["lapse"].get("delivery_text") or "")
     # A kind that asks the session to do something, such as apply an accepted
     # edit (FEAT-0174), writes its own prompt on the answer.
     written = (card.get("answer") or {}).get("prompt")
     if isinstance(written, str) and written.strip():
-        return written
+        return lead + written
     # Who answered is the record's word for it (FEAT-0170): an unsigned
     # answer is an agent's, whatever it claims, and is never called Edwin's.
     by = str((card.get("answer") or {}).get("by") or "")
     who = "Edwin" if by.startswith("user:") else (by or "an agent")
-    return (f"{who} answered your card in the cockpit about {card.get('note_id')} "
+    whose = "a card an earlier session in this project filed" if earlier else "your card"
+    return (f"{who} answered {whose} in the cockpit about {card.get('note_id')} "
             f"(card {card.get('card_id')}): {card.get('title')}\n{answer_words(card)}\n"
             f"It is written into {card.get('note_id')} under \"Decision record\".")
 

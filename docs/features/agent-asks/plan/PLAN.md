@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: an agent asks you through the bar"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29

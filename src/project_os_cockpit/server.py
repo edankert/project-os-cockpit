@@ -49,6 +49,8 @@ from .claude_processes import running_claude_sessions
 from .agent_hooks import AgentSessionTracker
 from .status_diff import StatusTracker
 from .agent_hooks import MAX_BODY_BYTES as _AGENT_HOOK_MAX_BYTES
+from .agent_hooks import DELIVERY_REASON_ENDED as _DELIVERY_REASON_ENDED
+from .agent_hooks import PLUGIN_MARK as _PLUGIN_MARK
 from .events import ControlEvent, EventBus, FileEvent
 from .index import Index
 from . import inbox as inbox_mod
@@ -700,6 +702,14 @@ def _os_username() -> str:
     except Exception:  # noqa: BLE001 — no passwd entry; never fail a write over it
         return "unknown"
 
+
+#: How long after its last look an agent counts as still waiting on a card
+#: with `cockpit ask --wait` (FEAT-0173). The command looks every 2 s, so a
+#: command that stopped, or was stopped with Ctrl-C, is past this in 10 s and
+#: its answer is typed in as a prompt instead.
+CARD_WAITER_FRESH_SECONDS = 10.0
+
+
 def _make_handler(
     docs_root: Path, index: Index, bus: EventBus,
     *, cockpit_url: str = "",
@@ -751,6 +761,13 @@ def _make_handler(
     #: stopped: a card put away with Later comes back at the next pause.
     card_store = cards_mod.CardStore(project_root)
     last_pause: list[str | None] = [None]
+    #: Cards an agent is waiting on with `cockpit ask --wait`, by card ID, and
+    #: when it last asked (FEAT-0173). Its answer reaches the agent through
+    #: the command's output, so it is not also typed in as a prompt.
+    card_waiters: dict[str, float] = {}
+    #: One delivery of waiting answers at a time, so two sessions starting
+    #: together cannot both be given the same answer (FEAT-0173).
+    card_delivery_lock = threading.Lock()
 
     def _cards_on_note_change(ev: Any) -> None:
         """A card's kind may react when its note changes (FEAT-0174: an
@@ -765,25 +782,76 @@ def _make_handler(
         """Send an answer to the session that asked (FEAT-0172). A live
         session gets it as a delivery, which its plugin types in at its next
         pause; otherwise the card keeps the answer for the next session
-        (FEAT-0173).
+        (FEAT-0173, `deliver_waiting_answers`).
 
         Only a signed answer is delivered. A delivery types a prompt into a
         Claude session, and `POST /api/cockpit/deliveries` needs the shell's
         secret for that reason (FEAT-0159); an answer without it would be
         the same prompt by another door. It is still written into the note.
+
+        An agent still waiting with `cockpit ask --wait` reads the answer
+        from the command, so it is not typed in as well.
         """
         if not signed:
             return card_store.update(card["card_id"], delivery={"state": "not-sent", "reason": "unsigned"})
-        sid = card.get("session_id") or ""
-        message = cards_mod.delivery_text(card)
-        known = sid and any(s.get("session_id") == sid and s.get("live")
-                            for s in tracker.sessions_payload())
-        if not known:
-            return card_store.update(card["card_id"], delivery={"state": "waiting"})
-        delivery, reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
-        if delivery is None:
-            return card_store.update(card["card_id"], delivery={"state": "waiting", "reason": reason})
-        return card_store.update(card["card_id"], delivery={"state": "sent", "did": delivery.get("did")})
+        seen = card_waiters.pop(card["card_id"], None)
+        if seen is not None and time.monotonic() - seen <= CARD_WAITER_FRESH_SECONDS:
+            return card_store.update(card["card_id"], delivery={
+                "state": "not-sent", "reason": "the agent that asked was waiting for it (cockpit ask --wait)"})
+        with card_delivery_lock:
+            sid = card.get("session_id") or ""
+            message = cards_mod.delivery_text(card)
+            known = sid and any(s.get("session_id") == sid and s.get("live")
+                                for s in tracker.sessions_payload())
+            if not known:
+                return card_store.update(card["card_id"], delivery={"state": "waiting"})
+            delivery, reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
+            if delivery is None:
+                return card_store.update(card["card_id"], delivery={"state": "waiting", "reason": reason})
+            return card_store.update(card["card_id"], delivery={
+                "state": "sent", "did": delivery.get("did"), "session": sid})
+
+    def requeue_undelivered_answers() -> list[dict[str, Any]]:
+        """Put back to waiting each answer whose session ended before its
+        prompt was typed in (FEAT-0173). The tracker holds such a delivery
+        with the reason "the session ended" (FEAT-0158); it is cancelled, so
+        it cannot also run if that session is resumed. A delivery that was
+        already being submitted is left alone, because its turn may have run.
+        Call under `card_delivery_lock`. Returns the cards it changed."""
+        held = {d.get("did") for d in tracker.list_deliveries()
+                if d.get("state") == "held" and d.get("reason") == _DELIVERY_REASON_ENDED}
+        changed = []
+        for card in card_store.deliveries("sent"):
+            sent = card.get("delivery") or {}
+            if sent.get("did") not in held:
+                continue
+            tracker.cancel_delivery(sent["did"])
+            updated = card_store.update(card["card_id"], delivery={
+                "state": "waiting", "reason": "the session ended before the answer was typed in",
+                "after": {"session": sent.get("session") or card.get("session_id") or "", "did": sent["did"]}})
+            if updated:
+                changed.append(updated)
+        return changed
+
+    def deliver_waiting_answers(sid: str) -> list[dict[str, Any]]:
+        """Give a Claude session that just started every answer still
+        waiting for one, the oldest first (FEAT-0173). Each becomes a
+        delivery to it and is marked sent, naming the session. Returns the
+        cards it changed, for the caller to publish."""
+        with card_delivery_lock:
+            changed = requeue_undelivered_answers()
+            for card in card_store.deliveries("waiting"):
+                message = cards_mod.delivery_text(card, to_session=sid)
+                delivery, reason = tracker.add_delivery({"id": card["note_id"], "prompt": message}, sid)
+                if delivery is None:
+                    # The workspace's queue is full: the rest wait for the next session.
+                    break
+                bus.publish(ControlEvent("cockpit:delivery", delivery))
+                updated = card_store.update(card["card_id"], delivery={
+                    "state": "sent", "did": delivery.get("did"), "session": sid})
+                if updated:
+                    changed.append(updated)
+            return changed
 
     def sweep_card_lapses() -> list[dict[str, Any]]:
         """Lapse the cards that are due (FEAT-0178). A lapse is the
@@ -2078,6 +2146,23 @@ def _make_handler(
             # prompts addressed to it (FEAT-0158).
             for delivery in tracker.take_delivery_changes():
                 bus.publish(ControlEvent("cockpit:delivery", delivery))
+            # An answer to a card whose session has ended goes to the next
+            # Claude session started here (FEAT-0173). Only a session the
+            # cockpit plugin speaks for can have a prompt submitted, so only
+            # its own SessionStart counts; a compaction is the same session
+            # carrying on, not a new one. A session that ended puts back what
+            # it was given and never typed in.
+            hook_event = body.get("hook_event_name")
+            if outcome.get("ok") and body.get("agent") == "claude":
+                changed: list[dict[str, Any]] = []
+                if (hook_event == "SessionStart" and body.get(_PLUGIN_MARK) is True
+                        and body.get("source") != "compact" and body.get("session_id")):
+                    changed = deliver_waiting_answers(str(body["session_id"]))
+                elif hook_event == "SessionEnd":
+                    with card_delivery_lock:
+                        changed = requeue_undelivered_answers()
+                for card in {c["card_id"]: c for c in changed}.values():
+                    bus.publish(ControlEvent("cockpit:card", card))
             # A call that ran, a main-loop turn that ended or began, or a
             # session that ended leaves no permission prompt to answer
             # (FEAT-0159). A prompt refused with Esc in the terminal sends no
@@ -2933,11 +3018,27 @@ def _make_handler(
         def _serve_cards(self) -> None:
             """``GET /api/cockpit/cards`` — the cards the bar shows, oldest
             first, each saying whether its note changed since it was asked.
-            With ``?all=1``, every card, answered ones too."""
+            With ``?all=1``, every card, answered ones too.
+
+            With ``?card_id=<id>``, that one card as ``{card}``, or 404: what
+            ``cockpit ask --wait`` reads until the card is answered. It adds
+            ``&waiting=1``, which marks the asking agent as still waiting, so
+            its answer is not also typed in as a prompt (FEAT-0173)."""
             if not self._require_loopback("cards"):
                 return
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             sweep_card_lapses()
+            card_id = (query.get("card_id") or [""])[0].strip()
+            if card_id:
+                card = card_store.get(card_id)
+                if card is None:
+                    self._respond_json({"ok": False, "error": f"no card {card_id!r}"},
+                                       status=HTTPStatus.NOT_FOUND)
+                    return
+                if (query.get("waiting") or [""])[0] == "1" and card.get("status") in cards_mod.LIVE:
+                    card_waiters[card_id] = time.monotonic()
+                self._respond_json({"ok": True, "card": card})
+                return
             if (query.get("all") or [""])[0] == "1":
                 self._respond_json({"cards": card_store.all()})
                 return
