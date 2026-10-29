@@ -224,3 +224,37 @@ def test_the_next_request_after_an_answer_sees_the_note_it_wrote(sidecar) -> Non
     assert _answer(port, card, "accept")[0] == 200
     after = _get(port, "/api/notes/actions?id=REQ-0201")["actions"]
     assert after != before, "the next read still sees the requirement as it was before the answer"
+
+
+def _design(docs: Path, status: str) -> str:
+    rel = f"designs/DES-0501-Round-{status}.md"
+    path = docs / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_note("design", "DES-0501", status), encoding="utf-8")
+    return rel
+
+
+def test_an_accept_card_on_a_proposed_design_offers_accept_and_decline_and_accepts(sidecar) -> None:
+    """The review of FEAT-0174: `accept` cards on a design were unchecked.
+    A design at `proposed` has the status row's two moves."""
+    port, docs, server = sidecar
+    rel = _design(docs, "proposed")
+    _seen(server, docs, rel)
+    status, body = _file(port, "DES-0501")
+    assert status == 200, body
+    p = body["card"]["payload"]
+    assert p["type"] == "design" and p["review"] is False
+    assert [(m["verb"], m["to"], m["answer"]) for m in p["moves"]] == [
+        ("Accept", "accepted", "accept"), ("Decline", "cancelled", "decline")]
+    assert _answer(port, body["card"], "accept")[0] == 200
+    assert _status(docs, rel) == "accepted"
+    assert "> [!note] Accept — " in _text(docs, rel)
+
+
+def test_an_accept_card_on_a_design_at_another_status_is_refused_with_the_reason(sidecar) -> None:
+    port, docs, server = sidecar
+    rel = _design(docs, "accepted")
+    _seen(server, docs, rel)
+    status, body = _file(port, "DES-0501")
+    assert status == 400 or status == 422 or status >= 400, body
+    assert "accepted" in str(body) and "no human move" in str(body)

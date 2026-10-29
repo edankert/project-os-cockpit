@@ -280,3 +280,89 @@ def test_an_accepted_edit_whose_session_ended_reaches_the_next_session(sidecar) 
     assert delivery["prompt"].startswith("An earlier session in this project filed this card. Edwin accepted")
     assert f"----- new text -----\n{NEW}\n" in delivery["prompt"]
     assert note.read_text(encoding="utf-8") == REQ
+
+
+# ---- the review of FEAT-0174: edits that only cut words, and a deleted note ----
+
+
+def test_filing_records_how_often_each_text_was_already_there(sidecar) -> None:
+    port, _note, _ = sidecar
+    p = _file(port, payload={"old": "neither ads nor unlimited puzzles", "new": "neither ads"})[1]["card"]["payload"]
+    assert (p["old_seen"], p["new_seen"]) == (1, 1), "the new text is already inside the old one"
+
+
+@pytest.mark.parametrize("old,new", [
+    ("neither ads nor unlimited puzzles", "neither ads"),   # words cut from the end
+    ("unlimited puzzles.", "unlimited puzzles"),            # a full stop dropped
+])
+def test_an_accepted_edit_that_only_cuts_words_closes_the_card(sidecar, old, new) -> None:
+    """The reviewers' defect: the new text was counted at filing inside the
+    old one, so its count never rose and the card waited for ever."""
+    port, note, server = sidecar
+    card = _file(port, payload={"old": old, "new": new})[1]["card"]
+    _answer(port, card, "accept")
+    assert _showing(port)[0]["payload"]["state"] == "waiting"
+    _write(server, note, REQ.replace(old, new))
+    assert _showing(port) == [], "the card closes once the old text is gone where the new text stands"
+    [closed] = _get(port, "/api/cockpit/cards?all=1")["cards"]
+    assert closed["status"] == "answered" and closed["payload"]["state"] == "applied"
+
+
+def test_a_cut_edit_does_not_close_while_the_old_text_is_still_there(sidecar) -> None:
+    port, note, server = sidecar
+    card = _file(port, payload={"old": "neither ads nor unlimited puzzles", "new": "neither ads"})[1]["card"]
+    _answer(port, card, "accept")
+    _write(server, note, REQ + "\nAn unrelated line.\n")
+    assert _showing(port)[0]["payload"]["state"] == "waiting"
+
+
+@pytest.mark.parametrize("p,text,expected", [
+    # new inside old: the dog example from the review
+    ({"old": "The dog barks loudly at night", "new": "The dog barks", "new_seen": 1, "old_seen": 1},
+     "The dog barks loudly at night", False),
+    ({"old": "The dog barks loudly at night", "new": "The dog barks", "new_seen": 1, "old_seen": 1},
+     "The dog barks", True),
+    # the whole passage deleted instead: the new text was lost, so not applied
+    ({"old": "The dog barks loudly at night", "new": "The dog barks", "new_seen": 1, "old_seen": 1},
+     "Nothing here", False),
+    # old inside new: the old text stays; only the new count shows it
+    ({"old": "neither ads", "new": "neither ads nor x", "new_seen": 0, "old_seen": 1}, "neither ads", False),
+    ({"old": "neither ads", "new": "neither ads nor x", "new_seen": 0, "old_seen": 1}, "neither ads nor x", True),
+    # an ordinary rewording needs the new text and the old one gone
+    ({"old": "cat", "new": "dog", "new_seen": 0, "old_seen": 1}, "a cat", False),
+    ({"old": "cat", "new": "dog", "new_seen": 0, "old_seen": 1}, "a cat and a dog", False),
+    ({"old": "cat", "new": "dog", "new_seen": 0, "old_seen": 1}, "a dog", True),
+    # a deletion
+    ({"old": "x y", "new": "", "new_seen": 0, "old_seen": 1}, "x y z", False),
+    ({"old": "x y", "new": "", "new_seen": 0, "old_seen": 1}, "z", True),
+    # a card filed before old_seen existed still works
+    ({"old": "cat", "new": "dog", "new_seen": 0}, "a dog", True),
+    ({"old": "a b", "new": "a b c", "new_seen": 0}, "a b c", True),
+    ({"old": "a b c", "new": "a b", "new_seen": 1}, "a b", True),
+])
+def test_applied_for_each_shape_of_edit(p, text, expected) -> None:
+    assert card_edit.applied(text, p) is expected
+
+
+def test_a_waiting_edit_whose_note_is_deleted_is_withdrawn_and_says_why(sidecar) -> None:
+    port, note, server = sidecar
+    card = _file(port)[1]["card"]
+    _answer(port, card, "accept")
+    note.unlink()
+    rel = note.relative_to(server.docs_root).as_posix()
+    server.bus.publish(FileEvent(kind="deleted", rel_path=rel, abs_path=note))
+    assert _showing(port) == [], "the card is not left waiting for a note that is gone"
+    [closed] = _get(port, "/api/cockpit/cards?all=1")["cards"]
+    assert closed["status"] == "withdrawn"
+    assert closed["payload"]["state"] == "note-gone" and closed["payload"]["note_gone"]
+
+
+def test_a_note_rewritten_in_place_is_not_taken_for_a_deleted_one(sidecar) -> None:
+    """An editor that saves by delete-and-rename emits `deleted` for a file
+    that is back by the time the card looks."""
+    port, note, server = sidecar
+    card = _file(port)[1]["card"]
+    _answer(port, card, "accept")
+    rel = note.relative_to(server.docs_root).as_posix()
+    server.bus.publish(FileEvent(kind="deleted", rel_path=rel, abs_path=note))
+    assert _showing(port)[0]["payload"]["state"] == "waiting"

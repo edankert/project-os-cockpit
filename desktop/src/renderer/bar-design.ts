@@ -5,7 +5,8 @@
 // The round's HTML page is framed in the centre pane by the viewer, as any
 // framed page is (ADR-0042), so no step opens a web browser. The bar holds
 // the boards, the chosen one, the numbered comments pinned to boards, and
-// Send. A click on a board's button pins a comment to it.
+// Send. A board's own button chooses it; its Comment button pins a comment
+// to it and leaves the choice alone.
 //
 // The framed page is sandboxed, so a click inside it cannot reach the
 // cockpit. Pinning from a click on the page itself waits for the frame-to-
@@ -38,10 +39,14 @@ function barDesignBody(card: BarCard, draft: BarDraft): string {
   const boards = barDesignPayload(card).boards ?? [];
   const s = barDesignState(draft);
   const counts = boards.map((_, k) => s.comments.filter((c) => c.board === k + 1).length);
+  // Two buttons per board: the board itself chooses it, and "Comment" pins a
+  // comment to it. Commenting never changes which board is chosen.
   const chips = boards.map((b, k) =>
-    `<button type="button" class="bar-opt bar-board${s.board === k + 1 ? ' sel' : ''}" data-bar-kind="board" data-board="${k + 1}"`
-    + ` title="Choose board ${barEsc(b)} and pin a comment to it"><kbd>${k + 1}</kbd>${barEsc(b)}`
-    + `${counts[k] ? `<span class="bar-board-n">${counts[k]}</span>` : ''}</button>`).join('');
+    `<span class="bar-board-pair"><button type="button" class="bar-opt bar-board${s.board === k + 1 ? ' sel' : ''}" data-bar-kind="choose" data-board="${k + 1}"`
+    + ` title="Choose board ${barEsc(b)}"><kbd>${k + 1}</kbd>${barEsc(b)}`
+    + `${counts[k] ? `<span class="bar-board-n">${counts[k]}</span>` : ''}</button>`
+    + `<button type="button" class="bar-opt bar-board-comment" data-bar-kind="board" data-board="${k + 1}"`
+    + ` title="Pin a comment to board ${barEsc(b)}; the chosen board stays as it is">Comment</button></span>`).join('');
   const name = s.board ? boards[s.board - 1] ?? '' : '';
   const n = s.comments.length;
   const sum = `<div class="bar-design-sum">${name ? `Board <b>${barEsc(name)}</b> chosen` : 'No board chosen yet'}`
@@ -76,8 +81,9 @@ function barDesignKey(card: BarCard, draft: BarDraft, key: string): BarDraft | n
   if (key === 'Escape') return s.pin ? barDesignWith(draft, { pin: 0, text: '' }) : null;
   if (key === 'p') return s.board ? barDesignWith(draft, { pin: s.board, text: '' }) : null;
   if (/^[1-9]$/.test(key) && Number(key) <= boards.length) {
-    const n = Number(key);
-    return barDesignWith(draft, { board: s.board === n ? 0 : n });
+    // A number chooses that board. Pressing the chosen board's number again
+    // keeps it chosen; choosing another number moves the choice.
+    return barDesignWith(draft, { board: Number(key) });
   }
   return null;
 }
@@ -87,8 +93,10 @@ function barDesignClick(card: BarCard, draft: BarDraft, target: HTMLElement): Ba
   const s = barDesignState(draft);
   if (target.dataset.barKind === 'pin') return s.board ? barDesignWith(draft, { pin: s.board, text: '' }) : null;
   const n = Number(target.dataset.board || 0);
-  if (n >= 1 && n <= boards.length) return barDesignWith(draft, { board: n, pin: n, text: '' });
-  return null;
+  if (n < 1 || n > boards.length) return null;
+  if (target.dataset.barKind === 'choose') return barDesignWith(draft, { board: n });
+  // "Comment" on a board opens its comment box and leaves the choice alone.
+  return barDesignWith(draft, { pin: n, text: '' });
 }
 
 function barDesignAnswerBody(draft: BarDraft, verb: string): Record<string, unknown> {

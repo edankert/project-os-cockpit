@@ -14,9 +14,10 @@ leaves the text alone. Change sends Edwin's words back as a revised proposal.
 The card's `payload` holds the edit and its state:
 
 - `old`, `new`: the texts, exactly as the note's file has them.
-- `new_seen`: how often the new text was already in the note when the card
-  was filed, so a new text that is a common phrase does not close the card
-  before the agent has done anything.
+- `new_seen`, `old_seen`: how often the new and the old text were in the
+  note when the card was filed, so a new text that is a common phrase does
+  not close the card before the agent has done anything, and a new text that
+  is part of the old one (words cut) still closes it (`applied`).
 - `state`: `proposed`; `gone` when the old text is no longer in the note
   (it moved or was edited after the card was filed, FEAT-0174 open question
   2), in which case the bar says so and draws nothing; `waiting` once
@@ -53,13 +54,32 @@ def _read(docs_root: Any, note_rel: str) -> str:
 
 
 def applied(text: str, payload: dict[str, Any]) -> bool:
-    """Whether the note now holds the proposal: the new text appears more
-    often than it did when the card was filed, or, for a deletion, the old
-    text is gone."""
+    """Whether the note now holds the proposal.
+
+    Filing counts how often each text was already in the note (`new_seen`,
+    `old_seen`), because a text can be in the note before the agent does
+    anything. A card filed before `old_seen` existed has the one old text the
+    filing required, so `old_seen` defaults to 1.
+
+    - A deletion (`new` empty): the old text is gone.
+    - The new text is part of the old (words cut): the new text was counted
+      at filing inside the old one, so its count cannot rise. The edit is
+      applied once the old text is gone and the new text has not been lost.
+    - The old text is part of the new (words added): the old text stays, so
+      only the new text's count can show it rising.
+    - Any other rewording: the new text's count rose and the old text is gone.
+    """
     new = str(payload.get("new") or "")
-    if new:
-        return text.count(new) > int(payload.get("new_seen") or 0)
-    return str(payload.get("old") or "") not in text
+    old = str(payload.get("old") or "")
+    new_seen = int(payload.get("new_seen") or 0)
+    old_seen = int(payload.get("old_seen") or 1)
+    if not new:
+        return old not in text
+    if new in old:
+        return text.count(old) < old_seen and text.count(new) >= new_seen
+    if old in new:
+        return text.count(new) > new_seen
+    return text.count(new) > new_seen and text.count(old) < old_seen
 
 
 def check(raw: dict[str, Any], ctx: cards_mod.FileContext) -> dict[str, Any]:
@@ -82,16 +102,23 @@ def check(raw: dict[str, Any], ctx: cards_mod.FileContext) -> dict[str, Any]:
     if found > 1:
         raise cards_mod.CardError(
             f"the old text appears {found} times in {ctx.note_id}; quote enough of it to name one place")
-    return {"old": old, "new": new, "new_seen": text.count(new) if new else 0, "state": "proposed"}
+    return {"old": old, "new": new, "new_seen": text.count(new) if new else 0,
+            "old_seen": found, "state": "proposed"}
 
 
 def changed(card: dict[str, Any], text: str | None, store: cards_mod.CardStore) -> dict[str, Any] | None:
     """The note changed: close an accepted edit the agent has applied, and say
     whether a proposed edit's old text is still there to be drawn."""
-    if text is None:
-        return None
     payload = dict(card.get("payload") or {})
     state = payload.get("state") or "proposed"
+    if text is None:
+        # The note is gone from its path (deleted, or moved): there is nothing
+        # left to draw or to apply, so the card is withdrawn and says why
+        # (the review of FEAT-0174). A note that was only saved atomically is
+        # readable again by now and takes the ordinary path below.
+        store.update(card["card_id"], payload={**payload, "state": "note-gone",
+                                               "note_gone": cards_mod._iso(cards_mod._now())})
+        return store.finish(card["card_id"], "withdrawn")
     if state == "waiting":
         if not applied(text, payload):
             return None

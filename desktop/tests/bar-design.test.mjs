@@ -52,25 +52,44 @@ test('the bar shows the boards, the chosen one, the comment count and Send', () 
   const d1 = k.key(round, d0, '2');
   html = bar.barCardHtml(round, 0, 1, d1);
   assert.match(html, /Board <b>B — a card that grows<\/b> chosen · 0 comments/);
-  assert.match(html, /bar-board sel" data-bar-kind="board" data-board="2"/);
-  assert.equal(k.key(round, d1, '2').extra.board, 0, 'the same number again unchooses');
+  assert.match(html, /bar-board sel" data-bar-kind="choose" data-board="2"/);
+  assert.equal(k.key(round, d1, '2').extra.board, 2, 'the same number again keeps it chosen');
+  assert.equal(k.key(round, d1, '3').extra.board, 3, 'another number moves the choice');
   assert.equal(k.key(round, d0, '4'), null, 'a board the round does not have');
 });
 
-test('a click on a board pins a numbered comment to it', () => {
+test('commenting on a board pins a numbered comment and leaves the chosen board alone', () => {
   const k = bar.barKind(round);
-  let d = k.click(round, bar.barEmptyDraft(round), el({ barKind: 'board', board: '3' }));
-  assert.equal(d.extra.board, 3, 'the click chooses the board');
+  let d = k.click(round, bar.barEmptyDraft(round), el({ barKind: 'choose', board: '2' }));
+  assert.equal(d.extra.board, 2, 'the board button chooses it');
+  assert.ok(!d.extra.pin, 'and opens no comment box');
+  d = k.click(round, d, el({ barKind: 'board', board: '3' }));
+  assert.equal(d.extra.board, 2, 'the Comment button of board C leaves B chosen');
+  assert.equal(d.extra.pin, 3);
   let html = bar.barCardHtml(round, 0, 1, d);
   assert.match(html, /<input type="text" class="bar-design-text" data-bar-kind-text value="" placeholder="Comment 1 on board C — a drawer">/);
   d = k.key(round, { ...d, extra: { ...d.extra, text: 'Closer to the terminal.' } }, 'Enter');
   d = k.click(round, d, el({ barKind: 'board', board: '1' }));
+  assert.equal(d.extra.board, 2, 'commenting on A leaves B chosen too');
   d = k.key(round, { ...d, extra: { ...d.extra, text: '  Keep the quiet line.  ' } }, 'Enter');
   html = bar.barCardHtml(round, 0, 1, d);
   assert.doesNotMatch(html, /data-bar-kind-text/, 'Enter closes the box');
-  assert.match(html, /Board <b>A — one line<\/b> chosen · 2 comments/);
+  assert.match(html, /Board <b>B — a card that grows<\/b> chosen · 2 comments/);
   assert.match(html, /<ol class="bar-design-comments"><li><span class="bar-design-on">C — a drawer<\/span> Closer to the terminal\.<\/li><li><span class="bar-design-on">A — one line<\/span> Keep the quiet line\.<\/li><\/ol>/);
   assert.match(html, /data-board="3"[^>]*>.*?<span class="bar-board-n">1<\/span>/);
+  assert.equal(k.click(round, d, el({ barKind: 'board', board: '9' })), null, 'a board the round does not have');
+});
+
+test('either order of choosing and commenting leaves Send able to go', () => {
+  const k = bar.barKind(round);
+  // Comment first, choose after: the choice is the last one made, not the last commented.
+  let d = k.click(round, bar.barEmptyDraft(round), el({ barKind: 'board', board: '1' }));
+  d = k.key(round, { ...d, extra: { ...d.extra, text: 'x' } }, 'Enter');
+  assert.equal(d.extra.board ?? 0, 0, 'commenting alone chooses nothing');
+  d = k.key(round, d, '2');
+  d = k.key(round, d, '2');
+  assert.equal(d.extra.board, 2, 'pressing the chosen number again does not unchoose it');
+  assert.equal(JSON.parse(JSON.stringify(bar.barAnswerBody(round, d, 'accept'))).payload.board, 2);
 });
 
 test('p pins to the chosen board, Escape closes the box, and an empty comment pins nothing', () => {
@@ -122,4 +141,18 @@ test('a feature at review is accepted or sent back, never declined', () => {
   const html = bar.barCardHtml(feat, 0, 1, bar.barEmptyDraft(feat));
   assert.match(html, /Accept records your review and asks the agent to close it out/);
   assert.deepEqual(labels(html), ['accept:Accept', 'change:Change', 'later:Later']);
+});
+
+test('an item with only its own moves offers no Accept until one is picked', () => {
+  const only = { ...issue, payload: { ...issue.payload, moves: [{ verb: 'Defer', to: 'deferred', answer: 'option' }] } };
+  const d0 = bar.barEmptyDraft(only);
+  let html = bar.barCardHtml(only, 0, 1, d0);
+  assert.deepEqual(labels(html), ['change:Change', 'later:Later'], 'Accept would be refused by the server');
+  assert.match(html, /Pick a move below to enable Accept/);
+  const picked = bar.barKind(only).key(only, d0, '1');
+  html = bar.barCardHtml(only, 0, 1, picked);
+  assert.deepEqual(labels(html), ['accept:Defer', 'change:Change', 'later:Later']);
+  assert.doesNotMatch(html, /Pick a move below/);
+  // With a forward move too, Accept needs no pick.
+  assert.deepEqual(labels(bar.barCardHtml(issue, 0, 1, bar.barEmptyDraft(issue)))[0], 'accept:Accept');
 });

@@ -36,10 +36,13 @@ function barItemBody(card: BarCard, draft: BarDraft): string {
     .map((m) => `${barEsc(m.answer === 'accept' ? 'Accept' : 'Decline')} makes it <b>${barEsc(m.to)}</b>`);
   const what = `<div class="bar-item-what">${barEsc(card.note_id)} is ${barEsc(p.status || '')}. ${said.join('; ')}${said.length ? '. ' : ''}Change sends it back with one line.</div>`;
   const chosen = barItemChosen(draft);
-  const own = barItemOwn(card).map((m, k) =>
+  const ownMoves = barItemOwn(card);
+  const hint = !moves.some((m) => m.answer === 'accept') && ownMoves.length && !chosen
+    ? '<div class="bar-item-what">Pick a move below to enable Accept: it has no move of its own.</div>' : '';
+  const own = ownMoves.map((m, k) =>
     `<button type="button" class="bar-opt${chosen === m.verb ? ' sel' : ''}" data-bar-kind="move" data-move="${barEsc(m.verb)}">`
     + `<kbd>${k + 1}</kbd>${barEsc(m.verb)} → ${barEsc(m.to)}</button>`).join('');
-  return what + (own ? `<div class="bar-opts">${own}</div>` : '');
+  return what + hint + (own ? `<div class="bar-opts">${own}</div>` : '');
 }
 
 /** The answers that move something here: Accept (named after a picked own
@@ -50,7 +53,7 @@ function barItemAnswers(card: BarCard, draft: BarDraft, all: BarAnswer[]): BarAn
   const chosen = barItemChosen(draft);
   return all
     .filter((a) => a.verb === 'change' || a.verb === 'later'
-      || (a.verb === 'accept' && (p.review || has('accept') || barItemOwn(card).length > 0))
+      || (a.verb === 'accept' && (p.review || has('accept') || (barItemOwn(card).length > 0 && !!chosen)))
       || (a.verb === 'decline' && !p.review && has('decline')))
     .map((a) => (a.verb === 'accept' && chosen ? { ...a, label: chosen } : a));
 }
