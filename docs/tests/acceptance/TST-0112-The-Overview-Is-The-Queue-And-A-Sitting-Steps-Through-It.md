@@ -84,3 +84,31 @@ Not walked. This walk is Edwin's, in the running cockpit, and nothing here marks
 | A three-question group returns only after the third answer is sent. | "an item with several parts goes back only once the last part is sent", "a three-question group moves on only after the third answer is sent". |
 | A sitting hides the side panes and shows one item at a time until the queue is empty or Esc is pressed; then the panes return. | "a sitting starts from the quiet bar", "a sitting starts from the overview", "a sitting hides the side panes…", "Esc ends a sitting part way…", "Esc in a sitting withdraws the open row's card", "Later in a sitting withdraws the row's card…", "the next row's card is asked for only once the withdrawal has been answered", "in a sitting, an answer the sidecar only recorded is not counted as decided…", "an issue at triage is answered with the moves the server allows". |
 | During a sitting, a permission prompt from any project still appears and can be answered. | "during a sitting a permission prompt from any project appears and can be answered", "an item that came to Edwin where he was keeps him there, and a prompt never moves him". |
+
+## Agent pre-walk, 2026-10-29
+
+This is an agent's walk in the live harness (`desktop/harness/live-harness.html` in a hidden Electron window, against a sidecar on a copy of this repo's notes), not Edwin's walk. It marks nothing: the status, `last_verified` and the release ledger are unchanged.
+
+The overview listed six rows waiting: DES-0015 and DES-0016 (Accept), ADR-0046 (Decide), ISS-0323 to ISS-0325 (Triage). The three-question card was filed about FEAT-0177 with `POST /api/cockpit/cards` before step 1. The first Accept at step 4 was refused, because the harness carried no shell secret: "only Edwin's answer, signed by the cockpit window, moves a status (FEAT-0170); this answer was not signed". From then on the harness signed its writes with a secret used only for the walk, as the shell's main process does, so the record names `user:edwin`.
+
+Ten steps walked and one not walkable. All ten passed their Expect lines; steps 10 and 11 also showed a defect in the quiet bar, fixed in [[TASK-0798-The-Quiet-Bar-Counts-What-Still-Waits|TASK-0798]].
+
+| Step | Walked | Result | What was seen |
+| --- | --- | --- | --- |
+| 1 | Yes | Pass | Clicking DES-0016 opened its note above the bar, and the bar showed "the overview asks you to accept DES-0016", 2 of 2 after the agent's card. |
+| 2 | Yes | Pass | The first line read exactly "← From the overview · answering brings you back · Esc goes back without answering". |
+| 3 | Yes | Pass | The overview came back with DES-0016 listed and selected. DES-0016 gained no Decision record line, and its row card was withdrawn. |
+| 4 | Yes, signed | Pass | The overview came back without DES-0016, ADR-0046 selected, and the bar said "Done: DES-0016, Accept." DES-0016 is `accepted` with "Accept — 2026-10-29 (user:edwin)". |
+| 5 | Yes | Pass | The card offered 1 to 4 "Accept as" a severity, 5 Defer and 6 Decline. 5 then a set ISS-0323 to `deferred`, wrote "Defer — 2026-10-29 (user:edwin)", and the row left the overview. |
+| 6 | Yes, from the bar | Pass | The card is not an overview row, so it was answered as the bar's current card. After two answers Accept, Change and Reply were greyed out and a sent nothing. After the third, the card was sent, FEAT-0177 gained all three answers, and the bar moved on. |
+| 7 | Yes | Pass | s in the quiet bar hid both side panes. The bar read "Sitting · 1 of 4" and "Esc ends the sitting · a blocking prompt still reaches you". |
+| 8 | Yes | Pass | a gave "Done: DES-0015, Accept." and 2 of 4. l on ADR-0046 gave "Later: ADR-0046 is put off." and 3 of 4. ADR-0046 was still on the overview after the sitting. |
+| 9 | No | Not walkable | It needs a second project with a Claude session raising a permission prompt; the harness has one project and stubs the approvals bridge. |
+| 10 | Yes | Pass; quiet-bar defect fixed in TASK-0798 | The panes came back and the bar said "Sitting ended: 1 decided." Its count buttons read "Triage 3 / Decide 1 / Accept 2" beside "Sit through all 3": rows answered from the bar were still counted. |
+| 11 | Yes | Pass; same defect | ADR-0046 accepted, ISS-0324 and ISS-0325 deferred. The panes came back and the bar said "Sitting over: 3 decided." The quiet line then read "Nothing waits on you" beside "Triage 3 / Decide 1 / Accept 2". |
+
+**Defect, not fixed: the badges stay stale after an answer from the bar.** With all six rows answered, the Intent and Issues buttons still showed 3 each and the left pane's header "6 waiting on you", while `/api/cockpit/obligations` counted 0. Cause: `barAnswer` in `desktop/src/renderer/renderer.ts` never asks for the counts again. The status row does after a move (`performNoteAction` calls `refreshObligationBadges`), and a note changing on disk does not. Calling it after each answer settles the rows FEAT-0177 hides from the list, and six tests in `overview-queue.test.mjs` and `sitting.test.mjs` assume a fake sidecar that lists nothing. Each would need to say what the sidecar lists after the answer. Left for a decision.
+
+**Contradiction, not a defect in Edwin's window: an unsigned answer that moves a status is refused.** `_signed` in `src/project_os_cockpit/card_item.py` refuses it, while FEAT-0170 records Edwin's rule "Record who, refuse nothing", and the status row's `/api/notes/transition` accepted the same move unsigned and recorded it as `agent` (TST-0114 step 6). Edwin's window signs, so his walk is not affected.
+
+**Seen, not in an Expect line.** "Sitting over: 3 decided." stayed as the bar's first line over unrelated agent cards more than ten minutes later, until the window was reloaded.

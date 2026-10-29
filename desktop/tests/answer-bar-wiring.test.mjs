@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cut } from './queue-harness.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, '..', 'dist', 'renderer');
@@ -70,6 +71,7 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
     workspaces: [{ id: 'ws1', name: 'your-puzzle' }],
     phaseListItems: [],
     phaseSitCount: () => 0,
+    phaseListVisible: (items) => items ?? [],
     // The overview queue's hooks live outside the bar's block (FEAT-0177).
     queueAnswered: () => {}, queueDispatch: () => {}, queueFollowWorkspace: () => {}, queuePlaceBar: () => {},
     queueHoldsPage: () => false, queueFocusSelected: () => {}, queueCurrentRows: () => [],
@@ -242,6 +244,33 @@ test('a question asked while Edwin reads the lapsed cards is shown, not hidden b
   assert.match(t.bar.innerHTML, /A fresh question\?/);
   assert.equal(t.api.barState.showLapsed, false);
   assert.match(t.bar.innerHTML, /1 more lapsed into the agent's assumption/, 'the lapsed card is still counted');
+});
+
+test('a note opened for a card is scrolled to its passage, not to the top', async () => {
+  // TASK-0799, found walking TST-0114 step 2 in the harness: the quote was
+  // marked, then the next frame of `applyScrollTarget` set the top again.
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const fn = cut(renderer, 'applyScrollTarget');
+  const scrolled = [];
+  const passage = { scrollIntoView: (o) => scrolled.push(o) };
+  const view = (marked) => ({ scrollTop: 500, querySelector: (sel) => (marked && sel.includes('mark.bar-passage') ? passage : null) });
+  const run = (docView, fromHistory, keepScroll) => {
+    const frames = [];
+    const apply = new Function('docView', 'requestAnimationFrame', 'scrollPositions', 'CSS', `${fn}\nreturn applyScrollTarget;`)(
+      docView, (cb) => frames.push(cb), new Map([['a.md', 120]]), { escape: (s) => s });
+    apply('a.md', null, fromHistory, keepScroll);
+    frames.forEach((cb) => cb());
+    return docView;
+  };
+  assert.equal(run(view(true), false).scrollTop, 500, 'the top was set over the passage');
+  assert.deepEqual(scrolled, [{ block: 'center' }], 'the passage was not scrolled into view');
+  // Without a passage, a new note opens at the top; history and a held
+  // position still win over the passage.
+  assert.equal(run(view(false), false).scrollTop, 0);
+  scrolled.length = 0;
+  assert.equal(run(view(true), true).scrollTop, 120);
+  assert.equal(run(view(true), false, 42).scrollTop, 42);
+  assert.deepEqual(scrolled, []);
 });
 
 test('switching project leaves the lapsed view', async () => {

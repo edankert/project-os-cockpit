@@ -365,3 +365,26 @@ test('a return selects among the counted rows, as "Sit through all N" counts the
   await openRow(r, 'REQ-0032');
   assert.deepEqual(plain(r.get('queueState').from.rows), ['REQ-0041', 'DES-0017', 'ADR-0026', 'ISS-0300', 'REQ-0032']);
 });
+
+test('a quiet bar drawn before the overview\'s rows arrive offers their count buttons once they do', async () => {
+  // TASK-0798, found walking TST-0114 step 1 in the harness: the overview
+  // offered "Sit through all 6" while the quiet bar offered nothing.
+  const w = await makeWindow({ items: [] });
+  w.call('paintBar()');
+  assert.doesNotMatch(w.bar.innerHTML, /data-bar-start/);
+  w.set('listed', ITEMS);
+  await w.call('refreshObligationBadges()');
+  assert.match(w.bar.innerHTML, /data-bar-start="Approve">Approve 1</, 'the bar was not drawn again when the rows arrived');
+  assert.match(w.bar.innerHTML, /Sit through all 4/);
+});
+
+test('the quiet bar\'s count buttons leave out the rows answered from the bar, as the sitting\'s count does', async () => {
+  // TASK-0798, found walking TST-0112 steps 10 and 11: "Triage 3 / Accept 2"
+  // beside "Sit through all 4", and beside "Nothing waits on you" at the end.
+  const w = await makeWindow();
+  w.call('phaseListHide("p1", "DES-0017")');
+  w.call('paintBar()');
+  assert.match(w.bar.innerHTML, /Sit through all 3/);
+  assert.doesNotMatch(w.bar.innerHTML, /data-bar-start="Accept"/, 'a row answered from the bar is still counted');
+  assert.match(w.bar.innerHTML, /data-bar-start="Approve">Approve 1</);
+});

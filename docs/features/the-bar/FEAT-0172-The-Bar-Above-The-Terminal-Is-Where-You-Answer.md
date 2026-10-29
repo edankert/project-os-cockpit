@@ -22,6 +22,8 @@ tasks:
   - "[[TASK-0761-Each-Card-Kind-Plugs-Into-The-Bar-In-One-Place]]"
   - "[[TASK-0762-The-Bars-Acceptance-Check-Is-Written-And-Walked]]"
   - "[[TASK-0787-The-Reviews-Findings-Are-Fixed]]"
+  - "[[TASK-0798-The-Quiet-Bar-Counts-What-Still-Waits]]"
+  - "[[TASK-0799-A-Cards-Note-Opens-Scrolled-To-Its-Passage]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
