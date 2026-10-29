@@ -13,6 +13,7 @@ survives every cockpit answer, is the plugin's and is tested in
 
 from __future__ import annotations
 
+import getpass
 import json
 import os
 import re
@@ -86,7 +87,10 @@ def test_an_agent_other_than_the_principal_cannot_answer_even_with_the_secret(tm
 
 def test_the_principal_may_answer_with_the_secret(tmp_path: Path):
     """Edwin, 2026-10-14: a delegated principal keeps the right to answer.
-    It can only do so through something that holds the secret."""
+    It can only do so through something that holds the secret, and since
+    TASK-0785 an answer carrying the secret is recorded under the OS user
+    whatever its body names: no caller holding the secret sends
+    `agent:principal`, so the body's name is not taken."""
     docs = _make_workspace(tmp_path)
     approval_id = ApprovalStore(docs.parent).ask(
         session_id="s-1", tool="Bash", tool_input={"command": "ls"}, tool_use_id="t-1")["approval_id"]
@@ -94,7 +98,7 @@ def test_the_principal_may_answer_with_the_secret(tmp_path: Path):
     try:
         status, body = _post(port, "/api/cockpit/approve",
                              {"approval_id": approval_id, "decision": "granted", "actor": "agent:principal"}, SECRET)
-        assert status == 200 and body["result"]["decided_by"] == "agent:principal"
+        assert status == 200 and body["result"]["decided_by"] == "user:" + getpass.getuser()
     finally:
         httpd.shutdown()
 

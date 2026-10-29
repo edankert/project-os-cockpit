@@ -20934,18 +20934,14 @@ async function captureForVerdict(): Promise<void> {
   }
 }
 
-/** `accepted in cockpit run, user:edwin, 2026-08-03` — REQ-0028's witness,
- *  by construction. Composed here and never typed: the requirement's first
- *  criterion is that it is "machine-composed — never typed, never omitted". */
+/** `accepted in cockpit run`: what the tick's evidence says. Who and when
+ *  are not written here. The sidecar stamps the tick line's own
+ *  `(user:edwin, 2026-10-29)` from the shell's secret and its own clock, so
+ *  the witness REQ-0028 asks for is machine-composed by the one party that
+ *  can stand behind the name (TASK-0785). The page used to add a name from
+ *  local storage, which anything running in the window could set. */
 function acceptanceEvidence(): string {
-  const who = loadDispatchActor();
-  const when = new Date().toISOString().slice(0, 10);
-  return `accepted in cockpit run, ${who}, ${when}`;
-}
-
-function loadDispatchActor(): string {
-  try { return localStorage.getItem('cockpit:actor') || 'user:edwin'; }
-  catch { return 'user:edwin'; }
+  return 'accepted in cockpit run';
 }
 
 async function renderAcceptanceRun(featureId: string): Promise<boolean> {
@@ -21096,7 +21092,6 @@ function buildRunSummary(run: RunState, data: AcceptancePayload): HTMLElement {
       // acceptance — DES-0006: "a fail is a datum, not an abort", and
       // REQ-0028: accepted_by only on a run where everything resolved.
       complete: run.failed === 0,
-      actor: loadDispatchActor(),
     }).then(() => {
       showStatus(`Run recorded on ${run.featureId}`);
       scheduleHide(2500);
@@ -21130,7 +21125,7 @@ async function verdict(kind: 'pass' | 'fail' | 'skip'): Promise<void> {
     try {
       const filed = await postJson('/api/notes/attach', {
         id: step.req, inbox_name: pendingCapture,
-        caption: criterion.slice(0, 80), actor: loadDispatchActor(),
+        caption: criterion.slice(0, 80),
       });
       shot = String((filed.result as { markdown?: string } | undefined)?.markdown ?? '');
       pendingCapture = null;
@@ -21144,7 +21139,6 @@ async function verdict(kind: 'pass' | 'fail' | 'skip'): Promise<void> {
       await postJson('/api/notes/tick', {
         id: step.req, criterion,
         evidence: acceptanceEvidence() + (shot ? ` ${shot}` : ''),
-        actor: loadDispatchActor(),
       });
       run.passed += 1;
     } else if (kind === 'skip') {
@@ -21157,7 +21151,7 @@ async function verdict(kind: 'pass' | 'fail' | 'skip'): Promise<void> {
       if (reason === null) return;                    // cancelled, not skipped
       if (!reason.trim()) { showStatus('A reconcile needs a reason', 'error'); return; }
       await postJson('/api/notes/tick', {
-        id: step.req, criterion, reason: reason.trim(), actor: loadDispatchActor(),
+        id: step.req, criterion, reason: reason.trim(),
       });
       run.skipped += 1;
     } else {
@@ -21175,7 +21169,6 @@ async function verdict(kind: 'pass' | 'fail' | 'skip'): Promise<void> {
           + `\n\nFound accepting ${run.featureId}, criterion of ${step.req}.`
           + (shot ? `\n\n${shot}` : ''),
         related: [`[[${run.featureId}]]`, `[[${step.req}]]`],
-        actor: loadDispatchActor(),
       });
       const issue = (created.result as { id?: string } | undefined)?.id;
       if (issue) run.issues.push(issue);

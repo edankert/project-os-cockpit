@@ -12,19 +12,22 @@ source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], 'Who answered', D8 and round 3"
   - "[[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
-goal: "No page framed in the cockpit, whether a design page, a note's HTML or an agent's widget, can make a write the sidecar accepts. Every write that answers for Edwin carries the shell's secret and is recorded under his name; any other write is recorded as an agent's, and a transition only Edwin may make is refused without the secret."
+goal: "No page framed in the cockpit, whether a design page, a note's HTML or an agent's widget, can make a write the sidecar accepts. Every write that answers for Edwin carries the shell's secret and is recorded under his name; any other write is recorded as an agent's. Nothing is refused for lacking the secret (Edwin, 2026-10-29: 'Record who, refuse nothing')."
 requirements: []
 tasks:
   - "[[TASK-0753-A-Framed-Page-Cannot-Make-A-Write]]"
   - "[[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered]]"
+  - "[[TASK-0785-The-Reviews-Findings-Are-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+review_date: 2026-10-29
+review_verdict: changes-requested
+review_round: "1"
+review_response: "All eight findings are fixed in TASK-0785: a signed write is always Edwin's, the window sends no name, DNS rebinding and a framed page opened as a tab are refused, the note no longer promises a refusal, and RISK-0013 records the wider reach of the secret."
+review_response_date: 2026-10-29
 related:
   - "[[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]"
   - "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]"
@@ -41,14 +44,14 @@ related:
 
 ## Goal
 
-A page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it. This is the first prerequisite of [[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar|PHASE-047]]: the bar will frame an agent's widget (D8), and an answer from the bar must be provably Edwin's.
+A page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it. No write is refused for lacking the shell's secret; the record only says who made it. Edwin decided this on 2026-10-29: "Record who, refuse nothing" ([[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]]). The goal until then also said "a transition only Edwin may make is refused without the secret"; that part was dropped by his decision. This is the first prerequisite of [[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar|PHASE-047]]: the bar will frame an agent's widget (D8), and an answer from the bar must be provably Edwin's.
 
 ## Scope
 
 In scope:
 
 - **Close ISS-0301.** Today a framed page passes the sidecar's only write gate, `_require_loopback`, because it runs on the same Mac. The `Content-Type` guard from TASK-0632 forces a preflight, but nothing else stops a write. This feature makes every write route refuse a request a framed page can send (TASK-0753).
-- **Who answered.** The shell already holds a per-sidecar secret, sent in `X-Cockpit-Secret` from its main process for two routes (FEAT-0159, TASK-0664). This feature makes the secret the mark of Edwin's answers on every route that records a human verb: a status transition, a review verdict, a tick, a check verdict, an approval. A write without it is recorded as the agent's, and a transition reserved for Edwin under REQ-0026 is refused (TASK-0754).
+- **Who answered.** The shell already holds a per-sidecar secret, sent in `X-Cockpit-Secret` from its main process for two routes (FEAT-0159, TASK-0664). This feature makes the secret the mark of Edwin's answers on every route that records a human verb: a status transition, a review verdict, a tick, a check verdict, an approval. A write without it is recorded as the agent's (TASK-0754). ~~A transition reserved for Edwin under REQ-0026 is refused.~~ Dropped by Edwin on 2026-10-29: "Record who, refuse nothing." Nothing is refused for lacking the secret.
 - **Stop claiming `user:edwin` from the page.** The renderer sends `actor: 'user:edwin'` or `reviewer: 'user:edwin'` in the request body at about ten places (`desktop/src/renderer/renderer.ts`, lines 2136, 2313, 7776, 7791, 7867, 7893, 8046, 8563, 8716 and 9090 on 2026-10-29). Any request can claim the same. The sidecar decides the actor from the secret instead.
 
 Out of scope:
@@ -60,7 +63,7 @@ Out of scope:
 
 - A page framed by the cockpit's viewer, with scripts allowed, sends a write to its own sidecar with each of the four content types a browser sends without asking (`text/plain`, form-encoded, multipart, absent) and with `application/json`; the sidecar changes nothing in every case.
 - A write sent by the cockpit for Edwin (a status transition, a review verdict, a tick, a check verdict, an approval) is recorded under his OS username, and the request body cannot change that name.
-- The same write sent from a terminal on the same Mac without the shell's secret (for example with `curl`, or through the `cockpit` CLI) is recorded as an agent's. If it is a transition only Edwin may make, it is refused with a message that says so, and the note is unchanged.
+- The same write sent from a terminal on the same Mac without the shell's secret (for example with `curl`, or through the `cockpit` CLI) is recorded as an agent's, and is not refused. ~~If it is a transition only Edwin may make, it is refused with a message that says so, and the note is unchanged.~~ Dropped by Edwin on 2026-10-29: "Record who, refuse nothing."
 - Agent writes the cockpit already accepts without the secret (`cockpit focus`, `cockpit signal`, agent hooks, the dispatch queue) keep working.
 - The renderer never holds the secret.
 - ISS-0301 is shown to Edwin before it is set to `fixed` ([[ISS-0313]]).
@@ -80,8 +83,23 @@ Not built yet.
 
 One trigger applies: a security boundary changes. RISK-0008 and RISK-0013 already cover it; no new risk note.
 
+## Review
+
+Round 1, 2026-10-29: two reviewers with clean context read commits 67c9cd1 and 9e3af22. Verdict: changes requested. Every finding is fixed in [[TASK-0785-The-Reviews-Findings-Are-Fixed|TASK-0785]].
+
+| # | Finding | Verdict | What was done |
+| --- | --- | --- | --- |
+| 1 | A write carrying the shell's secret is recorded under whatever name its body gives, so `user:mallory` is recorded as that. Criterion 2 says the body cannot change the name. | Holds | `_who` now returns `user:<OS username>` for every signed write and ignores the body. The `agent:principal` exception was dropped: no caller that holds the secret sends it (the shell's approvals, dispatch queue and window writes, and Deck's approvals; checked 2026-10-29). The approve route still refuses a signed body naming an agent other than the principal, so FEAT-0159's promise holds; the body can get an answer refused, never renamed. |
+| 2 | The window still sends a name: `release-test.ts` sends `user:edwin`, and `loadDispatchActor()` sends a name from local storage on four routes and in the acceptance evidence. TASK-0754's Result line claimed none did. | Holds | Both removed. The acceptance evidence now reads `accepted in cockpit run`; the sidecar's own `(who, date)` on the tick line is the witness REQ-0028 asks for. No renderer file sends `actor`, `reviewer`, `by` or `runner`. |
+| 3 | Only `/api/notes/transition` is tested for naming. | Holds | `tests/test_who_answered.py` adds the tick and review-verdict routes: signed is `user:<OS user>`, unsigned claiming `user:` is `agent`. Making either route read the body's name fails two tests. |
+| 4 | DNS rebinding passes the Origin check: a page on `evil.example:8765` re-pointed at 127.0.0.1 sends matching `Origin` and `Host`. | Holds | A matching pair now counts only when `Host` is `localhost` or an IP address (`_host_is_an_address`). No `Origin` is still allowed. Tested; removing the address check fails the test. |
+| 5 | The Electron test passes with the Origin check removed, because the `Content-Type` guard stops every framed write first. | Holds, in part | No request a framed page can send passes the `Content-Type` guard: a JSON write needs a preflight the sidecar answers 501. The test now records which guard answered and requires the Origin check's 403 on every framed write, so removing the check fails it. Its docstring says plainly that the urllib tests are the Origin check's proof, and why. |
+| 6 | A `/framed/` page opened as a tab, outside a frame, has the sidecar's own origin, so its writes pass the Origin check. | Holds | Framed files carry `Content-Security-Policy: connect-src 'self'; sandbox allow-scripts`. The Electron test opens such a page as a window; without the sandbox it ticked a box. The viewer and the bar's widget frame already use exactly `sandbox="allow-scripts"`; their tests pass. |
+| 7 | The goal, the "Who answered" scope bullet and criterion 3 still promise a refusal Edwin dropped. | Holds | Amended above, quoting him, with the old wording struck or explained. |
+| 8 | `sidecar:write` sends the secret on any `/api/` route, approvals included. | Holds | Recorded in [[RISK-0013-Approving-In-The-Cockpit-Runs-A-Command|RISK-0013]] as a widening, with the limit that holds: a frame inside the window cannot use the channel. |
+
 ## Links
 
 - Plan: `plan/PLAN.md` beside this note
-- Tasks: [[TASK-0753-A-Framed-Page-Cannot-Make-A-Write]], [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered]]
+- Tasks: [[TASK-0753-A-Framed-Page-Cannot-Make-A-Write]], [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered]], [[TASK-0785-The-Reviews-Findings-Are-Fixed]]
 - Acceptance check: [[TST-0106-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]

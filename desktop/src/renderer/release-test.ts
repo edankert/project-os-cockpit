@@ -1101,7 +1101,7 @@ async function rtAttachPicture(page: RtPage, check: RtCheck, owner: string,
     const caption = `${owner}, release test check ${check.number} `
       + `(${check.tags.join(', ')}), ${page.platform}, ${page.release}`;
     const response = await postJson('/api/notes/attach', {
-      id: owner, png_base64: btoa(binary), caption, actor: 'user:edwin',
+      id: owner, png_base64: btoa(binary), caption,
     });
     const rel = String((response.result as { rel?: string } | undefined)?.rel || '');
     if (!rtSafeAttachment(rel, owner)) throw new Error('the reply named no safe file path');
