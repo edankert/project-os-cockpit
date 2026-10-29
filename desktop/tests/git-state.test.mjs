@@ -345,3 +345,49 @@ test('remoteKind classifies remotes the way the push does', async () => {
     assert.equal(git.remoteKind(url), expected, url || '(empty)');
   }
 });
+
+// ---- the push waits for the pre-push tests (TASK-0806) --------------
+
+/** A work repo one commit ahead of a bare `origin` in the temp dir, with a
+ *  pre-push hook that sleeps `hookSeconds`, as the repo's test hook does. */
+async function repoWithSlowHook(name, hookSeconds) {
+  const bare = await mkTmp(`${name}-origin`);
+  await run(bare, ['init', '--bare', '-q', '-b', 'main']);
+  const work = await mkTmp(name);
+  await run(work, ['init', '-q', '-b', 'main']);
+  await run(work, ['config', 'user.email', 't@example.invalid']);
+  await run(work, ['config', 'user.name', 'T']);
+  await run(work, ['remote', 'add', 'origin', bare]);
+  await run(work, ['commit', '--allow-empty', '-q', '-m', 'one']);
+  await run(work, ['push', '-q', '-u', 'origin', 'main']);
+  await run(work, ['commit', '--allow-empty', '-q', '-m', 'two']);
+  const hook = path.join(work, '.git', 'hooks', 'pre-push');
+  await fs.writeFile(hook, `#!/bin/sh\nsleep ${hookSeconds}\n`, { mode: 0o755 });
+  return { work, bare };
+}
+
+test('the push limit is longer than the pre-push budget', () => {
+  // The hook's budget is 15 minutes by default; the old limit was one.
+  assert.equal(git.pushTimeoutMs({}), 20 * 60_000);
+  assert.ok(git.pushTimeoutMs({}) > 15 * 60_000, 'a push is killed before the pre-push tests can finish');
+  assert.equal(git.pushTimeoutMs({ PROJECT_OS_PREPUSH_BUDGET: '30' }), 35 * 60_000);
+  assert.equal(git.pushTimeoutMs({ PROJECT_OS_PREPUSH_BUDGET: 'soon' }), 20 * 60_000);
+});
+
+test('a push whose pre-push hook outlasts the limit is reported as stopped, in words', async () => {
+  const { work, bare } = await repoWithSlowHook('slow-hook', 3);
+  const res = await git.pushRepo(work, 800);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /stopped after 1 second while the pre-push tests were running; nothing was pushed/);
+  assert.doesNotMatch(res.error, /Command failed/);
+  const remote = await run(bare, ['log', '--format=%s', 'main']);
+  assert.equal(remote, 'one', 'the second commit reached the remote');
+});
+
+test('a push whose pre-push hook finishes within the limit reaches the remote', async () => {
+  const { work, bare } = await repoWithSlowHook('quick-hook', 1);
+  const res = await git.pushRepo(work, 20_000);
+  assert.deepEqual(res, { ok: true });
+  const remote = await run(bare, ['log', '--format=%s', 'main']);
+  assert.equal(remote, 'two\none');
+});

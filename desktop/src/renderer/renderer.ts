@@ -18238,8 +18238,13 @@ async function runPush(
 ): Promise<{ ok: boolean; error?: string }> {
   btn.disabled = true;
   const original = btn.textContent;
-  btn.textContent = 'Pushing…';
+  const originalTitle = btn.title;
+  // The repo's pre-push hook runs the test commands before git sends
+  // anything, which can take minutes (TASK-0806).
+  btn.textContent = 'Pushing… tests run first';
+  btn.title = 'The pre-push hook runs the tests before anything is sent. Watch them with python3 tools/scripts/test-status.py';
   const res = await cockpitApi.git.push(workspaceId);
+  btn.title = originalTitle;
   if (res.ok) {
     showStatus(`Pushed ${name}`);
     btn.textContent = 'Pushed';

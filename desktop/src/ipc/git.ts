@@ -33,13 +33,38 @@ export function remoteKind(url: string): 'backup' | 'deploy' | 'none' {
 }
 
 function run(cwd: string, args: string[], timeout = 60_000): Promise<{
-  ok: boolean; out: string; err: string;
+  ok: boolean; out: string; err: string; killed: boolean;
 }> {
   return new Promise((resolve) => {
     execFile('git', ['-C', cwd, ...args], { timeout }, (err, stdout, stderr) => {
-      resolve({ ok: !err, out: stdout ?? '', err: stderr || String(err ?? '') });
+      resolve({ ok: !err, out: stdout ?? '', err: stderr || String(err ?? ''), killed: Boolean(err?.killed) });
     });
   });
+}
+
+/** How long a push may take: the pre-push budget plus five minutes for git
+ *  itself (TASK-0806). The repo's pre-push hook runs every test note's command
+ *  before git sends anything, within `PROJECT_OS_PREPUSH_BUDGET` minutes (15
+ *  by default). The old 60-second limit killed `git push` in the middle of
+ *  those tests, so the button pushed nothing. */
+export function pushTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  const budget = Number(env.PROJECT_OS_PREPUSH_BUDGET);
+  const minutes = (Number.isFinite(budget) && budget > 0 ? budget : 15) + 5;
+  return minutes * 60_000;
+}
+
+/** Push `root` to its upstream and say how it went, in words. */
+export async function pushRepo(root: string, timeoutMs = pushTimeoutMs()): Promise<{ ok: boolean; error?: string }> {
+  const res = await run(root, ['push'], timeoutMs);
+  if (res.ok) return { ok: true };
+  if (res.killed) {
+    const mins = Math.round(timeoutMs / 60_000);
+    const secs = Math.round(timeoutMs / 1000);
+    const limit = mins >= 1 ? `${mins} minute${mins === 1 ? '' : 's'}` : `${secs} second${secs === 1 ? '' : 's'}`;
+    return { ok: false, error: `git push was stopped after ${limit} while the pre-push tests were running; nothing was pushed` };
+  }
+  // git's own message, not a summary of it.
+  return { ok: false, error: (res.err || 'push failed').trim().slice(0, 400) };
 }
 
 // `probeGitState` lived here from TASK-0415 until TASK-0422, and counted
@@ -82,11 +107,6 @@ export function registerGitIpc(): void {
       };
     }
 
-    const res = await run(ws.root, ['push']);
-    if (!res.ok) {
-      // git's own message, not a summary of it.
-      return { ok: false, error: (res.err || 'push failed').trim().slice(0, 400) };
-    }
-    return { ok: true };
+    return pushRepo(ws.root);
   });
 }
