@@ -166,7 +166,7 @@ items:
     FEAT-0174:
       file: "docs/features/judged-from-the-bar/FEAT-0174-A-Proposed-Edit-A-Whole-Item-Or-A-Design-Round-Is-Judged-From-The-Bar.md"
       title: "A proposed edit is drawn in the note as a tracked change, a whole item is accepted or sent back, and a design round's board is chosen, each from the bar"
-      status: review
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0769, TASK-0770, TASK-0771, TASK-0772, TASK-0792, TASK-0795, TASK-0804]
@@ -4457,7 +4457,7 @@ metrics:
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
     features_total: 177
-    features_done: 142
+    features_done: 143
     tasks_total: 797
     tasks_done: 752
     tests_total: 51
