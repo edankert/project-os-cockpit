@@ -6866,6 +6866,8 @@ mark.bar-passage.bar-edit-old[data-bar-edit-new]::after {
 .bar-item-what b { color: var(--text); font-weight: 600; }
 /* A design round (FEAT-0174): boards, the chosen one, numbered comments. */
 .bar-design-boards { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 4px; }
+.bar-board-pair { display: inline-flex; gap: 2px; }
+.bar-board-comment { color: var(--text-muted); }
 .bar-board-n { font-size: 10.5px; min-width: 1.4em; text-align: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent-link); }
 .bar-design-sum { display: flex; align-items: center; gap: 8px; color: var(--text-muted); margin-bottom: 4px; }
 .bar-design-sum b { color: var(--text); }

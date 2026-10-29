@@ -790,7 +790,8 @@ def _make_handler(
     def _cards_on_note_change(ev: Any) -> None:
         """A card's kind may react when its note changes (FEAT-0174: an
         accepted edit closes once the agent has applied it)."""
-        if isinstance(ev, FileEvent) and ev.rel_path.endswith(".md") and ev.kind != "deleted":
+        if isinstance(ev, FileEvent) and ev.rel_path.endswith(".md"):
+            # A deleted note goes through too: a waiting edit on it is told.
             for card in cards_mod.note_changed(card_store, docs_root, ev.rel_path):
                 bus.publish(ControlEvent("cockpit:card", card))
 
