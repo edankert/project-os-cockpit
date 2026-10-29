@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]]"]
-commit: ""
+commit: "941a499"
 pr: ""
 impacts: ["desktop/plugin/claude-code/hooks/register.ts", "desktop/src/ipc/sidecar.ts", "desktop/src/ipc/approvals.ts", "desktop/src/types.ts", "desktop/src/renderer/renderer.ts", "src/project_os_cockpit/__main__.py", "src/project_os_cockpit/server.py", "src/project_os_cockpit/approvals.py"]
 platforms: []
