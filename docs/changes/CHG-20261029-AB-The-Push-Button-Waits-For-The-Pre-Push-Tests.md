@@ -8,7 +8,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0806-The-Push-Button-Waits-For-The-Pre-Push-Tests]]"]
-commit: ""
+commit: "c9c5b03"
 impacts: ["desktop/src/ipc/git.ts", "desktop/src/renderer/renderer.ts"]
 ---
 
