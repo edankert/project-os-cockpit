@@ -130,6 +130,44 @@ def _get_json(base: str, path: str) -> tuple[int, dict]:
     return status, parsed
 
 
+# ---- `cockpit ask --widget` (FEAT-0176, TASK-0777) -------------------------
+#
+# Kept apart from `cmd_ask` (TASK-0763) so the two merge cleanly. `cmd_ask`
+# needs two lines: `add_widget_option(p_ask)` on its parser, and
+# `apply_widget_option(body, args.widget)` before it posts, printing the
+# `ValueError` it may raise and exiting non-zero.
+
+def add_widget_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--widget", default=None, metavar="FILE",
+        help=("an HTML page under the project's docs/ to frame in the bar; a click "
+              "in it only proposes an answer, and Edwin sends it (ADR-0046)"),
+    )
+
+
+def apply_widget_option(body: dict, path: str | None, *, cwd: Path | None = None) -> dict:
+    """Make the card `body` a widget card framing `path`. Returns `body`.
+
+    The path is sent absolute, so it means the same file whatever directory
+    the agent is in. The sidecar decides whether it lies inside its `docs/`
+    and refuses it otherwise; this only refuses what is plainly wrong here.
+    """
+    if not path:
+        return body
+    given = Path(path).expanduser()
+    if not given.is_absolute():
+        given = (cwd or Path.cwd()) / given
+    target = given.resolve()
+    if not target.is_file():
+        raise ValueError(f"--widget {path}: no such file")
+    if target.suffix.lower() not in (".html", ".htm"):
+        raise ValueError(f"--widget {path}: a widget must be an HTML file")
+    payload = body.get("payload") if isinstance(body.get("payload"), dict) else {}
+    body["kind"] = "widget"
+    body["payload"] = {**payload, "widget": str(target)}
+    return body
+
+
 def cmd_signal(args: argparse.Namespace) -> int:
     """``cockpit signal <state> [--target X] [--agent Y] [--message Z]``
     (FEAT-0013 / TASK-0078).

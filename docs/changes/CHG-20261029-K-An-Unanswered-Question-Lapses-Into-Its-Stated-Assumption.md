@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0782-A-Card-With-An-Assumption-Lapses-After-24-Hours]]", "[[TASK-0783-A-Lapsed-Card-Is-Listed-And-Can-Be-Overturned]]"]
-commit: ""
+commit: "06f54a6"
 pr: ""
 impacts: ["src/project_os_cockpit/card_lapse.py", "src/project_os_cockpit/cards.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/answer-bar.ts", "desktop/src/renderer/renderer.ts", "tests/test_card_lapse.py", "desktop/tests/answer-bar.test.mjs"]
 platforms: []

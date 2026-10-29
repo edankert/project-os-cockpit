@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0176
 aliases: ["FEAT-0176"]
 title: "An agent's widget opens framed in the bar; a click in it only proposes an answer, and the cockpit's Send sends it"
-status: backlog
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -19,7 +19,7 @@ tasks:
   - "[[TASK-0778-A-Click-In-A-Widget-Only-Proposes-And-The-Cockpits-Send-Sends-It]]"
 release: ""
 acceptance_exception: ""
-acceptance: ""
+acceptance: "[[TST-0111-A-Widget-In-The-Bar-Only-Proposes-And-Send-Sends-It]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
 reviewed_by: ""
 review_date: ""
@@ -31,6 +31,7 @@ related:
   - "[[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]"
   - "[[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]"
   - "[[ADR-0042-What-May-Be-Framed]]"
+  - "[[ADR-0046-A-Framed-Widget-May-Only-Propose-An-Answer]]"
   - "[[RISK-0008-The-Sandbox-Is-The-Only-Boundary]]"
 ---
 
@@ -61,11 +62,12 @@ Out of scope: widgets for the phone reader. Widgets from outside the project's `
 - **Prerequisite: FEAT-0170.** Today a framed page can make the sidecar change notes (ISS-0301). Edwin agreed that this is fixed before any of this is built (D8).
 - [[ADR-0042-What-May-Be-Framed]] says the frame's sandbox is the only boundary and that any change to it is a security change, reviewed as one. A message channel from the frame to the cockpit is such a change.
 - Round 3's page draws a widget in scenario 7.
+- A widget card is built: the bar frames the page, a click in it proposes, and the cockpit's Send sends the text shown. `card_widget.py` checks the page on filing and refuses a Send with no text; `bar-widget.ts` draws the frame and checks each message's sender. The acceptance walk is [[TST-0111-A-Widget-In-The-Bar-Only-Proposes-And-Send-Sends-It]].
+- `cockpit ask --widget` is two helpers in `cli.py`, waiting for TASK-0763's `cmd_ask` to call them.
 
 ## Open questions
 
-- **An ADR is needed before this is built**: what a framed widget may send to the cockpit window, how the cockpit checks the sender, and what it does with a message it does not expect. It sits beside ADR-0042.
-- Does a widget get `allow-scripts`? Without it, a widget is a static picture and the cockpit's own cards would do.
+- **[[ADR-0046-A-Framed-Widget-May-Only-Propose-An-Answer]] is `proposed`, and Edwin decides it.** It answers what a widget may send (a proposal of 1 to 500 characters), how the sender is checked (the bar's current widget frame, with a null origin), and what happens to anything else (ignored, and logged if it claims to be a widget's). It also answers whether a widget gets `allow-scripts`: yes, and no other flag. The code is built to its option 2.
 
 ## Tasks
 

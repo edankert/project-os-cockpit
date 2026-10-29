@@ -562,6 +562,18 @@ document.addEventListener('keydown', (e) => {
     if (el && !el.hidden) { e.preventDefault(); el.focus(); }
   }
 });
+// A widget in the bar may only propose an answer, and only from the bar's
+// current widget frame (FEAT-0176, ADR-0046). The proposal is shown beside
+// Send; nothing is sent until Edwin presses it. Named, so
+// `tests/test_card_widget.py` runs this function from the built bundle.
+function barOnMessage(e: MessageEvent): void {
+  const card = barPrompts().length ? null : barCurrent();
+  const next = barWidgetOnMessage(e, barEl(), card, barState.draft);
+  if (!next || !card || barState.draftFor !== card.card_id) return;
+  barState.draft = next;
+  barWidgetShowProposal(barEl(), next);
+}
+window.addEventListener('message', barOnMessage);
 
 /** Live permission prompts by workspace (FEAT-0159); declared up here because
  *  the Needs you panel can be painted before the code that fills it runs. */

@@ -55,7 +55,7 @@ docs_system:
   # fix, every run, forever. Proposed upstream instead.
 
 counters:
-  ADR: 45
+  ADR: 46
   # ADR-0030: one note per acceptance check. Raised by sync-snapshot.py like any
   # other counter — the checks themselves are deliberately NOT snapshot items
   # (a repo can hold hundreds; the snapshot is active-and-recent context).
@@ -182,7 +182,7 @@ items:
     FEAT-0176:
       file: "docs/features/widgets-in-the-bar/FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes.md"
       title: "An agent's widget opens framed in the bar; a click in it only proposes an answer, and the cockpit's Send sends it"
-      status: backlog
+      status: doing
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0776, TASK-0777, TASK-0778]
@@ -1211,17 +1211,17 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0776:
       file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0776-An-ADR-Says-What-A-Framed-Widget-May-Send-To-The-Cockpit.md
-      status: backlog
+      status: doing
       parent: FEAT-0176
       phase: "[[PHASE-047]]"
     TASK-0777:
       file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0777-A-Widget-Card-Frames-The-Agents-Page-In-The-Bar.md
-      status: backlog
+      status: doing
       parent: FEAT-0176
       phase: "[[PHASE-047]]"
     TASK-0778:
       file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0778-A-Click-In-A-Widget-Only-Proposes-And-The-Cockpits-Send-Sends-It.md
-      status: backlog
+      status: done
       parent: FEAT-0176
       phase: "[[PHASE-047]]"
     TASK-0779:
@@ -4459,7 +4459,7 @@ metrics:
     features_total: 177
     features_done: 136
     tasks_total: 777
-    tasks_done: 712
+    tasks_done: 713
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
@@ -4469,4 +4469,4 @@ metrics:
     issues_triage: 3
     risks_open: 13
     releases_total: 1
-    decisions_total: 36
+    decisions_total: 37

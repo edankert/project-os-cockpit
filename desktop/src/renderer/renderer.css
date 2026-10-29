@@ -6853,3 +6853,10 @@ mark.bar-passage { background: color-mix(in srgb, var(--severity-medium) 28%, tr
   position: sticky; bottom: -10px; background: var(--bg-elevated);
   padding: 6px 0 2px; z-index: 1;
 }
+/* An agent's widget, framed in the bar (FEAT-0176, ADR-0046). Send and the
+   proposal sit under the frame, outside it. */
+.bar-widget-label { color: var(--text-faint); font-size: 11px; margin-bottom: 3px; }
+.bar-widget-frame { display: block; width: 100%; height: 220px; border: 1px dashed var(--accent-link); border-radius: 5px; background: var(--bg); }
+.bar-widget-send { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; min-height: 24px; }
+.bar-widget-proposal { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); max-height: 6em; overflow: auto; }
+.bar-widget-none { color: var(--text-muted); }
