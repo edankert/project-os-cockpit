@@ -390,8 +390,9 @@ function paintBar(): void {
 /** Open the card's note above the bar; the render marks the passage. */
 function barOpenNote(card: BarCard): void {
   barState.opened = card.card_id;
-  if (stripFragment(currentRel || '') === card.note_rel) { barMarkPassage(); return; }
-  void navigateTo(card.note_rel);
+  const rel = barKind(card).opens?.(card) || card.note_rel;
+  if (stripFragment(currentRel || '') === rel) { barMarkPassage(); return; }
+  void navigateTo(rel);
 }
 
 /** Wrap the text of `quote`, found in the note's text whatever elements
@@ -483,12 +484,15 @@ async function barAnswer(verb: string): Promise<void> {
   let said = '';
   try {
     const r = await sidecarPost('/api/cockpit/cards/answer', barAnswerBody(card, barState.draft, verb));
-    const data = await r.json() as { ok?: boolean; error?: string };
+    const data = await r.json() as { ok?: boolean; error?: string; card?: { status?: string } };
     if (!r.ok || data.ok === false) {
       showStatus(data.error || `The answer was not sent: HTTP ${r.status}`, 'error');
     } else {
       said = queueSaidText(card, verb, barState.draft.option, barState.answers);
+      // A card still open after an answer waits for the agent (an accepted
+      // edit, FEAT-0174): nothing was written into the note.
       showStatus(verb === 'later' ? 'Put away until the next pause, an hour, or a change to its note'
+        : data.card?.status === 'open' ? `Sent; the card stays until the agent has done it in ${card.note_id}`
         : `Answered; written into ${card.note_id}`);
       scheduleHide(3000);
       barState.draft = barEmptyDraft(null);
@@ -554,6 +558,17 @@ function barOnKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') { e.preventDefault(); barState.draft = { ...barState.draft, mode: '', text: '' }; paintBar(); el?.focus(); }
     return;
   }
+  // A kind's own text box (a design round's comment, FEAT-0174): letters are
+  // typed, never answers; Enter and Escape go to the kind.
+  if (target.matches('[data-bar-kind-text]')) {
+    const card = barCurrent();
+    if (card && (e.key === 'Enter' || e.key === 'Escape')) {
+      e.preventDefault();
+      const next = barKind(card).key?.(card, barState.draft, e.key) ?? null;
+      if (next) { barState.draft = next; paintBar(); if (e.key === 'Escape') el?.focus(); }
+    }
+    return;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   // Esc goes back to the list without answering, or ends a sitting
@@ -574,7 +589,9 @@ function barOnKey(e: KeyboardEvent): void {
   const handled = barKind(card).key?.(card, barState.draft, k) ?? null;
   if (handled) { e.preventDefault(); barState.draft = handled; paintBar(); barMarkPassage(); return; }
   if (/^[1-9]$/.test(k)) { e.preventDefault(); barState.draft = barPick(card, barState.draft, Number(k)); paintBar(); barMarkPassage(); return; }
-  const answer = barState.answers.find((a) => a.key === k);
+  // Only the answers the card offers answer by key (TASK-0761's `answers`).
+  const offered = barKind(card).answers?.(card, barState.draft, barState.answers) ?? barState.answers;
+  const answer = offered.find((a) => a.key === k);
   if (answer) { e.preventDefault(); void barAnswer(answer.verb); return; }
   if (k === 'j') { e.preventDefault(); barMove(1); return; }
   if (k === 'k') { e.preventDefault(); barMove(-1); return; }
@@ -592,6 +609,9 @@ function barOnKey(e: KeyboardEvent): void {
   el.addEventListener('input', (e) => {
     const t = e.target as HTMLElement;
     if (t.matches('textarea[data-bar-text]')) barState.draft = { ...barState.draft, text: (t as HTMLTextAreaElement).value };
+    if (t.matches('[data-bar-kind-text]')) {
+      barState.draft = { ...barState.draft, extra: { ...barState.draft.extra, text: (t as HTMLInputElement).value } };
+    }
   });
 })();
 document.addEventListener('keydown', (e) => {

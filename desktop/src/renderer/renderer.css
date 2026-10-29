@@ -6844,6 +6844,35 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 /* The passage a card is about, in the note above it. */
 mark.bar-passage { background: color-mix(in srgb, var(--severity-medium) 28%, transparent); color: inherit; border-radius: 2px; }
 .bar-passage-heading { box-shadow: inset 3px 0 0 var(--severity-medium); padding-left: 6px; }
+/* A proposed edit drawn in the note as a tracked change (FEAT-0174): the old
+ * text struck, the new text after it. The new text is the last mark's
+ * generated content, so it goes when the bar clears its marks; inline-block
+ * keeps the strike off it. */
+mark.bar-passage.bar-edit-old { background: color-mix(in srgb, var(--severity-critical) 16%, transparent); text-decoration: line-through; text-decoration-color: var(--severity-critical); }
+mark.bar-passage.bar-edit-old[data-bar-edit-new]::after {
+  content: attr(data-bar-edit-new); display: inline-block; margin-left: .3em; padding: 0 3px; border-radius: 2px;
+  background: color-mix(in srgb, var(--status-done) 22%, transparent); border-bottom: 2px solid var(--status-done); white-space: pre-wrap;
+}
+.bar-edit-sum { color: var(--text-muted); margin-bottom: 4px; }
+.bar-edit-sum del { color: var(--severity-critical); }
+.bar-edit-sum ins { color: var(--status-done); text-decoration: none; border-bottom: 1px solid currentColor; }
+.bar-edit-drawn { color: var(--text-faint); margin-right: 4px; }
+.bar-edit-state { margin-bottom: 4px; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border); }
+.bar-edit-gone { color: var(--severity-medium); border-color: currentColor; }
+.bar-edit-waiting { color: var(--text-muted); }
+/* A whole item (FEAT-0174): what each answer does to it. */
+.bar-item-what { color: var(--text-muted); margin-bottom: 4px; }
+.bar-item-what b { color: var(--text); font-weight: 600; }
+/* A design round (FEAT-0174): boards, the chosen one, numbered comments. */
+.bar-design-boards { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 4px; }
+.bar-board-n { font-size: 10.5px; min-width: 1.4em; text-align: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent-link); }
+.bar-design-sum { display: flex; align-items: center; gap: 8px; color: var(--text-muted); margin-bottom: 4px; }
+.bar-design-sum b { color: var(--text); }
+.bar-design-pin { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.bar-design-text { flex: 1; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; }
+.bar-design-hint, .bar-design-where { color: var(--text-faint); font-size: 11px; }
+.bar-design-comments { margin: 0 0 4px; padding-left: 20px; }
+.bar-design-on { color: var(--accent-link); margin-right: 4px; }
 .bar-given { margin: 0 0 4px; padding-left: 18px; color: var(--text-muted); font-size: 12px; }
 .bar-given-q { color: var(--text-faint); }
 /* The answers stay in view when a long card scrolls inside its 46vh cap:

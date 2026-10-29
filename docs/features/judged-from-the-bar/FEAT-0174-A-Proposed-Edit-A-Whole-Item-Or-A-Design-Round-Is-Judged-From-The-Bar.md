@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0174
 aliases: ["FEAT-0174"]
 title: "A proposed edit is drawn in the note as a tracked change, a whole item is accepted or sent back, and a design round's board is chosen, each from the bar"
-status: backlog
+status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -20,7 +20,7 @@ tasks:
   - "[[TASK-0772-A-Design-Rounds-Board-Is-Chosen-And-Its-Comments-Sent-From-The-Bar]]"
 release: ""
 acceptance_exception: ""
-acceptance: ""
+acceptance: "[[TST-0109-A-Proposed-Edit-A-Whole-Item-And-A-Design-Round-Are-Judged-From-The-Bar]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
 reviewed_by: ""
 review_date: ""
@@ -66,9 +66,12 @@ Out of scope: agent widgets (FEAT-0176). The release lifecycle's own page.
 
 ## Open questions
 
-- How does the agent learn that an edit was accepted if its session has ended? FEAT-0173's "next session" rule probably covers it.
-- How is a tracked change drawn when the passage moved after the card was filed? TASK-0769 assumes: the card says so and draws nothing.
-- **What does accepting a feature at review do? (Edwin)** The acceptance line above says it makes "the same status change and record as the status row", and round 3's scenario 5 writes "review → done". The status row offers no move for a feature, and [[REQ-0026-Only-Human-Owned-Transitions|REQ-0026]] keeps `done` for the agent's close-out behind the verification gate. Readings: (a) Accept records Edwin's review verdict and asks the agent to close the feature out; (b) the cockpit gains a human move from `review` to `done`, which needs REQ-0026 amended. Recommendation: (a). TASK-0771 is blocked for features until this is answered; other types can be built.
+- How does the agent learn that an edit was accepted if its session has ended? FEAT-0173's "next session" rule probably covers it. The card keeps the prompt with its delivery waiting; FEAT-0173's TASK-0764 sends it, provided it sends `cards.delivery_text(card)`.
+- How is a tracked change drawn when the passage moved after the card was filed? TASK-0769 assumes: the card says so and draws nothing. Built that way.
+- **What does accepting a feature at review do? (Edwin)** The acceptance line above says it makes "the same status change and record as the status row", and round 3's scenario 5 writes "review → done". The status row offers no move for a feature, and [[REQ-0026-Only-Human-Owned-Transitions|REQ-0026]] keeps `done` for the agent's close-out behind the verification gate. Readings: (a) Accept records Edwin's review verdict and asks the agent to close the feature out; (b) the cockpit gains a human move from `review` to `done`, which needs REQ-0026 amended. Recommendation: (a). **Built as (a), as an assumption until Edwin answers** (2026-10-29): Accept writes Edwin's `approved` review verdict, keeps another reviewer's verdict if one is there, and asks the agent to close out; no status moves. **Answered by Edwin, 2026-10-29:** "record verdict and have agent close". That is reading (a), as built: Accept records his review verdict and the agent closes the feature out; REQ-0026 is unchanged.
+
+- **Where does a click on a board land?** The round's page is framed with no same-origin flag, so a click inside it cannot reach the cockpit. Built as: a comment is pinned from the board's button in the bar. A click in the page waits for FEAT-0176's ADR (ADR-0046) on messages from a frame.
+- **Defer on an issue at triage** is one of the card's own options, not Later. Edwin confirmed this on 2026-10-29: "keep defer".
 
 ## Tasks
 

@@ -197,10 +197,12 @@ def test_a_destructive_or_reserved_card_is_still_open_after_a_day(sidecar, monke
     port, _note, _server = sidecar
     _ask(port, title="Delete the old notes?", destructive=True)
     _ask(port, title="Release it?", reserved=True)
-    _ask(port, title="Accept REQ-0109?", kind="accept")
+    # An accept card is not filed here: REQ-0109 is `active`, and FEAT-0174's
+    # `accept` kind refuses a note with no human move. That an accept card
+    # never lapses is shown by the unit test above.
     _later(monkeypatch, 49)
     data = _get(port, "/api/cockpit/cards")
-    assert data["lapsed"] == [] and len(data["cards"]) == 3
+    assert data["lapsed"] == [] and len(data["cards"]) == 2
 
 
 def test_a_lapsed_card_can_be_overturned_and_the_lapse_stays_in_the_note(sidecar, monkeypatch) -> None:  # noqa: F811

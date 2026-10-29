@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: a proposed edit, a whole item or a design round is judged from the bar"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29

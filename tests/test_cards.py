@@ -283,11 +283,13 @@ def test_a_remote_peer_cannot_read_the_cards(tmp_path: Path) -> None:
         httpd.shutdown()
 
 
-def test_a_kind_with_no_module_is_filed_and_answered_as_a_question(sidecar) -> None:
-    """TASK-0761: `design` has no `card_design.py`, so it behaves as a question.
-    (`triage` was the example until FEAT-0177 gave it `card_triage.py`.)"""
+def test_a_kind_with_no_module_is_filed_and_answered_as_a_question(sidecar, monkeypatch) -> None:
+    """TASK-0761: a kind with no `card_<kind>.py` behaves as a question.
+    Since FEAT-0174, FEAT-0175, FEAT-0176 and FEAT-0177 every kind in `KINDS`
+    has a module, so the test takes `design`'s away."""
     port, note, _ = sidecar
-    assert "design" not in cards_mod._HANDLERS or cards_mod._HANDLERS["design"].answer is None
+    cards_mod._load_kinds()
+    monkeypatch.delitem(cards_mod._HANDLERS, "design")
     status, body = _file(port, kind="design")
     assert status == 200 and body["card"]["kind"] == "design"
     assert _post(port, "/api/cockpit/cards/answer",

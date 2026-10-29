@@ -752,6 +752,15 @@ def _make_handler(
     card_store = cards_mod.CardStore(project_root)
     last_pause: list[str | None] = [None]
 
+    def _cards_on_note_change(ev: Any) -> None:
+        """A card's kind may react when its note changes (FEAT-0174: an
+        accepted edit closes once the agent has applied it)."""
+        if isinstance(ev, FileEvent) and ev.rel_path.endswith(".md") and ev.kind != "deleted":
+            for card in cards_mod.note_changed(card_store, docs_root, ev.rel_path):
+                bus.publish(ControlEvent("cockpit:card", card))
+
+    bus.subscribe(_cards_on_note_change)
+
     def after_card_answer(card: dict[str, Any], *, signed: bool) -> dict[str, Any] | None:
         """Send an answer to the session that asked (FEAT-0172). A live
         session gets it as a delivery, which its plugin types in at its next

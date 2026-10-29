@@ -391,6 +391,11 @@ def delivery_text(card: dict[str, Any]) -> str:
     """What the session that asked is told, typed in as its next prompt."""
     if card.get("lapse") and not card.get("answer"):
         return str(card["lapse"].get("delivery_text") or "")
+    # A kind that asks the session to do something, such as apply an accepted
+    # edit (FEAT-0174), writes its own prompt on the answer.
+    written = (card.get("answer") or {}).get("prompt")
+    if isinstance(written, str) and written.strip():
+        return written
     # Who answered is the record's word for it (FEAT-0170): an unsigned
     # answer is an agent's, whatever it claims, and is never called Edwin's.
     by = str((card.get("answer") or {}).get("by") or "")
@@ -441,20 +446,54 @@ CheckFn = Callable[[dict[str, Any], FileContext], "dict[str, Any] | None"]
 #: or None. Raising `CardError` (or `note_writes.WriteError`) puts the card
 #: back to open and tells Edwin why.
 AnswerFn = Callable[[dict[str, Any], AnswerContext], "dict[str, Any] | None"]
+#: `changed(card, text, store)` runs when a live card's note file changes
+#: (FEAT-0174: an accepted edit closes once the agent has applied it). `text`
+#: is the note's text now, or None when the file is gone. It returns the card
+#: when it changed it, or None.
+ChangedFn = Callable[[dict[str, Any], "str | None", "CardStore"], "dict[str, Any] | None"]
 
 
 @dataclass
 class KindHandlers:
     check: CheckFn | None = None
     answer: AnswerFn | None = None
+    changed: ChangedFn | None = None
 
 
 _HANDLERS: dict[str, KindHandlers] = {}
 
 
-def register_kind(kind: str, *, check: CheckFn | None = None, answer: AnswerFn | None = None) -> None:
+def register_kind(kind: str, *, check: CheckFn | None = None, answer: AnswerFn | None = None,
+                  changed: ChangedFn | None = None) -> None:
     """Called by a `card_<kind>.py` module when it is imported."""
-    _HANDLERS[kind] = KindHandlers(check=check, answer=answer)
+    _HANDLERS[kind] = KindHandlers(check=check, answer=answer, changed=changed)
+
+
+def note_changed(store: CardStore, docs_root: Path, note_rel: str) -> list[dict[str, Any]]:
+    """Tell each live card about `note_rel` that its note changed, if its kind
+    wants to know. Returns the cards a kind changed, for the bar to redraw."""
+    _load_kinds()
+    out: list[dict[str, Any]] = []
+    text: str | None = None
+    read = False
+    # The watcher's paths fold case (macOS volumes), so the match does too.
+    want = note_rel.lower()
+    for card in store.all():
+        if card.get("status") not in LIVE or str(card.get("note_rel") or "").lower() != want:
+            continue
+        fn = _HANDLERS.get(str(card.get("kind") or "")) or KindHandlers()
+        if fn.changed is None:
+            continue
+        if not read:
+            try:
+                text = (docs_root / note_rel).read_text(encoding="utf-8")
+            except OSError:
+                text = None
+            read = True
+        now = fn.changed(card, text, store)
+        if now:
+            out.append(now)
+    return out
 
 
 def _answer_question(card: dict[str, Any], ctx: AnswerContext) -> dict[str, Any] | None:
@@ -489,4 +528,5 @@ def handlers(kind: str) -> KindHandlers:
     question = _HANDLERS["question"]
     if found is None:
         return question
-    return KindHandlers(check=found.check, answer=found.answer or question.answer)
+    return KindHandlers(check=found.check, answer=found.answer or question.answer,
+                        changed=found.changed)

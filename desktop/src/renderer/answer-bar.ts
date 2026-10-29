@@ -64,6 +64,9 @@ interface BarKind {
   /** After the card's note is drawn above the bar and its passage marked:
    *  for a kind that draws into the note (a tracked change). */
   noteShown?: (doc: HTMLElement, card: BarCard, draft: BarDraft) => void;
+  /** What the centre pane opens for this card, if not its note: a design
+   *  round's page in the viewer, `~view/<page>` (FEAT-0174). */
+  opens?: (card: BarCard) => string;
 }
 
 const BAR_KINDS: Record<string, BarKind> = {};

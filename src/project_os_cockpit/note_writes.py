@@ -538,6 +538,58 @@ def append_decision(index: Index, note_id: str, *, verb: str, actor: str, text: 
     return {"id": note_id, "verb": verb, "actor": actor, "date": _today()}
 
 
+def append_revision(index: Index, note_id: str, *, reason: str) -> dict[str, Any]:
+    """Write one dated line under the note's `## Revisions` (FEAT-0174: a
+    design round sent from the bar). One line: line breaks in `reason` become
+    spaces, so the entry cannot open a heading or a second item."""
+    one = " ".join((reason or "").split())
+    if not one:
+        raise WriteError("a revision line needs words")
+    if len(one) > NOTE_MAX_CHARS:
+        raise WriteError(f"a revision line is {len(one)} characters; the limit is {NOTE_MAX_CHARS}")
+    path = resolve_note(index, note_id)
+    fm_lines, body = _split_frontmatter(path.read_text(encoding="utf-8"))
+    fm_lines = _set_field(fm_lines, "updated", _today())
+    body = append_revision_log(body, date=_today(), reason=one)
+    _write(path, fm_lines, body)
+    return {"id": note_id, "date": _today(), "line": f"- {_today()} — {one}"}
+
+
+def record_human_review(index: Index, note_id: str, *, reviewer: str, note: str) -> dict[str, Any]:
+    """Edwin accepts a feature at `review` from the bar (FEAT-0174, reading
+    (a) of its open question). A person's review satisfies the review gate
+    (QUALITY.md), so this writes `reviewed_by`, `review_date` and
+    `review_verdict: approved`, and a Decision record line.
+
+    **It moves no status.** `done` is the agent's close-out behind the
+    verification gate (REQ-0026); the caller asks the agent to close out.
+
+    **It does not overwrite another reviewer's verdict** (ISS-0253: a verdict
+    is answered, not flipped). When one is already there it is kept, and
+    Edwin's acceptance is written as the Decision record line alone.
+    """
+    who = (reviewer or "").strip()
+    if not who.startswith("user:"):
+        raise WriteError("only a person's review is recorded this way; this answer is not Edwin's", status=403)
+    path = resolve_note(index, note_id)
+    record = index.get(path)
+    fm_lines, body = _split_frontmatter(path.read_text(encoding="utf-8"))
+    note_type = (getattr(record, "note_type", "") or "").lower()
+    status = _get_field(fm_lines, "status").lower()
+    if note_type != "feature" or status != "review":
+        raise WriteError(f"{note_id} is a {note_type or 'note'} at {status!r}, not a feature at review")
+    existing = _get_field(fm_lines, "review_verdict")
+    kept = bool(existing)
+    if not kept:
+        fm_lines = _set_field(fm_lines, "reviewed_by", who)
+        fm_lines = _set_field(fm_lines, "review_date", _today())
+        fm_lines = _set_field(fm_lines, "review_verdict", "approved")
+    fm_lines = _set_field(fm_lines, "updated", _today())
+    body = _append_decision_record(body, verb="Accepted at review", actor=who, note=note or "Accepted.")
+    _write(path, fm_lines, body)
+    return {"id": note_id, "review_verdict": existing or "approved", "kept": kept, "date": _today()}
+
+
 def stamp_transition(
     index: Index,
     note_id: str,

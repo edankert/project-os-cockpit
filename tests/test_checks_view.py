@@ -421,8 +421,11 @@ def test_no_public_write_in_note_writes_is_unreachable() -> None:
     #: inside `note_writes` itself is a `Name`. Both count; a docstring, a
     #: comment and a handler whose NAME contains the function's do not.
     called: set[str] = set()
+    # A card kind's own module (`card_<kind>.py`, TASK-0761) is a caller too:
+    # the card routes in `server.py` dispatch to it (FEAT-0174).
+    kinds = tuple(sorted(p.name for p in root.glob("card_*.py")))
     for name in ("server.py", "cockpit.py", "cli.py", "worker.py",
-                 "agent_actions.py", "note_writes.py"):
+                 "agent_actions.py", "note_writes.py", *kinds):
         src = (root / name).read_text(encoding="utf-8")
         for node in ast.walk(ast.parse(src)):
             if not isinstance(node, ast.Call):
