@@ -1641,7 +1641,10 @@ async function navigateToInner(
   // the render surface had no door into it at all: the only link to
   // ~design/<id> lived inside the register, which nothing pointed to.
   if (noteTypeFromFrontmatter(data.frontmatter || {}) === 'design') {
-    if (!designRegister.length) await fetchDesignRegister();
+    // Asked again on every design note, not once per project (TASK-0751):
+    // a note whose `asset:` changed, or a design written after the first
+    // fetch, otherwise offers the old page or none.
+    await fetchDesignRegister();
     const banner = buildDesignNoteBanner(normalised);
     if (banner) docView.prepend(banner);
   }
@@ -3157,45 +3160,11 @@ function escapeHtml(s: string): string {
 // Link interception (TASK-0071)
 // ----------------------------------------------------------------------
 
-type LinkClass =
-  | { kind: 'docs'; rel: string }
-  | { kind: 'fragment'; frag: string }
-  | { kind: 'external'; url: string }
-  | { kind: 'unknown' };
-
+// Where a link goes is decided in link-target.ts (TASK-0751): a relative
+// link resolves against the open note's folder, and an HTML file opens in
+// the viewer.
 function classifyLink(href: string): LinkClass {
-  if (!href) return { kind: 'unknown' };
-  if (href.startsWith('#')) {
-    return { kind: 'fragment', frag: href.slice(1) };
-  }
-  // Resolve relative URLs against the docs root of the active
-  // sidecar; the cockpit's wikilink renderer emits anchors like
-  // `<a href="/docs/features/foo.md">`.
-  const base = sidecarBaseUrl ? sidecarBaseUrl + '/docs/' : 'http://placeholder/';
-  let parsed: URL;
-  try {
-    parsed = new URL(href, base);
-  } catch {
-    return { kind: 'unknown' };
-  }
-
-  if (sidecarBaseUrl) {
-    const sidecar = new URL(sidecarBaseUrl);
-    if (parsed.host === sidecar.host) {
-      // Same origin — only `/docs/*` paths are renderable.
-      if (parsed.pathname.startsWith('/docs/')) {
-        const rel = parsed.pathname.slice('/docs/'.length) + (parsed.hash || '');
-        return { kind: 'docs', rel };
-      }
-      // Same-origin but a non-renderable route (e.g. /_static/) —
-      // let it fall through to external so the user can decide.
-    }
-  }
-
-  if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-    return { kind: 'external', url: parsed.href };
-  }
-  return { kind: 'unknown' };
+  return classifyLinkFrom(href, sidecarBaseUrl, currentRel);
 }
 
 docView.addEventListener('click', (e) => {
@@ -3220,7 +3189,7 @@ docView.addEventListener('click', (e) => {
   switch (cls.kind) {
     case 'docs':
       e.preventDefault();
-      void navigateTo(cls.rel);
+      void navigateTo(routeForDocsRel(cls.rel));
       break;
     case 'external':
       e.preventDefault();

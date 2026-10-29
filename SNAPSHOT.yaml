@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 750
+  TASK: 751
   TST: 105
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -313,7 +313,7 @@ items:
       owner: user:edwin
       phase: "[[PHASE-042-A-Note-Shows-What-It-Is-About]]"
       requirements: ["REQ-0064"]
-      tasks: ["TASK-0613", "TASK-0614", "TASK-0615", "TASK-0616", "TASK-0617"]
+      tasks: ["TASK-0613", "TASK-0614", "TASK-0615", "TASK-0616", "TASK-0617", "TASK-0751"]
       note: "PLANNED 2026-09-12, not started; amended the same day - Edwin answered that a design ID opens ITS NOTE, so TASK-0614 DELETES the link rule rather than re-pointing it. Edwin: 'I don't think the current bench provides much ... so I would remove it and instead have a generic html viewer'. The corpus agrees: of 47 design notes, 33 declare asset:, 6 carry a real ## Revisions entry, 12 region comments exist fleet-wide and all are on project-os-deck DES-0002 from one reviewer on 2026-09-05, 1 note uses ## Variant and chosen_variant: is set on none. The bench costs 170 tests over 3174 lines in test_design_bench.py plus 28 more across three files. The feature note carries the capability table, CORRECTED TWICE on 2026-09-12 and both corrections left visible: design Accept/Decline are KEPT on the note (never bench-hosted; only the endpoint was), with the verdict's revision binding retired under RISK-0009; and region comments HAVE been used - 12 of them - so the retirement row now says what is given up. THE REVISIONS LOG SURVIVES FOR FREE - it is Markdown in the note. REQ-0023 is NOT superseded: all four criteria still hold. FEAT-0042, FEAT-0146 and REQ-0062 are superseded, not deleted or rewritten. Build the viewer beside the bench first; remove only after the upstream skill flip (TASK-0611) has landed. TASK-0613 also decides whether the viewer needs its own route at all, now that ADR-0042 removed the only thing distinguishing it from /docs/<rel>."
     FEAT-0146:
       file: "docs/features/design-links/FEAT-0146-A-Link-That-Names-A-Design-Opens-The-Design-Bench.md"
@@ -1030,6 +1030,11 @@ items:
       path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0751:
+      file: docs/features/html-viewer/plan/tasks/TASK-0751-A-Notes-Link-To-A-Page-Opens-It-And-A-Designs-Banner-Names-Its-Current-Page.md
+      status: done
+      parent: FEAT-0148
+      phase: "[[PHASE-045]]"
     TASK-0750:
       file: docs/features/worker-cards/plan/tasks/TASK-0750-A-Stop-From-An-Agent-Nobody-Saw-Start-Draws-No-Card.md
       status: done
@@ -3200,7 +3205,7 @@ items:
       owner: user:edwin
       goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
       features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169"]
-      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750"]
+      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750", "TASK-0751"]
       note: "2026-10-26: home of DES-0017 (accepted), built by FEAT-0166 to FEAT-0169 and FEAT-0165 in that design's order, TASK-0702 first. DES-0017 decides none of D1 to D16. ---- ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
     PHASE-044:
       file: "docs/phases/PHASE-044-The-Walk-Page-Reads-As-A-Script.md"
@@ -4197,8 +4202,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 168
     features_done: 136
-    tasks_total: 744
-    tasks_done: 702
+    tasks_total: 745
+    tasks_done: 703
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
