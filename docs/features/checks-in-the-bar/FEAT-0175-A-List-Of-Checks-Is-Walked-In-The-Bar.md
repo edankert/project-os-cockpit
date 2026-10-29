@@ -18,6 +18,7 @@ tasks:
   - "[[TASK-0774-The-Bar-Walks-The-Steps-One-At-A-Time]]"
   - "[[TASK-0775-Send-Writes-The-Walk-Pages-Ledger-Events-And-A-Fail-Drafts-An-Issue]]"
   - "[[TASK-0793-The-Reviews-Findings-Are-Fixed]]"
+  - "[[TASK-0796-What-The-Second-Review-Noticed-Is-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -102,7 +103,7 @@ Two reviewers read commit a3119dc from a clean context on 2026-10-29. The ledger
 | 2 | The test that proves the ledger matches the page builds its input with `roll_up`, so it compares the bar with itself | Right | A node test runs the page's `rtNoteResults` against `barChecksRollUp`; a Python test pins `roll_up` and the route comparison to literals in the page's format. Each fails when one side changes. TST-0110 step 7 compares with what the page writes. |
 | 3 | Nothing tests the step highlighting; two mutations left all tests green | Right | Two node tests run the real marking on a small fake DOM and assert the current step's class and a finished step's result class. Both mutations now fail. |
 | 4 | A step's words found earlier in the note (Purpose) highlight the wrong place | Right | The search stays inside the elements after the `Steps` heading; a note with no such heading is searched whole. Tested. |
-| 5 | Issues filed for a step that no longer fails stay open after a second Send | Right, narrowly | Issues were already filed only at Send. A Send that failed part way and was sent again with a changed result left them. The card now records them as `issues_stale` and the bar's last card names them as no longer applying. Tested. |
+| 5 | Issues filed for a step that no longer fails stay open after a second Send | Right, narrowly | Issues were already filed only at Send. A Send that failed part way and was sent again with a changed result left them. The card now records them as `issues_stale`, and the answer's text names them as no longer applying. Edwin reads that line in the test note's Decision record, where the answer is written; the session that asked is sent the same text. Tested. |
 | 6 | A walk started from a test note sends the checks page filter's platform | Right | The bar sends no platform. The sidecar uses the open release's, then the only ledger's. Tested. |
 | 7 | A missing `rtWorst` shows "Some steps have no result yet" | Right | The last card shows an error naming `release-test.js` and offers no Send. Tested. |
 | 8 | The note says "walk page" and says only a failure asks for a line | Right | Wording amended with the history kept; this section and the Verification counts added. TST-0110 is not marked: that is Edwin's walk. |

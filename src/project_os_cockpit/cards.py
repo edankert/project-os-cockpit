@@ -374,6 +374,16 @@ class CardStore:
             else:
                 if verb in ("change", "reply") and not _text(text) and not answers:
                     raise CardError(f"{verb.capitalize()} needs words: what to change, or the reply")
+                if overturning:
+                    # Whether the lapse's message had reached a session, and
+                    # which, before this answer replaces its delivery: the
+                    # answer's message says so (TASK-0797). Sent, or read by
+                    # the waiting `cockpit ask --wait`, counts as told.
+                    sent = item.get("delivery") or {}
+                    told = sent.get("state") in ("sent", "not-sent")
+                    item["lapse"] = {**item["lapse"], "told": told,
+                                     "told_session": (str(sent.get("session") or item.get("session_id") or "")
+                                                      if told else "")}
                 item["status"] = "answered"
                 item["answer"] = {
                     "verb": verb, "option": chosen, "text": _text(text),
@@ -489,6 +499,28 @@ def answer_words(card: dict[str, Any]) -> str:
     return f"{label}" + (f" — {'; '.join(pieces)}" if pieces else "")
 
 
+def _replaces_lapse(card: dict[str, Any], to_session: str | None, earlier: bool) -> str:
+    """The sentence an answer that overturns a lapse ends with (fixed words
+    only). It says whether the lapse was sent to this session, to another, or
+    to none yet: `CardStore.answer` records which when Edwin overturns it
+    (TASK-0797). A lapse overturned before that was recorded says neither."""
+    lapse = card.get("lapse")
+    if not lapse:
+        return ""
+    whose = "that card" if earlier else "your card"
+    after = " Go by this answer, not that assumption."
+    if "told" not in lapse:
+        return f" It replaces the assumption {whose} lapsed into." + after
+    if not lapse.get("told"):
+        return (f" Before this answer, {whose} lapsed into the assumption it was filed with. "
+                "No session had been sent that lapse, and none will be." + after)
+    target = to_session or card.get("session_id") or ""
+    if str(lapse.get("told_session") or "") == target:
+        return f" It replaces the assumption {whose} lapsed into, which was sent to you." + after
+    return (f" It replaces the assumption {whose} lapsed into, which was sent to another session "
+            "in this project." + after)
+
+
 def delivery_text(card: dict[str, Any], to_session: str | None = None) -> str:
     """What a session is told, typed in as its next prompt: the session that
     asked, or, when it has ended, the next one started in the project
@@ -498,11 +530,7 @@ def delivery_text(card: dict[str, Any], to_session: str | None = None) -> str:
     lead = "An earlier session in this project filed this card. " if earlier else ""
     if card.get("lapse") and not card.get("answer"):
         return lead + str(card["lapse"].get("delivery_text") or "")
-    # Edwin overturned a lapse. The session was told the card lapsed into
-    # the assumption, so say this answer replaces it (fixed words only).
-    replaces = ((" It replaces the assumption " + ("that card" if earlier else "your card")
-                 + " lapsed into, which you were told about. Go by this answer, not that assumption.")
-                if card.get("lapse") else "")
+    replaces = _replaces_lapse(card, to_session, earlier)
     # A kind that asks the session to do something, such as apply an accepted
     # edit (FEAT-0174), writes its own prompt on the answer.
     written = (card.get("answer") or {}).get("prompt")
@@ -582,9 +610,15 @@ def register_kind(kind: str, *, check: CheckFn | None = None, answer: AnswerFn |
     _HANDLERS[kind] = KindHandlers(check=check, answer=answer, changed=changed)
 
 
-def note_changed(store: CardStore, docs_root: Path, note_rel: str) -> list[dict[str, Any]]:
+def note_changed(store: CardStore, docs_root: Path, note_rel: str,
+                 on_missing: Callable[[], None] | None = None) -> list[dict[str, Any]]:
     """Tell each live card about `note_rel` that its note changed, if its kind
-    wants to know. Returns the cards a kind changed, for the bar to redraw."""
+    wants to know. Returns the cards a kind changed, for the bar to redraw.
+
+    With `on_missing`, a note that cannot be read is not reported as gone:
+    `on_missing()` is called instead, for the caller to look again a moment
+    later (TASK-0795). An editor that saves by deleting the file and writing
+    it again leaves it missing for an instant."""
     _load_kinds()
     out: list[dict[str, Any]] = []
     text: str | None = None
@@ -603,6 +637,9 @@ def note_changed(store: CardStore, docs_root: Path, note_rel: str) -> list[dict[
             except OSError:
                 text = None
             read = True
+            if text is None and on_missing is not None:
+                on_missing()
+                return []
         now = fn.changed(card, text, store)
         if now:
             out.append(now)

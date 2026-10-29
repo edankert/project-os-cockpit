@@ -256,5 +256,7 @@ def test_an_accept_card_on_a_design_at_another_status_is_refused_with_the_reason
     rel = _design(docs, "accepted")
     _seen(server, docs, rel)
     status, body = _file(port, "DES-0501")
-    assert status == 400 or status == 422 or status >= 400, body
-    assert "accepted" in str(body) and "no human move" in str(body)
+    assert status == 400, body
+    assert body == {"ok": False, "error": (
+        "DES-0501 is a design at 'accepted': the cockpit offers no human move for it today, "
+        "so there is nothing to accept or send back (REQ-0026)")}

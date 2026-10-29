@@ -7,6 +7,7 @@ A note change is announced on the server's bus, as the watcher does.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -344,6 +345,15 @@ def test_applied_for_each_shape_of_edit(p, text, expected) -> None:
     assert card_edit.applied(text, p) is expected
 
 
+def _eventually(check, seconds: float = 3.0) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.05)
+    return check()
+
+
 def test_a_waiting_edit_whose_note_is_deleted_is_withdrawn_and_says_why(sidecar) -> None:
     port, note, server = sidecar
     card = _file(port)[1]["card"]
@@ -351,7 +361,9 @@ def test_a_waiting_edit_whose_note_is_deleted_is_withdrawn_and_says_why(sidecar)
     note.unlink()
     rel = note.relative_to(server.docs_root).as_posix()
     server.bus.publish(FileEvent(kind="deleted", rel_path=rel, abs_path=note))
-    assert _showing(port) == [], "the card is not left waiting for a note that is gone"
+    # The sidecar looks again half a second later before it gives up on the
+    # note (TASK-0795); a note still missing then is gone.
+    assert _eventually(lambda: _showing(port) == []), "the card is not left waiting for a note that is gone"
     [closed] = _get(port, "/api/cockpit/cards?all=1")["cards"]
     assert closed["status"] == "withdrawn"
     assert closed["payload"]["state"] == "note-gone" and closed["payload"]["note_gone"]
@@ -366,3 +378,22 @@ def test_a_note_rewritten_in_place_is_not_taken_for_a_deleted_one(sidecar) -> No
     rel = note.relative_to(server.docs_root).as_posix()
     server.bus.publish(FileEvent(kind="deleted", rel_path=rel, abs_path=note))
     assert _showing(port)[0]["payload"]["state"] == "waiting"
+
+
+def test_a_note_deleted_and_written_again_by_an_editor_keeps_its_waiting_edit(sidecar) -> None:
+    """Some editors save by deleting the file and writing it again. A read in
+    that instant finds no note; the sidecar looks again before it withdraws
+    the card, and by then the note is back (TASK-0795)."""
+    port, note, server = sidecar
+    card = _file(port)[1]["card"]
+    _answer(port, card, "accept")
+    text = note.read_text(encoding="utf-8")
+    note.unlink()
+    rel = note.relative_to(server.docs_root).as_posix()
+    server.bus.publish(FileEvent(kind="deleted", rel_path=rel, abs_path=note))
+    time.sleep(0.1)
+    note.write_text(text, encoding="utf-8")
+    server.bus.publish(FileEvent(kind="created", rel_path=rel, abs_path=note))
+    time.sleep(1.0)
+    [waiting] = _showing(port)
+    assert waiting["status"] == "open" and waiting["payload"]["state"] == "waiting"

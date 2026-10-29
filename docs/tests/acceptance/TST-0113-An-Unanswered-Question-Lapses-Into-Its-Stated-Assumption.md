@@ -51,12 +51,12 @@ Confirms the four lines FEAT-0178 promises. The lapse follows DES-0018 D2, which
 3. Read the note's Decision record, then the bar's quiet line.
 4. Open the lapsed card from the quiet line. Read it, then press Esc (or click Back). The quiet line is back. Open it again and answer it with Reply and some words.
 5. Read the note's Decision record again, and the session's terminal.
-6. End the session that filed F, then file F as above, age it as in step 2 and let it lapse. Start a new Claude session in the project and read its first prompt.
+6. File F from a Claude session as above, then end that session. Age F as in step 2 and let it lapse. Start a new Claude session in the project and read its first prompt.
 
 ## Expect
 
 - Step 2: only A leaves the bar. B, C and D are still waiting: a question with no assumption, a destructive card and a reserved judgment never lapse.
 - Step 3: the note has a new line under Decision record headed "Lapsed unanswered", dated, by `cockpit`. It names A's assumption, says no answer came in 24 hours, and says the lapse follows D2, confirmed on 2026-10-29. Once nothing else waits, the quiet line says "1 lapsed into the agent's assumption".
 - Step 4: the card shows the assumption and that the lapse stays on the record. Later is not offered. Esc and Back both return to the quiet line. If a new question is asked while the lapsed card is open, it appears at once and the lapsed card is counted beside it.
-- Step 5: a second line, "Answered after the question lapsed", sits beneath the lapse and the lapse is still there. The session that asked was told of the lapse in step 2 ("No answer came in 24 hours to card … so it lapsed into the assumption the agent stated with it … not an answer from Edwin"). It does not contain the assumption's words; the session reads them in the note. It is told the answer in step 4, with a sentence that the answer replaces the assumption the card lapsed into. A permission prompt raised at any point stays open: it is not a card and is never lapsed.
+- Step 5: a second line, "Answered after the question lapsed", sits beneath the lapse and the lapse is still there. The session that asked was told of the lapse in step 2 ("No answer came in 24 hours to card … so it lapsed into the assumption the agent stated with it … not an answer from Edwin"). It does not contain the assumption's words; the session reads them in the note. It is told the answer in step 4, with a sentence that the answer replaces the assumption the card lapsed into, "which was sent to you". A permission prompt raised at any point stays open: it is not a card and is never lapsed.
 - Step 6: the new session's first prompt begins "An earlier session in this project filed this card." and then says the card lapsed, with no "your card".

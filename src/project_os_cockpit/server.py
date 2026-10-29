@@ -766,6 +766,10 @@ CARD_WAITER_FRESH_SECONDS = 10.0
 CARD_WAITER_GRACE_SECONDS = 6.0
 #: The delivery state of an answer held for a waiting `cockpit ask --wait`.
 CARD_HELD_FOR_WAITER = "held-for-waiter"
+#: How long after finding a note missing the sidecar looks again before a
+#: card is told the note is gone (TASK-0795). An editor that saves by deleting
+#: the file and writing it again has it back well within this.
+NOTE_GONE_RECHECK_SECONDS = 0.5
 
 
 def _make_handler(
@@ -823,16 +827,36 @@ def _make_handler(
     #: the command's output, so it is not also typed in as a prompt.
     card_waiters: dict[str, float] = {}
     #: One delivery of waiting answers at a time, so two sessions starting
-    #: together cannot both be given the same answer (FEAT-0173).
-    card_delivery_lock = threading.Lock()
+    #: together cannot both be given the same answer (FEAT-0173). The answer
+    #: route and the lapse sweep hold it from marking a card answered or
+    #: lapsed until its delivery is decided, and a look by `cockpit ask
+    #: --wait` takes it too, so the look never sees an answer whose delivery
+    #: is still open (TASK-0794). Reentrant, because those paths call
+    #: `after_card_answer`, which takes it again.
+    card_delivery_lock = threading.RLock()
 
-    def _cards_on_note_change(ev: Any) -> None:
+    def _cards_on_note_change(ev: Any, *, again: bool = False) -> None:
         """A card's kind may react when its note changes (FEAT-0174: an
-        accepted edit closes once the agent has applied it)."""
-        if isinstance(ev, FileEvent) and ev.rel_path.endswith(".md"):
-            # A deleted note goes through too: a waiting edit on it is told.
-            for card in cards_mod.note_changed(card_store, docs_root, ev.rel_path):
-                bus.publish(ControlEvent("cockpit:card", card))
+        accepted edit closes once the agent has applied it).
+
+        A note found missing is looked at again `NOTE_GONE_RECHECK_SECONDS`
+        later, on a timer thread, before a card is told it is gone. Some
+        editors save by deleting the file and writing it again, and a read
+        in between would withdraw a waiting edit (TASK-0795)."""
+        if not (isinstance(ev, FileEvent) and ev.rel_path.endswith(".md")):
+            return
+
+        def look_again() -> None:
+            timer = threading.Timer(NOTE_GONE_RECHECK_SECONDS, _cards_on_note_change, args=(ev,),
+                                    kwargs={"again": True})
+            timer.daemon = True
+            timer.start()
+
+        # A deleted note goes through too: a waiting edit on it is told, once
+        # the second look finds it still missing.
+        for card in cards_mod.note_changed(card_store, docs_root, ev.rel_path,
+                                           on_missing=None if again else look_again):
+            bus.publish(ControlEvent("cockpit:card", card))
 
     bus.subscribe(_cards_on_note_change)
 
@@ -878,13 +902,16 @@ def _make_handler(
         timer.daemon = True
         timer.start()
 
-    def collect_held_answer(card_id: str) -> dict[str, Any] | None:
+    def collect_held_answer(card_id: str, *, also_waiting: bool = False) -> dict[str, Any] | None:
         """The waiting `cockpit ask --wait` read its card's answer, so it is
-        not typed in as well (TASK-0789). Returns the card when it changed."""
+        not typed in as well (TASK-0789). With `also_waiting`, an answer still
+        waiting for a session is the command's too (TASK-0794). Returns the
+        card when it changed."""
+        collectable = {CARD_HELD_FOR_WAITER, "waiting"} if also_waiting else {CARD_HELD_FOR_WAITER}
         with card_delivery_lock:
             card_waiters.pop(card_id, None)
             card = card_store.get(card_id)
-            if card is None or (card.get("delivery") or {}).get("state") != CARD_HELD_FOR_WAITER:
+            if card is None or (card.get("delivery") or {}).get("state") not in collectable:
                 return None
             updated = card_store.update(card_id, delivery={
                 "state": "not-sent", "reason": "the agent that asked read it (cockpit ask --wait)"})
@@ -911,16 +938,16 @@ def _make_handler(
         """
         if not signed:
             return card_store.update(card["card_id"], delivery={"state": "not-sent", "reason": "unsigned"})
-        seen = card_waiters.get(card["card_id"])
-        if seen is not None and time.monotonic() - seen <= CARD_WAITER_FRESH_SECONDS:
-            held = card_store.update(card["card_id"], delivery={
-                "state": CARD_HELD_FOR_WAITER,
-                "reason": "the agent that asked is waiting for it (cockpit ask --wait)",
-                "since": cards_mod._iso(cards_mod._now())})
-            _hold_for_waiter(card["card_id"])
-            return held
-        card_waiters.pop(card["card_id"], None)
         with card_delivery_lock:
+            seen = card_waiters.get(card["card_id"])
+            if seen is not None and time.monotonic() - seen <= CARD_WAITER_FRESH_SECONDS:
+                held = card_store.update(card["card_id"], delivery={
+                    "state": CARD_HELD_FOR_WAITER,
+                    "reason": "the agent that asked is waiting for it (cockpit ask --wait)",
+                    "since": cards_mod._iso(cards_mod._now())})
+                _hold_for_waiter(card["card_id"])
+                return held
+            card_waiters.pop(card["card_id"], None)
             return _send_answer_locked(card)[0]
 
     # An answer held for a waiting command when the sidecar last stopped has
@@ -1006,8 +1033,11 @@ def _make_handler(
                 index, c["note_id"], verb=f"Lapsed unanswered, asked by {c.get('asked_by') or 'an agent'}",
                 actor="cockpit", text=text)
 
-        lapsed = card_lapse.sweep(card_store, record=record,
-                                  deliver=lambda c: after_card_answer(c, signed=True))
+        # Under the delivery lock, so a look by `cockpit ask --wait` never
+        # sees a lapse whose delivery is still open (TASK-0794).
+        with card_delivery_lock:
+            lapsed = card_lapse.sweep(card_store, record=record,
+                                      deliver=lambda c: after_card_answer(c, signed=True))
         for c in lapsed:
             bus.publish(ControlEvent("cockpit:card", c))
         return lapsed
@@ -3182,26 +3212,42 @@ def _make_handler(
             With ``?card_id=<id>``, that one card as ``{card}``, or 404: what
             ``cockpit ask --wait`` reads until the card is answered. It adds
             ``&waiting=1``, which marks the asking agent as still waiting, so
-            its answer is not also typed in as a prompt (FEAT-0173)."""
+            its answer is not also typed in as a prompt (FEAT-0173). When the
+            answer was already sent to the session as a prompt, the reply
+            says so with ``"sent_as_prompt": true`` and the command does not
+            print it again (TASK-0794)."""
             if not self._require_loopback("cards"):
                 return
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             sweep_card_lapses()
             card_id = (query.get("card_id") or [""])[0].strip()
             if card_id:
-                card = card_store.get(card_id)
+                sent_as_prompt = False
+                # One lock with the answer route: the card is seen before the
+                # answer or after its delivery is decided, never between, so
+                # the answer reaches this command or the prompt, once.
+                with card_delivery_lock:
+                    card = card_store.get(card_id)
+                    if card is not None and (query.get("waiting") or [""])[0] == "1":
+                        state = (card.get("delivery") or {}).get("state")
+                        if card.get("status") in cards_mod.LIVE:
+                            card_waiters[card_id] = time.monotonic()
+                        elif state == "sent":
+                            card_waiters.pop(card_id, None)
+                            sent_as_prompt = True
+                        else:
+                            # The waiting command reads the answer now: it is
+                            # not typed in as well (TASK-0789). One no session
+                            # has been given yet is the command's too.
+                            card = collect_held_answer(card_id, also_waiting=True) or card
                 if card is None:
                     self._respond_json({"ok": False, "error": f"no card {card_id!r}"},
                                        status=HTTPStatus.NOT_FOUND)
                     return
-                if (query.get("waiting") or [""])[0] == "1":
-                    if card.get("status") in cards_mod.LIVE:
-                        card_waiters[card_id] = time.monotonic()
-                    else:
-                        # The waiting command reads the answer now: it is
-                        # not typed in as well (TASK-0789).
-                        card = collect_held_answer(card_id) or card
-                self._respond_json({"ok": True, "card": card})
+                reply: dict[str, Any] = {"ok": True, "card": card}
+                if sent_as_prompt:
+                    reply["sent_as_prompt"] = True
+                self._respond_json(reply)
                 return
             if (query.get("all") or [""])[0] == "1":
                 self._respond_json({"cards": card_store.all()})
@@ -3291,14 +3337,35 @@ def _make_handler(
                 return
             mtime = self._card_mtimes([before]).get(before.get("note_rel") or "")
             who = self._who(None)
+            # From marking the card answered until its delivery is decided,
+            # under the lock a look by `cockpit ask --wait` takes: the look
+            # never sees an answer whose delivery is still open, so the answer
+            # reaches the waiting command or the prompt, once (TASK-0794).
+            with card_delivery_lock:
+                done = self._answer_card_locked(card_id, before, body, who, mtime)
+            if isinstance(done, tuple):
+                self._respond_json(done[0], status=done[1])
+                return
+            card = done
+            #: Before the response, never after: the bar and the note repaint
+            #: the moment this resolves ([[ISS-0264]]).
+            self._reindex(card["note_id"])
+            self._publish_card(card)
+            self._respond_json({"ok": True, "card": card})
+
+        def _answer_card_locked(self, card_id: str, before: dict[str, Any], body: dict[str, Any],
+                                who: str, mtime: float | None
+                                ) -> "dict[str, Any] | tuple[dict[str, Any], HTTPStatus]":
+            """Record an answer, write it into the note and send it on. Call
+            under `card_delivery_lock`. Returns the card, or the refusal as
+            (body, status)."""
             try:
                 card = card_store.answer(
                     card_id, verb=str(body.get("verb") or ""), option=body.get("option"),
                     text=str(body.get("text") or ""), parts=body.get("parts"), by=who,
                     note_mtime=mtime, payload=body.get("payload"))
             except cards_mod.CardError as exc:
-                self._respond_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
-                return
+                return {"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST
             if card.get("status") == "answered":
                 signed = self._has_shell_secret()
 
@@ -3324,15 +3391,9 @@ def _make_handler(
                     card_store.update(card_id, status="lapsed" if before.get("lapse") else "open",
                                       answer=None)
                     message = exc.message if isinstance(exc, note_writes.WriteError) else str(exc)
-                    self._respond_json(
-                        {"ok": False, "error": f"the answer was not written into {card['note_id']}: {message}"},
-                        status=HTTPStatus.CONFLICT)
-                    return
-            #: Before the response, never after: the bar and the note repaint
-            #: the moment this resolves ([[ISS-0264]]).
-            self._reindex(card["note_id"])
-            self._publish_card(card)
-            self._respond_json({"ok": True, "card": card})
+                    return ({"ok": False, "error": f"the answer was not written into {card['note_id']}: {message}"},
+                            HTTPStatus.CONFLICT)
+            return card
 
         # ---- the overview is the queue (FEAT-0177, DES-0018 D10) -----------
 
@@ -5390,7 +5451,7 @@ def _make_handler(
         def log_message(self, format: str, *args) -> None:  # noqa: A002, N802
             log.info("%s - %s", self.address_string(), format % args)
 
-    # The timer lives in `CockpitServer.run`, which starts it once and stops
+    # The timer lives in `DocsServer.run`, which starts it once and stops
     # it with the server; building a handler starts nothing (TASK-0788).
     Handler.sweep_card_lapses = staticmethod(sweep_card_lapses)  # type: ignore[attr-defined]
     return Handler

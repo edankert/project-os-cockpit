@@ -21,6 +21,7 @@ tasks:
   - "[[TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder]]"
   - "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]"
   - "[[TASK-0789-The-Reviews-Findings-Are-Fixed]]"
+  - "[[TASK-0794-What-The-Second-Review-Noticed-Is-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Next-Prompt]]"

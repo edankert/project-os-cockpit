@@ -17,6 +17,7 @@ tasks:
   - "[[TASK-0782-A-Card-With-An-Assumption-Lapses-After-24-Hours]]"
   - "[[TASK-0783-A-Lapsed-Card-Is-Listed-And-Can-Be-Overturned]]"
   - "[[TASK-0788-The-Reviews-Findings-On-The-Question-Lapse-Are-Fixed]]"
+  - "[[TASK-0797-What-The-Second-Review-Noticed-Is-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -77,7 +78,7 @@ Two reviewers read commit 06f54a6 (and the delivery changes of 78ac0a3) from the
 | 5 | Overturning a lapse sends the plain "Edwin answered" prompt | Confirmed | The prompt now says the answer replaces the assumption the card lapsed into. Tested for the asking and a later session. |
 | 6 | The rollback ignores an answer given meanwhile | Confirmed | `CardStore.revert_lapse` reverts only a card with no answer. Tested. |
 | 7 | An unwritable note is retried every minute with no sign why | Confirmed | The failure is recorded on the card (`lapse_error`) and logged once. Tested. |
-| 8 | Every handler starts a lapse timer that is never stopped | Confirmed | The timer starts in `CockpitServer.run` and stops with the server. Tested. |
+| 8 | Every handler starts a lapse timer that is never stopped | Confirmed | The timer starts in `DocsServer.run` and stops with the server. Tested. |
 | 9 | S4 holds only when the agent marks the card | Confirmed | S4 reworded, known limit written, `cockpit ask --help` says so. |
 | 10 | TST-0113 step 1 files an `accept` card on an `active` note | Confirmed | Card E dropped from the walk (the unit test covers it); a step for an ended session added. |
 | 11 | The note says `backlog` with code shipped | Confirmed | Now `doing`. |

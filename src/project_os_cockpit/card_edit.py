@@ -114,8 +114,10 @@ def changed(card: dict[str, Any], text: str | None, store: cards_mod.CardStore) 
     if text is None:
         # The note is gone from its path (deleted, or moved): there is nothing
         # left to draw or to apply, so the card is withdrawn and says why
-        # (the review of FEAT-0174). A note that was only saved atomically is
-        # readable again by now and takes the ordinary path below.
+        # (the review of FEAT-0174). The sidecar passes None only when the
+        # note is still missing half a second after it was first found
+        # missing, so an editor that saves by deleting the file and writing
+        # it again does not withdraw the card (TASK-0795).
         store.update(card["card_id"], payload={**payload, "state": "note-gone",
                                                "note_gone": cards_mod._iso(cards_mod._now())})
         return store.finish(card["card_id"], "withdrawn")
