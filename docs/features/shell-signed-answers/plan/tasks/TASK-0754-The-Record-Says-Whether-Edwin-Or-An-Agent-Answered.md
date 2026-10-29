@@ -2,7 +2,7 @@
 type: "[[task]]"
 id: TASK-0754
 aliases: ["TASK-0754"]
-title: "The record says whether Edwin or an agent answered, and a transition only Edwin may make needs the shell's secret"
+title: "The record says whether Edwin or an agent answered"
 status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
@@ -23,7 +23,7 @@ tests: ["[[TST-0106-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-A
 ## Definition of Done
 - [x] ~~A table of every loopback-guarded write route, each marked Edwin-only, agent-allowed or either, agreed by Edwin before any route starts refusing.~~ **Edwin, 2026-10-29: "Record who, refuse nothing."** No route refuses a write for lacking the secret, so no table of refusals is needed. Asked first with a list of "only you" routes, he read it as adding approvals for him; it would not have, since agents change status by editing notes, not through these routes.
 - [x] The renderer's writes that answer for Edwin go through the shell's main process, which adds `X-Cockpit-Secret`; the renderer never holds the secret.
-- [x] The sidecar decides the actor from the secret: with it, Edwin's OS username; without it, an agent. An `actor:` or `reviewer:` field in the body no longer decides the name written. **One exception, kept from FEAT-0159:** a write carrying the secret may name a delegated principal (`agent:principal`), because only the shell holds the secret (Edwin, 2026-10-14).
+- [x] The sidecar decides the actor from the secret: with it, Edwin's OS username; without it, an agent. An `actor:` or `reviewer:` field in the body no longer decides the name written. ~~One exception, kept from FEAT-0159: a write carrying the secret may name a delegated principal (`agent:principal`).~~ Removed by [[TASK-0785-The-Reviews-Findings-Are-Fixed|TASK-0785]]: the exception let a signed body name anyone, and no caller holding the secret sends `agent:principal`.
 - [x] ~~An Edwin-only write without the secret is refused.~~ Dropped by Edwin's answer above: nothing is refused; the write is recorded as an agent's.
 - [x] The renderer no longer sends `actor: 'user:edwin'` or `reviewer: 'user:edwin'` (about ten places in `desktop/src/renderer/renderer.ts` on 2026-10-29).
 - [x] project-os-deck's `post()` is checked. Deck sends the secret only for approvals, so its other verdicts are now recorded as an agent's. Filed as project-os-deck ISS-0093 (commit `bd890f4`), at Edwin's choice ("File it in Deck only").
@@ -41,9 +41,9 @@ The secret and its header exist since FEAT-0159 ([[TASK-0664-The-Sidecar-Require
 
 ## Result (2026-10-29)
 
-- **The sidecar** (`src/project_os_cockpit/server.py`): `_who(claimed)` names every write. With the shell's secret it is the name the write gives, or `user:<OS username>` when it gives none. Without it, a claim to be a person or no claim is `agent`, and an agent's own label (`model:…`) is kept. It replaces the body's `actor`, `reviewer`, `by` and `runner` on all 20 routes that record one.
+- **The sidecar** (`src/project_os_cockpit/server.py`): `_who(claimed)` names every write. With the shell's secret it is `user:<OS username>`, whatever the write names (TASK-0785; until then it took the body's name). Without it, a claim to be a person or no claim is `agent`, and an agent's own label (`model:…`) is kept. It replaces the body's `actor`, `reviewer`, `by` and `runner` on all 20 routes that record one.
 - **The shell** (`desktop/src/ipc/sidecar-write.ts`): an IPC channel, `sidecar:write`, takes a workspace, one `/api/` route and a body from the window's own page (never a frame), adds the secret and posts it. The window never sees the secret.
-- **The window** (`renderer.ts`): `sidecarPost` sends every write through that channel, so `postJson` and five direct writes now carry the secret. Only the tab-state heartbeat posts directly; it names nobody. The 14 places that sent `user:edwin` send no name.
+- **The window** (`renderer.ts`): `sidecarPost` sends every write through that channel, so `postJson` and five direct writes now carry the secret. Only the tab-state heartbeat posts directly; it names nobody. No page in the window sends a name. The 14 places that sent `user:edwin` were cleared here, and TASK-0785 cleared the six this missed: the release test's picture attach, and `loadDispatchActor()` on four acceptance-run writes and in the evidence text.
 - **REQ-0028 is unchanged in shape.** The witness is still a name in the same field; it is now a name the sidecar can stand behind.
-- **Not changed:** the acceptance evidence text the window composes (`accepted in cockpit run, user:edwin, …`, `acceptanceEvidence()`) still names the person from local storage. It is prose inside a tick, and the tick's own name now comes from the secret.
+- **The acceptance evidence text** reads `accepted in cockpit run` since TASK-0785. It used to add a name from local storage; the tick line's own `(who, date)`, written by the sidecar, is the witness.
 - Change note: [[CHG-20261029-C-The-Record-Says-Whether-Edwin-Or-An-Agent-Made-A-Write]].

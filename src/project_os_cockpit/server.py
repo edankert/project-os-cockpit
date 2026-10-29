@@ -21,6 +21,7 @@ import base64
 import getpass
 import hmac
 import binascii
+import ipaddress
 import json
 import re
 import logging
@@ -712,6 +713,35 @@ def _cwd_within_root(cwd: str, project_root: Path) -> bool:
     return cand == root or cand.startswith(root + os.sep)
 
 
+def _host_is_an_address(host_header: str) -> bool:
+    """Whether a `Host` header names this machine by address, not by a DNS
+    name (TASK-0785, finding 4).
+
+    `localhost` and any IP literal pass, with or without a port; `[::1]:8765`
+    is an IPv6 literal. A DNS name never passes, because a name can be
+    rebound: a page on `evil.example:8765` whose name is re-pointed at
+    127.0.0.1 sends `Origin: http://evil.example:8765` and
+    `Host: evil.example:8765`, which match each other.
+    """
+    host = (host_header or "").strip().lower()
+    if not host:
+        return False
+    if host.startswith("["):
+        end = host.find("]")
+        if end == -1:
+            return False
+        name = host[1:end]
+    else:
+        name = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    if name == "localhost":
+        return True
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
+
+
 def _os_username() -> str:
     """The Mac user the cockpit runs as: the person behind the shell's
     secret (TASK-0754)."""
@@ -719,6 +749,10 @@ def _os_username() -> str:
         return getpass.getuser() or "unknown"
     except Exception:  # noqa: BLE001 — no passwd entry; never fail a write over it
         return "unknown"
+
+
+#: The Content-Security-Policy on every `/framed/` file (TASK-0753, TASK-0785).
+FRAMED_CONTENT_SECURITY_POLICY = "connect-src 'self'; sandbox allow-scripts"
 
 
 #: How long after its last look an agent counts as still waiting on a card
@@ -2553,12 +2587,19 @@ def _make_handler(
 
             **`Sec-Fetch-Site` is not used.** The cockpit's window sends
             `cross-site` on every write, so refusing it would refuse Edwin.
+
+            **The `Host` must be an address** (TASK-0785, DNS rebinding). A
+            page on `evil.example:8765` whose name is re-pointed at 127.0.0.1
+            sends an `Origin` that matches its own `Host`. So a matching pair
+            counts only when `Host` is `localhost` or an IP address, which is
+            how the shell and a tablet reach the sidecar.
             """
             origin = (self.headers.get("Origin") or "").strip()
             if not origin:
                 return True
             host = (self.headers.get("Host") or "").strip().lower()
-            if host and origin.lower() in ("http://" + host, "https://" + host):
+            if (host and _host_is_an_address(host)
+                    and origin.lower() in ("http://" + host, "https://" + host)):
                 return True
             self.close_connection = True  # the body is unread (TASK-0668)
             self._respond_json(
@@ -2609,18 +2650,24 @@ def _make_handler(
         def _who(self, claimed: Any) -> str:
             """The name a write is recorded under (TASK-0754, REQ-0028).
 
-            Only the desktop shell holds the secret, so a write carrying it
-            is trusted to name who acted. The cockpit window names nobody and
-            is recorded as Edwin, under his OS username; a delegated
-            principal names itself (Edwin, 2026-10-14). Any other write is an
-            agent's. Its own label is kept (`model:…`), but a claim to be a
-            person (`user:…`) or no claim at all is recorded as `agent`.
-            Nothing is refused for lacking the secret: Edwin, 2026-10-29,
-            "Record who, refuse nothing".
+            Only the desktop shell holds the secret, and it sends it only for
+            the person at the Mac. So a write carrying it is Edwin's, recorded
+            under his OS username, **whatever the body names**: a body that
+            says `user:mallory` or `agent:principal` changes nothing. Until
+            the review of 2026-10-29 a signed body could name anyone, on the
+            ground that a delegated principal answers through the secret
+            (2026-10-14). No caller does: the shell's approvals, its dispatch
+            queue, its window writes and Deck's approvals are the only senders
+            of the secret, and none names `agent:principal`.
+
+            Any other write is an agent's. Its own label is kept (`model:…`),
+            but a claim to be a person (`user:…`) or no claim at all is
+            recorded as `agent`. Nothing is refused for lacking the secret:
+            Edwin, 2026-10-29, "Record who, refuse nothing".
             """
-            text = str(claimed or "").strip()
             if self._has_shell_secret():
-                return text or "user:" + _os_username()
+                return "user:" + _os_username()
+            text = str(claimed or "").strip()
             if not text or text.lower().startswith("user:"):
                 return "agent"
             return text
@@ -3358,11 +3405,19 @@ def _make_handler(
                     status=HTTPStatus.BAD_REQUEST,
                 )
                 return
+            # FEAT-0159's promise: an agent other than the principal cannot
+            # answer, even with the secret. `_who` would record any signed
+            # answer as Edwin's (TASK-0785), so such a body is handed on as
+            # it is and `answer_open` refuses it. A body can get an answer
+            # refused here; it can never choose the name that is recorded.
+            claimed = str(body.get("actor") or "").strip()
+            refused_agent = (claimed.lower().startswith("agent:")
+                             and claimed.lower() != "agent:principal")
             try:
                 result, answered = approval_store.answer_open(
                     str(body.get("approval_id") or ""),
                     decision=str(body.get("decision") or ""),
-                    actor=self._who(body.get("actor")),
+                    actor=claimed if refused_agent else self._who(claimed),
                 )
             except ValueError as exc:
                 self._respond_json({"ok": False, "error": str(exc)},
@@ -4240,7 +4295,15 @@ def _make_handler(
             # stylesheet fetch does, but may not connect to any other: not
             # another project's sidecar on the next port, and not the
             # network (TASK-0753). Its writes here are refused by Origin.
-            self.send_header("Content-Security-Policy", "connect-src 'self'")
+            #
+            # `sandbox allow-scripts` gives the page an opaque origin even when
+            # it is opened outside a frame, as a tab or a top-level window
+            # (TASK-0785, finding 6). Without it such a page had this server's
+            # own origin, and its writes passed the Origin check. Inside the
+            # cockpit's frames it changes nothing: they are already sandboxed
+            # with exactly `allow-scripts` (the viewer, the bar's widget).
+            self.send_header("Content-Security-Policy",
+                             FRAMED_CONTENT_SECURITY_POLICY)
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)

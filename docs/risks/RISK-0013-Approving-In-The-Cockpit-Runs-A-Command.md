@@ -6,7 +6,7 @@ title: "Once a cockpit click approves a Claude permission prompt, anything that 
 status: open
 owner: user:edwin
 created: 2026-10-14
-updated: 2026-10-21
+updated: 2026-10-29
 source: ["[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]], risk scan item 3", "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]], risk scan 2026-10-14"]
 likelihood: low
 impact: high
@@ -31,7 +31,11 @@ After [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]], pressing A
 - **A script in a page the cockpit's viewer frames** ([[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]). Stopped by the secret: the page cannot read it, and the custom header forces a preflight the sidecar does not answer.
 - **The agent itself, through any tool it is allowed that can reach localhost** (`curl` to the sidecar). Stopped by the secret, as long as the agent cannot read it. It is not in any environment variable, file, argument or terminal the agent can reach; it reaches the sidecar on standard input.
 - **Any other program running as the same user.** Same as the agent.
-- **A delegated principal** ([[ADR-0009-The-Principal-Is-A-Role]]). Edwin decided on 2026-10-14 that `agent:principal` may answer. No path that holds the secret answers as it, so today it cannot. A future path that does must be decided on its own.
+- **A delegated principal** ([[ADR-0009-The-Principal-Is-A-Role]]). Edwin decided on 2026-10-14 that `agent:principal` may answer. No path that holds the secret answers as it, so today it cannot. Since [[TASK-0785-The-Reviews-Findings-Are-Fixed|TASK-0785]] an answer carrying the secret is recorded under the Mac's user whatever its body names, so a principal answering through the secret would be recorded as Edwin. A future path that answers as the principal must be decided on its own.
+
+**The secret now travels with every write the window makes (2026-10-29).** Until [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]], the shell sent the secret on two routes only: answering a permission prompt and handing a prompt to a session. TASK-0754 added an IPC channel, `sidecar:write` (`desktop/src/ipc/sidecar-write.ts`), that sends the secret on **any** `/api/` route the window's page names, `/api/cockpit/approve` included. Found by FEAT-0170's review, round 1. This widens what can produce a signed request: before, only the main process's own approval code could; now any script running in the window's own page can, by calling `sidecarWrite` with the approve route and an approval ID it has read.
+
+**The limit that holds.** The channel refuses a call from a frame inside the window (`evt.senderFrame.parent` is set), so a framed design page, note HTML or agent widget cannot use it. What is left is script in the window's own page, which is the cockpit's own code; such a script could already press Approve on the card. Not changed: the route list is not narrowed to the routes the window uses. If it should be, that is a decision for Edwin, filed nowhere yet.
 
 **What the secret does not stop.**
 
@@ -56,3 +60,4 @@ After [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]], pressing A
 - The secret appears in any file, environment, log or response (the leak test in TASK-0667 fails).
 - The app is run day to day with `--remote-debugging-port` while cockpit answering is on.
 - A second answer path is built ([[FEAT-0079-Supervision-From-A-Phone]], a delegation runner).
+- The window's page loads script from anywhere but the app's own files, which would let that script use `sidecar:write` with the approve route.

@@ -16,14 +16,17 @@ requirements: []
 tasks:
   - "[[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session]]"
   - "[[TASK-0784-A-Sidecar-Started-Beside-Another-Never-Takes-Its-Port-Or-Its-Health-Check]]"
+  - "[[TASK-0786-The-Reviews-Findings-Are-Fixed]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+review_date: 2026-10-29
+review_verdict: changes-requested
+review_round: "1"
+review_response: "Both findings are fixed in TASK-0786: Claude is found by its version path and as node running cli.js, and the reuse test asserts one live sidecar on the same port, passing five runs of three files together."
+review_response_date: 2026-10-29
 related:
   - "[[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit]]"
   - "[[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"
@@ -73,8 +76,17 @@ Not built yet.
 
 One trigger applies: a runtime increase. Up to a dozen extra Python processes at start-up. Recorded as [[RISK-0016-A-Sidecar-For-Every-Live-Session-Multiplies-Processes|RISK-0016]].
 
+## Review
+
+Round 1, 2026-10-29: two reviewers with clean context read commits 9e3af22 and f715919. Verdict: changes requested. Both findings are fixed in [[TASK-0786-The-Reviews-Findings-Are-Fixed|TASK-0786]].
+
+| # | Finding | Verdict | What was done |
+| --- | --- | --- | --- |
+| 9 | A live Claude is found only when `ps` names it exactly `claude`. Claude Code shown by its version path (`~/.local/share/claude/versions/2.1.312`), or run as `node …/cli.js`, is missed. | Holds | The shell reads each process's whole command line (`ps -o command=`) and `isClaudeCommand` accepts all three shapes; Codex, the Claude desktop app and an unrelated `node` are not taken. Tested; removing either new shape fails the test. |
+| 10 | "… opening it reuses it" asserts one spawn, and failed in 2 of 4 runs beside two other files that start sidecars, because TASK-0784's retry may spawn twice. | Holds | The test now asserts one live child, the same address before and after opening, and no spawn after the first start. The three files passed together 5 runs of 5. Making opening start a new sidecar fails it. |
+
 ## Links
 
 - Plan: `plan/PLAN.md` beside this note
-- Task: [[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session]]
+- Tasks: [[TASK-0755-The-Shell-Starts-A-Sidecar-For-Every-Live-Claude-Session]], [[TASK-0784-A-Sidecar-Started-Beside-Another-Never-Takes-Its-Port-Or-Its-Health-Check]], [[TASK-0786-The-Reviews-Findings-Are-Fixed]]
 - Acceptance check: [[TST-0107-A-Project-With-A-Live-Claude-Session-Has-A-Sidecar]]

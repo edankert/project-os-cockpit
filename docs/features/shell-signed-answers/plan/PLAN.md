@@ -18,7 +18,7 @@ Two tasks. The first closes the hole a framed page uses; the second makes the sh
 ## Delivery sequence
 
 1. [[TASK-0753-A-Framed-Page-Cannot-Make-A-Write|TASK-0753]]: every write route refuses a request from a framed page. Small and independent; it closes ISS-0301's open half for writes that need no secret.
-2. [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]]: the renderer's writes go through the shell's main process, which adds the secret; the sidecar records the actor from the secret and refuses Edwin-only transitions without it.
+2. [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered|TASK-0754]]: the renderer's writes go through the shell's main process, which adds the secret; the sidecar records the actor from the secret. ~~It refuses Edwin-only transitions without it.~~ Dropped by Edwin on 2026-10-29: "Record who, refuse nothing."
 
 ## Dependencies
 

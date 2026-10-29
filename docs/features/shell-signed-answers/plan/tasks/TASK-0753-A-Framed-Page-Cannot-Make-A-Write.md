@@ -42,4 +42,5 @@ The secret on Edwin-only routes is [[TASK-0754-The-Record-Says-Whether-Edwin-Or-
 
 - `src/project_os_cockpit/server.py`: `_require_own_origin` runs first in `do_POST`; `_serve_framed_file` adds `Content-Security-Policy: connect-src 'self'`.
 - `tests/test_write_origin.py`: 7 tests, including one that frames a real page in Electron. Each guard was removed in turn and its tests failed; see ISS-0301 for the detail.
+- **Which test proves the Origin check** (review finding 5, [[TASK-0785-The-Reviews-Findings-Are-Fixed|TASK-0785]]). The urllib tests. No request a framed page can send in a browser passes the `Content-Type` guard: a JSON write needs a preflight, the sidecar answers it 501, and the browser never sends the write. So the Electron test cannot show the Origin check stopping a write the other guard would allow. Since TASK-0785 it records which guard answered and requires the Origin check's 403 on every framed write, so removing the check fails it.
 - Change note: [[CHG-20261029-B-A-Page-In-A-Frame-Cannot-Write-To-The-Sidecar]].
