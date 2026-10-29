@@ -44,7 +44,9 @@ class FakeEl {
 }
 
 /** The bar block, run with a card and optionally a held prompt. */
-function load({ prompt = false, docView = null, cards = null } = {}) {
+function load({ prompt = false, docView = null, cards = null, lapsed = [] } = {}) {
+  // What the sidecar answers; a test changes it between refreshes.
+  const feed = { cards: cards ?? [], lapsed };
   const bar = new FakeEl();
   const doc = { listeners: {}, activeElement: null, addEventListener(kind, fn) { (this.listeners[kind] ??= []).push(fn); },
     getElementById: (id) => (id === 'answer-bar' ? bar : null) };
@@ -66,10 +68,10 @@ function load({ prompt = false, docView = null, cards = null } = {}) {
     showStatus: () => {}, scheduleHide: () => {}, navigateTo: async () => {}, stripFragment: (s) => s,
     currentRel: 'requirements/REQ-0109.md', docView: docView ?? { querySelectorAll: () => [], prepend() {} }, terminalPane: { hidden: true }, term: null,
     NodeFilter: { SHOW_TEXT: 4 },
-    fetch: async () => ({ ok: true, json: async () => ({ cards: cards ?? [], answers: [], lapsed: [] }) }),
+    fetch: async () => ({ ok: true, json: async () => ({ cards: feed.cards, answers: [], lapsed: feed.lapsed }) }),
   };
   const names = Object.keys(env);
-  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards, barMarkPassage };`);
+  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards, barMarkPassage, setActive: (v) => { activeId = v; } };`);
   const api = run(...names.map((n) => env[n]));
   const card = { card_id: 'c1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
     title: 'Unlimited puzzles?', options: ['Yes', 'No'], asked_by: 'agent' };
@@ -80,7 +82,12 @@ function load({ prompt = false, docView = null, cards = null } = {}) {
     const e = { key: k, target: { matches: () => false }, preventDefault() {}, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods };
     for (const fn of target.listeners.keydown ?? []) fn(e);
   };
-  return { bar, doc, calls, api, key };
+  const click = (act) => {
+    const e = { target: { closest: (sel) => (sel === '[data-bar-act]' ? { dataset: { barAct: act } } : null) },
+      preventDefault() {} };
+    for (const fn of bar.listeners.click ?? []) fn(e);
+  };
+  return { bar, doc, calls, api, key, click, feed };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -128,4 +135,55 @@ test('once the last card is answered, its highlight leaves the note', async () =
   const { api } = load({ docView, cards: [] });
   await api.refreshBarCards();
   assert.deepEqual(unwrapped, ['mark', 'bar-passage-heading'], 'the marks stay when no card follows');
+});
+
+// ---- the lapsed view has a way out (FEAT-0178, TASK-0788) ----
+
+const lapsedCard = { card_id: 'l1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
+  title: 'Old question?', options: ['Yes', 'No'], asked_by: 'agent', assumption: 'keep it',
+  lapse: { assumption: 'keep it', hours: 24 }, status: 'lapsed' };
+
+async function intoLapsed(extra = {}) {
+  const t = load({ cards: [], lapsed: [lapsedCard], ...extra });
+  await t.api.refreshBarCards();
+  assert.match(t.bar.innerHTML, /1 lapsed into the agent's assumption/);
+  t.click('show-lapsed');
+  await settle();
+  assert.match(t.bar.innerHTML, /Old question\?/, 'the lapsed card is not shown');
+  return t;
+}
+
+test('Esc leaves the lapsed cards and the quiet bar is back', async () => {
+  const t = await intoLapsed();
+  t.key(t.bar, 'Escape');
+  await settle();
+  assert.equal(t.api.barState.showLapsed, false);
+  assert.match(t.bar.innerHTML, /Nothing waits on you/);
+});
+
+test('the Back button on a lapsed card leaves the lapsed cards', async () => {
+  const t = await intoLapsed();
+  assert.match(t.bar.innerHTML, /data-bar-act="leave-lapsed"/);
+  t.click('leave-lapsed');
+  await settle();
+  assert.equal(t.api.barState.showLapsed, false);
+  assert.match(t.bar.innerHTML, /Nothing waits on you/);
+});
+
+test('a question asked while Edwin reads the lapsed cards is shown, not hidden behind them', async () => {
+  const t = await intoLapsed();
+  t.feed.cards = [{ card_id: 'o1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
+    title: 'A fresh question?', options: ['Yes', 'No'], asked_by: 'agent' }];
+  await t.api.refreshBarCards();
+  assert.match(t.bar.innerHTML, /A fresh question\?/);
+  assert.equal(t.api.barState.showLapsed, false);
+  assert.match(t.bar.innerHTML, /1 more lapsed into the agent's assumption/, 'the lapsed card is still counted');
+});
+
+test('switching project leaves the lapsed view', async () => {
+  const t = await intoLapsed();
+  t.api.setActive('ws2');
+  await t.api.refreshBarCards();
+  assert.equal(t.api.barState.showLapsed, false);
+  assert.match(t.bar.innerHTML, /Nothing waits on you/);
 });

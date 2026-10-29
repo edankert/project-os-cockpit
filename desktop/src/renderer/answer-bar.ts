@@ -151,7 +151,7 @@ function barPromptHtml(p: BarPrompt, more: number): string {
 /** One card: who asks and about what, the request, its options and the
  *  five answers. Several questions are shown one at a time, with pips. */
 function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraft,
-  answers: BarAnswer[] = BAR_ANSWERS_DEFAULT, busy = false): string {
+  answers: BarAnswer[] = BAR_ANSWERS_DEFAULT, busy = false, lapsedCount = 0): string {
   const parts = card.parts ?? [];
   const part = parts.length ? parts[Math.min(draft.part, parts.length - 1)] : undefined;
   const options = part ? part.options ?? [] : card.options ?? [];
@@ -188,6 +188,13 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
     const needsAll = parts.length > 0 && !all && a.verb !== 'later' && a.verb !== 'decline';
     return `<button type="button" class="bar-ans bar-ans-${barEsc(a.verb)}" data-bar-answer="${barEsc(a.verb)}"${busy || needsAll ? ' disabled' : ''}><kbd>${barEsc(a.key)}</kbd>${barEsc(a.label)}</button>`;
   }).join('');
+  // A lapsed card is a view Edwin chose to enter; it has its own way out
+  // (TASK-0788). A card that is not lapsed says how many are lapsed, so the
+  // count is never visible only when nothing else waits.
+  const back = card.lapse
+    ? '<button type="button" class="bar-ans bar-ans-back" data-bar-act="leave-lapsed"><kbd>Esc</kbd>Back</button>' : '';
+  const lapsedLine = !card.lapse && lapsedCount > 0
+    ? `<span class="bar-lapsed-count" title="They open from this bar once nothing else waits">${lapsedCount} more lapsed into the agent's assumption</span>` : '';
   const words = draft.mode
     ? `<div class="bar-words"><textarea class="bar-text" data-bar-text placeholder="${draft.mode === 'change' ? 'What to change' : 'Your reply'}">${barEsc(draft.text)}</textarea>`
       + `<button type="button" class="bar-opt go" data-bar-act="send-words"${busy ? ' disabled' : ''}><kbd>⌘⏎</kbd>Send ${draft.mode === 'change' ? 'the change' : 'the reply'}</button></div>`
@@ -195,7 +202,16 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
   return `<div class="bar-card" data-card="${barEsc(card.card_id)}">${top}${answered}${title}${body}${assume}`
     + (kind.body ? `<div class="bar-kind bar-kind-${barEsc(card.kind)}">${kind.body(card, draft)}</div>` : '')
     + (opts ? `<div class="bar-opts">${opts}</div>` : '')
-    + `${words}<div class="bar-answers">${ans}</div></div>`;
+    + `${words}<div class="bar-answers">${ans}${back}${lapsedLine}</div></div>`;
+}
+
+/** Which cards the bar shows, and whether the lapsed view is still on
+ *  (TASK-0788). The lapsed view is left when no card has lapsed, and when
+ *  an open card is waiting: a question asked meanwhile is never hidden
+ *  behind it. */
+function barLapsedView(showLapsed: boolean, lapsed: BarCard[], open: BarCard[]): { show: boolean; cards: BarCard[] } {
+  const show = showLapsed && lapsed.length > 0 && open.length === 0;
+  return { show, cards: show ? lapsed : open };
 }
 
 /** The body a card's answer is sent with, from the draft and the verb. */

@@ -28,7 +28,7 @@ const dist = path.join(here, '..', 'dist', 'renderer');
 let bar;
 before(async () => {
   const src = await fs.readFile(path.join(dist, 'answer-bar.js'), 'utf-8');   // fail loudly rather than skip
-  bar = new Function(`${src}\nreturn { barQuietHtml, barPromptHtml, barCardHtml, barAnswerBody, barPick, barStarts, barEmptyDraft, barWhere, barRegisterKind, barKind };`)();
+  bar = new Function(`${src}\nreturn { barQuietHtml, barPromptHtml, barCardHtml, barAnswerBody, barPick, barStarts, barEmptyDraft, barWhere, barRegisterKind, barKind, barLapsedView };`)();
 });
 
 const card = {
@@ -168,4 +168,34 @@ test('the assumption of a lapsed card is escaped', () => {
   const lapsed = { ...card, lapse: { assumption: '<img src=x onerror=1>', hours: 24 } };
   const html = bar.barCardHtml(lapsed, 0, 1, bar.barEmptyDraft(lapsed));
   assert.ok(!html.includes('<img'));
+});
+
+// ---- the review's findings (TASK-0788) ----
+
+test('a lapsed card has a Back button, and an open card does not', () => {
+  const lapsed = { ...card, lapse: { assumption: 'keep it', hours: 24 } };
+  assert.match(bar.barCardHtml(lapsed, 0, 1, bar.barEmptyDraft(lapsed)), /data-bar-act="leave-lapsed"><kbd>Esc<\/kbd>Back/);
+  assert.doesNotMatch(bar.barCardHtml(card, 0, 1, bar.barEmptyDraft(card)), /leave-lapsed/);
+});
+
+test('a card on screen says that lapsed cards exist', () => {
+  const html = bar.barCardHtml(card, 0, 1, bar.barEmptyDraft(card), undefined, false, 3);
+  assert.match(html, /3 more lapsed into the agent's assumption/);
+  assert.doesNotMatch(bar.barCardHtml(card, 0, 1, bar.barEmptyDraft(card)), /lapsed into/);
+  const lapsed = { ...card, lapse: { assumption: 'keep it', hours: 24 } };
+  assert.doesNotMatch(bar.barCardHtml(lapsed, 0, 1, bar.barEmptyDraft(lapsed), undefined, false, 3), /more lapsed/,
+    'inside the lapsed view the count is the "n of m" already shown');
+});
+
+test('the lapsed view shows lapsed cards only while nothing else is open', () => {
+  const lapsed = [{ ...card, card_id: 'l1', lapse: { assumption: 'x' } }];
+  const open = [{ ...card, card_id: 'o1' }];
+  const view = (a, b, c) => JSON.parse(JSON.stringify(bar.barLapsedView(a, b, c)));
+  assert.deepEqual(view(true, lapsed, []).cards.map((c) => c.card_id), ['l1']);
+  assert.equal(view(true, lapsed, []).show, true);
+  const meanwhile = view(true, lapsed, open);
+  assert.equal(meanwhile.show, false, 'a new open question left the lapsed view');
+  assert.deepEqual(meanwhile.cards.map((c) => c.card_id), ['o1']);
+  assert.equal(view(true, [], []).show, false, 'nothing lapsed, so there is no view to be in');
+  assert.equal(view(false, lapsed, []).cards.length, 0, 'not asked for, so not shown');
 });

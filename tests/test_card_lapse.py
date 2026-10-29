@@ -265,3 +265,145 @@ def test_a_lapse_whose_session_ended_reaches_the_next_session(sidecar, monkeypat
     assert delivery["prompt"].startswith("An earlier session in this project filed this card. No answer came")
     assert card["card_id"] in delivery["prompt"] and ASSUME not in delivery["prompt"]
     assert _get(port, f"/api/cockpit/cards?card_id={card['card_id']}")["card"]["delivery"]["session"] == "s-next"
+
+
+# ---- the review's findings (TASK-0788) --------------------------------------
+
+
+def _answered_lapse() -> dict:
+    return {"card_id": "c9", "note_id": "REQ-0109", "title": "t", "session_id": "s-1",
+            "lapse": {"assumption": ASSUME}, "answer": {"verb": "reply", "text": "x", "by": "user:edwin"}}
+
+
+def test_the_message_reads_right_to_the_session_that_asked_and_to_a_later_one(sidecar, monkeypatch) -> None:  # noqa: F811
+    """Finding 4: one wording, with no "your card" that a later session cannot
+    own and no agent text, behind the lead that names an earlier session."""
+    from test_card_delivery import _start
+
+    port, _note, _server = sidecar
+    _start(port, "s-1")
+    _ask(port)
+    _ask(port, session_id="s-gone", title="Another?")
+    _later(monkeypatch, 25)
+    _get(port, "/api/cockpit/cards")
+    [asked] = _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]
+    assert asked["prompt"].startswith("No answer came in 24 hours to card ")
+    assert "earlier session" not in asked["prompt"] and "your card" not in asked["prompt"]
+    _start(port, "s-next")
+    [later] = _get(port, "/api/cockpit/deliveries?session=s-next")["deliveries"]
+    assert later["prompt"].startswith("An earlier session in this project filed this card. No answer came")
+    assert "your card" not in later["prompt"] and "you stated" not in later["prompt"]
+    assert ASSUME not in asked["prompt"] + later["prompt"]
+
+
+def test_an_answer_that_overturns_a_lapse_says_it_replaces_the_assumption(sidecar, monkeypatch) -> None:  # noqa: F811
+    """Finding 5, to the session that asked and to a later one."""
+    from test_card_delivery import _start
+
+    port, _note, _server = sidecar
+    _start(port, "s-1")
+    card = _ask(port)
+    _later(monkeypatch, 25)
+    _get(port, "/api/cockpit/cards")
+    status, _body = _post(port, "/api/cockpit/cards/answer",
+                          {"card_id": card["card_id"], "verb": "reply", "text": "No, reword it."}, SECRET)
+    assert status == 200
+    prompts = [d["prompt"] for d in _get(port, "/api/cockpit/deliveries?session=s-1")["deliveries"]]
+    [answer] = [p for p in prompts if "answered your card" in p]
+    assert "replaces the assumption your card lapsed into" in answer
+    assert ASSUME not in answer
+    assert "replaces the assumption that card lapsed into" in cards_mod.delivery_text(
+        _answered_lapse(), to_session="s-other")
+
+
+def test_an_answer_without_a_lapse_does_not_mention_one() -> None:
+    card = {**_answered_lapse(), "lapse": None}
+    assert "replaces" not in cards_mod.delivery_text(card)
+
+
+def test_a_failed_note_write_does_not_undo_an_answer_given_meanwhile(tmp_path, monkeypatch) -> None:
+    """Finding 6: Edwin answers while the note is being written."""
+    store, card = _store(tmp_path, monkeypatch)
+
+    def answer_then_fail(_c, _t):
+        store.answer(card["card_id"], verb="reply", text="No.", by="user:edwin")
+        raise OSError("read-only")
+
+    assert card_lapse.sweep(store, record=answer_then_fail, now=_hours(25)) == []
+    after = store.get(card["card_id"])
+    assert after["status"] == "answered" and after["answer"]["text"] == "No."
+
+
+def test_a_note_that_cannot_be_written_is_logged_once_and_recorded(tmp_path, monkeypatch, caplog) -> None:
+    """Finding 7: a renamed note is retried each sweep but says why once."""
+    store, card = _store(tmp_path, monkeypatch)
+
+    def refuse(_c, _t):
+        raise OSError("no such note")
+
+    with caplog.at_level("WARNING", logger="project_os_cockpit.card_lapse"):
+        for k in range(3):
+            assert card_lapse.sweep(store, record=refuse, now=_hours(25 + k)) == []
+    warnings = [r for r in caplog.records if r.name == "project_os_cockpit.card_lapse"]
+    assert len(warnings) == 1 and card["card_id"] in warnings[0].getMessage()
+    assert "no such note" in store.get(card["card_id"])["lapse_error"]["message"]
+    # Once the note can be written, the card lapses and the error is cleared.
+    done, _lines = _sweep(store, _hours(30))
+    assert len(done) == 1 and not store.get(card["card_id"]).get("lapse_error")
+
+
+def test_building_a_handler_starts_no_timer_and_the_loop_stops_with_its_event(tmp_path) -> None:
+    """Finding 8: the timer belongs to the running server, not to each handler."""
+    import threading
+    import time
+
+    from project_os_cockpit.server import _card_lapse_loop
+    from test_agent_hooks import _make_workspace, _spin_up
+
+    def timers():
+        return [t for t in threading.enumerate() if t.name == "cockpit-card-lapse"]
+
+    before = len(timers())
+    _server, httpd, _port = _spin_up(_make_workspace(tmp_path))
+    try:
+        assert len(timers()) == before
+    finally:
+        httpd.shutdown()
+    stop = threading.Event()
+    ticks: list[int] = []
+    th = threading.Thread(target=_card_lapse_loop, args=(stop, lambda: ticks.append(1), 0.01))
+    th.start()
+    time.sleep(0.1)
+    stop.set()
+    th.join(timeout=2)
+    assert not th.is_alive() and ticks
+
+
+def test_a_loop_survives_a_sweep_that_raises() -> None:
+    import threading
+
+    from project_os_cockpit.server import _card_lapse_loop
+
+    stop = threading.Event()
+    calls: list[int] = []
+
+    def sweep():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        stop.set()
+
+    _card_lapse_loop(stop, sweep, 0.001)
+    assert len(calls) == 2
+
+
+def test_ask_help_says_which_questions_must_be_marked(capsys) -> None:
+    """Finding 9: the cockpit cannot tell what a question asks for."""
+    import pytest
+
+    from project_os_cockpit import cli
+
+    with pytest.raises(SystemExit):
+        cli.main(["ask", "--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "--destructive or --reserved" in out and "will lapse" in out
