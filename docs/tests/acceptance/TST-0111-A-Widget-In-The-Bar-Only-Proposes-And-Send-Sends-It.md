@@ -77,3 +77,22 @@ Confirms FEAT-0176's five acceptance lines in the running app. An agent's page o
 ## Automated cover
 
 `tests/test_card_widget.py` covers filing, answering and the CLI helper against a real sidecar. Its last test frames a real widget in Electron, runs the steps above without a person, and checks that the card stays open until Send. `desktop/tests/bar-widget.test.mjs` covers the sender check, the message's shape, the half-second hold and the answer body.
+
+## Agent pre-walk, 2026-10-29
+
+This is an agent's walk in the live harness (`desktop/harness/live-harness.html` in a hidden Electron window, over a scratch sidecar on a copy of `docs/` at main 0044f94), not Edwin's. It marks nothing: the status, `last_verified` and the real ledger are unchanged. The harness has no shell secret, so every answer is recorded as `agent` and no answer is typed into a session (`delivery: not-sent, unsigned`); a move that needs Edwin's signature is refused there by design. Screenshots are in the walking session's scratchpad, named `walkB-*.png`.
+
+Fixtures, in the scratch copy only: the note was ISS-9901; the widget page `docs/scratch/widget.html` and the noisy page `docs/scratch/other.html` were written as Setup describes; the outside file was a page in the scratchpad, outside `docs/`. `cockpit ask` ran from the worktree's code.
+
+| Step | Walked | Result | What was seen |
+|---|---|---|---|
+| 1 | Walked | Pass | `cockpit ask` exited 1 with "a widget must be a file inside this project's docs/". No card was filed. |
+| 2 | Walked | Pass | The bar showed "Made by claude · sandboxed, cannot send" with the widget framed under it (`sandbox="allow-scripts"`). ISS-9901 was open above the bar. |
+| 3 | Walked | Pass | No Send button. The line read "Choose in the widget. A click there only proposes an answer; nothing is sent until you press Send." Reply, Decline and Later were offered; Accept and Change were not. |
+| 4 | Walked | Pass | With `other.html` framed in the viewer for about fifteen seconds, the bar never showed "Option EVIL". The window logged "a message was ignored: it did not come from the bar's widget frame (ADR-0046)" exactly 20 times, then stopped. |
+| 5 | Walked | Pass | The text beside Send changed to "Option A", then "Option B". Send read disabled right after each click and enabled 0.7 seconds later. The widget showed "could not read the cockpit" and "could not read the sidecar"; its writes failed or were refused with 403. |
+| 6 | Walked | Pass | ISS-9901 matched its copy and the card was still `open`. |
+| 7 | Walked, except the session and the name | Pass | The card left the bar and ISS-9901 gained a Decision record line ending "Accept — Option B". It was recorded under `agent`, as every unsigned answer in the harness is. Delivery to the asking session is not walkable in the harness, because an unsigned answer is not delivered. |
+| 8 | Walked | Pass as written; a defect next to it | After Send the bar already had focus, and ⌘J kept it there. **Defect:** with focus inside the widget frame (after clicking an option), ⌘J did not move focus to the bar, and `a` did nothing. A second widget card stayed open until Send was clicked. |
+
+**The defect next to step 8.** ⌘J is handled only by a `keydown` listener on the cockpit window's own document (`renderer.ts`, the handler at line 643). A key typed while focus is inside a sandboxed frame goes to the frame's document and never reaches that listener. `main.ts` has no ⌘J menu accelerator to catch it first. So after clicking an option in a widget, neither ⌘J nor `a` works until Edwin clicks outside the frame. The same holds for any framed page, such as a design round's page. Not fixed. The remedy is a choice between two designs: a ⌘J menu accelerator in `main.ts` that tells the window to focus the bar, or moving focus to the bar after each proposal, which would take focus from a widget with a text field.
