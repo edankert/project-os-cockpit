@@ -74,7 +74,7 @@ Walks FEAT-0177's six acceptance lines in the running cockpit. The overview's ro
 
 ## Verification
 
-Not walked. This walk is Edwin's, in the running cockpit, and nothing here marks it. Until then, these automated tests guard each acceptance line. They drive the built window code with a fake sidecar (`desktop/tests/overview-queue.test.mjs`, `desktop/tests/sitting.test.mjs`), or a real sidecar over a socket (`tests/test_card_rows.py`). Counts from 2026-10-29, TASK-0791: the desktop suite ran 469 tests with 469 passing, of which the two queue files hold 29; `tests/test_card_rows.py` ran 24 passing, and the card tests together (`tests/test_card*.py`) 149 passing.
+Not walked. This walk is Edwin's, in the running cockpit, and nothing here marks it. Until then, these automated tests guard each acceptance line. They drive the built window code with a fake sidecar (`desktop/tests/overview-queue.test.mjs`, `desktop/tests/sitting.test.mjs`), or a real sidecar over a socket (`tests/test_card_rows.py`). Counts from 2026-10-29, TASK-0791: the desktop suite ran 469 tests with 469 passing, of which the two queue files hold 29; `tests/test_card_rows.py` ran 24 passing, and the card test files together 149 passing.
 
 | Acceptance line | Tests |
 |---|---|

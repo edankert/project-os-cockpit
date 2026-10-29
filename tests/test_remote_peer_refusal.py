@@ -258,7 +258,11 @@ def test_every_guarded_endpoint_refuses_a_remote_peer(remote_server) -> None:
     #: note and can type into a Claude session, so both are loopback-only.
     #: **36 -> 37 the same day**: [[FEAT-0177]]'s `/api/cockpit/cards/row`,
     #: which files the card for an overview row so the bar can answer it.
-    assert (len(guarded), len(open_)) == (37, 5), (
+    #: **37 -> 39 the same day**, deliberately: [[FEAT-0173]]'s
+    #: `/api/cockpit/cards/stop-waiting` (TASK-0789), which releases a held
+    #: answer into a Claude session, and [[FEAT-0177]]'s
+    #: `/api/cockpit/cards/row/withdraw` (TASK-0791), which closes a row's card.
+    assert (len(guarded), len(open_)) == (39, 5), (
         f"the dispatch split moved: {len(guarded)} guarded / {len(open_)} open. "
         "That is not automatically wrong — but it must be a deliberate edit here."
     )
@@ -350,7 +354,10 @@ def test_no_guard_call_has_its_answer_discarded() -> None:
     # a remote peer.
     # 45 -> 46 the same day: [[FEAT-0177]]'s card for an overview row, which
     # files a card. The sweep above sends it a remote peer.
-    assert sites == 46, f"expected 46 guard call sites, found {sites}"
+    # 46 -> 48 the same day: [[FEAT-0173]]'s stop-waiting route and
+    # [[FEAT-0177]]'s row withdraw route. The sweep above sends both a
+    # remote peer.
+    assert sites == 48, f"expected 48 guard call sites, found {sites}"
 
 
 def test_the_refusal_says_why(remote_server) -> None:
