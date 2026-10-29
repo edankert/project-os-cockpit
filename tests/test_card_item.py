@@ -213,3 +213,14 @@ def test_the_mapping_covers_the_words_before_and_after_the_rename() -> None:
     assert [m["answer"] for m in card_item.moves("requirement", "proposed")] == ["accept", "decline"]
     assert [m["answer"] for m in card_item.moves("adr", "proposed")] == ["accept", "decline"]
     assert card_item.moves("task", "doing") == []
+
+
+def test_the_next_request_after_an_answer_sees_the_note_it_wrote(sidecar) -> None:
+    """ISS-0264's rule for every write route: no watcher runs here, so only
+    the route's own re-read makes the new status visible to the next request."""
+    port, _docs, _ = sidecar
+    before = _get(port, "/api/notes/actions?id=REQ-0201")["actions"]
+    card = _file(port, "REQ-0201")[1]["card"]
+    assert _answer(port, card, "accept")[0] == 200
+    after = _get(port, "/api/notes/actions?id=REQ-0201")["actions"]
+    assert after != before, "the next read still sees the requirement as it was before the answer"

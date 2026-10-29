@@ -35,6 +35,9 @@ The space above the terminal now holds the bar. It shows one quiet line when not
 - [x] `npm run build` in `desktop/` passes with the bar in place. **Done:** passes on every build today; the last at the 700 px round.
 - [ ] Seen working in the running app after a restart (TASK-0762's walk).
 
+## Fixed after merge (2026-10-29)
+- Once the last card was answered, its highlight stayed in the note until the note was drawn again: `barMarkPassage` cleared the old marks only after it had found a card to mark. Found by FEAT-0175's agent. The marks are now cleared first, and `refreshBarCards` calls `barMarkPassage` when no card is left; `once the last card is answered, its highlight leaves the note` fails without the call.
+
 ## Files it touches
 - `desktop/src/renderer/answer-bar.ts` (new): pure functions that turn cards into HTML.
 - `desktop/src/renderer/renderer.ts`: the bar block after `cockpitApi` (`barState`, `refreshBarCards`, `paintBar`, `barMarkPassage`, `barAnswer`, `barOnKey`), plus one line each in `navigateToInner`, `attachSidecarEventStream`, `setApprovals` and the sidecar's `ready` handler.

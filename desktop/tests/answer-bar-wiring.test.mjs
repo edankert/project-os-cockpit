@@ -44,7 +44,7 @@ class FakeEl {
 }
 
 /** The bar block, run with a card and optionally a held prompt. */
-function load({ prompt = false } = {}) {
+function load({ prompt = false, docView = null, cards = null } = {}) {
   const bar = new FakeEl();
   const doc = { listeners: {}, activeElement: null, addEventListener(kind, fn) { (this.listeners[kind] ??= []).push(fn); },
     getElementById: (id) => (id === 'answer-bar' ? bar : null) };
@@ -64,11 +64,12 @@ function load({ prompt = false } = {}) {
     cockpitApi: { approvals: { answer: async (ws, id, decision) => { calls.push(['prompt', id, decision]); return { ok: true }; } } },
     sidecarPost: async (p, body) => { calls.push(['answer', body]); return { ok: true, json: async () => ({ ok: true }) }; },
     showStatus: () => {}, scheduleHide: () => {}, navigateTo: async () => {}, stripFragment: (s) => s,
-    currentRel: 'requirements/REQ-0109.md', docView: { querySelectorAll: () => [], prepend() {} }, terminalPane: { hidden: true }, term: null,
+    currentRel: 'requirements/REQ-0109.md', docView: docView ?? { querySelectorAll: () => [], prepend() {} }, terminalPane: { hidden: true }, term: null,
     NodeFilter: { SHOW_TEXT: 4 },
+    fetch: async () => ({ ok: true, json: async () => ({ cards: cards ?? [], answers: [], lapsed: [] }) }),
   };
   const names = Object.keys(env);
-  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards };`);
+  const run = new Function(...names, `${barSrc}\n${queueSrc}\n${block}\nreturn { barState, paintBar, refreshBarCards, barMarkPassage };`);
   const api = run(...names.map((n) => env[n]));
   const card = { card_id: 'c1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
     title: 'Unlimited puzzles?', options: ['Yes', 'No'], asked_by: 'agent' };
@@ -113,4 +114,18 @@ test('a held prompt is shown before any card, and `a` approves it rather than ac
   key(bar, 'a');
   await settle();
   assert.deepEqual(calls, [['prompt', 'ap1', 'granted']]);
+});
+
+test('once the last card is answered, its highlight leaves the note', async () => {
+  const unwrapped = [];
+  const mark = { childNodes: [], replaceWith() { unwrapped.push('mark'); } };
+  const heading = { classList: { remove: (c) => unwrapped.push(c) } };
+  const docView = {
+    querySelectorAll: (sel) => (sel === 'mark.bar-passage' ? [mark] : sel === '.bar-passage-heading' ? [heading] : []),
+    prepend() {},
+  };
+  // The card on screen was answered; the sidecar now lists none.
+  const { api } = load({ docView, cards: [] });
+  await api.refreshBarCards();
+  assert.deepEqual(unwrapped, ['mark', 'bar-passage-heading'], 'the marks stay when no card follows');
 });

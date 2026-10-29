@@ -37,6 +37,9 @@ The sidecar now holds a list of cards per project, and every answer to a card is
 - [x] Each test fails when the promise it guards is reverted (one mutation per test). **Done 2026-10-29:** 21 mutations, one per test in `tests/test_cards.py`, applied to a copy of `src/` and run with `PYTHONPATH` pointing at it; all 21 failed their test, and the unmutated copy passed all 22 (control). The list is in the session's scratch `mut/run.py`: the note refusal, dedupe, the recorded name both ways, words for Change/Reply, option bounds, Later, the three ways Later comes back, changed-since-asked, parts, persistence, delivery to a live session, waiting for a gone one, the signed-only guard, the loopback guard, the kind fallback, the kind refusal, a kind's check, a failing kind's answer, and the delivered message's name.
 - [x] Committed with a change note, and a row for the three routes in `docs/reference/cockpit-capability-register.md` (CLAUDE.md, "A sibling application tracks this cockpit's capability"). **Done:** 1e379d9, [[CHG-20261029-E-What-Waits-On-Edwin-Is-Answered-In-A-Bar-Above-The-Terminal]], register row `shell.agents.cards` and its log line.
 
+## Fixed after merge (2026-10-29)
+- `POST /api/cockpit/cards/answer` did not re-read the note it had just written, so the next request saw the note as it was before the answer (the delay [[ISS-0264]] fixed for the other write routes). Found by FEAT-0177's agent. The route now calls `_reindex` on the card's note before it answers; `test_the_next_request_after_an_answer_sees_the_note_it_wrote` fails without it.
+
 ## Files it touches
 - `src/project_os_cockpit/cards.py` (new): the card store, the five answers, Later, `answer_words`, `delivery_text`.
 - `src/project_os_cockpit/server.py`: the three card routes, `after_card_answer`, and `last_pause`, which is set when a session's Stop reaches the sidecar.

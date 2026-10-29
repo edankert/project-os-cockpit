@@ -3142,6 +3142,9 @@ def _make_handler(
                         {"ok": False, "error": f"the answer was not written into {card['note_id']}: {message}"},
                         status=HTTPStatus.CONFLICT)
                     return
+            #: Before the response, never after: the bar and the note repaint
+            #: the moment this resolves ([[ISS-0264]]).
+            self._reindex(card["note_id"])
             self._publish_card(card)
             self._respond_json({"ok": True, "card": card})
 

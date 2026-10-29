@@ -340,6 +340,8 @@ async function refreshBarCards(): Promise<void> {
     barState.draftFor = card?.card_id ?? '';
   }
   paintBar();
+  // The last card answered: its highlight leaves the note.
+  if (!card) barMarkPassage();
   // A card that arrives while no note is open opens its note; one that
   // arrives while Edwin reads another note waits for him (o, or the link).
   // Nor does one take him off the list an answer just brought him back to.
@@ -437,11 +439,14 @@ function barMarkQuote(root: HTMLElement, quote: string): HTMLElement | null {
 
 /** Highlight the shown card's passage in the open note, if it is its note. */
 function barMarkPassage(): void {
+  // The last card's marks go first, even when no card follows: every kind
+  // draws with `mark.bar-passage`, and an answered card's highlight must not
+  // stay in the note.
+  docView.querySelectorAll('mark.bar-passage').forEach((m) => m.replaceWith(...Array.from(m.childNodes)));
+  docView.querySelectorAll('.bar-passage-heading').forEach((h) => h.classList.remove('bar-passage-heading'));
   const card = barCurrent();
   if (!card || barPrompts().length) return;
   if (stripFragment(currentRel || '') !== card.note_rel) return;
-  docView.querySelectorAll('mark.bar-passage').forEach((m) => m.replaceWith(...Array.from(m.childNodes)));
-  docView.querySelectorAll('.bar-passage-heading').forEach((h) => h.classList.remove('bar-passage-heading'));
   const part = (card.parts ?? [])[barState.draft.part];
   const p = part?.passage && (part.passage.quote || part.passage.heading) ? part.passage : card.passage;
   let target: HTMLElement | null = null;
