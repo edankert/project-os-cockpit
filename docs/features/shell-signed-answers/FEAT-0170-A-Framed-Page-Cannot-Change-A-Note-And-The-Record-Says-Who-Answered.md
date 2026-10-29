@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0170
 aliases: ["FEAT-0170"]
 title: "A page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it"
-status: review
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: "2026-10-29"
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], 'Who answered', D8 and round 3"
   - "[[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints]]"
@@ -111,3 +111,8 @@ The reviewer first ran out of its 15-call budget with findings 5 to 8 unchecked 
 - Plan: `plan/PLAN.md` beside this note
 - Tasks: [[TASK-0753-A-Framed-Page-Cannot-Make-A-Write]], [[TASK-0754-The-Record-Says-Whether-Edwin-Or-An-Agent-Answered]], [[TASK-0785-The-Reviews-Findings-Are-Fixed]]
 - Acceptance check: [[TST-0106-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]
+
+## Decision record
+
+> [!note] Accepted at review — 2026-10-29 (user:edwin)
+> Answered in the bar, asked by agent:claude: Accept FEAT-0170 at review: A page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it

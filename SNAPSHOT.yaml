@@ -134,7 +134,7 @@ items:
     FEAT-0170:
       file: "docs/features/shell-signed-answers/FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered.md"
       title: "A page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it"
-      status: review
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0753, TASK-0754, TASK-0785]
@@ -4457,7 +4457,7 @@ metrics:
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
     features_total: 177
-    features_done: 136
+    features_done: 137
     tasks_total: 797
     tasks_done: 750
     tests_total: 51
