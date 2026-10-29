@@ -53,7 +53,7 @@ Confirms what FEAT-0170 promises: no framed page can change a note, and every an
 
 - Step 1: the test issue is unchanged, and the sidecar's log shows both requests refused.
 - Step 2: the issue is accepted, and the record names Edwin's OS username.
-- Step 3: the request is refused with a message saying only Edwin may make this change; the issue is unchanged.
+- Step 3: the request is accepted and the issue moves, and the Decision record line names `agent`, not Edwin. Nothing is refused for lacking the secret (Edwin, 2026-10-29: "Record who, refuse nothing"); only the record says who.
 - Step 4: focus moves as before.
 
 ## Not this check

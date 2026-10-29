@@ -80,7 +80,7 @@ counters:
   SUR: 6
   REL: 1
   TASK: 783
-  TST: 107
+  TST: 114
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
 focus:
@@ -1146,7 +1146,7 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0762:
       file: docs/features/the-bar/plan/tasks/TASK-0762-The-Bars-Acceptance-Check-Is-Written-And-Walked.md
-      status: backlog
+      status: doing
       parent: FEAT-0172
       phase: "[[PHASE-047]]"
     TASK-0763:

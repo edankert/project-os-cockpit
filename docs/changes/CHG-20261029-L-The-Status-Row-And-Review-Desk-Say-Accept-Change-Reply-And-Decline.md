@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0760-The-Status-Row-And-The-Review-Desk-Use-The-Five-Answers]]"]
-commit: ""
+commit: "e8c0883"
 pr: ""
 impacts: ["src/project_os_cockpit/note_writes.py", "src/project_os_cockpit/obligations.py", "src/project_os_cockpit/delegation.py", "desktop/src/renderer/renderer.ts"]
 platforms: []
