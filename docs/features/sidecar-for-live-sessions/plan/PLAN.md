@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: a project with a live Claude session has a sidecar"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
