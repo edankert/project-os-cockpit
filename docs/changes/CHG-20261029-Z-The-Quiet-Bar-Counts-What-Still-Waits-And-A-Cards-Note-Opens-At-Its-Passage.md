@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0798-The-Quiet-Bar-Counts-What-Still-Waits]]", "[[TASK-0799-A-Cards-Note-Opens-Scrolled-To-Its-Passage]]"]
-commit: ""
+commit: "219a86d"
 pr: ""
 impacts: ["desktop/src/renderer/renderer.ts"]
 platforms: []
