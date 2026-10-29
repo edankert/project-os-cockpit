@@ -25,10 +25,10 @@ release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Next-Prompt]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
-review_round: "1"
+review_verdict: approved
+review_round: "2"
 review_response: "All five findings answered in TASK-0789: an answer held for cockpit ask --wait is typed in when the command does not collect it, an answer waits for its asker while that session runs, the reminder counts only a run that filed a card, criterion 4 names the plugin session, and the upstream proposal is recorded."
 review_response_date: 2026-10-29
 related:
@@ -83,6 +83,14 @@ Round 1, 2026-10-29. Two independent reviewers (model:claude-opus-5-5, clean con
 | 3. The reminder fires only when no card was filed | refuted | Any command containing `cockpit ask` counted, including `--help` and a failed run, and `python -m project_os_cockpit.cli ask` did not. Now a call counts only when it ran `cockpit ask` in either form, did not fail, and printed the line the command prints once the card is filed. Plugin tests cover both forms, help, a failed run, and a run that filed and then failed. |
 | 4. Criterion 4, "the next Claude session started in the project" | refuted as worded | Only a session started with the cockpit plugin in a cockpit terminal gets the answer, because only it can have a prompt typed in. Criterion 4, the goal and the Scope now say so. |
 | 5. The upstream proposal (TASK-0768) | done since the review | Filed as project-os-dev ISS-0112 on that repo's branch `cockpit-ask-proposal`; recorded here in a1ecb38. No work. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All four blocking findings are fixed. Breaking each failed a test: the held answer's timer (2 tests), the skip for a live asker and its retry at the next prompt or turn end, and the reminder's filed-card check (plugin 81 pass, 2 fail).
+
+Noticed, not findings: a narrow race can deliver an answer both to a waiting `cockpit ask --wait` and as a prompt; the hold runs outside `card_delivery_lock`; Ctrl-C's stop-waiting post may not print its message if the sidecar is unreachable. These are fixed in TASK-0794.
 
 ## Open questions
 

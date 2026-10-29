@@ -21,10 +21,10 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
-review_round: ""
+review_verdict: approved
+review_round: "2"
 review_response: "All eleven findings are fixed in TASK-0788: the lapsed view can be left and never hides a new question, the lapsed count shows beside a card, the message and the criterion say what is built, an overturn says it replaces the assumption, a failed write is logged once and never undoes an answer, the timer is per server, S4 says the agent marks the card, and the walk is runnable."
 review_response_date: 2026-10-29
 related:
@@ -81,6 +81,14 @@ Two reviewers read commit 06f54a6 (and the delivery changes of 78ac0a3) from the
 | 9 | S4 holds only when the agent marks the card | Confirmed | S4 reworded, known limit written, `cockpit ask --help` says so. |
 | 10 | TST-0113 step 1 files an `accept` card on an `active` note | Confirmed | Card E dropped from the walk (the unit test covers it); a step for an ended session added. |
 | 11 | The note says `backlog` with code shipped | Confirmed | Now `doing`. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All eleven findings are fixed: the lapsed view has a way out, the count shows beside a card, the messages read right to any session, the rollback spares an answer given meanwhile, a failed write is logged once, and the timer starts once per server.
+
+Noticed, not findings: a comment named `CockpitServer` for `DocsServer`; TST-0113 step 6 ended the session before filing the card; the overturn message said the session "was told" of the lapse even when no session had been. These are fixed in TASK-0797.
 
 ## Open questions
 

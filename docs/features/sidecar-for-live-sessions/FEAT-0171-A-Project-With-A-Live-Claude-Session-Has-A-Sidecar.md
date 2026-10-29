@@ -21,10 +21,10 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
-review_round: "1"
+review_verdict: approved
+review_round: "2"
 review_response: "Both findings are fixed in TASK-0786: Claude is found by its version path and as node running cli.js, and the reuse test asserts one live sidecar on the same port, passing five runs of three files together."
 review_response_date: 2026-10-29
 related:
@@ -84,6 +84,14 @@ Round 1, 2026-10-29: two reviewers with clean context read commits 9e3af22 and f
 | --- | --- | --- | --- |
 | 9 | A live Claude is found only when `ps` names it exactly `claude`. Claude Code shown by its version path (`~/.local/share/claude/versions/2.1.312`), or run as `node …/cli.js`, is missed. | Holds | The shell reads each process's whole command line (`ps -o command=`) and `isClaudeCommand` accepts all three shapes; Codex, the Claude desktop app and an unrelated `node` are not taken. Tested; removing either new shape fails the test. |
 | 10 | "… opening it reuses it" asserts one spawn, and failed in 2 of 4 runs beside two other files that start sidecars, because TASK-0784's retry may spawn twice. | Holds | The test now asserts one live child, the same address before and after opening, and no spawn after the first start. The three files passed together 5 runs of 5. Making opening start a new sidecar fails it. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+Both findings are fixed. The shell finds Claude by the launcher, the `claude/versions/<v>` path or `node …/@anthropic-ai/claude-code/cli.js`, and rejects Codex, the desktop app, a bare `node` and an unrelated path. The reuse test asserts one live child, the same address and no later spawn; the desktop suite passed 493 of 493.
+
+The detection was not broken on purpose, and the five-run stress check was not repeated.
 
 ## Links
 

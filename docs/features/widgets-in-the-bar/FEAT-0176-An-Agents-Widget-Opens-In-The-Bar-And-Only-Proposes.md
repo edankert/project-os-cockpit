@@ -22,12 +22,12 @@ release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0111-A-Widget-In-The-Bar-Only-Proposes-And-Send-Sends-It]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
+review_verdict: approved
 review_response: "All five findings that asked for a change are fixed in TASK-0790 (the a key sends, a repaint keeps the frame, the draftFor guard has a test, the Electron test says which check stops which probe, the limits are written down); the two that asked for a record are recorded."
 review_response_date: 2026-10-29
-review_round: ""
+review_round: "2"
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"
@@ -94,6 +94,14 @@ Two reviewers, each from a clean context, read commit 6c15fde with the `--widget
 | The Electron test stays green with only the Origin check removed. | Right about the test, not a defect in either check | Neither check was weakened. The test's docstring says the `Content-Type` check stops the `text/plain` probes and that JSON posts need a preflight the sidecar does not answer; `tests/test_write_origin.py` is the Origin check's proof. |
 | A local process with no `Origin` can answer a widget card, recorded as `agent`. | Recorded | Under Known limits. |
 | A widget can navigate its own frame and still propose. | Recorded | Under Known limits. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All findings are fixed. Breaking the `a` key, its half-second settle, the frame-keeping repaint, and the `draftFor` guard each failed the test that names it. The Electron test passes under FEAT-0170's sandbox policy on `/framed/`.
+
+The frame-keeping fix is tested on a small fake DOM only; no test repaints a real Electron bar.
 
 ## Verification
 

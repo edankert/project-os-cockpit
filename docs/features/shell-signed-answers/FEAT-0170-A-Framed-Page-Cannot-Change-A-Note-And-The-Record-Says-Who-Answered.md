@@ -22,10 +22,10 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
-review_round: "1"
+review_verdict: approved
+review_round: "2"
 review_response: "All eight findings are fixed in TASK-0785: a signed write is always Edwin's, the window sends no name, DNS rebinding and a framed page opened as a tab are refused, the note no longer promises a refusal, and RISK-0013 records the wider reach of the secret."
 review_response_date: 2026-10-29
 related:
@@ -97,6 +97,14 @@ Round 1, 2026-10-29: two reviewers with clean context read commits 67c9cd1 and 9
 | 6 | A `/framed/` page opened as a tab, outside a frame, has the sidecar's own origin, so its writes pass the Origin check. | Holds | Framed files carry `Content-Security-Policy: connect-src 'self'; sandbox allow-scripts`. The Electron test opens such a page as a window; without the sandbox it ticked a box. The viewer and the bar's widget frame already use exactly `sandbox="allow-scripts"`; their tests pass. |
 | 7 | The goal, the "Who answered" scope bullet and criterion 3 still promise a refusal Edwin dropped. | Holds | Amended above, quoting him, with the old wording struck or explained. |
 | 8 | `sidecar:write` sends the secret on any `/api/` route, approvals included. | Holds | Recorded in [[RISK-0013-Approving-In-The-Cockpit-Runs-A-Command|RISK-0013]] as a widening, with the limit that holds: a frame inside the window cannot use the channel. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All eight findings are fixed. Each fix was broken on purpose and a test failed: a signed write named by its body (6 tests), the approve route's refusal (4), the tick and review-verdict naming, the DNS-rebinding Host check, the Origin check in the Electron test (fails at line 279), and the sandbox policy on `/framed/` (fails in Python and at line 271 of the Electron test). The note's goal, scope and criterion 3 and RISK-0013 were read and state Edwin's decision.
+
+The reviewer first ran out of its 15-call budget with findings 5 to 8 unchecked and was sent back to finish them in the same context.
 
 ## Links
 

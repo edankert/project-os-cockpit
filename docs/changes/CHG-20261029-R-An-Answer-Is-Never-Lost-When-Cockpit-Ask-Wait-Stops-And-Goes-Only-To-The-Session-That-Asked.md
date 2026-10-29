@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0789-The-Reviews-Findings-Are-Fixed]]"]
-commit: ""
+commit: "7345f81"
 pr: ""
 impacts: ["src/project_os_cockpit/server.py", "src/project_os_cockpit/cli.py", "desktop/plugin/claude-code/hooks/register.ts", "tests/test_cli_ask.py", "tests/test_card_delivery.py", "desktop/plugin/claude-code/tests/reminder.test.ts"]
 platforms: []

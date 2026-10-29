@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0785-The-Reviews-Findings-Are-Fixed]]", "[[TASK-0786-The-Reviews-Findings-Are-Fixed]]"]
-commit: ""
+commit: "1985110"
 pr: ""
 impacts: ["src/project_os_cockpit/server.py", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/release-test.ts", "desktop/src/ipc/live-sessions.ts"]
 platforms: []

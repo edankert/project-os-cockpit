@@ -22,12 +22,12 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
+review_verdict: approved
 review_response: "All eight findings are fixed in TASK-0793: the bar writes the release test page's `check N:` wording and a test runs the page's own roll-up against it, the step highlighting and the Steps-section search are tested, a step that stops failing is named as no longer applying, the platform comes from the open release, and a missing `rtWorst` is shown as an error."
 review_response_date: 2026-10-29
-review_round: ""
+review_round: "2"
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"
@@ -106,3 +106,12 @@ Two reviewers read commit a3119dc from a clean context on 2026-10-29. The ledger
 | 6 | A walk started from a test note sends the checks page filter's platform | Right | The bar sends no platform. The sidecar uses the open release's, then the only ledger's. Tested. |
 | 7 | A missing `rtWorst` shows "Some steps have no result yet" | Right | The last card shows an error naming `release-test.js` and offers no Send. Tested. |
 | 8 | The note says "walk page" and says only a failure asks for a line | Right | Wording amended with the history kept; this section and the Verification counts added. TST-0110 is not marked: that is Edwin's walk. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All eight findings are fixed. The bar's roll-up is checked against the release test page's own `rtNoteResults`; the Python literals are hand-written; the highlight tests run the real marking. Breaking the Steps-only search, the stale-issue line and the missing-`rtWorst` error each failed a test.
+
+Noticed, not findings: the Review table and TASK-0793 said the bar's last card names stale issues, but the line goes into the answer text and the Decision record; two breaks of the Steps region (no stop at the next heading, no fallback for an empty section) left the tests green. These are fixed in TASK-0796.
+

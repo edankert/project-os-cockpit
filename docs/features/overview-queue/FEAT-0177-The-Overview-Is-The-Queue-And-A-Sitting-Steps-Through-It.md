@@ -22,10 +22,10 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
-review_round: "1"
+review_verdict: approved
+review_round: "2"
 review_response: "All eight findings were checked at main 9a4fe71 and fixed under TASK-0791: answered rows are kept per project and come back when the sidecar still lists them, a row goes only when the answer decided it, a badge's Needs you list and the quiet bar's count buttons open items the same way, a row's card left unanswered is withdrawn, a triage option out of range is refused, a row card's answer goes to no session, and a return steps through counted rows only."
 review_response_date: 2026-10-29
 related:
@@ -110,3 +110,12 @@ Round one, 2026-10-29: two reviewers read commit 87ad359 from a clean context. O
 | 6 | A row's card has no session, so its answer waits and FEAT-0173's `deliver_waiting_answers` could hand it to the next session as "an earlier session's card". | Confirmed: the answer's delivery was `waiting`, and a new session was given it. | `CardStore.deliveries` leaves out cards the overview asked for, so no session is given one. `server.py`'s delivery code is unchanged. Python tests. |
 | 7 | Later selects the next row even when it rests under a planned phase, while the sitting counts only counted rows. | Confirmed. | A return steps through the counted rows, as "Sit through all N" counts them, plus the opened row if it was resting. The old test expected REQ-0032, a resting row; it now expects the row to stay selected. |
 | 8 | TST-0112 has never been walked. | Confirmed; it is Edwin's walk. | Not marked. TST-0112 has a Verification section listing the automated tests behind each line. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All eight findings are fixed; TST-0112 stays Edwin's walk. Breaking the row-card filter in `CardStore.deliveries` failed 2 tests, and breaking the clearing of a hidden row failed the test that a row the sidecar still lists comes back.
+
+The check that a recorded-only answer leaves the row listed trusts that `/api/cockpit/obligations` already reflects the answer (ISS-0264); this was not verified.
+

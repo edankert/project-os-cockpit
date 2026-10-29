@@ -23,10 +23,10 @@ release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0109-A-Proposed-Edit-A-Whole-Item-And-A-Design-Round-Are-Judged-From-The-Bar]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
-review_round: ""
+review_verdict: approved
+review_round: "2"
 review_response: "All eight findings fixed under TASK-0792: an edit that only cuts words now closes, Accept and board choice no longer fail or flip, a deleted note withdraws its waiting edit, criteria 4 and 6 describe what was built, and TST-0109 and a Verification section were extended."
 review_response_date: 2026-10-29
 related:
@@ -94,6 +94,14 @@ Two reviewers read commit ef88663 from clean context on 2026-10-29. Verdict: cha
 | 6 | TST-0109 misses the cut-words case, step 4 says the wrong button is named Defer, and step 6 only works in one order. | Confirmed | A step 7 for a cut edit; step 4 says Accept is relabelled Defer; step 6 works in either order. TST-0109 is not marked: that is Edwin's walk. |
 | 7 | No list of the tests that guard each criterion. | Confirmed | The Verification section below. |
 | 8 | An `accept` card on a design was not checked. | Checked, no defect | A design at `proposed` offers Accept (to `accepted`) and Decline (to `cancelled`), and Accept moves it and writes the record. At any other status the card is refused with the reason. Two tests added. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All eight findings are fixed. Turning off the cut-words branch failed 4 tests, and restoring the skip for deleted notes failed the note-gone test. Criteria 4 and 6, TST-0109 and the Verification table were read and match what is built.
+
+Noticed, not findings: an editor that saves by deleting and rewriting can still withdraw a waiting edit if the sidecar reads in that moment; the Verification section miscounts `test_card_edit.py` (38, not 25); the last design test accepts any error status. These are fixed in TASK-0795.
 
 ## Verification
 

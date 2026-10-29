@@ -26,10 +26,10 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (two reviewers, clean context)"
+reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
 review_date: 2026-10-29
-review_verdict: changes-requested
-review_round: "1"
+review_verdict: approved
+review_round: "2"
 review_response: "All ten findings acted on in TASK-0787: seven defects fixed with tests that fail when each fix is undone, the criteria and TST-0114 reworded, and the permission prompt shows Claude's line on why and the session's step, while the agent's last message has no source and is recorded as a known limit."
 review_response_date: 2026-10-29
 related:
@@ -97,6 +97,14 @@ Round 1, 2026-10-29: two reviewers, each from a clean context, read commits 1e37
 | 8 | The scope promises a prompt shows what the agent said just before and the step it is doing; the bar shows neither. | Partly confirmed | The step is shown from the Now trail, and Claude's own line on why from the call's `description`. The agent's last message has no source the bar can read; the scope says so and Known limits explains why. |
 | 9 | Criteria 1, 2 and 6 no longer say what was decided; TST-0114 step 6 and step 7 are wrong. | Confirmed | The criteria are reworded with the earlier wording kept in italics. TST-0114 step 6 expects Accept and Decline only; step 7 says not to edit any note while waiting. |
 | 10 | The answer is saved before the note is written; `append_decision` has no stale-file check. | Not a defect | Both recorded under Known limits. |
+
+### Round 2, 2026-10-29: approved
+
+One reviewer in a clean context checked the fixes against main at f5bd044 and approved. Round one's verdict was changes-requested from two reviewers; the `review_verdict` field now holds round two's.
+
+All ten findings are acted on: nine fixed, the tenth recorded under Known limits. Six Python fixes were broken on purpose and each failed a test (Later and Decline on several questions, the Stop hook's publish, `next_due`, the saved last pause, refiling, loading kinds before the check).
+
+The three desktop fixes (disabled keys, the Later timer, the highlight's offsets) were checked by reading the code and their tests, not by breaking them; the budget ran out.
 
 ## Tasks
 

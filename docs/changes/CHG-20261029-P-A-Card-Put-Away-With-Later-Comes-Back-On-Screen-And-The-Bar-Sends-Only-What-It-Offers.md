@@ -7,7 +7,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 source: ["[[TASK-0787-The-Reviews-Findings-Are-Fixed]]"]
-commit: ""
+commit: "e84ea2d"
 pr: ""
 impacts: ["src/project_os_cockpit/cards.py", "src/project_os_cockpit/server.py", "desktop/src/renderer/answer-bar.ts", "desktop/src/renderer/renderer.ts", "desktop/src/renderer/renderer.css", ".cockpit/cards.json"]
 platforms: []
