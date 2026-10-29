@@ -204,12 +204,12 @@ These are Edwin's. Round 2 adds two that come first:
   - **A permission prompt answered from its project card** never moves you.
   - While an item is open from a list, the bar's first line says where you came from and that Esc goes back.
 
-- **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match.
-- **D2. An unanswered question.** Either it lapses after a time into the assumption the agent stated (FEAT-0076 defines 24 hours and nothing applies it), or it stays open until answered. Nothing destructive ever lapses.
-- **D3. The status row and the review desk.** Keep them as other views of the same cards, or retire them once the bar covers what they do.
-- **D4. Claude Code's question dialog.** Turn it into a card (it needs a live test), or rely on the rule and the reminder.
-- **D5. Who applies a proposed edit.** The agent, after you accept (simpler, and what the page shows), or the cockpit itself, later.
-- **D6. Where the bar sits.** Scenario 7 asks this as a real round: A one line, B a card that grows, C a drawer, D inside the terminal. The page draws B.
+- **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match. **Edwin, 2026-10-29: these five.**
+- **D2. An unanswered question.** Either it lapses after a time into the assumption the agent stated (FEAT-0076 defines 24 hours and nothing applies it), or it stays open until answered. Nothing destructive ever lapses. **Edwin, 2026-10-29: "go with the suggestion".** The note never named one, so this records the option its wording leans toward: an unanswered question lapses after 24 hours into the assumption the agent stated, which is written where the answer would have gone (FEAT-0076's rule). A permission prompt, anything destructive and any judgment reserved for Edwin never lapses; they wait. To be confirmed by Edwin, since it is a reading.
+- **D3. The status row and the review desk.** Keep them as other views of the same cards, or retire them once the bar covers what they do. **Edwin, 2026-10-29: keep them for now.**
+- **D4. Claude Code's question dialog.** Turn it into a card (it needs a live test), or rely on the rule and the reminder. **Edwin, 2026-10-29: turn it into a card.** It needs a live test with Claude Code first.
+- **D5. Who applies a proposed edit.** The agent, after you accept (simpler, and what the page shows), or the cockpit itself, later. **Edwin, 2026-10-29: the agent.**
+- **D6. Where the bar sits.** Scenario 7 asks this as a real round: A one line, B a card that grows, C a drawer, D inside the terminal. The page draws B. **Edwin, 2026-10-29: B, a card that grows.**
 
 ## Out of scope
 
@@ -219,6 +219,7 @@ These are Edwin's. Round 2 adds two that come first:
 
 ## Revisions
 
+- 2026-10-29 — Edwin answered D1 to D6: the five answers as named; D2 "go with the suggestion", recorded as the 24-hour lapse into the stated assumption, never for anything destructive, a prompt or a reserved judgment (a reading, to confirm); keep the status row and the review desk for now; turn Claude Code's question dialog into a card; the agent applies an accepted edit; the bar is B, a card that grows.
 - 2026-10-29 — Edwin agreed D8 (widgets only propose, ISS-0301 first) and D9 (a sidecar for every project with a live session), and answered D7: build without changing the views for now. His question about returning after an answer became D10, and round 3's scenario 9 now does it: an item opened from the overview returns there once answered, with its row gone and the next selected; Esc returns without answering. Checked by key in a hidden Electron window; the ten scenarios still pass with no console errors.
 - 2026-10-29 — Round 1. Written from the survey of 25 interactions, the online research, and twelve candidate ideas narrowed to nine, after Edwin asked to see the experience before commenting. The interactive page is the design; the four plates are screenshots of it for Obsidian and GitHub.
 - 2026-10-29 — Round 2. Edwin asked for different kinds of solution rather than use cases of one, and for a proposal on the views. Eleven kinds and three layers, each checked against the nine use cases, from a second round of research; a survey of the cockpit's twenty views; the proposal of four ways of working and three lenses on a note. The note's asset is now round 2's page; round 1's page stays beside it.
@@ -227,4 +228,4 @@ These are Edwin's. Round 2 adds two that come first:
 
 ## Review
 
-Not reviewed. It waits for Edwin's walk through round 3 and D1 to D5 re-read against round 3; D7 to D10 are answered. D0 is answered by round 3, and D6 (where the bar sits) by Edwin's choice of the bar above the terminal.
+Not reviewed. Every decision, D0 to D10, is answered; D2 is recorded as a reading for Edwin to confirm. It waits for Edwin to accept round 3, after which it becomes a phase with features. D0 is answered by round 3, and D6 (where the bar sits) by Edwin's choice of the bar above the terminal.
