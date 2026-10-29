@@ -342,8 +342,14 @@ async function spawnSidecar(
     return;
   }
 
-  if (!opts.background) await markOpened(workspace.id);
-  subscribeAgentFocus(window, url, workspace.id);
+  // The window has one focus subscription, and subscribing drops the one it
+  // had. A background start must leave it on the project on screen, or
+  // `cockpit focus` there stops moving the window and this project's moves
+  // it instead (TASK-0802). Opening this project later subscribes it.
+  if (!opts.background) {
+    await markOpened(workspace.id);
+    subscribeAgentFocus(window, url, workspace.id);
+  }
   // Point the instrumentation scripts (FEAT-0019) at the live sidecar.
   setSidecarUrl(workspace.id, url);
   // Every terminal's count of the other projects now includes this one live

@@ -31,11 +31,12 @@ function workspaceDir() {
   return root;
 }
 
-function load(workspace) {
+function load(workspace, { others = [], focus = { subscribeAgentFocus() {}, unsubscribeAgentFocus() {} } } = {}) {
   const spawned = [];
   const opened = [];
   const events = [];
   const handlers = {};
+  const byId = new Map([workspace, ...others].map((w) => [w.id, w]));
   const window = { id: 1, isDestroyed: () => false, webContents: { send: (_ch, ev) => events.push(ev) } };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(built, 'utf-8'), {
@@ -60,8 +61,8 @@ function load(workspace) {
       if (name === 'node:http') return http;
       if (name === 'node:path') return path;
       if (name === 'portfinder') return requireFromDesktop('portfinder');
-      if (name === './workspaces') return { getWorkspace: () => workspace, markOpened: async (id) => { opened.push(id); } };
-      if (name === './agent-focus') return { subscribeAgentFocus() {}, unsubscribeAgentFocus() {} };
+      if (name === './workspaces') return { getWorkspace: (id) => byId.get(id) ?? workspace, markOpened: async (id) => { opened.push(id); } };
+      if (name === './agent-focus') return focus;
       if (name === './agent-instrument') return { setSidecarUrl() {} };
       if (name === './needs-elsewhere') return { refreshNeedsElsewhere() {} };
       if (name === './approvals') return { watchApprovals() {}, unwatchApprovals() {} };
@@ -69,7 +70,10 @@ function load(workspace) {
     },
   }, { filename: built });
   module.exports.registerSidecarIpc({ getActiveWindow: () => window });
-  return { ...module.exports, spawned, events, opened, window, open: () => handlers['workspaces:open'](null, workspace.id) };
+  return {
+    ...module.exports, spawned, events, opened, window,
+    open: (id = workspace.id) => handlers['workspaces:open'](null, id),
+  };
 }
 
 async function until(predicate, ms = 15000) {
@@ -203,6 +207,37 @@ test('a sidecar started for a live session does not open the project, and openin
     const last = s.events.filter((e) => e.kind === 'ready').pop();
     assert.equal(last.payload.url, url, 'the window is told the same address');
     assert.deepEqual(s.opened, [workspace.id]);
+  } finally {
+    s.shutdownAllSidecars();
+  }
+});
+
+// The window has one focus subscription, and subscribing it to a sidecar
+// drops the one it had (agent-focus.ts). A background start that subscribed
+// moved it off the project on screen: after a restart `cockpit focus` in that
+// project did nothing, and another project's moved the window (TASK-0802).
+test('a sidecar started in the background leaves the open project\'s focus subscription alone', { timeout: 30000 }, async () => {
+  const a = { id: 'ws-open', root: workspaceDir(), name: 'a', projectId: 'a', lastOpened: null, pinned: false };
+  const b = { id: 'ws-live', root: workspaceDir(), name: 'b', projectId: 'b', lastOpened: null, pinned: false };
+  let subscribed = null;
+  const focus = {
+    subscribeAgentFocus: (_window, url, workspaceId) => { subscribed = { url, workspaceId }; },
+    unsubscribeAgentFocus: () => { subscribed = null; },
+  };
+  const s = load(a, { others: [b], focus });
+  try {
+    await s.open(a.id);
+    await until(() => s.hasLiveSidecar(a.id) && subscribed);
+    assert.equal(subscribed.workspaceId, a.id, 'opening A subscribes the window to A');
+
+    await s.startSidecarInBackground(b, s.window);
+    assert.ok(s.hasLiveSidecar(b.id));
+    assert.deepEqual({ ...subscribed }, { url: s.sidecarUrlFor(a.id), workspaceId: a.id },
+      'the window still follows A, the project on screen');
+
+    await s.open(b.id);
+    assert.deepEqual({ ...subscribed }, { url: s.sidecarUrlFor(b.id), workspaceId: b.id },
+      'opening B moves the window to B');
   } finally {
     s.shutdownAllSidecars();
   }

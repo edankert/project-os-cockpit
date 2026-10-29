@@ -68,3 +68,26 @@ Walks FEAT-0173's six acceptance lines in the cockpit app: an agent asks with `c
 - Step 8: the new session's first prompt begins "Edwin answered a card an earlier session in this project filed" and carries the answer. The ended session is not given it.
 - Step 9: if Claude ends its turn asking you something in the terminal, it is sent back once with "You ended your turn with a question for Edwin in the terminal". It then files the question as a card, with `cockpit ask` or its dialog, and ends its turn.
 - Step 10: no second reminder in the same session.
+
+## Agent pre-walk, 2026-10-29
+
+This is an agent's walk, not Edwin's, and it marks nothing: the status and `last_verified` are unchanged.
+
+Venue: main at 0044f94. A sidecar on a scratch copy of this repo's `docs/`, started as the shell starts one, with the secret on standard input. Sessions were stood in by the hook events the plugin sends (`/api/agent-hook` with `_cockpit_plugin: true`), as `tests/test_card_delivery.py` does. Answers were sent as the bar sends them (`barAnswerBody`), signed with the secret. For steps 6, 9 and 10 the plugin's own hook code (`desktop/plugin/claude-code/hooks/register.ts`) ran under Claude Code's mod test runner. That runner allows no network, so it was given the real sidecar's `/api/cockpit/state`, and the card body it built was sent on to the real sidecar by hand. No interactive Claude session was started, so nothing was typed into a session and no model's reply was seen. The bar was not seen.
+
+| Step | Walked | Result | What was seen |
+| --- | --- | --- | --- |
+| 1 | Partly: the command and the card it filed; the bar not seen | Pass | `cockpit ask: card c16a353d5bc6 about FEAT-0001 is in the bar above the terminal.` then `Edwin's answer will arrive as your next prompt and is written into the note. End your turn now.` The card holds note FEAT-0001, the quote, options `CSV`, `JSON (proposed)`, `Markdown`, and `asked_by: agent:claude`. |
+| 2 | Yes | Pass | Exit 2: `cockpit ask: a card must name the note it is about: add --note with its ID, such as --note REQ-0109, and quote the passage with --quote`. The card list was unchanged. |
+| 3 | Yes, as the bar sends it (accept, option 2), signed | Pass | FEAT-0001 gained `> [!note] Answered in the bar, asked by agent:claude — 2026-10-29 (user:edwin)`, then the question, then `→ Accept — option 2: JSON (proposed)`. |
+| 4 | Partly: the delivery waiting for the session; typing it in needs a live session | Pass | One delivery for the asking session: `Edwin answered your card in the cockpit about FEAT-0001 (card c16a353d5bc6): Which file format should the export use?` then `Accept — option 2: JSON (proposed)`. |
+| 5 | Yes | Pass | The question appears once in FEAT-0001. |
+| 6 | Partly: the plugin's hook code under the mod test runner, and its card body sent to the real sidecar | Pass | The dialog's call was refused, and the model would read `Edwin answers questions in the cockpit, not in this dialog. Your questions were filed as card … about ISS-9902 (the note last opened in this project with cockpit focus) …`. The sidecar filed the card with the dialog's question and three options, and its text says the note was inferred from `cockpit focus`. The terminal and Claude's one-line reply need a live session. |
+| 7 | Partly: answered with Reply; typing it in needs a live session | Pass | The delivery for the asking session reads `Edwin answered your card in the cockpit about ISS-9902 …` then `Reply — JSON, with one object per item.` |
+| 8 | Partly: hook events for the ended and the new session | Pass | The asking session ended before the answer. The new plugin session's delivery begins `Edwin answered a card an earlier session in this project filed in the cockpit about FEAT-0001`. The ended session got nothing, and a session started without the plugin got nothing. |
+| 9 | Partly: the plugin's Stop hook under the mod test runner; whether Claude then files a card needs a live session | Pass | A turn ending `Which export format do you want, CSV or JSON?` was sent back with `You ended your turn with a question for Edwin in the terminal. …`. |
+| 10 | Partly, as step 9 | Pass | The second such turn in the same session was not sent back. |
+
+Also walked, not a step: `cockpit ask --wait`. The command printed the answer when it was given (`Accept — option 2: No (proposed)`) and exited 0. The card's delivery then reads `not-sent`, "the agent that asked read it (cockpit ask --wait)", and no prompt was queued for the session, during or after the 6-second hold.
+
+No defect was found.
