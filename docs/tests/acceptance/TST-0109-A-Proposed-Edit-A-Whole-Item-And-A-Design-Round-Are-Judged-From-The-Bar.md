@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0109
 aliases: ["TST-0109"]
 title: "A proposed edit, a whole item and a design round are judged from the bar"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0113
 aliases: ["TST-0113"]
 title: "A question unanswered for 24 hours lapses into its stated assumption; a prompt, a destructive card and a reserved judgment stay open; a lapse can be overturned"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

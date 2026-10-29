@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0111
 aliases: ["TST-0111"]
 title: "An agent's widget opens in the bar, a click in it only proposes, and the cockpit's Send sends the text shown"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

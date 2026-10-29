@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0106
 aliases: ["TST-0106"]
 title: "A framed page cannot change a note, and the record says whether Edwin or an agent answered"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

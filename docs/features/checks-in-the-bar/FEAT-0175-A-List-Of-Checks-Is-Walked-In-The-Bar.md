@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0175
 aliases: ["FEAT-0175"]
 title: "A list of checks is walked in the bar one step at a time, with the step highlighted in the test note, writing the same ledger record as the walk page"
-status: doing
+status: review
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

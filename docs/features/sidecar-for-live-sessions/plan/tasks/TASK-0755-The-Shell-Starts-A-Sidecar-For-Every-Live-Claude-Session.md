@@ -26,7 +26,7 @@ tests: ["[[TST-0107-A-Project-With-A-Live-Claude-Session-Has-A-Sidecar]]"]
 - [x] A sidecar started this way does not open the project, does not take the window's focus, and is reused when the project is opened later.
 - [x] Projects with no live Claude session get no sidecar.
 - [x] Tests in `desktop/` for the selection (which workspaces get a sidecar) and for reuse on open; each fails with the change reverted.
-- [ ] TST-0107 is moved from `draft` to `active` once the feature's criteria are proved.
+- [x] TST-0107 is moved from `draft` to `active` once the feature's criteria are proved.
 
 ## Steps
 - [x] Split `spawnSidecar` so the process start does not need a window; keep the `ready` event for a window that opens the project.

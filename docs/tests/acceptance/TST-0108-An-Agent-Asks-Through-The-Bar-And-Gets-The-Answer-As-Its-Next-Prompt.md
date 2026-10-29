@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0108
 aliases: ["TST-0108"]
 title: "An agent asks through the bar with cockpit ask or its question dialog, and gets Edwin's answer as its next prompt, or the next session does"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

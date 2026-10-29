@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0107
 aliases: ["TST-0107"]
 title: "A project with a live Claude session has a sidecar after a restart, and its card answers its prompt"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

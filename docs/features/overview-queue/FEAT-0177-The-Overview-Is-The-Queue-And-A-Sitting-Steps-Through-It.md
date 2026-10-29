@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0177
 aliases: ["FEAT-0177"]
 title: "Selecting an overview row puts its item in the bar, answering returns to the list with the next row selected, and a sitting steps through the list with the side panes hidden"
-status: doing
+status: review
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

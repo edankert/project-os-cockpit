@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0114
 aliases: ["TST-0114"]
 title: "The bar above the terminal is where Edwin answers: a card about a note, five answers by key, prompts in both places, and Later that comes back"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

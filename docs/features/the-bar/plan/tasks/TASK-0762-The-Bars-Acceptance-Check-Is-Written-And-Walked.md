@@ -25,7 +25,7 @@ FEAT-0172 needs a manual acceptance check before it can be `done`. This task wri
 ## Definition of Done
 - [x] A TST note under `docs/tests/acceptance/` walks FEAT-0172's seven acceptance lines, one step each. Its ID is allocated by the main session, so that agents working in parallel do not take the same number. **Done:** [[TST-0114-The-Bar-Above-The-Terminal-Is-Where-You-Answer]], seven steps.
 - [x] Each acceptance line in FEAT-0172 names the test or the step that proves it. **Done:** in TST-0114's Expect section, each step names its automated tests.
-- [ ] The TST note is moved from `draft` to `active` once the lines are proved by tests.
+- [x] The TST note is moved from `draft` to `active` once the lines are proved by tests.
 - [ ] Edwin walks it after a restart. TASK-0758's measurements at 700 px are checked in the same walk.
 
 ## Files it touches

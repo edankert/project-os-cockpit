@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0112
 aliases: ["TST-0112"]
 title: "An overview row opens in the bar and answering returns to the list; a sitting steps through the queue with the side panes hidden"
-status: draft
+status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29

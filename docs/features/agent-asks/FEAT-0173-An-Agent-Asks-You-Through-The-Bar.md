@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0173
 aliases: ["FEAT-0173"]
 title: "An agent asks Edwin through the bar with cockpit ask; the answer is written as a dated Decision record line and sent to the session that asked"
-status: doing
+status: review
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
