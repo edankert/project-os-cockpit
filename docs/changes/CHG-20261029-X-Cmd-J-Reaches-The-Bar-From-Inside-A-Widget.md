@@ -8,7 +8,7 @@ owner: user:edwin
 created: 2026-10-29
 updated: 2026-10-29
 date: 2026-10-29
-commit: ""
+commit: "712e331"
 related: ["[[TASK-0803-Cmd-J-Reaches-The-Bar-From-Inside-A-Framed-Page]]", "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]", "[[TST-0111-A-Widget-In-The-Bar-Only-Proposes-And-Send-Sends-It]]"]
 ---
 
