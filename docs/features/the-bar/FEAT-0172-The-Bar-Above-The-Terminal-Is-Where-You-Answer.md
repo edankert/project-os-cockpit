@@ -130,3 +130,7 @@ The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it
 
 > [!note] Closed without the walk — 2026-10-30 (user:edwin)
 > Asked whether FEAT-0172 closes now or waits for his walk of TST-0106 to TST-0114, Edwin answered in the terminal: "1 close". FEAT-0172 is done. TASK-0757 and TASK-0762 are done with their walk struck out, and TST-0106 to TST-0114 stay `active` for him to walk later.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> PHASE-047 can't close yet: some checks need you to walk them, one decision is still open, and FEAT-0172 needs your call. What do you want to do next?
+> → Accept — option 2: Accept ADR-0046: Accept ADR-0046, so FEAT-0176's remaining task can go ahead.
