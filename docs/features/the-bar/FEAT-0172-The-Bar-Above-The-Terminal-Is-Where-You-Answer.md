@@ -134,3 +134,19 @@ The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it
 > [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
 > PHASE-047 can't close yet: some checks need you to walk them, one decision is still open, and FEAT-0172 needs your call. What do you want to do next?
 > → Accept — option 2: Accept ADR-0046: Accept ADR-0046, so FEAT-0176's remaining task can go ahead.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> Card 62491ff16b48 and ADR-0046 still wait for you in the cockpit, and the stop check keeps firing until PHASE-047 can close. Close FEAT-0172 without your walk of TST-0106 to TST-0114?
+> → Accept — option 1: Close it now: Close FEAT-0172 now. The TST-0106 to TST-0114 checks stay active for you to walk later.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> Should FEAT-0172 close now, without waiting for your walk of the TST-0106 to TST-0114 checks? (Cards 62491ff16b48 and 5618b043b8c6 also ask this; ADR-0046 is a separate decision.)
+> → Accept — option 1: Close it now: FEAT-0172 closes now. The checks stay active so you can walk them later.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> Three cards in your bar ask whether FEAT-0172 can close without your walk of TST-0106 to TST-0114, and ADR-0046 waits under Decide. What would you like to do?
+> → Accept — option 1: Close FEAT-0172 now: FEAT-0172 closes; TST-0106 to TST-0114 stay active for your walk later.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> Which suggestion should go in the prompt box?
+> → Accept — option 1: close FEAT-0172 without my walk: Suggest that FEAT-0172 closes now, with TST-0106 to TST-0114 left active for a later walk.
