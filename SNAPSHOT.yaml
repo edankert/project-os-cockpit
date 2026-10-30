@@ -72,7 +72,7 @@ counters:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
   FEAT: 178
-  ISS: 329
+  ISS: 330
   PHASE: 47
   REQ: 72
   RISK: 16
@@ -4468,7 +4468,7 @@ metrics:
     test_cases_passing: 181
     tests_failing: 0
     issues_open: 18
-    issues_triage: 3
+    issues_triage: 4
     risks_open: 13
     releases_total: 1
     decisions_total: 37
