@@ -3,11 +3,11 @@ type: "[[task]]"
 id: TASK-0776
 aliases: ["TASK-0776"]
 title: "An ADR says what a framed widget may send to the cockpit window"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 source: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], ADR-0042 (any change to the frame's sandbox is a security change); FEAT-0176 open question 1"]
 parent: "[[FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes]]"
 effort: "S"
@@ -29,7 +29,7 @@ FEAT-0176 owes its own ADR before any widget code is written. ADR-0042 says the 
     - how the cockpit checks the sender: the message's source must be the bar's current widget frame;
     - what the cockpit does with any other message: ignore it, and log it;
     - that a widget never reaches the sidecar (FEAT-0170 already refuses a framed page's writes).
-- [ ] Edwin accepts the ADR. Accepting an ADR is his move (`HUMAN_TRANSITIONS`).
+- [x] Edwin accepts the ADR. Accepting an ADR is his move (`HUMAN_TRANSITIONS`). **Done:** Edwin 2026-10-30, in the terminal: '1 close, 2 accept'.
 
 ## Files it touches
 - `docs/decisions/ADR-0046-A-Framed-Widget-May-Only-Propose-An-Answer.md` (new).

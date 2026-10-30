@@ -1,10 +1,10 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: the bar above the terminal is where you answer"
-status: active
+status: done
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 source: ["[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]", "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 implements: ["[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"]
 related: ["[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"]

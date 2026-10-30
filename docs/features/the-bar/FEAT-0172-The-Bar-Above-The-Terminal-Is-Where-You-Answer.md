@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0172
 aliases: ["FEAT-0172"]
 title: "The bar above the terminal is a card that grows, names the note and passage each request is about, and takes the five answers; a permission prompt is in both the bar and its project card"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
@@ -127,3 +127,6 @@ The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it
 > [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
 > The push button is fixed (c9c5b03): the shell killed `git push` after 60 seconds while the pre-push tests were still running, so nothing was pushed. Your running cockpit still has the old code, and it inherited this Claude session's environment (CLAUDECODE, TMUX, TMUX_PANE and others) when I relaunched it. Shall I restart it now from a clean login shell?
 > → Accept — option 1: Restart it now (Recommended): I stop the cockpit (pid 23089) by its pid and start it with npm start from a clean login shell, so it carries your normal environment. Your tmux terminals survive.
+
+> [!note] Closed without the walk — 2026-10-30 (user:edwin)
+> Asked whether FEAT-0172 closes now or waits for his walk of TST-0106 to TST-0114, Edwin answered in the terminal: "1 close". FEAT-0172 is done. TASK-0757 and TASK-0762 are done with their walk struck out, and TST-0106 to TST-0114 stay `active` for him to walk later.

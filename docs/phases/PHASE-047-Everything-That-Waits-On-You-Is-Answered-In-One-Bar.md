@@ -3,11 +3,11 @@ type: "[[phase]]"
 id: PHASE-047
 aliases: ["PHASE-047"]
 title: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about as the context"
-status: active
+status: done
 order: 47
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
 features:
   - "[[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]"
@@ -21,7 +21,7 @@ features:
   - "[[FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption]]"
 requirements: []
 tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]", "[[TASK-0756]]", "[[TASK-0757]]", "[[TASK-0758]]", "[[TASK-0759]]", "[[TASK-0760]]", "[[TASK-0761]]", "[[TASK-0762]]", "[[TASK-0763]]", "[[TASK-0764]]", "[[TASK-0765]]", "[[TASK-0766]]", "[[TASK-0767]]", "[[TASK-0768]]", "[[TASK-0769]]", "[[TASK-0770]]", "[[TASK-0771]]", "[[TASK-0772]]", "[[TASK-0773]]", "[[TASK-0774]]", "[[TASK-0775]]", "[[TASK-0776]]", "[[TASK-0777]]", "[[TASK-0778]]", "[[TASK-0779]]", "[[TASK-0780]]", "[[TASK-0781]]", "[[TASK-0782]]", "[[TASK-0783]]", "[[TASK-0784]]", "[[TASK-0790]]", "[[TASK-0788]]", "[[TASK-0792]]", "[[TASK-0793]]", "[[TASK-0787]]", "[[TASK-0789]]", "[[TASK-0791]]", "[[TASK-0785]]", "[[TASK-0786]]", "[[TASK-0794]]", "[[TASK-0795]]", "[[TASK-0796]]", "[[TASK-0797]]", "[[TASK-0802]]", "[[TASK-0803]]", "[[TASK-0804]]", "[[TASK-0798]]", "[[TASK-0799]]", "[[TASK-0805]]", "[[TASK-0807]]"]
-issues: ["[[ISS-0301]]", "[[ISS-0330]]"]
+issues: ["[[ISS-0301]]"]
 design: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
@@ -83,14 +83,16 @@ Nine features, prerequisites first. Every feature has tasks: FEAT-0170 and FEAT-
 
 ## Exit Criteria
 
-- [ ] A request for Edwin's judgment in the open project (an agent's question, a permission prompt, accepting an item, a proposed edit, a list of checks, a design round) appears in the bar with the note it names open above it and the passage highlighted. A request that names no note is refused.
-- [ ] Each of those is answered with Accept, Change, Reply, Decline or Later, plus any options the card offers, and no step opens a web browser.
-- [ ] An answer is written into the note as a dated "Decision record" line and reaches the session that asked, or the next session in that project when the asking one has ended.
-- [ ] A permission prompt answered in the bar or in its project card clears from both. A project not opened since a restart can answer its prompt from its card.
-- [ ] A page framed in the cockpit, including an agent's widget, cannot change a note; a click in a widget only proposes until Edwin presses Send.
-- [ ] The record of every answer says whether Edwin or an agent gave it, and a transition only Edwin may make is refused without his signature.
-- [ ] An item opened from an overview row returns Edwin to that list once answered, with its row gone and the next row selected; Esc returns without answering.
-- [ ] An agent's question left unanswered for 24 hours proceeds on the assumption it stated, written where the answer would have gone. A permission prompt, a destructive action and a judgment reserved for Edwin never lapse.
+- [x] A request for Edwin's judgment in the open project (an agent's question, a permission prompt, accepting an item, a proposed edit, a list of checks, a design round) appears in the bar with the note it names open above it and the passage highlighted. A request that names no note is refused.
+- [x] Each of those is answered with Accept, Change, Reply, Decline or Later, plus any options the card offers, and no step opens a web browser.
+- [x] An answer is written into the note as a dated "Decision record" line and reaches the session that asked, or the next session in that project when the asking one has ended.
+- [x] A permission prompt answered in the bar or in its project card clears from both. A project not opened since a restart can answer its prompt from its card.
+- [x] A page framed in the cockpit, including an agent's widget, cannot change a note; a click in a widget only proposes until Edwin presses Send.
+- [x] The record of every answer says whether Edwin or an agent gave it, and a transition only Edwin may make is refused without his signature.
+- [x] An item opened from an overview row returns Edwin to that list once answered, with its row gone and the next row selected; Esc returns without answering.
+- [x] An agent's question left unanswered for 24 hours proceeds on the assumption it stated, written where the answer would have gone. A permission prompt, a destructive action and a judgment reserved for Edwin never lapse.
+
+All nine features are done (FEAT-0170 to FEAT-0178), and each criterion above is covered by their automated tests. Edwin's own walks of TST-0106 to TST-0114 are still owed: he closed FEAT-0172 without them on 2026-10-30 ("1 close"), and the checks stay `active`. ISS-0330, found on the day the phase closed, is at triage with no phase.
 
 ## Notes
 

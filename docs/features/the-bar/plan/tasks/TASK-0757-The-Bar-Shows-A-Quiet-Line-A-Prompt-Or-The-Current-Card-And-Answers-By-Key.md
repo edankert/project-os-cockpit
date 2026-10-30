@@ -3,11 +3,11 @@ type: "[[task]]"
 id: TASK-0757
 aliases: ["TASK-0757"]
 title: "The bar above the terminal shows a quiet line, the open project's permission prompt or the current card, and answers by key"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 source: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], round 3 scenarios 1 to 3, D1, D6 B"]
 parent: "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"
 effort: "M"
@@ -33,7 +33,7 @@ The space above the terminal now holds the bar. It shows one quiet line when not
 - [x] j and k move between cards. ⌘J focuses the bar, and its letter keys work only while it has focus, so a letter typed elsewhere never answers a card.
 - [x] The bar refreshes on the sidecar's `cockpit:card` and `file-changed` events and when the sidecar becomes ready.
 - [x] `npm run build` in `desktop/` passes with the bar in place. **Done:** passes on every build today; the last at the 700 px round.
-- [ ] Seen working in the running app after a restart (TASK-0762's walk).
+- [x] ~~Seen working in the running app after a restart (TASK-0762's walk).~~ Not walked. Edwin closed FEAT-0172 without his walk on 2026-10-30 ('1 close'); TST-0106 to TST-0114 stay `active` for him to walk later.
 
 ## Fixed after merge (2026-10-29)
 - Once the last card was answered, its highlight stayed in the note until the note was drawn again: `barMarkPassage` cleared the old marks only after it had found a card to mark. Found by FEAT-0175's agent. The marks are now cleared first, and `refreshBarCards` calls `barMarkPassage` when no card is left; `once the last card is answered, its highlight leaves the note` fails without the call.

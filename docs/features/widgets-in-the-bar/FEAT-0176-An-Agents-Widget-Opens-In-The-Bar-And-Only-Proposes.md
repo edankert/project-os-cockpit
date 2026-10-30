@@ -3,11 +3,11 @@ type: "[[feature]]"
 id: FEAT-0176
 aliases: ["FEAT-0176"]
 title: "An agent's widget opens framed in the bar; a click in it only proposes an answer, and the cockpit's Send sends it"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D8 ('Edwin agreed, 2026-10-29'), round 3 scenario 7"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
@@ -70,7 +70,7 @@ Out of scope: widgets for the phone reader. Widgets from outside the project's `
 
 ## Open questions
 
-- **[[ADR-0046-A-Framed-Widget-May-Only-Propose-An-Answer]] is `proposed`, and Edwin decides it.** It answers what a widget may send (a proposal of 1 to 500 characters), how the sender is checked (the bar's current widget frame, with a null origin), and what happens to anything else (ignored, and logged if it claims to be a widget's). It also answers whether a widget gets `allow-scripts`: yes, and no other flag. The code is built to its option 2.
+- ~~**[[ADR-0046-A-Framed-Widget-May-Only-Propose-An-Answer]] is `proposed`, and Edwin decides it.**~~ **Answered.** Edwin accepted ADR-0046 on 2026-10-30, in the terminal: "2 accept". It answers what a widget may send (a proposal of 1 to 500 characters), how the sender is checked (the bar's current widget frame, with a null origin), and what happens to anything else (ignored, and logged if it claims to be a widget's). It also answers whether a widget gets `allow-scripts`: yes, and no other flag. The code is built to its option 2.
 
 ## Tasks
 

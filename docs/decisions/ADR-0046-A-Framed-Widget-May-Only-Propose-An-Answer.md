@@ -3,12 +3,13 @@ type: "[[adr]]"
 id: ADR-0046
 aliases: ["ADR-0046"]
 title: "A widget framed in the bar may send the cockpit one thing, a proposed answer as text, and only the bar's current widget frame is listened to"
-status: proposed
+status: accepted
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 source:
+  - "Edwin 2026-10-30, in the terminal: '1 close, 2 accept'. He accepted this ADR after reading a plain summary of it."
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], D8 ('Edwin agreed, 2026-10-29'): an agent's widget opens framed in the bar, can only propose and never send, and ISS-0301 is fixed first"
   - "[[ADR-0042-What-May-Be-Framed]]: the frame's sandbox is the only boundary, and any change to it is a security change reviewed as one"
   - "[[FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes]], open questions 1 and 2"
@@ -24,7 +25,7 @@ consequences:
   - "A click in a widget moves the keyboard into the frame, so the bar's keys and ⌘J do not reach the bar until Edwin clicks outside it. Send is a button, so the mouse still finishes the answer."
   - "Repainting the bar reloads the widget, so a widget loses its own drawing state when the bar repaints. The proposal is the cockpit's and survives."
   - "Any later change to the widget's sandbox, the message's shape or the sender check is a security change under ADR-0042 and needs its own ADR."
-decided_option: ""
+decided_option: "2"
 supersedes: ""
 superseded: ""
 amends: ""

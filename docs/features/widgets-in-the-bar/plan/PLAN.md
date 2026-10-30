@@ -1,10 +1,10 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: an agent's widget opens in the bar and only proposes"
-status: draft
+status: done
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-10-30
 source: ["[[FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes]]", "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 implements: ["[[FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes]]"]
 related: ["[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"]

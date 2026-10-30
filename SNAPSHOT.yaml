@@ -110,6 +110,7 @@ focus:
   # 2026-10-30: restarting the cockpit for Edwin showed its start-up cleanup deleting two live sidecars' fresh .cockpit/url files. TASK-0807 (FEAT-0172) fixes it.
   # 2026-10-30, close: TASK-0807 is done (CHG-20261030-The-Start-Up-Cleanup-Keeps-A-Sidecars-Fresh-Address-File). Focus returns to FEAT-0172.
   task: ""
+  # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
   # TASK-0629 moved occasional walk navigation under Walk options and sitting state/equipment into required setup. The focused renderer suite passes 77 cases, and standalone Chrome rendered the current Android payload at desktop and narrow widths. Full Electron and Edwin walks remain open.
@@ -152,7 +153,7 @@ items:
     FEAT-0172:
       file: "docs/features/the-bar/FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer.md"
       title: "The bar above the terminal is a card that grows, names the note and passage each request is about, and takes the five answers; a permission prompt is in both the bar and its project card"
-      status: doing
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0756, TASK-0757, TASK-0758, TASK-0759, TASK-0760, TASK-0761, TASK-0762, TASK-0787, TASK-0803, TASK-0798, TASK-0799, TASK-0807]
@@ -184,7 +185,7 @@ items:
     FEAT-0176:
       file: "docs/features/widgets-in-the-bar/FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes.md"
       title: "An agent's widget opens framed in the bar; a click in it only proposes an answer, and the cockpit's Send sends it"
-      status: doing
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0776, TASK-0777, TASK-0778, TASK-0790]
@@ -1126,11 +1127,6 @@ items:
       status: done
       parent: FEAT-0171
       phase: "[[PHASE-047]]"
-    TASK-0757:
-      file: docs/features/the-bar/plan/tasks/TASK-0757-The-Bar-Shows-A-Quiet-Line-A-Prompt-Or-The-Current-Card-And-Answers-By-Key.md
-      status: doing
-      parent: FEAT-0172
-      phase: "[[PHASE-047]]"
     TASK-0760:
       file: docs/features/the-bar/plan/tasks/TASK-0760-The-Status-Row-And-The-Review-Desk-Use-The-Five-Answers.md
       status: done
@@ -1143,7 +1139,7 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0762:
       file: docs/features/the-bar/plan/tasks/TASK-0762-The-Bars-Acceptance-Check-Is-Written-And-Walked.md
-      status: doing
+      status: done
       parent: FEAT-0172
       phase: "[[PHASE-047]]"
     TASK-0763:
@@ -1213,7 +1209,7 @@ items:
       phase: "[[PHASE-047]]"
     TASK-0776:
       file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0776-An-ADR-Says-What-A-Framed-Widget-May-Send-To-The-Cockpit.md
-      status: doing
+      status: done
       parent: FEAT-0176
       phase: "[[PHASE-047]]"
     TASK-0777:
@@ -3410,7 +3406,7 @@ items:
     PHASE-047:
       file: "docs/phases/PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar.md"
       title: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about as the context"
-      status: active
+      status: done
       owner: user:edwin
       goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
       features: ["FEAT-0170", "FEAT-0171", "FEAT-0172", "FEAT-0173", "FEAT-0174", "FEAT-0175", "FEAT-0176", "FEAT-0177", "FEAT-0178"]
@@ -4459,9 +4455,9 @@ metrics:
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
     features_total: 177
-    features_done: 143
+    features_done: 145
     tasks_total: 799
-    tasks_done: 754
+    tasks_done: 757
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

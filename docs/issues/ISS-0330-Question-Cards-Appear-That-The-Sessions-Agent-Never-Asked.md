@@ -4,7 +4,7 @@ id: ISS-0330
 aliases: ["ISS-0330"]
 title: "Question cards appear under a session's name that its agent never asked"
 status: triage
-phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
+phase: ""
 owner: user:edwin
 created: 2026-10-30
 updated: 2026-10-30
@@ -14,7 +14,7 @@ question: "Which part of Claude Code asks these dialogs, and does its call carry
 severity: medium
 component: plugin
 parent: ""
-related: ["[[FEAT-0173]]", "[[TASK-0766]]"]
+related: ["[[FEAT-0173]]", "[[TASK-0766]]", "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"]
 tests: []
 ---
 
