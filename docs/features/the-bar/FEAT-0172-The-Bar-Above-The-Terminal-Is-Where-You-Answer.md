@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: "2026-10-30"
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], 'Approach' rules 1 to 3, round 3, D1, D3 and D6"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
@@ -25,6 +25,7 @@ tasks:
   - "[[TASK-0803-Cmd-J-Reaches-The-Bar-From-Inside-A-Framed-Page]]"
   - "[[TASK-0798-The-Quiet-Bar-Counts-What-Still-Waits]]"
   - "[[TASK-0799-A-Cards-Note-Opens-Scrolled-To-Its-Passage]]"
+  - "[[TASK-0807-The-Start-Up-Cleanup-Keeps-A-Sidecars-Fresh-Address-File]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -120,3 +121,9 @@ The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it
 3. ~~**Does a card that arrives take the page?**~~ **Answered.** Edwin, 2026-10-29: "wait". A card that arrives does not take the page. The scope above says opening a card opens its note. The build does not navigate away from a note Edwin is reading when a card arrives; it opens the card's note only when no note is open, or when he presses o or the card's link. This follows D10's "came to you where you already were". Recommendation: keep it.
 4. ~~**Does D1's rename cover permission prompts?**~~ **Answered.** Edwin, 2026-10-29: "keep". Prompts keep Approve and Deny. The bar and the project card both offer Approve and Deny for a prompt, not the five answers. D1 says every surface is renamed. Recommendation: keep Approve and Deny, because a prompt's record (`granted`, `denied`) belongs to FEAT-0159 and Claude Code, and Change, Reply and Later have no meaning for it.
 5. ~~**What does Defer become?**~~ **Answered.** Edwin, 2026-10-29: "keep defer". Defer stays the card's own option. An issue at triage offers Accept, Defer and Decline. Defer writes `deferred`, which no answer means. TASK-0760 keeps Defer as the card's own option; the alternative is to make it Later.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> The push button is fixed (c9c5b03): the shell killed `git push` after 60 seconds while the pre-push tests were still running, so nothing was pushed. Your running cockpit still has the old code, and it inherited this Claude session's environment (CLAUDECODE, TMUX, TMUX_PANE and others) when I relaunched it. Shall I restart it now from a clean login shell?
+> → Accept — option 1: Restart it now (Recommended): I stop the cockpit (pid 23089) by its pid and start it with npm start from a clean login shell, so it carries your normal environment. Your tmux terminals survive.

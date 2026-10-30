@@ -31,6 +31,7 @@ import { isHomeWindow, openHomeWindow, registerHomeWindowIpc } from './ipc/home-
 import { othersFor, startNeedsElsewhere } from './ipc/needs-elsewhere';
 import { registerClipboardIpc } from './ipc/clipboard';
 import { registerGitIpc } from './ipc/git';
+import { janitorUrlFile } from './ipc/stale-url';
 import { attachContextMenu } from './ipc/context-menu';
 import { registerSettingsIpc } from './ipc/app-settings';
 import {
@@ -38,7 +39,6 @@ import {
   startAgentStatePoller,
   stopAgentStatePoller,
 } from './ipc/agent-state-poller';
-import * as fsp from 'node:fs/promises';
 import { ipcMain as _ipcMainForActiveWs } from 'electron';
 
 // Renderer reports its currently-active workspace via IPC (TASK-0087
@@ -750,44 +750,15 @@ app.whenReady().then(() => {
 });
 
 async function janitorStaleUrls(): Promise<void> {
+  // The per-file check lives in ipc/stale-url.ts so a Node test can drive
+  // it; it keeps a file a starting sidecar rewrote meanwhile (TASK-0807).
   for (const ws of getAllWorkspaces()) {
     const urlFile = path.join(ws.root, '.cockpit', 'url');
-    let url: string;
-    try {
-      url = (await fsp.readFile(urlFile, 'utf-8')).trim();
-    } catch {
-      continue; // no url file — nothing to clean
-    }
-    if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) continue;
-    const probe = async (): Promise<'ok' | 'wrong-root' | 'down'> => {
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 800);
-        const resp = await fetch(`${url}/api/cockpit/identity`, { signal: controller.signal });
-        clearTimeout(timer);
-        if (!resp.ok) return 'down';
-        const identity = (await resp.json()) as { root?: string };
-        const answeredRoot = (identity.root ?? '').toLowerCase();
-        let wsRoot = ws.root;
-        try { wsRoot = await fsp.realpath(ws.root); } catch { /* keep raw */ }
-        return answeredRoot === wsRoot.toLowerCase() ? 'ok' : 'wrong-root';
-      } catch {
-        return 'down'; // unreachable (dead port) — classic post-kill leftover
-      }
-    };
-    let verdict = await probe();
-    if (verdict === 'down') {
-      // One retry: a sidecar spawning right now writes its url a beat
-      // before its socket listens — don't unlink a live server's fresh
-      // file over that sliver. A wrong-root answer is definitive.
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      verdict = await probe();
-    }
-    if (verdict !== 'ok') {
-      try {
-        await fsp.unlink(urlFile);
-        console.log(`[janitor] removed stale .cockpit/url for ${ws.name}`);
-      } catch { /* already gone */ }
+    const outcome = await janitorUrlFile(urlFile, ws.root);
+    if (outcome === 'removed') {
+      console.log(`[janitor] removed stale .cockpit/url for ${ws.name}`);
+    } else if (outcome === 'rewritten') {
+      console.log(`[janitor] kept .cockpit/url for ${ws.name}: a sidecar rewrote it during the check`);
     }
   }
 }
