@@ -150,3 +150,15 @@ The plan is `plan/PLAN.md`. TASK-0756 to TASK-0759 record code written before it
 > [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
 > Which suggestion should go in the prompt box?
 > → Accept — option 1: close FEAT-0172 without my walk: Suggest that FEAT-0172 closes now, with TST-0106 to TST-0114 left active for a later walk.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> Which suggestion should go in the prompt box?
+> → Accept — option 1: /goal: End the goal, since only Edwin's walks remain.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> Suggestion mode is asking me to type a suggestion for your prompt box. Under ISS-0330, a background loop like this one probably files the duplicate cards in your bar. I'm writing this here so the issue has evidence: this request came while the goal's stop check was looping. Should the next step be to triage ISS-0330 now?
+> → Accept — option 2: Leave it for later: ISS-0330 stays at triage; nothing changes now.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-10-30 (user:edwin)
+> Which suggestion should go in the prompt box?
+> → Accept — option 1: /goal (clear it): Suggest clearing the goal, since only Edwin's walks remain.
