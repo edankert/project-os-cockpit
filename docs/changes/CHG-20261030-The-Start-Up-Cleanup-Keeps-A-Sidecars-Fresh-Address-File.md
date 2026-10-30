@@ -8,7 +8,7 @@ owner: user:edwin
 created: 2026-10-30
 updated: 2026-10-30
 source: ["[[TASK-0807-The-Start-Up-Cleanup-Keeps-A-Sidecars-Fresh-Address-File]]"]
-commit: ""
+commit: "5d8c4bd"
 impacts: ["desktop/src/main.ts", "desktop/src/ipc/stale-url.ts"]
 ---
 
