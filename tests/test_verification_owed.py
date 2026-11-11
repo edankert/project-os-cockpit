@@ -5,7 +5,9 @@ its acceptance tests not yet passing and whether its review is owed. Each test
 fails when one promise breaks:
 
 - only a feature in an active phase whose tasks are all done is listed;
-- a walk is an acceptance test covering the feature that is not passing;
+- a walk is a test a person runs (no `command:`) covering the feature that
+  has not been run: by the release ledger where the repo has one, else by
+  `passing`, the next-worker card's rule (TASK-0811);
 - the review is owed while the feature has no `review_verdict`;
 - a feature with nothing owed is left out, and the total counts each thing;
 - the route serves it, and the obligation badge does not count it (REQ-0037);
@@ -45,10 +47,11 @@ def _corpus(root: Path) -> Path:
             _note(docs / "features" / fid / "plan" / "tasks" / f"{tid}-T.md",
                   f'type: "[[task]]"\nid: {tid}\ntitle: "t"\nstatus: {status}\nparent: "[[{fid}]]"\n')
 
-    def test(tid: str, covers: str, status: str, level: str = "acceptance") -> None:
+    def test(tid: str, covers: str, status: str, level: str = "acceptance", command: str = "") -> None:
+        line = f'command: "{command}"\n' if command else ""
         _note(docs / "tests" / f"{tid}-T.md",
               f'type: "[[test]]"\nid: {tid}\ntitle: "{tid} walk"\nstatus: {status}\n'
-              f'level: {level}\ncovers: ["[[{covers}]]"]\n')
+              f'level: {level}\ncovers: ["[[{covers}]]"]\n{line}')
 
     feature("FEAT-0901", "PHASE-045", ["done", "done"])                 # built, walk + review owed
     feature("FEAT-0902", "PHASE-045", ["done"], verdict="approved")     # built, walk owed only
@@ -58,11 +61,15 @@ def _corpus(root: Path) -> Path:
     feature("FEAT-0906", "PHASE-045", [])                                # no tasks: not built
     test("TST-0901", "FEAT-0901", "active")
     test("TST-0902", "FEAT-0902", "active")
-    test("TST-0903", "FEAT-0902", "passing")                             # walked
-    test("TST-0904", "FEAT-0901", "active", level="unit")                # not a walk
-    test("TST-0905", "FEAT-0905", "passing")
+    test("TST-0903", "FEAT-0902", "active")                              # walked: in the ledger
+    test("TST-0904", "FEAT-0901", "active", level="unit", command="pytest -q")   # a machine runs it
+    test("TST-0905", "FEAT-0905", "active")                              # walked: in the ledger
     test("TST-0906", "FEAT-0903", "active")
     test("TST-0907", "FEAT-0904", "active")
+    # An acceptance test rests at `active`; its run is in the release ledger.
+    from project_os_cockpit import ledger
+    for check in ("TST-0903", "TST-0905"):
+        ledger.append(docs, "macos", check=check, mark="pass", by="user:edwin", reason="walked it")
 
     def issue(iid: str, status: str, check: str | None, phase: str = "") -> None:
         line = "" if check is None else f"check: {json.dumps(check)}\n"
@@ -133,3 +140,15 @@ def test_the_route_serves_it_and_the_badge_does_not_count_it(tmp_path: Path) -> 
         assert "ISS-0902" not in {str(i.get("id", "")) for i in owed.get("items", [])}, owed
     finally:
         httpd.shutdown()
+
+
+def test_a_ledgered_acceptance_test_is_owed_until_the_ledger_has_its_pass(tmp_path: Path) -> None:
+    from project_os_cockpit import ledger
+    docs = _corpus(tmp_path)
+    ledger.append(docs, "macos", check="TST-0901", mark="pass", by="user:edwin", reason="walked it")
+    ledger.append(docs, "macos", check="TST-0902", mark="fail", by="user:edwin", reason="broke")
+    out = verification_owed_payload(Index.build(docs))
+    got = [(f["id"], [w["id"] for w in f["tests"]], f["review"]) for f in out["features"]]
+    # TST-0901 is run, so only FEAT-0901's review is left; a fail is still owed.
+    assert got == [("FEAT-0901", [], True), ("FEAT-0902", ["TST-0902"], False)]
+    assert out["features"][1]["tests"][0]["status"] == "active"

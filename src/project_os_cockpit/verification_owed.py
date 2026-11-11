@@ -7,8 +7,13 @@ there, and nothing on the overview said they waited on Edwin.
 
 This payload lists, for each built feature in an active phase:
 
-* **tests**: its acceptance tests (`level: acceptance`, `covers:` naming the
-  feature) that are not yet `passing`;
+* **tests**: the tests a person runs (no `command:`) that cover the feature
+  and have not been run, by ``next_worker.unrun_checks``, the rule the
+  next-worker card reads (TASK-0811). An acceptance test has been run when no
+  platform's release ledger still owes it, because its result lives in the
+  ledger and its status stays `active`; any other such test when it is
+  `passing`. Before TASK-0811 this read the status alone, so in a repo with a
+  ledger every acceptance test was listed as owed for good;
 * **review**: whether its independent review is still owed, meaning the
   feature carries no `review_verdict`.
 
@@ -30,13 +35,12 @@ import re
 from typing import Any
 
 from .index import Index, NoteRecord
+from .next_worker import unrun_checks
 from .owner_check import issues_waiting
 from .statuses import COMPLETED_STATUSES
 
 # Three digits as well as four: phase IDs are `PHASE-045`.
 _ID_RE = re.compile(r"\b([A-Z]{2,6}-\d{3,4})\b")
-# A test that will never be walked again does not wait on anyone.
-_NOT_OWED_TEST = frozenset({"passing"}) | COMPLETED_STATUSES
 
 
 def _ids(value: Any) -> list[str]:
@@ -63,17 +67,6 @@ def verification_owed_payload(index: Index) -> dict[str, Any]:
         for parent in _ids(task.frontmatter.get("parent"))[:1]:
             tasks_of.setdefault(parent, []).append(_status(task))
 
-    tests_of: dict[str, list[dict[str, Any]]] = {}
-    for test in index.notes_by_type("test"):
-        if str(test.frontmatter.get("level") or "").strip().lower() != "acceptance":
-            continue
-        if _status(test) in _NOT_OWED_TEST:
-            continue
-        row = {"id": test.note_id or "", "title": test.title or "", "rel": test.rel_path,
-               "status": _status(test)}
-        for fid in _ids(test.frontmatter.get("covers")):
-            tests_of.setdefault(fid, []).append(row)
-
     features: list[dict[str, Any]] = []
     for feat in index.notes_by_type("feature"):
         fid = feat.note_id or ""
@@ -86,7 +79,10 @@ def verification_owed_payload(index: Index) -> dict[str, Any]:
         # Built: it has tasks, and every one of them is finished.
         if not tasks or any(s not in COMPLETED_STATUSES for s in tasks):
             continue
-        owed_tests = sorted(tests_of.get(fid, []), key=lambda r: r["id"])
+        owed_tests = [
+            {"id": t.note_id or "", "title": t.title or "", "rel": t.rel_path, "status": _status(t)}
+            for t in unrun_checks(index, feat)
+        ]
         review = not str(feat.frontmatter.get("review_verdict") or "").strip()
         if not owed_tests and not review:
             continue

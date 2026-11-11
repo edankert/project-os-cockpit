@@ -57,9 +57,12 @@ def _reviewer_running(session: dict[str, Any] | None) -> bool:
     return any(_norm(agent.get("type")) == REVIEWER for agent in agents)
 
 
-def _unrun_checks(index: Index, feature: Any) -> list[str]:
-    """The manual tests covering ``feature`` that have not been run, by ID. A
-    retired or superseded test is no longer owed."""
+def unrun_checks(index: Index, feature: Any) -> list[Any]:
+    """The manual tests covering ``feature`` that have not been run, as
+    records sorted by ID. A retired or superseded test is no longer owed.
+
+    The overview's "Waiting on you to verify" reads this too (TASK-0811), so
+    the dashed card and the section agree on which test is still owed."""
     platforms: list[str] | None = None
     out = []
     for test in index.notes_by_type("test"):
@@ -77,8 +80,13 @@ def _unrun_checks(index: Index, feature: Any) -> list[str]:
                 continue
         elif status == "passing":
             continue
-        out.append(test.note_id)
-    return sorted(out)
+        out.append(test)
+    return sorted(out, key=lambda t: t.note_id)
+
+
+def _unrun_checks(index: Index, feature: Any) -> list[str]:
+    """The IDs of :func:`unrun_checks`."""
+    return [t.note_id for t in unrun_checks(index, feature)]
 
 
 def _joined(ids: list[str]) -> str:
