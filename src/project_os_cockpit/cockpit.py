@@ -43,6 +43,7 @@ from . import statuses
 from . import token_sources
 from . import command_targets
 from .index import Index, NoteRecord
+from .owner_check import waits_on_owner
 
 _CHG_DATE_RE = re.compile(r"^CHG-(\d{4})(\d{2})(\d{2})")
 # Past months with fewer than this many CHGs render flat (items directly
@@ -124,7 +125,8 @@ def square_state_for(status: str, note_type: str = "task") -> str | None:
 
 def needs_human_for(status: str, note_type: str = "task") -> bool:
     """Module-level twin of `PhaseSquares.needs_human`, minus the `depends:` lookup (which
-    needs an index). Same purpose as `square_state_for`."""
+    needs an index) and the issue's check or question (which need the note's
+    `check:` and `question:`, TASK-0812). Same purpose as `square_state_for`."""
     norm = (status or "").strip().lower()
     if norm in ("triage", "review"):
         return True
@@ -1422,6 +1424,13 @@ class PhaseSquares:
         excluded — accepted work waiting on capacity, and a decision already
         taken (owner's call, 2026-07-30).
 
+        An issue that waits on you is the exception to that exclusion
+        (TASK-0812): one with a `check:` waits for you to try its fix, and one
+        with a `question:` waits for your decision, whatever its status. The
+        rule is `owner_check.waits_on_owner`; the check half is the one the
+        overview's list and the worker cards read. An open issue with neither
+        still gets no dot.
+
         Blocked-ness is computed from `depends:`, never read off a status:
         STATUSES.md is explicit that it is a relationship, no note carries
         `status: blocked`, and an item can be blocked while still `doing`.
@@ -1441,6 +1450,8 @@ class PhaseSquares:
         if status in statuses.BANDS["blocked"]:
             return True
         if (rec.note_type or "").lower() == "test" and status == "ready":
+            return True
+        if waits_on_owner(rec):
             return True
         return self._has_unresolved_dependency(rec)
 

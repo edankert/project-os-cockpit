@@ -20,6 +20,12 @@ Four surfaces read this one rule: the overview's "Waiting on you to verify"
 (``verification_owed.py``), each worker card's ``on`` (``now_trail.py``), the
 next-worker card (``next_worker.py``) and each project card's count
 (``project_row.py``).
+
+An issue waits on its owner's decision by the same shape of rule: a non-empty
+``question:`` and a status that is not terminal (TASK-0812). The validator's
+ISSUE-QUESTION asks for that field on an issue that waits on the owner.
+:func:`waits_on_owner` is either one, and it is what gives the issue's square
+DES-0004's attention dot (``cockpit.PhaseSquares.needs_human``).
 """
 
 from __future__ import annotations
@@ -30,16 +36,46 @@ from .index import Index
 from .statuses import COMPLETED_STATUSES
 
 
+def _open_issue(record: Any) -> bool:
+    """True when ``record`` is an issue whose status is not terminal."""
+    if record is None or str(record.note_type or "").strip().lower() != "issue":
+        return False
+    return str(record.status or "").strip().lower() not in COMPLETED_STATUSES
+
+
+def _text(raw: Any) -> str:
+    """A frontmatter field as stripped text: a string, or a list's non-empty
+    items joined by line breaks; "" for anything else."""
+    if isinstance(raw, str):
+        return raw.strip()
+    if isinstance(raw, list):
+        return "\n".join(str(x).strip() for x in raw if isinstance(x, str) and x.strip())
+    return ""
+
+
 def issue_check(record: Any) -> str:
     """The check ``record`` waits on its owner for, or "" when it waits on
     none: it is not an issue, its status is terminal, or ``check:`` is empty
     or not text."""
-    if record is None or str(record.note_type or "").strip().lower() != "issue":
-        return ""
-    if str(record.status or "").strip().lower() in COMPLETED_STATUSES:
+    if not _open_issue(record):
         return ""
     raw = record.frontmatter.get("check")
     return raw.strip() if isinstance(raw, str) else ""
+
+
+def issue_question(record: Any) -> str:
+    """The question ``record`` waits on its owner to decide, or "" when it
+    waits on none: it is not an issue, its status is terminal, or
+    ``question:`` is empty (TASK-0812)."""
+    if not _open_issue(record):
+        return ""
+    return _text(record.frontmatter.get("question"))
+
+
+def waits_on_owner(record: Any) -> bool:
+    """True when ``record`` is an open issue that waits on its owner's check
+    or on its owner's decision (TASK-0812)."""
+    return bool(issue_check(record) or issue_question(record))
 
 
 def issues_waiting(index: Index) -> list[dict[str, Any]]:

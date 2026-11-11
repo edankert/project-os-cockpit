@@ -8,7 +8,7 @@ status: "accepted"
 phase: "[[PHASE-012-Attention-In-The-Strip]]"
 owner: user:edwin
 created: 2026-07-30
-updated: "2026-07-30"
+updated: "2026-11-11"
 source: ["conversation 2026-07-30: 'does this mean we can get rid of the Waiting on You section?'"]
 asset: "DES-0004-attention-in-the-squares.html"
 implements: []
@@ -45,7 +45,7 @@ Six marks on the square, and colour stays on *type* throughout — it is spent, 
 | Hollow + strike | **Parked, still wanted** | deferred |
 | Inverted fill, pulsing | **In progress** | doing, active, in-progress |
 | Inverted fill, static | **Complete but unproven** | terminal under a recorded `verification_waiver`, or a manual test `passing` on a stale `last_verified` |
-| Corner dot, `--status-blocked` | **Outstanding human action** | triage, review, `ready` tests, and computed-blocked |
+| Corner dot, `--status-blocked` | **Outstanding human action** | triage, review, `ready` tests, computed-blocked, and an issue with `check:` or `question:` (from 2026-11-11) |
 | *(plain hollow)* | **Not started** | backlog, open, draft |
 
 **Precedence is load-bearing, contrary to an earlier claim here.** This note said "no precedence rule is needed" because every status is in exactly one band. That is false: `cancelled` / `superseded` / `retired` / `declined` are in **both** `BANDS["archived"]` and the per-type done sets, so `_square_state` testing archived *before* `_is_done` is what makes them read as *dropped* rather than *delivered*. Reversing that order silently relabels six squares (found in review, [[ISS-0071]]).
@@ -74,6 +74,8 @@ This note claimed *"9 were last verified 66–83 days ago"* as part of `unproven
 The project's threshold is `DEFAULT_STALENESS_DAYS = 90` in `tools/scripts/validate-docs.py`, configurable via `SNAPSHOT.yaml` `verification.staleness_days` (unset here, so 90 applies). At 90 days **no test in this corpus is stale**, and the validator emits zero `TEST-STALE` warnings — which is the check that would have told me, and which I did not consult before writing the figure.
 
 So `unproven`'s population today is **the 22 waived items alone**. The mark is still worth having, and for the stronger of the two reasons: a waiver is a standing claim that verification was skipped, whereas staleness is a clock that has not yet run out. But the design must not cite 9 stale tests as evidence, and the implementation must use the project's threshold and config source rather than a second one — inventing a parallel staleness rule is precisely what [[ISS-0024]] and [[ISS-0069]] are about.
+
+**An issue with `check:` or `question:` carries the dot, 2026-11-11.** An issue waits on your check when its `check:` is not empty and its status is not terminal (`owner_check.py`). Its fix is made, and only you can try it, so it is an outstanding human action whatever its status. Edwin asked for it the day the field arrived: *"I would like to see the issues indicated in the overview or the worker with a red box to be identified differently if it requires me to verify/validate. (should they not be indicated by a red dot or is this used to indicate a different status?)"* The square's red is the issue type's colour; the dot is the state. An issue with a non-empty `question:` that is not terminal carries the dot too: it waits on your decision, as the check waits on your check. Edwin agreed the same day: *"yes addd them to the cockpit change"*. An `open` issue with neither field still gets no dot ([[TASK-0812-An-Issue-That-Waits-On-You-Carries-The-Attention-Dot-On-Its-Square|TASK-0812]]).
 
 **The dot is one hue regardless of type**, because attention is one signal. It sits outside the top-right corner with a 1px `--bg` ring so it never occludes the fill beneath it.
 
@@ -130,7 +132,7 @@ Every mark is also distinguishable without colour — solid, struck, ringed, dot
 - **Risks in the strip.** No `phase:` on any of the 4.
 - **Changing strip geometry, the type palette, or the accordion's collapse rules.**
 - **The stat tiles.** They already carry counts and navigate; this adds no second counts surface ([[ISS-0068]] records why that was rejected).
-- **A dot for `open` or `deferred`.** Owner's call, and correct: `open` is accepted work waiting on capacity, and `deferred` is a decision already taken — neither is waiting on anyone. `deferred` does get its own *fill* mark; what it does not get is the attention dot.
+- **A dot for `open` or `deferred`.** Owner's call, and correct: `open` is accepted work waiting on capacity, and `deferred` is a decision already taken — neither is waiting on anyone. The one exception, from 2026-11-11, is an issue with a `check:` or a `question:`: it waits on you whatever its status (see the dot's members above). `deferred` does get its own *fill* mark; what it does not get is the attention dot.
 
 ## Revisions
 
@@ -138,6 +140,8 @@ Every mark is also distinguishable without colour — solid, struck, ringed, dot
 - 2026-07-30 — revised to the settled encoding after owner review: dot for outstanding action (`open`/`deferred` excluded), diagonal strike for the archived band, pulsing inverted fill for `doing`, static inverted fill for unproven completion, and tests added to the strip. Four alternatives demoted to the `alternatives` region. Recorded that `blocked` is a relationship and that the existing status check is dead code.
 - 2026-07-30 — **after the accepting verdict**, and recorded here because [[ISS-0057]] exists for exactly this: the staleness correction below was appended to this note *after* Edwin accepted it at `design_revision: 55a743d`, with no entry here and the revision unchanged. Found by independent review ([[ISS-0071]]). The change is a correction of an overstated figure, not a change of design — but a reviewer cannot know that from a digest, which is why it is written down. `at_note_digest` now covers this note's substance; nothing rendered `note_moved` at the time.
 - 2026-07-30 — `deferred` promoted to its own mark, and the two struck states assigned by settledness rather than by which came first: **archived** takes solid-plus-slit, **deferred** takes hollow-plus-strike. New `terminal-and-parked` region. The region formerly proposed as `deferred-decision` (a two-candidate comparison) was renamed rather than deprecated — safe only because the artifact has never been reviewed and carries no annotations; once it has, the contract is add-and-deprecate.
+
+- 2026-11-11 — the dot's members gain an issue with `check:` or `question:`, on Edwin's request and agreement quoted under the table ([[TASK-0812-An-Issue-That-Waits-On-You-Carries-The-Attention-Dot-On-Its-Square|TASK-0812]]). A new member of an existing mark, not a new mark, so the artifact's encoding is unchanged; its `proposal` region still lists the members as of 2026-07-30.
 
 ## Review
 
