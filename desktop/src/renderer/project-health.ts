@@ -22,6 +22,9 @@ interface PhFacts {
   ci: PhFact | null;
   tests: PhFact | null;
   sidecarStale: boolean | null;
+  /** The open issues that wait on your check (TASK-0810); null or absent
+   *  when unknown. */
+  checks?: { total: number; ids: string[]; text: string } | null;
   session: WkSession | null;
   sessionKnown: boolean;
   /** When the facts were read, ms since the epoch. */
@@ -36,7 +39,7 @@ interface PhRow {
 }
 /** One part of the health line. `kind` names it for the card's styles and
  *  decides the page a click opens; `title` is the long form, on hover. */
-interface PhPart { kind: 'ci' | 'tests' | 'dirty' | 'ahead' | 'restart'; glyph: string; text: string; bad: boolean; title: string; url?: string }
+interface PhPart { kind: 'ci' | 'tests' | 'checks' | 'dirty' | 'ahead' | 'restart'; glyph: string; text: string; bad: boolean; title: string; url?: string }
 /** A worker on line 2: its colour, a few words, and what a click selects. */
 interface PhWorker {
   key: string; name: string; colour: string; main: boolean;
@@ -153,6 +156,17 @@ function projectHealth(
   if (facts?.tests) {
     health.push({ kind: 'tests', glyph: facts.tests.glyph, text: facts.tests.text, bad: facts.tests.bad, title: `The latest test run: ${facts.tests.text}. Opens the Tests page.` });
   }
+  // The open issues that wait on your check, after CI and tests: "2 checks
+  // for you", the IDs on hover (TASK-0810). Unknown or none says nothing.
+  const checks = facts?.checks;
+  if (checks && checks.total > 0 && checks.text) {
+    const ids = checks.ids.join(', ');
+    const verb = checks.total === 1 ? 'waits' : 'wait';
+    health.push({
+      kind: 'checks', glyph: '', text: checks.text, bad: false,
+      title: `${ids || checks.text} ${verb} on your check by hand. Opens the overview.`,
+    });
+  }
   // Git in the card's own words: work in flight, then work not sent, the
   // order History draws them. A row with no git reading yet (`ahead`
   // absent) makes no claim; a reading with no upstream (`ahead: null`) says
@@ -199,6 +213,9 @@ function projectHealthKey(h: ProjectHealth): string {
     h.workers.map((w) => w.name).join(','),
     ...h.health.filter((p) => p.kind === 'ci' || p.kind === 'tests' || p.kind === 'restart')
       .map((p) => `${p.kind}:${p.glyph}`),
+    // A new issue waiting on your check brings a dismissed card back; the
+    // count is the change (TASK-0810).
+    ...h.health.filter((p) => p.kind === 'checks').map((p) => `checks:${p.text}`),
   ].join(';');
 }
 

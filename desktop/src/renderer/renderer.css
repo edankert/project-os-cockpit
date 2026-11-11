@@ -3581,6 +3581,9 @@ a.ov-phase-title:hover {
 .ws-attention-health .ws-health-tests:not(.is-bad) { color: var(--status-done); }
 .ws-attention-health .is-bad { color: var(--severity-critical); }
 .ws-attention-health .ws-health-restart { color: var(--severity-medium); }
+/* The issues that wait on your check (TASK-0810): the text colour, as a
+ * plain fact; not green, it is owed, and not red, nothing has failed. */
+.ws-attention-health .ws-health-checks { color: var(--text); }
 /* Amber, not red (Edwin, 2026-08-13). Uncommitted work is a normal state of
  * working, one rung below "committed and not sent" — and grey was the other
  * candidate but is already the colour of the meta and since lines on this

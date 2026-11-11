@@ -15,7 +15,11 @@
 //   health line in DES-0017's order, in short words with the long form on
 //   hover (TASK-0737);
 // - the facts reach the renderer on the fleet-health payload, refreshed on
-//   their own clock, and only a change is sent.
+//   their own clock, and only a change is sent;
+// - the open issues that wait on your check are read from the project row,
+//   kept and saved with the other facts, and say "N checks for you" after CI
+//   and tests, the IDs on hover; a new one brings a dismissed card back, and
+//   they do not earn a card alone (TASK-0810).
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +37,7 @@ before(async () => {
   const dist = path.join(here, '..', 'dist', 'renderer');
   const workers = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');
   const health = await fs.readFile(path.join(dist, 'project-health.js'), 'utf-8');
-  ph = new Function(`${workers}\n${health}\nreturn { projectHealth, projectChangeKey, stampProjectChange };`)();
+  ph = new Function(`${workers}\n${health}\nreturn { projectHealth, projectChangeKey, stampProjectChange, projectHealthKey, projectEarnsCard };`)();
 });
 
 const NOW = Date.parse('2026-10-27T12:00:00Z');
@@ -89,7 +93,7 @@ test('a sidecar older than its code says restart to update', async () => {
 
 test('no sidecar, or one that does not answer, gives unknowns, never zeros', async () => {
   for (const f of [await pf.readProjectFacts(null, fetcher(ALL), NOW), await pf.readProjectFacts('http://x', fetcher({}), NOW)]) {
-    assert.deepEqual(f, { live: false, ci: null, tests: null, sidecarStale: null, session: null, sessionKnown: false, readAt: NOW });
+    assert.deepEqual(f, { live: false, ci: null, tests: null, sidecarStale: null, checks: null, session: null, sessionKnown: false, readAt: NOW });
   }
   // The state route failing is not a session that stopped.
   const noState = await pf.readProjectFacts('http://x', fetcher({ ...ALL, '/api/cockpit/state': null }), NOW);
@@ -312,4 +316,47 @@ test('a session state arriving after the other facts places the project by its s
   assert.equal(later.at, NOW);
   // Once known, the same state moves nothing, whatever its time.
   assert.equal(ph.stampProjectChange(placed, ph.projectChangeKey(row, 'busy'), NOW + 9, NOW + 8).at, NOW - 60_000);
+});
+
+// ---- The issues that wait on your check (TASK-0810) ----------------------
+
+const CHECKS = { total: 2, ids: ['ISS-0364', 'ISS-0399'], text: '2 checks for you' };
+
+test('the issues that wait on your check are read from the project row, and unknown is not 0', async () => {
+  const f = await pf.readProjectFacts('http://x', fetcher({ ...ALL, '/api/cockpit/project-row': { ...ROW, checks: CHECKS } }), NOW);
+  assert.deepEqual(f.checks, CHECKS);
+  // A sidecar older than the field, or a misshapen one: unknown.
+  assert.equal((await pf.readProjectFacts('http://x', fetcher(ALL), NOW)).checks, null);
+  for (const bad of [null, 3, { total: 1 }, { total: '1', ids: [], text: '' }, { total: 1, ids: 'ISS-1', text: 'x' }]) {
+    assert.equal(pf.checksFact(bad), null, JSON.stringify(bad));
+  }
+  assert.deepEqual(pf.checksFact({ total: 1, ids: ['ISS-1', 7], text: '1 check for you' }).ids, ['ISS-1']);
+  // Kept across a missed read, and saved and loaded with the rest.
+  const kept = pf.carryFacts(live({ checks: CHECKS }), pf.unknownFacts(NOW), undefined, NOW);
+  assert.deepEqual(kept.checks, CHECKS);
+  const back = pf.loadSavedFacts(pf.savedFactsJson(new Map([['ws1', live({ checks: CHECKS })]])), NOW);
+  assert.deepEqual(back.get('ws1').checks, CHECKS);
+});
+
+test('a card says "N checks for you" after CI and tests, with the IDs on hover', () => {
+  const h = ph.projectHealth({ dirty: 2, ahead: 0, remoteKind: 'backup', facts: live({ session: null, checks: CHECKS }) }, [], NOW);
+  assert.deepEqual(h.health.map((p) => p.kind), ['ci', 'tests', 'checks', 'dirty']);
+  const part = h.health[2];
+  assert.deepEqual([part.glyph, part.text, part.bad], ['', '2 checks for you', false]);
+  assert.equal(part.title, 'ISS-0364, ISS-0399 wait on your check by hand. Opens the overview.');
+  const one = ph.projectHealth({ facts: live({ checks: { total: 1, ids: ['ISS-0364'], text: '1 check for you' } }) }, [], NOW);
+  assert.equal(one.health.find((p) => p.kind === 'checks').title, 'ISS-0364 waits on your check by hand. Opens the overview.');
+  // None, or unknown: nothing on the line.
+  for (const checks of [{ total: 0, ids: [], text: '' }, null, undefined]) {
+    assert.ok(!ph.projectHealth({ facts: live({ checks }) }, [], NOW).health.some((p) => p.kind === 'checks'), JSON.stringify(checks));
+  }
+});
+
+test('a new issue waiting on your check brings a dismissed card back, and alone earns no card', () => {
+  const at = (checks) => ph.projectHealth({ facts: live({ session: null, ci: null, checks }) }, [], NOW);
+  const two = at(CHECKS);
+  const three = at({ total: 3, ids: ['ISS-0364', 'ISS-0399', 'ISS-0401'], text: '3 checks for you' });
+  assert.notEqual(ph.projectHealthKey(two), ph.projectHealthKey(three));
+  assert.equal(ph.projectHealthKey(two), ph.projectHealthKey(at(CHECKS)));
+  assert.equal(ph.projectEarnsCard(two), false, 'a check alone gave the project a card');
 });

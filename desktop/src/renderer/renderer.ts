@@ -18165,7 +18165,9 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
     body.appendChild(pending);
   }
   // Line 3: the health line (TASK-0714). CI and tests at the left open the
-  // Tests page; git at the right opens History (TASK-0737). When the two do
+  // Tests page; git at the right opens History (TASK-0737). The issues that
+  // wait on your check, at the left after them, open the overview, where
+  // "Waiting on you to verify" lists each one (TASK-0810). When the two do
   // not fit, git moves under, rather than either being cut.
   if (h.health.length) {
     const line = document.createElement('span');
@@ -18179,7 +18181,8 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
       el.className = `ws-health-${p.kind}${p.bad ? ' is-bad' : ''}`;
       el.textContent = p.glyph ? `${p.glyph} ${p.text}` : p.text;
       const to = p.kind === 'ci' || p.kind === 'tests' ? '~tests'
-        : p.kind === 'dirty' || p.kind === 'ahead' ? '~history' : '';
+        : p.kind === 'dirty' || p.kind === 'ahead' ? '~history'
+          : p.kind === 'checks' ? '~overview' : '';
       if (to) cardPart(el, entry.workspaceId, p.title, () => { void navigateTo(to); });
       else el.title = p.title;
       (p.kind === 'dirty' || p.kind === 'ahead' ? git : left).appendChild(el);

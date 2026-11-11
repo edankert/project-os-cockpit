@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 809
+  TASK: 810
   TST: 114
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -245,7 +245,7 @@ items:
       status: doing
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
-      tasks: [TASK-0714, TASK-0715, TASK-0716, TASK-0717, TASK-0724, TASK-0726, TASK-0728, TASK-0729, TASK-0730, TASK-0735, TASK-0736, TASK-0737, TASK-0738, TASK-0739, TASK-0740, TASK-0741, TASK-0742, TASK-0743, TASK-0744, TASK-0745, TASK-0746, TASK-0747]
+      tasks: [TASK-0714, TASK-0715, TASK-0716, TASK-0717, TASK-0724, TASK-0726, TASK-0728, TASK-0729, TASK-0730, TASK-0735, TASK-0736, TASK-0737, TASK-0738, TASK-0739, TASK-0740, TASK-0741, TASK-0742, TASK-0743, TASK-0744, TASK-0745, TASK-0746, TASK-0747, TASK-0810]
       note: "PLANNED 2026-10-26 from DES-0017 (accepted). CI and the test run move from the top bar (TASK-0700) onto each project's card; the overview's badge for commits not pushed goes; the left pane's Usage block moves to the footer. New data: the health line per project (TASK-0714). Acceptance TST-0105."
     FEAT-0164:
       file: "docs/features/overview-now-phase/FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On.md"
@@ -3437,7 +3437,7 @@ items:
       owner: user:edwin
       goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
       features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169"]
-      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750", "TASK-0751", "TASK-0808", "TASK-0809"]
+      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750", "TASK-0751", "TASK-0808", "TASK-0809", "TASK-0810"]
       note: "2026-10-26: home of DES-0017 (accepted), built by FEAT-0166 to FEAT-0169 and FEAT-0165 in that design's order, TASK-0702 first. DES-0017 decides none of D1 to D16. ---- ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
     PHASE-044:
       file: "docs/phases/PHASE-044-The-Walk-Page-Reads-As-A-Script.md"
@@ -4457,8 +4457,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 177
     features_done: 145
-    tasks_total: 801
-    tasks_done: 759
+    tasks_total: 802
+    tasks_done: 760
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

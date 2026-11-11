@@ -11,6 +11,9 @@ line's: `test-status.py --segment` for tests, `ci-status.py`'s
 Every fact is worded here, so the renderer only lays the row out. A fact
 that cannot be read is ``None``, never 0: the row leaves it out.
 
+``checks`` counts the open issues that wait on your check by hand
+(``owner_check.py``), for the project card's health line (TASK-0810).
+
 The other projects' count is not here: a sidecar knows only its own project,
 and the renderer asks the shell for it (TASK-0683).
 """
@@ -28,6 +31,7 @@ from typing import Any, Callable
 from . import obligations as _obligations
 from . import test_runs
 from .index import Index
+from .owner_check import issues_waiting
 
 SCHEMA_VERSION = 1
 
@@ -190,6 +194,15 @@ def needs_you_fact(index: Index) -> dict[str, Any]:
     total = int(_obligations.badges_payload(index)["total"])
     text = "" if total <= 0 else (f"{total} needs you" if total == 1 else f"{total} need you")
     return {"total": total, "text": text}
+
+
+def checks_fact(index: Index) -> dict[str, Any]:
+    """The open issues that wait on your check, for the project card
+    (TASK-0810): how many, their IDs, and the card's words, "" at zero."""
+    ids = [row["id"] for row in issues_waiting(index)]
+    total = len(ids)
+    text = "" if total == 0 else (f"{total} check for you" if total == 1 else f"{total} checks for you")
+    return {"total": total, "ids": ids, "text": text}
 
 
 def tests_fact(project_root: Path, *, now: datetime, host: str | None = None,
@@ -397,6 +410,7 @@ def payload(index: Index, project_root: Path, *, validation_report: dict[str, An
         "focus": focus_fact(index),
         "validator": validator_fact(validation_report),
         "needs_you": needs_you_fact(index),
+        "checks": checks_fact(index),
         "tests": tests_fact(project_root, now=now, host=host, alive=alive),
         "ci": ci_fact(project_root, now=now),
         "health": health_fact(project_root, now=now, host=host, alive=alive),

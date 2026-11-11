@@ -4,7 +4,8 @@
 // A card's health line and worker dots need four things only that project's
 // sidecar can say: CI and the latest test run (the `health` block of
 // `/api/cockpit/project-row`, worded there), whether the sidecar is behind
-// the code on disk (`/api/cockpit/runtime`'s `sidecar_stale`), and the live
+// the code on disk (`/api/cockpit/runtime`'s `sidecar_stale`), the open
+// issues that wait on your check (the project row's `checks`, TASK-0810), and the live
 // session with its agents (`/api/cockpit/state`'s `session`, the same shape
 // the right pane's worker cards are built from). The git counts are not here:
 // `fleet-health.ts` already holds them for every workspace.
@@ -38,6 +39,8 @@ export interface ProjectFacts {
   tests: HealthFact | null;
   /** The sidecar is behind the code on disk; null when unknown. */
   sidecarStale: boolean | null;
+  /** The issues that wait on your check; null when unknown (TASK-0810). */
+  checks: ChecksFact | null;
   /** The running session as `/api/cockpit/state` serves it, or null when
    *  none is running or it is unknown; `sessionKnown` says which. */
   session: unknown | null;
@@ -46,6 +49,10 @@ export interface ProjectFacts {
   /** When this was read, ms since the epoch. */
   readAt: number;
 }
+
+/** The open issues that wait on your check by hand, from the project row's
+ *  `checks` (TASK-0810): how many, their IDs, and "2 checks for you". */
+export interface ChecksFact { total: number; ids: string[]; text: string }
 
 /** `fetch`, narrowed to what this reads, so the test can stand in for it. */
 export type JsonFetcher = (url: string) => Promise<unknown | null>;
@@ -69,7 +76,7 @@ export async function fetchJson(url: string): Promise<unknown | null> {
 }
 
 export function unknownFacts(now: number): ProjectFacts {
-  return { live: false, ci: null, tests: null, sidecarStale: null, session: null, sessionKnown: false, readAt: now };
+  return { live: false, ci: null, tests: null, sidecarStale: null, checks: null, session: null, sessionKnown: false, readAt: now };
 }
 
 export function healthFact(v: unknown): HealthFact | null {
@@ -82,6 +89,15 @@ export function healthFact(v: unknown): HealthFact | null {
     bad: f.bad === true,
     ...(typeof f.url === 'string' && f.url ? { url: f.url } : {}),
   };
+}
+
+/** The project row's `checks`, or null when it is missing or misshapen: a
+ *  sidecar older than TASK-0810 has none, and that is unknown, not 0. */
+export function checksFact(v: unknown): ChecksFact | null {
+  if (!v || typeof v !== 'object') return null;
+  const f = v as Record<string, unknown>;
+  if (typeof f.total !== 'number' || typeof f.text !== 'string' || !Array.isArray(f.ids)) return null;
+  return { total: f.total, ids: f.ids.filter((id): id is string => typeof id === 'string'), text: f.text };
 }
 
 /** One project's facts from its sidecar at `url`, or unknowns with none. */
@@ -98,6 +114,7 @@ export async function readProjectFacts(
   ]);
   if (row === null && runtime === null && state === null) return unknownFacts(now);
   const health = (row as { health?: { ci?: unknown; tests?: unknown } } | null)?.health ?? null;
+  const checks = (row as { checks?: unknown } | null)?.checks;
   const stale = (runtime as { sidecar_stale?: unknown } | null)?.sidecar_stale;
   const session = (state as { session?: unknown } | null)?.session;
   return {
@@ -105,6 +122,7 @@ export async function readProjectFacts(
     ci: healthFact(health?.ci),
     tests: healthFact(health?.tests),
     sidecarStale: typeof stale === 'boolean' ? stale : null,
+    checks: checksFact(checks),
     session: state !== null && session && typeof session === 'object' ? session : null,
     sessionKnown: state !== null,
     readAt: now,
@@ -187,6 +205,7 @@ export function loadSavedFacts(text: string, now: number): Map<string, ProjectFa
       ci: healthFact(f.ci),
       tests: healthFact(f.tests),
       sidecarStale: null,
+      checks: checksFact(f.checks),
       session: f.session && typeof f.session === 'object' ? f.session : null,
       sessionKnown: f.sessionKnown === true,
       readAt: f.readAt,

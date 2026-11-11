@@ -16,7 +16,8 @@
 //   first;
 // - each part opens its own page: the cost the session's page, main the
 //   terminal, an agent the overview with its card selected, CI and tests the
-//   Tests page, git and the since-line History;
+//   Tests page, the issues that wait on your check the overview (TASK-0810),
+//   git and the since-line History;
 // - a failed CI run gives the red left edge, the open project the blue
 //   outline, and the open project's card reads the right pane's session;
 // - a project earns a card for a worker at work or a failed CI run, and
@@ -754,3 +755,20 @@ test('each card has a line around it, 6 px from the next, and the open one a blu
   assert.doesNotMatch(css, /\.ws-attention-row\.is-open \{ outline/, 'the old outline is back over the border');
 });
 
+
+test('the issues that wait on your check sit at the left after tests and open the overview (TASK-0810)', async () => {
+  reset();
+  const checks = { total: 2, ids: ['ISS-0364', 'ISS-0399'], text: '2 checks for you' };
+  ctx.fleetHealth.set('ws2', { workspaceId: 'ws2', dirty: 2, remoteKind: 'backup', facts: facts({ checks }) });
+  const row = ctx.__t.buildAttentionRow(card());
+  const [left] = row.find('ws-attention-health')[0].children;
+  assert.deepEqual(left.children.map((c) => [c.className, c.textContent]), [
+    ['ws-health-ci ws-card-link', '✓ CI'], ['ws-health-tests ws-card-link', '✓ tests 2358/2358'],
+    ['ws-health-checks ws-card-link', '2 checks for you'],
+  ]);
+  const part = row.find('ws-health-checks')[0];
+  assert.match(part.title, /ISS-0364, ISS-0399 wait on your check by hand\. Opens the overview\./);
+  ctx.log.length = 0;
+  assert.equal(await clickOn(part), true);
+  assert.deepEqual([...ctx.log], ['open ws2', 'nav ~overview']);
+});

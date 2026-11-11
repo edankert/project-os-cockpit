@@ -13,6 +13,8 @@ fails when one promise breaks:
 - the validator's counts are left out until a report exists, and a
   REVIEW-STALE finding is counted once;
 - the needs-you total is the badges' own and is never worded as 0;
+- the checks count is the open issues that wait on your check, with their
+  IDs, and says nothing at zero (TASK-0810);
 - the routing hint's word is project-os's plugin's for the same category,
   and the hint script runs again only when SNAPSHOT.yaml changes;
 - the route refuses another machine and answers a failure with a 500.
@@ -236,6 +238,28 @@ def test_the_focus_is_the_most_specific_item_with_its_phase(tmp_path: Path) -> N
     assert project_row.focus_fact(Index.build(root / "docs")) is None
 
 
+
+def _issue(root: Path, nid: str, status: str, check: str | None) -> None:
+    line = "" if check is None else f'check: "{check}"\n'
+    path = root / "docs" / "issues" / f"{nid}-i.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'---\ntype: issue\nid: {nid}\ntitle: "{nid}"\nstatus: {status}\n{line}---\n\n# I\n',
+                    encoding="utf-8")
+
+
+def test_the_checks_count_is_the_open_issues_that_wait_on_your_check(tmp_path: Path) -> None:
+    root = _project(tmp_path, 0)
+    assert project_row.checks_fact(Index.build(root / "docs")) == {"total": 0, "ids": [], "text": ""}
+    _issue(root, "ISS-0402", "open", "Relaunch: the trainer is still set up.")
+    assert project_row.checks_fact(Index.build(root / "docs")) == {
+        "total": 1, "ids": ["ISS-0402"], "text": "1 check for you"}
+    _issue(root, "ISS-0401", "triage", "Tap Save: the ride is in History.")
+    _issue(root, "ISS-0403", "fixed", "Already done.")
+    _issue(root, "ISS-0404", "open", None)
+    _issue(root, "ISS-0405", "open", "")
+    assert project_row.checks_fact(Index.build(root / "docs")) == {
+        "total": 2, "ids": ["ISS-0401", "ISS-0402"], "text": "2 checks for you"}
+
 # ---- the routing hint -------------------------------------------------------
 
 
@@ -291,7 +315,8 @@ def test_the_route_answers_every_fact(tmp_path: Path) -> None:
         _s, _c, badges = _get(f"{base}/api/cockpit/obligations")
         assert row["needs_you"]["total"] == json.loads(badges)["total"]
         assert row["focus"]["id"] == "TASK-0009"
-        assert set(row) == {"schema_version", "focus", "validator", "needs_you", "tests", "ci", "health", "route"}
+        assert set(row) == {"schema_version", "focus", "validator", "needs_you", "checks", "tests", "ci", "health", "route"}
+        assert row["checks"] == {"total": 0, "ids": [], "text": ""}
         assert row["health"] == {"ci": None, "tests": None}
         # No validator report yet, no run file, no CI file: left out, not 0.
         assert row["validator"] is None and row["tests"] is None and row["ci"] is None
