@@ -5575,10 +5575,15 @@ function renderProjectOverview(_data: StatsPayload): void {
 // are walked and its independent review is recorded. The sidecar lists what
 // each still waits on (`/api/cockpit/verification-owed`); this section draws
 // one row per feature, grouped by phase. It counts on no badge (REQ-0037).
+//
+// After the features come the issues that wait on your check (TASK-0808): an
+// open issue whose `check:` says what to try, on what device, and what you
+// should see. Each issue's row gives its ID and title, then the check itself.
 
 interface VoNote { id: string; title: string; rel: string; status?: string }
 interface VoFeature extends VoNote { phase: string; phase_title: string; tests: VoNote[]; review: boolean }
-interface VoPayload { features?: VoFeature[]; total?: number }
+interface VoIssue extends VoNote { check: string }
+interface VoPayload { features?: VoFeature[]; issues?: VoIssue[]; total?: number }
 
 const VERIFICATION_OWED_ID = 'verification-owed';
 
@@ -5603,14 +5608,15 @@ async function fillVerificationOwed(): Promise<void> {
   const wrap = document.getElementById(VERIFICATION_OWED_ID);
   if (!wrap || base !== sidecarBaseUrl) return;
   const features = data?.features ?? [];
-  if (!features.length) { wrap.replaceChildren(); wrap.hidden = true; return; }
+  const issues = data?.issues ?? [];
+  if (!features.length && !issues.length) { wrap.replaceChildren(); wrap.hidden = true; return; }
   const h = document.createElement('h3');
   h.className = 'nd-heading vo-heading';
   h.textContent = 'Waiting on you to verify';
   const total = document.createElement('span');
   total.className = 'vo-total';
   total.textContent = String(data?.total ?? 0);
-  total.title = 'Acceptance tests and reviews; counted on no badge';
+  total.title = 'Acceptance tests, reviews and issue checks; counted on no badge';
   h.appendChild(total);
   wrap.replaceChildren(h);
   let phase = '';
@@ -5628,7 +5634,38 @@ async function fillVerificationOwed(): Promise<void> {
     }
     wrap.appendChild(buildVerificationOwedRow(f));
   }
+  if (issues.length) {
+    const head = document.createElement('div');
+    head.className = 'vo-issues-head';
+    head.textContent = 'Issues';
+    head.title = 'Open issues whose fix waits for you to check it by hand';
+    wrap.appendChild(head);
+    for (const i of issues) wrap.appendChild(buildVerificationOwedIssue(i));
+  }
   wrap.hidden = false;
+}
+
+/** One issue that waits on your check: its ID and title, then the check in
+ *  the issue's own words. Each part opens the issue (TASK-0808). */
+function buildVerificationOwedIssue(i: VoIssue): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'vo-issue';
+  const head = document.createElement('div');
+  head.className = 'vo-issue-head';
+  const title = document.createElement('span');
+  title.className = 'vo-title vo-issue-title';
+  title.textContent = i.title;
+  title.title = `Open ${i.id}: ${i.title}`;
+  const rel = i.rel;
+  title.addEventListener('click', () => { void navigateTo(rel); });
+  head.append(buildVoId(i.id, 'issue', rel), title);
+  const check = document.createElement('div');
+  check.className = 'vo-check';
+  check.textContent = i.check;
+  check.title = `The check ${i.id} waits on you for. Opens ${i.id}.`;
+  check.addEventListener('click', () => { void navigateTo(rel); });
+  row.append(head, check);
+  return row;
 }
 
 /** A note ID in its type's colour that opens `target`. */

@@ -12,10 +12,16 @@ This payload lists, for each built feature in an active phase:
 * **review**: whether its independent review is still owed, meaning the
   feature carries no `review_verdict`.
 
+It also lists each **issue that waits on the person's check** (TASK-0808):
+an issue with a non-empty ``check:`` that is not at a terminal status, by the
+rule in ``owner_check.py``. Issues are not limited to active phases, because
+an issue's subject is the issue itself (ADR-0028).
+
 **It counts on no badge.** [[REQ-0037]] keeps acceptance tests off the
 obligation badge by construction, and this payload is read by the overview
-alone. It is bounded to features in active phases, so it is a handful of rows,
-never the corpus of checks REQ-0037 guards against.
+alone. The features are bounded to active phases and the issues to those that
+name a check, so it is a short list, never the corpus of checks REQ-0037
+guards against.
 """
 
 from __future__ import annotations
@@ -24,6 +30,7 @@ import re
 from typing import Any
 
 from .index import Index, NoteRecord
+from .owner_check import issues_waiting
 from .statuses import COMPLETED_STATUSES
 
 # Three digits as well as four: phase IDs are `PHASE-045`.
@@ -89,7 +96,9 @@ def verification_owed_payload(index: Index) -> dict[str, Any]:
             "tests": owed_tests, "review": review,
         })
     features.sort(key=lambda r: (r["phase"], r["id"]))
+    issues = issues_waiting(index)
     return {
         "features": features,
-        "total": sum(len(f["tests"]) + (1 if f["review"] else 0) for f in features),
+        "issues": issues,
+        "total": sum(len(f["tests"]) + (1 if f["review"] else 0) for f in features) + len(issues),
     }

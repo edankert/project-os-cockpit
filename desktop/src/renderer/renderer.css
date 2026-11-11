@@ -6784,6 +6784,15 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 }
 .vo-test { cursor: pointer; }
 .vo-test:hover { border-color: var(--text-faint); color: var(--text); }
+/* The issues that wait on your check (TASK-0808): the ID and title on one
+   line, the check under them in the issue's own words. */
+.vo-issues-head { margin: 8px 0 3px; font-size: 11px; color: var(--text-muted); }
+.vo-issue { padding: 3px 0 3px 10px; font-size: 12px; min-width: 0; }
+.vo-issue-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vo-issue-title { cursor: pointer; }
+.vo-issue-title:hover { text-decoration: underline; }
+.vo-check { margin: 2px 0 0; color: var(--text-muted); line-height: 1.4; cursor: pointer; }
+.vo-check:hover { color: var(--text); }
 
 /* ---- The bar above the terminal (FEAT-0172, DES-0018 round 3) ----
  * A card that grows: one quiet line when nothing waits, the current card when

@@ -25,6 +25,7 @@ tasks:
   - "[[TASK-0725-The-Overview-Icon-Opens-The-Project-Overview-From-A-Phase-Page]]"
   - "[[TASK-0727-The-Overview-Lists-The-Walks-And-Reviews-That-Wait-On-You]]"
   - "[[TASK-0749-A-Phases-Bar-Sits-Under-Its-Title]]"
+  - "[[TASK-0808-The-Overview-Lists-Each-Open-Issue-That-Waits-On-Your-Check]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"

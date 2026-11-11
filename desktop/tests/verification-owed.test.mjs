@@ -10,7 +10,10 @@
 // - "review" shows only while the review is owed;
 // - with nothing owed, or a failed read, nothing is drawn, and a later empty
 //   read clears what was drawn;
-// - the section leads the centre and is filled after the page is placed.
+// - the section leads the centre and is filled after the page is placed;
+// - each issue that waits on your check follows the features under "Issues",
+//   its ID in the issue colour, its title, and the check text, each opening
+//   the issue; a section with only issues is drawn (TASK-0808).
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,7 +75,7 @@ before(async () => {
     navigated: [], owed: PAYLOAD,
   });
   vm.runInContext('var VERIFICATION_OWED_ID = "verification-owed"; var sidecarBaseUrl = "http://sidecar";\n'
-    + ['buildVerificationOwed', 'fillVerificationOwed', 'buildVoId', 'buildVerificationOwedRow'].map(fn).join('\n')
+    + ['buildVerificationOwed', 'fillVerificationOwed', 'buildVoId', 'buildVerificationOwedRow', 'buildVerificationOwedIssue'].map(fn).join('\n')
     + '\nglobalThis.__t = { buildVerificationOwed, fillVerificationOwed };', ctx);
 });
 
@@ -127,4 +130,31 @@ test('the section leads the centre and is filled after the page is placed', () =
   const placed = body.indexOf('docView.replaceChildren(buildVerificationOwed(), buildNowDetail()');
   assert.ok(placed > 0);
   assert.ok(body.indexOf('void fillVerificationOwed()') > placed);
+});
+
+const ISSUES = [
+  { ...note('ISS-0364', 'issues/ISS-0364.md'), status: 'open', check: 'On an iPad, relaunch: the trainer is still set up.' },
+  { ...note('ISS-0399', 'issues/ISS-0399.md'), status: 'open', check: 'Tap Add Rider: a second rider is made.' },
+];
+
+test('each issue that waits on your check follows the features, with its check', async () => {
+  const s = await draw({ ...PAYLOAD, issues: ISSUES, total: 6 });
+  assert.equal(s.children[0].text(), 'Waiting on you to verify6');
+  assert.deepEqual(s.children.slice(-3).map((c) => c.className), ['vo-issues-head', 'vo-issue', 'vo-issue']);
+  assert.equal(s.find('vo-issues-head')[0].textContent, 'Issues');
+  const rows = s.find('vo-issue');
+  assert.deepEqual(rows.map((r) => r.find('vo-id')[0].textContent), ['ISS-0364', 'ISS-0399']);
+  assert.deepEqual(rows.map((r) => r.find('vo-id')[0].dataset.type), ['issue', 'issue']);
+  assert.deepEqual(rows.map((r) => r.find('vo-issue-title')[0].textContent), ['ISS-0364 title', 'ISS-0399 title']);
+  assert.deepEqual(rows.map((r) => r.find('vo-check')[0].textContent), ISSUES.map((i) => i.check));
+  rows[0].find('vo-id')[0].click();
+  rows[0].find('vo-issue-title')[0].click();
+  rows[1].find('vo-check')[0].click();
+  assert.deepEqual(ctx.navigated, ['issues/ISS-0364.md', 'issues/ISS-0364.md', 'issues/ISS-0399.md']);
+});
+
+test('a section with only issues is drawn, and has no phase heads', async () => {
+  const s = await draw({ features: [], issues: ISSUES.slice(0, 1), total: 1 });
+  assert.equal(s.hidden, false);
+  assert.deepEqual(s.children.slice(1).map((c) => c.className), ['vo-issues-head', 'vo-issue']);
 });
