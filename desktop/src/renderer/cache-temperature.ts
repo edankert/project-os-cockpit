@@ -112,6 +112,54 @@ function attentionIds(
   return out;
 }
 
+/** Whether a project card's session is warm, which is when its amber dot
+ *  pulses (TASK-0745): a state that is set, not decayed, and not cold.
+ *
+ *  `buildAttentionRow` gives the card its `agent-warm` class from this, and
+ *  the 30-second tick compares each card's class with it (TASK-0814). Going
+ *  cold changes no card's presence since TASK-0743, so a tick that compared
+ *  only which cards are shown left a cold session's dot pulsing.
+ */
+function cardWarm(
+  state: { ts?: string | null; state?: string | null; decayed_from?: unknown } | null | undefined,
+  now: number,
+  ttlMs: number = CACHE_TTL_MS,
+): boolean {
+  return !!state?.state && !state.decayed_from && cacheTemperature(state, now, ttlMs) !== 'cold';
+}
+
+/** How long a model switch stays the badge's word, in seconds. Matches
+ *  `session_cache.MODEL_SWITCH_NOTICE_SECONDS` (ISS-0107). */
+const MODEL_SWITCH_NOTICE_S = 15 * 60;
+
+/** A cache reading re-aged to `now` (TASK-0813).
+ *
+ *  The sidecar words its reading at the moment it is asked, and the renderer
+ *  asks again only when something happens. A session left alone makes
+ *  nothing happen, so a reading taken a minute after its last turn said
+ *  "warm" for hours. This applies the sidecar's own rule
+ *  (`session_cache._with_age`) to `last_turn_at` against the clock: warm,
+ *  cooling from three quarters of the TTL, cold from the TTL, and the switch
+ *  notice only in its first 15 minutes. A reading without a usable
+ *  `last_turn_at` is returned as it was read.
+ */
+function cacheAt<T extends BadgeInput & { last_turn_at?: string | null }>(
+  cache: T | null | undefined,
+  now: number,
+): T | null {
+  if (!cache) return null;
+  const last = cache.last_turn_at ? Date.parse(cache.last_turn_at) : NaN;
+  if (!Number.isFinite(last) || !(cache.ttl_seconds > 0)) return cache;
+  const age = Math.max(0, (now - last) / 1000);
+  const ttl = cache.ttl_seconds;
+  const state: BadgeInput['state'] = age >= ttl ? 'cold' : age >= ttl * 0.75 ? 'cooling' : 'warm';
+  const out: T = { ...cache, age_seconds: age, state };
+  if (state === 'cooling') out.cooling_minutes_left = Math.max(0, Math.floor((ttl - age) / 60));
+  else delete out.cooling_minutes_left;
+  if (out.model_switch && age >= MODEL_SWITCH_NOTICE_S) delete out.model_switch;
+  return out;
+}
+
 interface BadgeInput {
   prefix_tokens: number;
   state: 'warm' | 'cooling' | 'cold';

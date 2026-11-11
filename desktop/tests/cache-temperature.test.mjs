@@ -232,3 +232,72 @@ test('cacheBadge: costs read as estimates, never as billing', () => {
   assert.match(cold.label, /~\$/);
   assert.ok(!/\$\d+\.\d{3}/.test(cold.title), 'no false precision');
 });
+
+// ---- cacheAt / cardWarm (TASK-0813, TASK-0814) ------------------------
+//
+// A reading fetched a minute after the last turn said "warm" for hours,
+// because nothing fetched a new one while the session sat idle. `cacheAt`
+// re-ages it; these cases cross each boundary with an injected clock.
+
+let cacheAt, cardWarm;
+before(async () => {
+  const src = await fs.readFile(built, 'utf-8');
+  const ctx = vm.createContext({});
+  vm.runInContext(`${src}\n;Object.assign(globalThis, {cacheAt, cardWarm, cacheBadge});`, ctx);
+  ({ cacheAt, cardWarm } = ctx);
+});
+
+const MIN = 60 * 1000;
+// Read a minute after the last turn, as Your Trainer's was at 17:14.
+const read = {
+  prefix_tokens: 205_490, last_turn_at: '2026-08-06T12:00:00Z', age_seconds: 60,
+  ttl_seconds: 3600, model: 'claude-opus-5-5', state: 'warm',
+  resume_cost_usd: 2.05, warm_cost_usd: 0.1,
+};
+
+test('cacheAt: warm, then cooling at 45 min, then cold at the hour', () => {
+  assert.equal(cacheAt(read, at(44 * MIN + 59_000)).state, 'warm');
+  const cooling = cacheAt(read, at(45 * MIN));
+  assert.equal(cooling.state, 'cooling');
+  assert.equal(cooling.cooling_minutes_left, 15);
+  assert.equal(cacheAt(read, at(59 * MIN + 30_000)).cooling_minutes_left, 0);
+  assert.equal(cacheAt(read, at(HOUR - 1000)).state, 'cooling');
+  const cold = cacheAt(read, at(HOUR));
+  assert.equal(cold.state, 'cold');
+  assert.equal(cold.cooling_minutes_left, undefined, 'a cold reading has no minutes left');
+  assert.equal(cacheAt(read, at(4 * HOUR)).age_seconds, 4 * 3600);
+  assert.equal(read.state, 'warm', 'the reading it was given is not changed');
+});
+
+test('cacheAt: the card\'s word follows the clock, not the reading', () => {
+  const later = cacheBadge(cacheAt(read, at(4 * HOUR)));
+  assert.equal(later.tone, 'cold');
+  assert.equal(later.label, 'cold · ~$2.05');
+  assert.equal(cacheBadge(cacheAt({ ...read, state: 'cold' }, at(10 * MIN))).tone, 'warm',
+    'a newer turn than the reading said is not cold');
+});
+
+test('cacheAt: the switch notice lasts 15 minutes, as on the sidecar', () => {
+  const sw = { from: 'claude-opus-5', to: 'claude-fable-5', discarded_tokens: 200_000, cost_usd: 2.0 };
+  assert.ok(cacheAt({ ...read, model_switch: sw }, at(14 * MIN)).model_switch);
+  assert.equal(cacheAt({ ...read, model_switch: sw }, at(15 * MIN)).model_switch, undefined);
+});
+
+test('cacheAt: a reading it cannot age is left as it was read', () => {
+  assert.equal(cacheAt(null, at(0)), null);
+  const bad = { ...read, last_turn_at: 'not a time', state: 'cooling' };
+  assert.equal(cacheAt(bad, at(4 * HOUR)), bad);
+  const none = { ...read, last_turn_at: undefined };
+  assert.equal(cacheAt(none, at(4 * HOUR)), none);
+  const noTtl = { ...read, ttl_seconds: 0 };
+  assert.equal(cacheAt(noTtl, at(4 * HOUR)), noTtl);
+});
+
+test('cardWarm: warm until the hour, never when decayed or unset', () => {
+  assert.equal(cardWarm(waiting, at(59 * MIN)), true);
+  assert.equal(cardWarm(waiting, at(HOUR)), false);
+  assert.equal(cardWarm({ ...waiting, decayed_from: 'busy' }, at(MIN)), false);
+  assert.equal(cardWarm({ ts: waiting.ts, state: null }, at(MIN)), false);
+  assert.equal(cardWarm(undefined, at(MIN)), false);
+  assert.equal(cardWarm({ state: 'waiting' }, at(MIN)), true, 'no timestamp is unknown, not cold');
+});

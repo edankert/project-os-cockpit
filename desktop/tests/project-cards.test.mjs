@@ -81,6 +81,7 @@ before(async () => {
   const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');   // fail loudly rather than skip
   const workers = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');
   const health = await fs.readFile(path.join(dist, 'project-health.js'), 'utf-8');
+  const temperature = await fs.readFile(path.join(dist, 'cache-temperature.js'), 'utf-8');
   const fn = (name) => {
     const start = renderer.indexOf(`function ${name}(`);
     assert.ok(start >= 0, `${name} is not in renderer.js`);
@@ -111,6 +112,9 @@ before(async () => {
     lastAgentSnap: null,
     log: [], finished: 0,
   });
+  // The real `cardWarm` (TASK-0814), asking the stub `cacheTemperature` the
+  // cases below set, so the warm pulse follows the temperature they choose.
+  vm.runInContext(`${temperature}\ncacheTemperature = () => 'warm';\n`, ctx);
   vm.runInContext(`${workers}\n${health}\n`
     + 'var activeId = "ws1"; var stripSession = null; var stripActivity = null; var stripSessionWs = null;\n'
     + 'var workspaces = [{ id: "ws1", name: "project-os-cockpit" }, { id: "ws2", name: "your-trainer" }];\n'
@@ -772,3 +776,40 @@ test('the issues that wait on your check sit at the left after tests and open th
   assert.equal(await clickOn(part), true);
   assert.deepEqual([...ctx.log], ['open ws2', 'nav ~overview']);
 });
+
+test('the 30-second tick repaints a card whose warm pulse no longer matches its session (TASK-0814)', async () => {
+  // Going cold keeps a waiting session's card (TASK-0743), so the list of
+  // cards is the same either side of the hour. The tick must compare each
+  // card's pulse too, or a cold session's amber dot pulses on.
+  const renderer = await fs.readFile(path.join(dist, 'renderer.js'), 'utf-8');
+  const start = renderer.indexOf('function tickTemperatures(');
+  assert.ok(start >= 0, 'tickTemperatures is not in renderer.js');
+  const body = renderer.slice(start, renderer.indexOf('\n}\n', start) + 3);
+  const temperature = await fs.readFile(path.join(dist, 'cache-temperature.js'), 'utf-8');
+  const row = (ws, warm) => {
+    const el = new FakeEl('div');
+    el.className = `ws-attention-row agent-waiting${warm ? ' agent-warm' : ''}`;
+    el.dataset.wsId = ws;
+    return el;
+  };
+  const t = vm.createContext({ painted: 0 });
+  vm.runInContext(`${temperature}\n${body}\n`
+    + 'var CSS = { escape: (s) => s }; var agentStates = new Map(); var workspaces = []; var listEl = { querySelector: () => null };\n'
+    + 'var rows = []; var attentionPanel = { querySelectorAll: () => rows };\n'
+    + 'function attentionEntries() { return rows.map((r) => ({ workspaceId: r.dataset.wsId })); }\n'
+    + 'function refreshAttention() { painted += 1; }\n'
+    + 'function applyAgentStateToSquare() {}\n'
+    + 'globalThis.__tick = tickTemperatures; globalThis.__set = (r, s) => { rows = r; agentStates = s; };', t);
+  const ago = (ms) => new Date(Date.now() - ms).toISOString();
+  // Waiting two hours, still marked warm: repainted.
+  t.__set([row('ws2', true)], new Map([['ws2', { state: 'waiting', ts: ago(2 * 3600_000) }]]));
+  t.__tick();
+  assert.equal(t.painted, 1, 'a cold session kept its warm pulse');
+  // Waiting two hours and steady, or ten minutes and pulsing: nothing to do.
+  t.__set([row('ws2', false)], new Map([['ws2', { state: 'waiting', ts: ago(2 * 3600_000) }]]));
+  t.__tick();
+  t.__set([row('ws2', true)], new Map([['ws2', { state: 'waiting', ts: ago(10 * 60_000) }]]));
+  t.__tick();
+  assert.equal(t.painted, 1, 'the tick repainted a card that was right');
+});
+

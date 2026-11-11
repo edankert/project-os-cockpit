@@ -490,3 +490,9 @@ test('the dashed card for closing an issue gives the check on hover (TASK-0809)'
   assert.equal(card.title, 'main comes next and has not started. Closes ISS-0364: Forgotten trainer. It waits until you have done its check.\nThe check: Relaunch: the trainer is still set up.');
   assert.deepEqual(card.note, { id: 'ISS-0364', rel: 'issues/ISS-0364.md' });
 });
+
+test('the cache word is re-aged to now before it is drawn (TASK-0813)', () => {
+  // The reading is worded when it is fetched, and an idle session fetches
+  // nothing new: drawn as read, a card said warm for hours.
+  assert.match(fnBody('buildWorkerCard'), /cacheBadge\(cacheAt\(card\.cache, Date\.now\(\)\)\)/);
+});

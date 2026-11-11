@@ -1275,6 +1275,9 @@ declare function railKey(
 declare function attentionIds(
   states: Iterable<[string, AgentStatePayload]>, now: number, ttlMs?: number,
 ): string[];
+declare function cardWarm(
+  state: AgentStatePayload | null | undefined, now: number, ttlMs?: number,
+): boolean;
 
 /** True when this workspace's session has passed the cache TTL.
  *
@@ -16644,6 +16647,7 @@ interface AgentCacheState {
 declare function cacheBadge(cache: AgentCacheState | null | undefined): {
   weight: string; label: string; title: string; tone: string; switch: boolean;
 } | null;
+declare function cacheAt(cache: AgentCacheState | null | undefined, now: number): AgentCacheState | null;
 
 /** The colour slot for a worker named on the context's first line. */
 function workerColourFor(name: string): string {
@@ -16940,7 +16944,9 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
     model.textContent = card.model;
     head.appendChild(model);
   }
-  const badge = cacheBadge(card.cache as AgentCacheState | null);
+  // Re-aged to now: the reading was worded when it was fetched, and an idle
+  // session triggers no new fetch, so it would say warm for hours (TASK-0813).
+  const badge = cacheBadge(cacheAt(card.cache as AgentCacheState | null, Date.now()));
   if (badge && (badge.tone !== 'warm' || badge.switch)) {
     const cache = document.createElement('span');
     cache.className = 'agent-strip-meter agent-strip-cache wk-card-cache';
@@ -18045,8 +18051,7 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
   // so a running sidecar that says no session is live overrules it; a warm
   // one is newer than the sidecar's last reading.
   const liveState = agentStates.get(entry.workspaceId);
-  const live = !!liveState?.state && !liveState.decayed_from
-    && cacheTemperature(liveState, Date.now()) !== 'cold';
+  const live = cardWarm(liveState, Date.now());
   const facts = cardRow(entry.workspaceId)?.facts;
   const sidecarSaysNone = !!facts?.live && facts.sessionKnown && !facts.session;
   const atWork = ['busy', 'waiting', 'needs-input'].includes(liveState?.state ?? '');
@@ -20967,10 +20972,14 @@ function tickTemperatures(): void {
   // The panel is compared the same way: the ids it should be showing
   // against the ids it is showing.
   const want = attentionEntries().map((e) => e.workspaceId).join(',');
-  const have = Array.from(
-    attentionPanel.querySelectorAll<HTMLElement>('.ws-attention-row'),
-  ).map((r) => r.dataset.wsId || '').join(',');
-  if (listStale || want !== have) refreshAttention();
+  const rows = Array.from(attentionPanel.querySelectorAll<HTMLElement>('.ws-attention-row'));
+  const have = rows.map((r) => r.dataset.wsId || '').join(',');
+  // And each card's warm pulse against its session's age: going cold keeps
+  // a waiting session's card (TASK-0743), so the ids alone never change at
+  // the hour and the amber dot pulsed on (TASK-0814).
+  const pulseStale = rows.some((r) => r.dataset.wsId
+    && r.classList.contains('agent-warm') !== cardWarm(agentStates.get(r.dataset.wsId), now));
+  if (listStale || pulseStale || want !== have) refreshAttention();
 }
 
 window.setInterval(tickTemperatures, 30_000);

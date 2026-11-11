@@ -37,6 +37,7 @@ tasks:
   - "[[TASK-0746-The-Footer-Shows-Usage-On-The-Left-And-The-Server-Only-When-It-Is-Not-Ready]]"
   - "[[TASK-0747-The-Projects-Panel-Has-A-Divider-You-Drag-Up-And-Down]]"
   - "[[TASK-0810-A-Project-Card-Counts-The-Issues-That-Wait-On-Your-Check]]"
+  - "[[TASK-0814-A-Project-Cards-Dot-Stops-Pulsing-When-Its-Session-Goes-Cold]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0105-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"
