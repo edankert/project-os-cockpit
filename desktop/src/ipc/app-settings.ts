@@ -72,7 +72,8 @@ function persistSettings(): void {
   }
 }
 
-function hookScript(): string {
+/** The external hook script (FEAT-0027). Exported for the test that runs it (TASK-0815). */
+export function hookScript(): string {
   return `#!/usr/bin/env python3
 """project-os-cockpit external agent-state hook (FEAT-0027).
 
@@ -121,8 +122,17 @@ def state_for(payload):
     return STATE_BY_EVENT.get(event)
 
 
+# An agent's checkout under .claude/worktrees/ carries its own SNAPSHOT.yaml,
+# so the walk stopped there and its state landed where nothing reads it
+# (TASK-0815). Its events belong to the project that owns the worktree.
+WORKTREES = os.sep + os.path.join(".claude", "worktrees") + os.sep
+
+
 def find_root(start):
     cur = os.path.abspath(start)
+    at = (cur + os.sep).find(WORKTREES)
+    if at > 0:
+        cur = cur[:at]
     for _ in range(12):
         if os.path.isfile(os.path.join(cur, "SNAPSHOT.yaml")):
             return cur

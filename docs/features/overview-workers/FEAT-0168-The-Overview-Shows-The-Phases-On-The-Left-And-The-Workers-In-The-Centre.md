@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-27
+updated: "2026-11-11"
 source:
   - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]], sections 'The left pane, top', 'The centre, on the overview' and 'Where the data comes from', and plate 1"
   - "Edwin 2026-10-26, opening the redesign: 'things need to be simpler as discussed there is too much information on the screen (text is not neccesarily the right way to present things)'"
@@ -169,3 +169,9 @@ FEAT-0168 stays `doing` until Edwin walks [[TST-0104-The-Overview-Shows-The-Phas
 - Replaces: [[FEAT-0164-The-Overview-Leads-With-The-Phase-Being-Worked-On]] (cancelled)
 - Acceptance: [[TST-0104-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]
 - Code: `desktop/src/renderer/renderer.ts` (`renderProjectOverview`, `buildFocusBand`, `buildPhaseSection`), `src/project_os_cockpit/server.py` (`/api/cockpit/commits`), `src/project_os_cockpit/git_state.py`, `desktop/src/ipc/git.ts`
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-11 (user:edwin)
+> Agents working in .claude/worktrees/agent-* folders record their activity in that worktree's own .cockpit/ folder instead of the project's. The cause is the global agent-state hook (installed in ~/.claude/settings.json for every repo): it stops at the nearest SNAPSHOT.yaml, and every worktree has one. your-trainer has 38 of these stray state files. So while agents work in worktrees, a project card can show 'waiting' when work is actually going on. Should I change the hook so it skips past .claud
+> → Accept — option 1: Fix the hook (Recommended): Change the hook script the cockpit installs (app-settings.ts) to skip .claude/worktrees/, with a task note and tests. The installed copy updates when the cockpit next write
