@@ -30,6 +30,8 @@ interface NdCard {
   key: string; name: string; colour: string;
   /** The note the worker is on, as its card names it. */
   on: string; onType: string; onTitle: string; onRel: string | null;
+  /** The check that note waits on you for, or '' (TASK-0809). */
+  check: string;
   /** A permission prompt is held and no checklist row is the worker's own
    *  item, so the title line says so instead. */
   heldOnTitle: boolean;
@@ -54,6 +56,7 @@ function nowDetailCards(cards: readonly WkCard[] | null | undefined): NdCard[] {
     out.push({
       key: c.key, name: c.name, colour: c.colour,
       on: c.on, onType: c.onType, onTitle: c.onTitle, onRel: c.onRel,
+      check: c.check,
       heldOnTitle: c.held && !rows.some((r) => r.own),
       done: c.squares.filter((sq) => sq.bucket === 'done').length,
       total: c.squares.length,

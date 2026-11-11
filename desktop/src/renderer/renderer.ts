@@ -5790,6 +5790,15 @@ function buildNowDetailCard(card: NdCard, worker: WkCard): HTMLElement {
     title.addEventListener('click', () => { void navigateTo(rel); });
   }
   el.appendChild(title);
+  // The issue this worker is on waits on your check (TASK-0809).
+  const checkText = workerCheckLine(card);
+  if (checkText) {
+    const check = document.createElement('div');
+    check.className = 'nd-check';
+    check.textContent = checkText;
+    check.title = `The check: ${card.check}`;
+    el.appendChild(check);
+  }
 
   const list = document.createElement('ul');
   list.className = 'nd-list';
@@ -16954,6 +16963,14 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
   doing.className = 'wk-card-doing';
   doing.textContent = card.doing;
   doing.title = card.doingTitle;
+  // Under line 2, when the worker's note is an issue that waits on your
+  // check: "ISS-0364 waits on your check", the check on hover (TASK-0809).
+  const checkText = workerCheckLine(card);
+  const check = document.createElement('div');
+  check.className = 'wk-card-check';
+  check.textContent = checkText;
+  check.title = card.check ? `The check: ${card.check}` : '';
+  check.hidden = !checkText;
 
   // Line 3: the tasks of the feature the worker is on, each the overview's
   // own square (DES-0004), with a ring in the worker's colour on the note it
@@ -16969,7 +16986,7 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
   notes.className = 'wk-card-notes';
   for (const row of card.notes) notes.appendChild(buildWorkerNoteRow(row));
 
-  el.append(head, doing, todo, notes);
+  el.append(head, doing, check, todo, notes);
   if (selectable) {
     el.classList.add('is-selectable');
     el.tabIndex = 0;

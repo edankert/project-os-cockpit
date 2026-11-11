@@ -58,8 +58,9 @@ interface WkSquare {
 }
 /** The note a worker is on, as the sidecar names it (TASK-0705), the phase
  *  that note belongs to, '' for none (TASK-0709), and its title and path for
- *  the overview's Now, in detail (TASK-0710). */
-interface WkOn { id: string; type: string; phase?: string; title?: string; rel?: string | null }
+ *  the overview's Now, in detail (TASK-0710). `check` is the check text when
+ *  the note is an issue that waits on your check (TASK-0809). */
+interface WkOn { id: string; type: string; phase?: string; title?: string; rel?: string | null; check?: string }
 interface WkAgent {
   id: string; type: string; description: string; started: string;
   running?: WkCall | null; tickets?: WkTicket[]; ended?: string;
@@ -128,6 +129,9 @@ interface WkCard {
   /** The phase that note belongs to, where the overview's phase list puts
    *  this worker's dot; '' for none (TASK-0709). */
   phase: string;
+  /** The check that note waits on you for, when it is an issue that does;
+   *  '' otherwise (TASK-0809). */
+  check: string;
   /** Line 4: the notes touched last, newest first. */
   notes: WkNoteRow[];
   /** The note the context shows when this card is selected: the newest
@@ -292,6 +296,9 @@ interface WkNext {
   type: string; colour: string;
   on: { id: string; type: string; title: string; rel: string | null };
   does: string; waits_for: string | null; waits_on: string[]; text: string;
+  /** The check text, when the next worker closes an issue once you have
+   *  done its check (TASK-0809). */
+  check?: string;
 }
 /** The dashed card after the others (DES-0017, plate 3). */
 interface WkNextCard {
@@ -313,13 +320,20 @@ function nextWorkerCard(next: WkNext | null | undefined): WkNextCard | null {
   if (!next || !next.text) return null;
   const name = next.type || 'agent';
   const waits = next.waits_for ? ` It waits until ${next.waits_for}.` : '';
+  const check = next.check ? `\nThe check: ${next.check}` : '';
   return {
     key: 'next', name, colour: next.colour || WORKER_COLOUR_BY_KIND[name.toLowerCase()] || 'other-1',
     text: next.text,
-    title: `${name} comes next and has not started. ${next.does}${next.on.title ? `: ${next.on.title}` : ''}.${waits}`,
+    title: `${name} comes next and has not started. ${next.does}${next.on.title ? `: ${next.on.title}` : ''}.${waits}${check}`,
     rel: next.on.rel ?? null,
     note: next.on.id ? { id: next.on.id, rel: next.on.rel ?? null } : null,
   };
+}
+
+/** The line a card draws when its worker's note waits on your check:
+ *  "ISS-0364 waits on your check", or '' (TASK-0809). */
+function workerCheckLine(card: { on: string; check: string }): string {
+  return card.on && card.check ? `${card.on} waits on your check` : '';
 }
 
 /** True when the sidecar answered but predates the tickets: its state carries
@@ -349,6 +363,7 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
     doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: a.squares ?? [], on: a.on?.id ?? '', phase: a.on?.phase ?? '',
     onType: a.on?.type ?? '', onTitle: a.on?.title ?? '', onRel: a.on?.rel ?? null,
+    check: a.on?.check ?? '',
     notes: noteRows(a.tickets),
     note: newest ? { id: newest.id, rel: newest.rel } : null,
   };
@@ -390,6 +405,7 @@ function workerCards(
     doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: session.squares ?? [], on: session.on?.id ?? '', phase: session.on?.phase ?? '',
     onType: session.on?.type ?? '', onTitle: session.on?.title ?? '', onRel: session.on?.rel ?? null,
+    check: session.on?.check ?? '',
     notes: noteRows(session.tickets),
     note: null,
   };

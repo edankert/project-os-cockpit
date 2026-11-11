@@ -16,6 +16,9 @@ Line 3 shows the tasks of the feature the worker is on, read from the notes
   parent's, the note itself when it is a phase, else '' (TASK-0709);
 - a square is the overview's square for the same note;
 - a task note written mid-session appears;
+- a worker on an issue that waits on your check has `on.check`, the check
+  text; a worker on any other note, a finished issue among them, has none
+  (TASK-0809);
 - `/api/cockpit/state` serves it.
 """
 
@@ -53,6 +56,14 @@ NOTES: dict[str, str] = {
     "features/g/plan/tasks/TASK-0004-Elsewhere.md": "type: task\nid: TASK-0004\ntitle: \"Elsewhere\"\nstatus: backlog\nparent: \"[[FEAT-0002-Other]]\"",
     "issues/ISS-0001-In-The-Phase.md": "type: issue\nid: ISS-0001\ntitle: \"In the phase\"\nstatus: open\nphase: \"[[PHASE-0001-Now]]\"",
     "issues/ISS-0002-Nowhere.md": "type: issue\nid: ISS-0002\ntitle: \"Nowhere\"\nstatus: triage",
+    "issues/ISS-0003-Check.md": (
+        "type: issue\nid: ISS-0003\ntitle: \"Check\"\nstatus: open\n"
+        "check: \"On an iPad, relaunch: the trainer is still set up.\""
+    ),
+    "issues/ISS-0004-Checked.md": (
+        "type: issue\nid: ISS-0004\ntitle: \"Checked\"\nstatus: fixed\n"
+        "check: \"Already done.\""
+    ),
     "changes/CHG-20261027-Done.md": "type: change\nid: CHG-20261027-Done\ntitle: \"A change\"\nstatus: merged",
 }
 
@@ -255,3 +266,20 @@ def test_the_state_route_serves_each_workers_squares(tmp_path: Path) -> None:
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_a_worker_on_an_issue_that_waits_on_your_check_carries_it(tmp_path: Path) -> None:
+    session = _enrich(
+        Index.build(_docs(tmp_path)),
+        _session(_ticket("ISS-0003"), agents=[
+            _agent("a1", _ticket("ISS-0003")),
+            _agent("a2", _ticket("ISS-0004")),
+            _agent("a3", _ticket("ISS-0001")),
+        ]),
+    )
+    assert session["on"]["id"] == "ISS-0003"
+    assert session["on"]["check"] == "On an iPad, relaunch: the trainer is still set up."
+    a1, a2, a3 = session["agents"]
+    assert a1["on"]["check"] == "On an iPad, relaunch: the trainer is still set up."
+    assert "check" not in a2["on"]   # fixed: it waits on nothing
+    assert "check" not in a3["on"]   # open, with no check

@@ -6,7 +6,8 @@
 // index.html for how the cards are drawn and that the band is gone. Each test
 // fails when one promise breaks: the order of the cards; what each of their
 // lines says; a held permission prompt turning a card red; a click switching
-// the context; one colour per worker; and no band above the terminal.
+// the context; one colour per worker; and no band above the terminal; and a
+// worker on an issue that waits on your check saying so (TASK-0809).
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +28,7 @@ before(async () => {
   const src = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');   // fail loudly rather than skip
   const cpSrc = await fs.readFile(path.join(dist, 'context-pane.js'), 'utf-8');
   const ctx = vm.createContext({});
-  vm.runInContext(`${src}\n${cpSrc}\n;globalThis.__wk = { workerCards, workerColours, modelName, callText, durationText, nextWorkerCard, workerCardsSidecarTooOld, contextTarget };`, ctx);
+  vm.runInContext(`${src}\n${cpSrc}\n;globalThis.__wk = { workerCards, workerColours, modelName, callText, durationText, nextWorkerCard, workerCardsSidecarTooOld, contextTarget, workerCheckLine };`, ctx);
   const plain = (fn) => (...a) => JSON.parse(JSON.stringify(fn(...a)) ?? 'null');
   const all = Object.fromEntries(Object.entries(ctx.__wk).map(([k, fn]) => [k, k === 'workerColours'
     ? (...a) => Object.fromEntries(fn(...a)) : plain(fn)]));
@@ -133,7 +134,7 @@ test('line 4 names the three notes touched last', () => {
     [['FEAT-0163', 'wrote'], ['TASK-0701', 'wrote'], ['CHG-20261026-A-Note', 'created']]);
   assert.match(main.notes[0].tip, /written 1×/);
   const card = fnBody('buildWorkerCard');
-  assert.match(card, /el\.append\(head, doing, todo, notes\)/);
+  assert.match(card, /el\.append\(head, doing, check, todo, notes\)/);
   const row = fnBody('buildWorkerNoteRow');
   assert.match(row, /navigateTo\(rel\)/, 'a row opens its note');
   assert.match(row, /relTime\(row\.last\)/, 'and says how long ago');
@@ -450,3 +451,42 @@ test('a worker picked on a project card is selected when its project\'s cards ar
   assert.equal(box.loaded, 1);
 });
 
+
+test('a worker on an issue that waits on your check says so under line 2 (TASK-0809)', () => {
+  const CHECK = 'On an iPad, relaunch: the trainer is still set up.';
+  const s = session({
+    on: { id: 'ISS-0364', type: 'issue', check: CHECK },
+    agents: [
+      agent('a1', 'planner', 30, { on: { id: 'ISS-0364', type: 'issue', check: CHECK } }),
+      agent('a2', 'Explore', 20, { on: { id: 'TASK-0706', type: 'task' } }),
+    ],
+  });
+  const [main, planner, explore] = wk.workerCards(s, [], null, NOW);
+  assert.deepEqual([main.check, planner.check, explore.check], [CHECK, CHECK, '']);
+  assert.equal(wk.workerCheckLine(main), 'ISS-0364 waits on your check');
+  assert.equal(wk.workerCheckLine(explore), '', 'a note that waits on nothing draws no line');
+  assert.equal(wk.workerCheckLine({ on: '', check: CHECK }), '', 'a worker on no note draws no line');
+  // The card draws the line under line 2, with the check on hover, and hides it otherwise.
+  const card = fnBody('buildWorkerCard');
+  assert.match(card, /const checkText = workerCheckLine\(card\);/);
+  assert.match(card, /check\.className = 'wk-card-check';\s*check\.textContent = checkText;/);
+  assert.match(card, /check\.title = card\.check \? `The check: \$\{card\.check\}` : '';/);
+  assert.match(card, /check\.hidden = !checkText;/);
+  assert.match(css, /\.wk-card-check\[hidden\] \{ display: none; \}/);
+});
+
+test('the dashed card for closing an issue gives the check on hover (TASK-0809)', () => {
+  const next = {
+    type: 'main', colour: 'main',
+    on: { id: 'ISS-0364', type: 'issue', title: 'Forgotten trainer', rel: 'issues/ISS-0364.md' },
+    does: 'Closes ISS-0364', waits_for: 'you have done its check', waits_on: [],
+    check: 'Relaunch: the trainer is still set up.',
+    text: 'Closes ISS-0364 once you have done its check',
+  };
+  const card = wk.nextWorkerCard(next);
+  assert.equal(card.name, 'main');
+  assert.equal(card.colour, 'main');
+  assert.equal(card.text, 'Closes ISS-0364 once you have done its check');
+  assert.equal(card.title, 'main comes next and has not started. Closes ISS-0364: Forgotten trainer. It waits until you have done its check.\nThe check: Relaunch: the trainer is still set up.');
+  assert.deepEqual(card.note, { id: 'ISS-0364', rel: 'issues/ISS-0364.md' });
+});

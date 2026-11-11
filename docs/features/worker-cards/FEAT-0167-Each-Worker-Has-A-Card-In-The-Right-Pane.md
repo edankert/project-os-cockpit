@@ -28,6 +28,7 @@ tasks:
   - "[[TASK-0734-The-Next-Worker-Card-Selects-Like-The-Others]]"
   - "[[TASK-0748-An-Agent-Stays-Listed-When-It-Compacts-And-A-Missing-One-Is-Added-Back]]"
   - "[[TASK-0750-A-Stop-From-An-Agent-Nobody-Saw-Start-Draws-No-Card]]"
+  - "[[TASK-0809-A-Worker-Card-Says-When-Its-Issue-Waits-On-Your-Check]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0103-Each-Worker-Has-A-Card-In-The-Right-Pane]]"

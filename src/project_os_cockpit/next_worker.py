@@ -6,12 +6,18 @@ will do and what it waits for: "Reviews FEAT-0163 once you have run TST-0099".
 The sidecar writes those words, so the cockpit and any other reader (Deck)
 say the same thing.
 
-**One rule for now** (FEAT-0167, decision 4). A feature in focus gets the
-independent reviewer when it is at ``review``, or when every one of its tasks
-is finished and it carries no review verdict. If a manual test covering the
-feature has not been run, the reviewer waits for the person to run it. Any
-other focus item, or any other state, names no next worker. FEAT-0167 open
-question 1 asks whether there should be more rules.
+**Two rules.** A feature in focus gets the independent reviewer when it is at
+``review``, or when every one of its tasks is finished and it carries no
+review verdict (FEAT-0167, decision 4). If a manual test covering the feature
+has not been run, the reviewer waits for the person to run it.
+
+An issue in focus that waits on your check (``owner_check.py``) gets main,
+which closes the issue once you have done the check: "Closes ISS-0364 once
+you have done its check" (TASK-0809). Closing an issue is the agent's
+close-out step (``STATUSES.md``, issue ``fixed``). The check text is served
+as ``check``, for the card's hover.
+
+Any other focus item, or any other state, names no next worker.
 
 **Has it been run.** A manual test at ``level: acceptance`` rests at
 ``active`` and keeps its verdict in the release ledger, not on the note
@@ -32,11 +38,14 @@ from . import ledger, statuses
 from .cockpit import _is_manual_test, _test_feature_ids, focus_block
 from .index import Index
 from .now_trail import _feature_tasks, _focus_record
+from .owner_check import issue_check
 
 #: The agent kind the review rule names, as Claude Code reports it.
 REVIEWER = "independent-reviewer"
 #: The worker colour slot the cards use for it (`WORKER_COLOUR_BY_KIND`).
 REVIEWER_COLOUR = "reviewer"
+#: The worker that closes an issue once you have done its check (TASK-0809).
+MAIN = "main"
 
 
 def _norm(value: Any) -> str:
@@ -79,6 +88,8 @@ def _joined(ids: list[str]) -> str:
 def next_worker(index: Index, session: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """What ``/api/cockpit/state`` serves as ``next_worker``, or None."""
     feature = _focus_record(index, focus_block(index))
+    if feature is not None and _norm(feature.note_type) == "issue":
+        return _closes_issue(feature)
     if feature is None or _norm(feature.note_type) != "feature":
         return None
     status = _norm(feature.status)
@@ -107,4 +118,29 @@ def next_worker(index: Index, session: dict[str, Any] | None = None) -> dict[str
         "waits_for": waits_for,
         "waits_on": waits,
         "text": f"{does} once {waits_for}" if waits_for else does,
+    }
+
+
+def _closes_issue(issue: Any) -> dict[str, Any] | None:
+    """Main, to close ``issue`` once you have done its check, or None when the
+    issue waits on no check of yours (TASK-0809)."""
+    check = issue_check(issue)
+    if not check:
+        return None
+    does = f"Closes {issue.note_id}"
+    waits_for = "you have done its check"
+    return {
+        "type": MAIN,
+        "colour": MAIN,
+        "on": {
+            "id": issue.note_id or "",
+            "type": "issue",
+            "title": issue.title or issue.note_id or "",
+            "rel": issue.rel_path,
+        },
+        "does": does,
+        "waits_for": waits_for,
+        "waits_on": [],
+        "check": check,
+        "text": f"{does} once {waits_for}",
     }

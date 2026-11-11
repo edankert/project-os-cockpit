@@ -14,7 +14,9 @@
 // - the six counters, the focus card, the phase section, the Now board and the
 //   History tile are gone from the overview, with their styles;
 // - the cards sit side by side when two fit and stack at a narrow centre;
-// - the section redraws when a worker moves, not on the clock.
+// - the section redraws when a worker moves, not on the clock;
+// - a worker on an issue that waits on your check says so under the title
+//   (TASK-0809).
 
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -208,4 +210,17 @@ test('each card carries the title and path of the note its worker is on', () => 
   };
   const [main] = nd.workerCards(session, [], null, Date.parse('2026-10-27T10:05:00Z'));
   assert.deepEqual([main.onType, main.onTitle, main.onRel], ['task', 'First', 'tasks/TASK-0001.md']);
+});
+
+test('a card whose note is an issue that waits on your check says so under the title', () => {
+  const issue = card({ on: 'ISS-0364', onType: 'issue', onTitle: 'Forgotten trainer', onRel: 'issues/ISS-0364.md',
+    squares: [], check: 'Relaunch: the trainer is still set up.' });
+  assert.equal(nd.nowDetailCards([issue])[0].check, 'Relaunch: the trainer is still set up.');
+  const [el] = draw([issue]).find('nd-card');
+  const line = el.find('nd-check');
+  assert.equal(line.length, 1);
+  assert.equal(line[0].textContent, 'ISS-0364 waits on your check');
+  assert.equal(line[0].title, 'The check: Relaunch: the trainer is still set up.');
+  assert.equal(el.children.indexOf(line[0]), el.children.indexOf(el.find('nd-title')[0]) + 1, 'not under the title');
+  assert.equal(draw([card({ check: '' })]).find('nd-check').length, 0, 'a note that waits on nothing draws no line');
 });

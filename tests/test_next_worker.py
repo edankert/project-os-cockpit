@@ -10,6 +10,9 @@ Each test fails when one promise breaks:
 - a feature with a verdict, unfinished tasks or no tasks, a task in focus, and
   no focus at all each give none;
 - a reviewer already running gives none;
+- an issue in focus that waits on your check gets main, "Closes <ISS> once you
+  have done its check", with the check text; one with no check, or a finished
+  one, gives none (TASK-0809);
 - `/api/cockpit/state` serves it as `next_worker`, or null.
 """
 
@@ -180,3 +183,37 @@ def test_the_state_route_serves_next_worker(tmp_path: Path) -> None:
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+
+def _issue_focus(tmp_path: Path, status: str, check: str | None) -> Path:
+    docs = _docs(tmp_path)
+    line = "" if check is None else f'check: "{check}"\n'
+    (docs / "issues").mkdir(parents=True, exist_ok=True)
+    (docs / "issues" / "ISS-0364-Forgotten.md").write_text(
+        f'---\ntype: issue\nid: ISS-0364\ntitle: "Forgotten trainer"\nstatus: {status}\n{line}---\n\n# Note\n',
+        encoding="utf-8")
+    (tmp_path / "SNAPSHOT.yaml").write_text(
+        'focus:\n  phase: ""\n  feature: ""\n  task: ""\n  issue: "ISS-0364"\n  note: "test"\n',
+        encoding="utf-8")
+    return docs
+
+
+def test_an_issue_in_focus_that_waits_on_your_check_gets_main_to_close_it(tmp_path: Path) -> None:
+    got = _next(_issue_focus(tmp_path, "open", "On an iPad, relaunch: the trainer is still set up."))
+    assert got == {
+        "type": "main",
+        "colour": "main",
+        "on": {"id": "ISS-0364", "type": "issue", "title": "Forgotten trainer",
+               "rel": "issues/ISS-0364-Forgotten.md"},
+        "does": "Closes ISS-0364",
+        "waits_for": "you have done its check",
+        "waits_on": [],
+        "check": "On an iPad, relaunch: the trainer is still set up.",
+        "text": "Closes ISS-0364 once you have done its check",
+    }
+
+
+def test_an_issue_in_focus_with_no_check_or_finished_gives_none(tmp_path: Path) -> None:
+    assert _next(_issue_focus(tmp_path / "a", "open", None)) is None
+    assert _next(_issue_focus(tmp_path / "b", "open", "")) is None
+    assert _next(_issue_focus(tmp_path / "c", "fixed", "Relaunch.")) is None

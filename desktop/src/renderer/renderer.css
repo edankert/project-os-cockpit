@@ -6793,6 +6793,11 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 .vo-issue-title:hover { text-decoration: underline; }
 .vo-check { margin: 2px 0 0; color: var(--text-muted); line-height: 1.4; cursor: pointer; }
 .vo-check:hover { color: var(--text); }
+/* A worker card's line when its note is an issue that waits on your check
+   (TASK-0809), and the same line on its Now, in detail card. */
+.wk-card-check, .nd-check { font-size: 11px; color: var(--text-muted); }
+.wk-card-check[hidden] { display: none; }
+.nd-check { margin: 2px 0 4px; }
 
 /* ---- The bar above the terminal (FEAT-0172, DES-0018 round 3) ----
  * A card that grows: one quiet line when nothing waits, the current card when

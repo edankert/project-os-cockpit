@@ -33,6 +33,7 @@ from typing import Any
 from . import cockpit, statuses
 from .cockpit import focus_block
 from .index import Index
+from .owner_check import issue_check
 
 #: The focus slots, the most specific first (TASK-0691).
 FOCUS_SLOTS = ("task", "issue", "feature", "phase")
@@ -314,7 +315,8 @@ def enrich_workers(
     (TASK-0710). `on.phase` is the phase that note belongs to: the note's own `phase:`,
     else its parent's, or the note itself when it is a phase, else ''. The
     overview's phase list puts the worker's dot on it (FEAT-0168 decision 2,
-    TASK-0709)."""
+    TASK-0709). `on.check` is the check text when the note is an issue that
+    waits on your check, and absent otherwise (TASK-0809)."""
     if not isinstance(session, dict):
         return
     squares = cockpit.PhaseSquares(index)
@@ -336,6 +338,11 @@ def enrich_workers(
             "title": record.title or "", "rel": record.rel_path,
             "phase": (phase.note_id or "") if phase is not None else "",
         }
+        # An issue that waits on your check says so on its worker's card
+        # (TASK-0809), by the overview's rule (`owner_check.py`).
+        check = issue_check(record)
+        if check:
+            worker["on"]["check"] = check
         worker["squares"] = worker_squares(index, record, squares)
 
 
