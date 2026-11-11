@@ -8,7 +8,7 @@ owner: "user:edwin"
 created: "2026-09-23"
 updated: 2026-10-24
 verification_waiver: "TST-0011 went from passing to ready on 2026-10-24 after its independent review (changes-requested): the 2026-09-25 run records nothing seen, and the 2026-10-14 move to the cockpit plugin changed what items 1, 2, 3, 6 and 10 check. The work itself is not in doubt; the re-walk is owed. Remove this waiver when TST-0011 passes again."
-waiver_expires: 2026-11-07
+waiver_expires: 2026-11-25
 source: ["User request, 2026-09-23", "docs/reference/codex-parity-review-2026-09-23.md"]
 parent: "[[FEAT-0019]]"
 effort: "M"

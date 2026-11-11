@@ -9,7 +9,7 @@ owner: user:edwin
 created: 2026-07-06
 updated: 2026-10-24
 verification_waiver: "TST-0011 went from passing to ready on 2026-10-24 after its independent review (changes-requested): the 2026-09-25 run records nothing seen, and the 2026-10-14 move to the cockpit plugin changed what items 1, 2, 3, 6 and 10 check. The work itself is not in doubt; the re-walk is owed. Remove this waiver when TST-0011 passes again."
-waiver_expires: 2026-11-07
+waiver_expires: 2026-11-25
 reviewed_by: "model:claude-opus-5 (two independent-reviewer subagents, clean context; the 2026-07-20 review was model:claude-opus)"
 review_date: 2026-09-25
 review_round: 2
@@ -74,3 +74,5 @@ Round 2, 2026-09-25: this feature's finding, the capability register, is fixed. 
 ## Waiver retired, 2026-09-25
 
 This feature carried the 2026-07-20 waiver of [[TST-0011]]. Edwin ran that checklist live on 2026-09-25 and all 13 rows passed, so the waiver is retired and the gate is met by the test itself.
+
+2026-11-11: renewed to 2026-11-25 by Edwin (cockpit card c545b255cd3a); TST-0011 still owes a run.
