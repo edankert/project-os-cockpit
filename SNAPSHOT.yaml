@@ -71,9 +71,9 @@ counters:
   CHG:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
-  FEAT: 178
+  FEAT: 183
   ISS: 330
-  PHASE: 47
+  PHASE: 48
   REQ: 72
   RISK: 16
   # A place in the product a check's area: names (TASK-0514).
@@ -141,6 +141,46 @@ focus:
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
   features:
+    FEAT-0179:
+      file: "docs/features/feature-page-complete/FEAT-0179-A-Finished-Feature-Opens-On-Its-Parts-And-Their-Checks.md"
+      title: "A finished feature opens on its parts and their checks — every screen it made, each check under the screen it proves, and the checks that are yours"
+      status: backlog
+      owner: user:edwin
+      phase: "[[PHASE-048-A-Feature-Is-Judged-From-A-Picture-Of-Its-Parts]]"
+      tasks: []
+      note: "BACKLOG 2026-11-14, feature note only, not accepted. The Complete stage of PHASE-048, read-only, on data the record already holds. Recommended first (D11). Open question 1 comes before any task: do checks in a real repo name a screen in covers:?"
+    FEAT-0180:
+      file: "docs/features/feature-page-design/FEAT-0180-An-Agent-Draws-A-Feature-As-Its-Parts-Before-Building-It.md"
+      title: "An agent draws a feature as its parts before building it — screens or the steps of a flow, with what it touches, accepted or sent back one part at a time"
+      status: backlog
+      owner: user:edwin
+      phase: "[[PHASE-048-A-Feature-Is-Judged-From-A-Picture-Of-Its-Parts]]"
+      tasks: []
+      note: "BACKLOG 2026-11-14, feature note only, not accepted. The Designed stage of PHASE-048. Adds a feature's list of parts, which FEAT-0181 and FEAT-0182 need. Where that list is written is D4, and the templates start upstream in project-os-dev."
+    FEAT-0181:
+      file: "docs/features/feature-page-building/FEAT-0181-A-Designed-Part-Turns-Into-A-Built-Part-As-The-Work-Lands.md"
+      title: "A designed part turns into a built part as the work lands — the feature's page counts parts built and checks proven, and nothing on it waits on you"
+      status: backlog
+      owner: user:edwin
+      phase: "[[PHASE-048-A-Feature-Is-Judged-From-A-Picture-Of-Its-Parts]]"
+      tasks: []
+      note: "BACKLOG 2026-11-14, feature note only, not accepted. The Building stage of PHASE-048. Needs FEAT-0180's list of parts. 'Built' is derived, never the agent's claim (D7)."
+    FEAT-0182:
+      file: "docs/features/feature-page-outside-the-design/FEAT-0182-A-Change-The-Design-Did-Not-Name-Shows-On-The-Features-Page.md"
+      title: "A change the design did not name shows on the feature's page — as a screen or a step in amber, with a costly screen's checks reopened for it"
+      status: backlog
+      owner: user:edwin
+      phase: "[[PHASE-048-A-Feature-Is-Judged-From-A-Picture-Of-Its-Parts]]"
+      tasks: []
+      note: "BACKLOG 2026-11-14, feature note only, not accepted. Needs FEAT-0180. Its real cost is a map from files to screens that a machine reads and Edwin never sees. Waits on D8 (costly screens) and D9 (the rule as an ADR)."
+    FEAT-0183:
+      file: "docs/features/delegate-results/FEAT-0183-A-Check-Says-Whether-A-Test-A-Delegate-Or-You-Proved-It.md"
+      title: "A check says whether a test, a delegate or you proved it — a delegate's result is recorded as its own, a share is picked for your spot check, and the project counts how often you agreed"
+      status: backlog
+      owner: user:edwin
+      phase: "[[PHASE-048-A-Feature-Is-Judged-From-A-Picture-Of-Its-Parts]]"
+      tasks: []
+      note: "BACKLOG 2026-11-14, feature note only, not accepted. Independent of the other four. Likely a change to the ledger's method vocabulary, which wants a decision record. Waits on D9 and D10."
     FEAT-0170:
       file: "docs/features/shell-signed-answers/FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered.md"
       title: "A page framed in the cockpit cannot change a note, and every answer says whether Edwin or an agent gave it"
@@ -3410,6 +3450,14 @@ items:
       path: "docs/requirements/REQ-0017-Release-To-Project-Os.md"
 
   phases:
+    PHASE-048:
+      file: "docs/phases/PHASE-048-A-Feature-Is-Judged-From-A-Picture-Of-Its-Parts.md"
+      title: "A feature is judged from a picture of its parts — designed, building and complete on one page, with its checks under the part they prove"
+      status: planned
+      owner: user:edwin
+      goal: "Edwin judges a feature from a picture of what it does and what it touches, before it is built, while it is built and when it is finished, without opening the text of its notes. Opened as a place to refine that idea, not as a commitment to build it."
+      features: ["FEAT-0179", "FEAT-0180", "FEAT-0181", "FEAT-0182", "FEAT-0183"]
+      note: "OPENED 2026-11-14 as PLANNED on Edwin's 'Create the corresponding Cockpit features/phase to possibly implement this. I am not a hundred percent convinced just yet'. Five features at backlog, feature note only. No design is accepted; the mock-up is a canvas outside this repo (D1). Eleven open decisions, D1 to D11, in the phase note. Exit criteria are decisions, not builds."
     PHASE-047:
       file: "docs/phases/PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar.md"
       title: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about as the context"
@@ -4461,7 +4509,7 @@ metrics:
     # 2026-07-17: deltas applied for FEAT-0018 close-out + FEAT-0028/0029
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
-    features_total: 177
+    features_total: 182
     features_done: 145
     tasks_total: 807
     tasks_done: 765
