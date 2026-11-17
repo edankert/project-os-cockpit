@@ -397,9 +397,10 @@ def _withdraw_parser(sub: "argparse._SubParsersAction[argparse.ArgumentParser]")
         "withdraw",
         help="Take back a card this session asked, because the question no longer applies.",
         description=(
-            "Close a card your own session filed with cockpit ask or the question dialog, once the "
-            "question no longer applies. The card leaves the bar and nothing is written into its note. "
-            "A card another session asked, one the overview asked, or one already answered is refused."
+            "Close a card your own session filed, with cockpit ask, the question dialog or a proposed "
+            "edit, once it no longer applies. The card leaves the bar and nothing is written into its "
+            "note. A card another session asked, one the overview asked, and one Edwin has already "
+            "answered (an accepted edit included) are refused."
         ),
     )
     p.add_argument("card_id", help="The card's ID, as cockpit ask or the dialog's message printed it.")

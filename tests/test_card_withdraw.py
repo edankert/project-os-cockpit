@@ -167,3 +167,20 @@ def test_declining_a_card_on_a_named_note_is_still_written(sidecar) -> None:
 def test_only_a_decline_on_a_guessed_note_stays_out_of_it(verb: str, guessed: bool, written: bool) -> None:
     card = {"payload": GUESSED if guessed else {}, "answer": {"verb": verb}}
     assert cards_mod.goes_into_note(card) is written
+
+
+def test_a_card_the_question_dialog_filed_is_withdrawn_by_its_session(sidecar) -> None:
+    # The plugin files the dialog's card with the session's own ID and a
+    # guessed note (register.ts); the same session takes it back.
+    port, note, _ = sidecar
+    before = note.read_text(encoding="utf-8")
+    card = _file(port, payload=GUESSED, session_id="s-dialog")[1]["card"]
+    assert _withdraw(port, card["card_id"], session="s-1")[0] == 400
+    status, body = _withdraw(port, card["card_id"], session="s-dialog")
+    assert status == 200 and body["card"]["status"] == "withdrawn", body
+    assert note.read_text(encoding="utf-8") == before
+
+
+def test_an_overlong_unknown_card_id_is_not_found(sidecar) -> None:
+    port, _note, _ = sidecar
+    assert _withdraw(port, "x" * 60)[0] == 404

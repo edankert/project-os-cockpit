@@ -50,3 +50,14 @@ ISS-0331 has the occurrence: two questions an agent asked went out of date, the 
 ## Outcome
 
 Done 2026-11-17; recorded in [[CHG-20261117-An-Agent-Takes-Back-An-Out-Of-Date-Question-And-Declining-A-Guessed-Note-Writes-Nothing]]. `tests/test_card_withdraw.py` has 18 tests. Eleven deliberate breaks of the new rules each made one fail. TST-0108 gains steps 11 and 12 for the two behaviours, to walk after the next cockpit restart. The bar's status-line wording moved into `barAnsweredStatus` so a desktop test could cover it.
+
+## Review findings, 2026-11-17
+
+Two independent reviewers read commit bcb13dc0, this task's work. One approved; the other asked for changes.
+
+- [x] **Medium.** The session that filed an edit card could withdraw it after Edwin had accepted the edit. An accepted edit card stays `open` until the agent makes the edit, and `withdraw` checked only the status, so his acceptance vanished unrecorded. Withdrawing now refuses any card that carries an answer; `test_an_accepted_edit_cannot_be_withdrawn_by_the_agent` fails with the check removed.
+- [x] **Low.** `cockpit withdraw`'s help named only question cards; it now says any card this session filed that has no answer yet.
+- [x] **Low.** No test withdrew a card the question dialog filed; one does now.
+- [x] **Low.** The route chose 404 or 400 by looking up the card ID unshortened, while the store shortens it to 40 characters. Card IDs are 12 characters, so the answer could never differ; the route now asks the store's own error (`NoSuchCard`) instead, which is clearer but changes nothing a user can see.
+- [x] **Low.** FEAT-0173 had no `## Verification` section; it now records the full-suite result.
+- Not changed: a question-dialog card cannot lapse, because it carries no assumption (`card_lapse.why_not`), so the lapse line cannot reach a guessed note. TST-0108's new steps 11 and 12 wait for Edwin's walk.

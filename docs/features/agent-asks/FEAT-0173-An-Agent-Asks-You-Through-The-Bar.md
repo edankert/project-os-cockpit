@@ -27,12 +27,12 @@ release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Next-Prompt]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: "model:claude-opus-5-5 (round 2, one reviewer, clean context)"
-review_date: 2026-10-29
-review_verdict: approved
-review_round: "2"
-review_response: "All five findings answered in TASK-0789: an answer held for cockpit ask --wait is typed in when the command does not collect it, an answer waits for its asker while that session runs, the reminder counts only a run that filed a card, criterion 4 names the plugin session, and the upstream proposal is recorded."
-review_response_date: 2026-10-29
+reviewed_by: "model:claude-opus-5-5 (TASK-0816 round 1, two reviewers, clean contexts)"
+review_date: 2026-11-17
+review_verdict: changes-requested
+review_round: "1"
+review_response: "The one blocking finding is fixed in TASK-0816: withdrawing now refuses a card Edwin has answered, so an accepted edit waiting for the agent can no longer be taken back and lose his acceptance. The withdraw help, a dialog-card withdraw test and this note's Verification section answer the three low findings."
+review_response_date: 2026-11-17
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"
@@ -97,6 +97,22 @@ One reviewer in a clean context checked the fixes against main at f5bd044 and ap
 All four blocking findings are fixed. Breaking each failed a test: the held answer's timer (2 tests), the skip for a live asker and its retry at the next prompt or turn end, and the reminder's filed-card check (plugin 81 pass, 2 fail).
 
 Noticed, not findings: a narrow race can deliver an answer both to a waiting `cockpit ask --wait` and as a prompt; the hold runs outside `card_delivery_lock`; Ctrl-C's stop-waiting post may not print its message if the sidecar is unreachable. These are fixed in TASK-0794.
+
+### TASK-0816, round 1, 2026-11-17: changes-requested
+
+Two independent reviewers (model:claude-opus-5-5, clean contexts) reviewed commit bcb13dc0, which adds `cockpit withdraw` and stops a Decline on a guessed note from writing into it. One approved. The other refuted criterion 7's "a card already answered is refused": an edit card Edwin had accepted stays open until the agent makes the edit, and its session could withdraw it, losing his acceptance unrecorded. The combined verdict is the stricter one.
+
+| Finding | What was done |
+|---|---|
+| An accepted edit could be withdrawn (medium) | `CardStore.withdraw` refuses any card that carries an answer. `test_an_accepted_edit_cannot_be_withdrawn_by_the_agent` fails with the check removed. |
+| The withdraw help named only question cards (low) | It now says any card this session filed that Edwin has not answered. |
+| No test withdrew a card the question dialog filed (low) | `test_a_card_the_question_dialog_filed_is_withdrawn_by_its_session`. |
+| No Verification section here (low) | Added below. |
+| Noticed, not changed | A question-dialog card states no assumption, so it never lapses and no lapse line reaches a guessed note (`card_lapse.why_not`). The withdraw route trusts the session ID it is sent; it is reachable only from this Mac, as every card route is. TST-0108's steps 11 and 12 wait for Edwin's walk. |
+
+## Verification
+
+- 2026-11-17, TASK-0816 and its review fixes: Python full suite 2,718 passed and 17 skipped on bcb13dc0; after the review fixes, the card, edit, withdraw and remote-refusal tests pass (102). Desktop 530 passed, plugin 83 passed.
 
 ## Open questions
 

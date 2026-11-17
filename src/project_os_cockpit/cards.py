@@ -76,6 +76,10 @@ class CardError(ValueError):
     """A card or an answer the store refuses, with the reason in words."""
 
 
+class NoSuchCard(CardError):
+    """The card asked for is not in the store (a route answers 404)."""
+
+
 def _now() -> _dt.datetime:
     return _dt.datetime.now(_dt.timezone.utc)
 
@@ -459,14 +463,17 @@ class CardStore:
 
         Refused for a card the overview asked for (it is withdrawn by leaving
         its row, `card_rows.withdraw`), a card no session asked, a card
-        another session asked, and a card that no longer waits for an answer.
+        another session asked, a card that no longer waits for an answer, and
+        a card Edwin has answered that waits for the agent: an accepted edit
+        stays open until the agent makes it, and withdrawing it would lose his
+        answer unrecorded.
         """
         want = _text(card_id, 40)
         session = _text(session_id, 200)
         with self._lock:
             item = next((i for i in self._items if i.get("card_id") == want), None) if want else None
             if item is None:
-                raise CardError(f"no card {want!r}")
+                raise NoSuchCard(f"no card {want!r}")
             if item.get("asked_by") == ROW_ASKER:
                 raise CardError(f"card {want} was asked by the overview; it is withdrawn by leaving its row")
             asker = str(item.get("session_id") or "")
@@ -484,6 +491,10 @@ class CardStore:
                 where = (f"; the answer is in {item.get('note_id')}"
                          if status == "answered" and (item.get("answer") or {}).get("into_note", True) else "")
                 raise CardError(f"card {want} is already {status}{where}")
+            if item.get("answer"):
+                raise CardError(f"card {want} is already answered and waits for you to act on it in "
+                                f"{item.get('note_id')}; do what the answer says, or tell Edwin in the "
+                                "terminal why you cannot")
             now = _iso(_now())
             item["status"] = "withdrawn"
             item["finished"] = now

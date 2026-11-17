@@ -3301,7 +3301,8 @@ def _make_handler(
                 card = card_store.withdraw(card_id, session_id=str(body.get("session_id") or ""),
                                            reason=str(body.get("reason") or ""))
             except cards_mod.CardError as exc:
-                status = HTTPStatus.NOT_FOUND if card_store.get(card_id) is None else HTTPStatus.BAD_REQUEST
+                status = (HTTPStatus.NOT_FOUND if isinstance(exc, cards_mod.NoSuchCard)
+                          else HTTPStatus.BAD_REQUEST)
                 self._respond_json({"ok": False, "error": str(exc)}, status=status)
                 return
             card_waiters.pop(card_id, None)

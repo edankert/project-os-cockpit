@@ -397,3 +397,23 @@ def test_a_note_deleted_and_written_again_by_an_editor_keeps_its_waiting_edit(si
     time.sleep(1.0)
     [waiting] = _showing(port)
     assert waiting["status"] == "open" and waiting["payload"]["state"] == "waiting"
+
+
+def test_an_accepted_edit_cannot_be_withdrawn_by_the_agent(sidecar) -> None:
+    # Review finding on TASK-0816: an accepted edit stays open until the agent
+    # makes it, and withdrawing it then would drop Edwin's acceptance unrecorded.
+    port, _note, _ = sidecar
+    card = _file(port)[1]["card"]
+    assert _answer(port, card, "accept")[0] == 200
+    status, body = _post(port, "/api/cockpit/cards/withdraw", {"card_id": card["card_id"], "session_id": "s-1"})
+    assert status == 400 and "already answered and waits for you" in body["error"], body
+    [shown] = _showing(port)
+    assert shown["payload"]["state"] == "waiting" and shown["answer"]["verb"] == "accept"
+
+
+def test_an_edit_nobody_has_answered_can_be_withdrawn(sidecar) -> None:
+    port, note, _ = sidecar
+    card = _file(port)[1]["card"]
+    status, body = _post(port, "/api/cockpit/cards/withdraw", {"card_id": card["card_id"], "session_id": "s-1"})
+    assert status == 200 and body["card"]["status"] == "withdrawn", body
+    assert _showing(port) == [] and note.read_text(encoding="utf-8") == REQ
