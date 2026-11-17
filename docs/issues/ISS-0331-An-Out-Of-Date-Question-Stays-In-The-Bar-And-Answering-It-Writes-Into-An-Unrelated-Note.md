@@ -75,4 +75,16 @@ No trigger applies: no new dependency, environment variable, path, long-running 
 
 - [ ] Edwin decides between A, B or both (the `question:` above).
 - [ ] Then a task under FEAT-0173: an agent-side withdraw (`cockpit ask --withdraw <card>` or a sidecar route that accepts the asking session's own card) and/or the Decline rule for inferred notes, with tests.
-- [ ] Once Edwin declines 8c1190c0b9b3, remove its Decision record line from FEAT-0168 (promised in session c8c36ef7).
+- [x] Edwin answered both cards on 2026-11-17. The bar wrote both answers into FEAT-0168; they were moved to the Decision record below the same day, and FEAT-0168 was restored to its previous text.
+
+## Decision record
+
+These two answers were written by the bar into FEAT-0168, the note the cards were attached to, and moved here on 2026-11-17 because they concern this issue's cards, not FEAT-0168. They are the occurrence this issue describes.
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-17 (user:edwin)
+> snapshot-query.py prints "(no file)" for the 75 SNAPSHOT.yaml entries that record their note's location under `path:` instead of `file:` (ADR-0007 is one). The script is template-owned, and the upstream copy in ~/Dev/repos/project-os has the same bug. Should I fix it upstream now: make `record()` accept either key, add a test, then sync the cockpit?
+> → Decline
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-17 (user:edwin)
+> This project's 75 snapshot entries now use `file:` (commit 32992f5e). Three other repos still use the old `path:` key: yourtrainer-mcp (61 entries, nothing uncommitted), your-health (331) and your-applications.com (148). The last two each have someone's uncommitted SNAPSHOT.yaml edits. Which should I rename and commit locally (no push)?
+> → Accept — option 2: All three now: Rename in all three. In the two dirty repos the rename lands on top of the uncommitted edits, and I commit only the key rename, leaving the rest unstaged.
