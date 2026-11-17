@@ -1103,14 +1103,14 @@ items:
       title: "Review desk (~review) — agent proposals, questions, and manual test runs"
       status: done
       phase: "[[PHASE-008-State-And-Review-Surfaces]]"
-      path: "docs/features/review-desk/FEAT-0041-Review-Desk.md"
+      file: "docs/features/review-desk/FEAT-0041-Review-Desk.md"
       tasks: ["TASK-0205", "TASK-0206", "TASK-0207", "TASK-0208", "TASK-0209", "TASK-0210", "TASK-0211"]
       note: "Design source: https://claude.ai/code/artifact/3e6b4313-66e9-4fca-b11b-97c3d7a1d1be (plate E). Independently shippable from FEAT-0040 except the announce rows (TASK-0210)."
     FEAT-0040:
       title: "Overview rework — state-first project & phase dashboards"
       status: done
       phase: "[[PHASE-008-State-And-Review-Surfaces]]"
-      path: "docs/features/overview-rework/FEAT-0040-Overview-Rework.md"
+      file: "docs/features/overview-rework/FEAT-0040-Overview-Rework.md"
       requirements: ["REQ-0022"]
       tasks: ["TASK-0199", "TASK-0200", "TASK-0201", "TASK-0202", "TASK-0203", "TASK-0204", "TASK-0212"]
       note: "Design source: https://claude.ai/code/artifact/3e6b4313-66e9-4fca-b11b-97c3d7a1d1be (plates C/D). Reworks the FEAT-0017/FEAT-0023 surfaces; partially supersedes FEAT-0036's Active-mode UI (TASK-0204)."
@@ -1118,18 +1118,18 @@ items:
       title: "Project-os adapter (ID resolution, status badges, backlinks)"
       status: superseded
       phase: "[[PHASE-002-Project-OS-Adapter]]"
-      path: "docs/features/project-os-adapter/FEAT-0004-Project-OS-Adapter.md"
+      file: "docs/features/project-os-adapter/FEAT-0004-Project-OS-Adapter.md"
     FEAT-0005:
       title: "Downstream pilot deployment (your-applications.com)"
       status: cancelled
       phase: "[[PHASE-003-Downstream-Pilot]]"
-      path: "docs/features/downstream-pilot/FEAT-0005-Downstream-Pilot.md"
+      file: "docs/features/downstream-pilot/FEAT-0005-Downstream-Pilot.md"
       tasks: [TASK-0020]
     FEAT-0019:
       title: "Agent hook ingestion — auto-instrumented terminal sessions"
       status: done
       phase: "[[PHASE-007-Agent-Instrumentation]]"
-      path: "docs/features/agent-hooks/FEAT-0019-Agent-Hook-Ingestion.md"
+      file: "docs/features/agent-hooks/FEAT-0019-Agent-Hook-Ingestion.md"
       tasks: ["TASK-0114", "TASK-0115", "TASK-0116", "TASK-0117", "TASK-0183", "TASK-0633", "TASK-0634", "TASK-0636", "TASK-0637", "TASK-0638"]
       issues: ["ISS-0312"]
       note: "2026-09-23: Codex parity follow-up authorised by \"Continue as suggested.\" Historical reviews cover the previous scope; new work needs fresh evidence."
@@ -1137,21 +1137,21 @@ items:
       title: "External session signal — opt-in user hook, settings panel, desktop discovery files"
       status: done
       phase: "[[PHASE-007-Agent-Instrumentation]]"
-      path: "docs/features/external-signal/FEAT-0027-External-Session-Signal.md"
+      file: "docs/features/external-signal/FEAT-0027-External-Session-Signal.md"
       tasks: ["TASK-0141", "TASK-0142", "TASK-0143", "TASK-0635", "TASK-0146"]
       note: "2026-09-23: Codex parity follow-up authorised by \"Continue as suggested.\" Historical reviews cover the previous scope; new work needs fresh evidence."
     FEAT-0028:
       title: "Fleet health surface — per-workspace validator badges across all discovered repos"
       status: done
       phase: "[[PHASE-013-Fleet-Surfaces]]"
-      path: "docs/features/fleet-health/FEAT-0028-Fleet-Health-Surface.md"
+      file: "docs/features/fleet-health/FEAT-0028-Fleet-Health-Surface.md"
       tasks: [TASK-0248, TASK-0249, TASK-0250, TASK-0251]
       note: "Broken down 2026-07-30. Two open questions the brief plan hid: whose validate-docs.py runs against another repo (the feature says the repo's, validate-fleet.sh says this one's — different badges for the same repo), and the rail dot is already spent on agent state. TASK-0249 owns the first, TASK-0250 the second."
     FEAT-0029:
       title: "Cockpit MCP server — expose the cockpit HTTP API to MCP-capable agents"
       status: backlog
       phase: "[[PHASE-999-Future]]"
-      path: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
+      file: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
     TASK-0812:
@@ -2222,13 +2222,13 @@ items:
       title: "Cockpit: project preview tab (config-driven iframe or log-tail)"
       status: deferred
       phase: "[[PHASE-999-Future]]"
-      path: "docs/features/embedded-terminal/plan/tasks/TASK-0045-Preview-Config-Tab.md"
+      file: "docs/features/embedded-terminal/plan/tasks/TASK-0045-Preview-Config-Tab.md"
       origin: "FEAT-0003"
     TASK-0065:
       title: "Build pipeline — electron-forge makers, code signing, notarization, auto-update"
       status: deferred
       phase: "[[PHASE-999-Future]]"
-      path: "docs/features/desktop-shell/plan/tasks/TASK-0065-Build-Sign-Distribute.md"
+      file: "docs/features/desktop-shell/plan/tasks/TASK-0065-Build-Sign-Distribute.md"
       origin: "FEAT-0007"
       blocked_reason: "Parked 2026-05-25 — defer until the app needs to be handed to someone other than the developer. Dev loop (npm start) covers current use."
   releases:
@@ -3375,79 +3375,79 @@ items:
     REQ-0022:
       title: "The overview surfaces project state above history — every fact above the fold is current-state; history (activity, commits) is the only thing scrolled"
       status: implemented
-      path: "docs/requirements/REQ-0022-Overview-State-Above-History.md"
+      file: "docs/requirements/REQ-0022-Overview-State-Above-History.md"
     REQ-0021:
       title: "Live progress visibility at the console — session work items shown as the coloured block notation, filling in as the agent completes them"
       status: implemented
-      path: "docs/requirements/REQ-0021-Live-Progress-Visibility.md"
+      file: "docs/requirements/REQ-0021-Live-Progress-Visibility.md"
     REQ-0020:
       title: "View sovereignty — the user's chosen view is never evicted without consent"
       status: implemented
-      path: "docs/requirements/REQ-0020-View-Sovereignty.md"
+      file: "docs/requirements/REQ-0020-View-Sovereignty.md"
     REQ-0018:
       title: "Every agent state that needs the user is discoverable in-app, across all workspaces, until acted on or dismissed"
       status: implemented
-      path: "docs/requirements/REQ-0018-Agent-Attention-Completeness.md"
+      file: "docs/requirements/REQ-0018-Agent-Attention-Completeness.md"
     REQ-0019:
       title: "Cross-workspace agent detail — state, session, cost, queue, rate limits — is available on one dedicated screen"
       status: implemented
-      path: "docs/requirements/REQ-0019-Agent-Fleet-Visibility.md"
+      file: "docs/requirements/REQ-0019-Agent-Fleet-Visibility.md"
     REQ-0001:
       title: "Renders any .md under target docs/ as HTML on request — no build step"
       status: implemented
-      path: "docs/requirements/REQ-0001-On-The-Fly-Rendering.md"
+      file: "docs/requirements/REQ-0001-On-The-Fly-Rendering.md"
     REQ-0002:
       title: "Resolves Obsidian-style [[wikilinks]] including project-os IDs"
       status: implemented
-      path: "docs/requirements/REQ-0002-Wikilink-Resolution.md"
+      file: "docs/requirements/REQ-0002-Wikilink-Resolution.md"
     REQ-0003:
       title: "Surfaces YAML frontmatter as page metadata (status, owner, parent, etc.)"
       status: implemented
-      path: "docs/requirements/REQ-0003-Frontmatter-As-Metadata.md"
+      file: "docs/requirements/REQ-0003-Frontmatter-As-Metadata.md"
     REQ-0004:
       title: "Real-time soft reload when source .md changes"
       status: implemented
-      path: "docs/requirements/REQ-0004-Live-Reload.md"
+      file: "docs/requirements/REQ-0004-Live-Reload.md"
     REQ-0005:
       title: "Terminal endpoint binds to 127.0.0.1 only"
       status: implemented
-      path: "docs/requirements/REQ-0005-Terminal-Local-Only.md"
+      file: "docs/requirements/REQ-0005-Terminal-Local-Only.md"
     REQ-0006:
       title: "Render endpoint binds to 0.0.0.0 (LAN read access)"
       status: implemented
-      path: "docs/requirements/REQ-0006-Render-Lan-Access.md"
+      file: "docs/requirements/REQ-0006-Render-Lan-Access.md"
     REQ-0007:
       title: "Auto-generated index pages by status / parent / type"
       status: implemented
-      path: "docs/requirements/REQ-0007-Auto-Index.md"
+      file: "docs/requirements/REQ-0007-Auto-Index.md"
     REQ-0008:
       title: "Backlinks panel showing notes that link to the current page"
       status: implemented
-      path: "docs/requirements/REQ-0008-Backlinks-Panel.md"
+      file: "docs/requirements/REQ-0008-Backlinks-Panel.md"
     REQ-0012:
       title: "Muted greyscale palette, semantic-only color, dual light/dark themes"
       status: implemented
-      path: "docs/requirements/REQ-0012-Visual-Style.md"
+      file: "docs/requirements/REQ-0012-Visual-Style.md"
     REQ-0013:
       title: "Code-driven 3-pane cockpit layout (features-by-phase + outbound + inbound-only)"
       status: implemented
-      path: "docs/requirements/REQ-0013-Cockpit-Layout.md"
+      file: "docs/requirements/REQ-0013-Cockpit-Layout.md"
     REQ-0014:
       title: "Cockpit platform filter — auto-discovered, picker only when used"
       status: implemented
-      path: "docs/requirements/REQ-0014-Cockpit-Platform-Filter.md"
+      file: "docs/requirements/REQ-0014-Cockpit-Platform-Filter.md"
     REQ-0015:
       title: "Cockpit landing page — root URL renders the cockpit with a SNAPSHOT-driven home"
       status: implemented
-      path: "docs/requirements/REQ-0015-Cockpit-Landing-Page.md"
+      file: "docs/requirements/REQ-0015-Cockpit-Landing-Page.md"
     REQ-0016:
       title: "Cockpit Library mode + pin button (curated + auto-discovered + rare types)"
       status: implemented
-      path: "docs/requirements/REQ-0016-Cockpit-Library-And-Pinning.md"
+      file: "docs/requirements/REQ-0016-Cockpit-Library-And-Pinning.md"
     REQ-0017:
       title: "Release the cockpit into project-os via one-way sync"
       status: implemented
-      path: "docs/requirements/REQ-0017-Release-To-Project-Os.md"
+      file: "docs/requirements/REQ-0017-Release-To-Project-Os.md"
 
   phases:
     PHASE-048:
@@ -3702,33 +3702,33 @@ items:
     PHASE-001:
       title: "MVP"
       status: done
-      path: "docs/phases/PHASE-001-MVP.md"
+      file: "docs/phases/PHASE-001-MVP.md"
     PHASE-002:
       title: "Project-os adapter"
       status: done
-      path: "docs/phases/PHASE-002-Project-OS-Adapter.md"
+      file: "docs/phases/PHASE-002-Project-OS-Adapter.md"
     PHASE-003:
       title: "Downstream pilot"
       status: superseded
-      path: "docs/phases/PHASE-003-Downstream-Pilot.md"
+      file: "docs/phases/PHASE-003-Downstream-Pilot.md"
     PHASE-004:
       title: "Embedded terminal"
       status: done
-      path: "docs/phases/PHASE-004-Embedded-Terminal.md"
+      file: "docs/phases/PHASE-004-Embedded-Terminal.md"
     PHASE-005:
       title: "Desktop shell (Electron + Python sidecar)"
       status: done
-      path: "docs/phases/PHASE-005-Desktop-Shell.md"
+      file: "docs/phases/PHASE-005-Desktop-Shell.md"
       features: ["FEAT-0007", "FEAT-0146"]
       note: "REOPENED 2026-09-11 for FEAT-0146 (a link that names a design's ID opens the design bench). This phase is the desktop shell's home, and cockpit:// links are in FEAT-0007's scope; TASK-0605 (2026-09-10) already lives here. Close it again when FEAT-0146 is done (CLAUDE.md, reopen-and-close rule)."
     PHASE-006:
       title: "Native cockpit UI (TypeScript rewrite)"
       status: done
-      path: "docs/phases/PHASE-006-Native-Cockpit-UI.md"
+      file: "docs/phases/PHASE-006-Native-Cockpit-UI.md"
     PHASE-007:
       title: "Agent instrumentation (hooks-aware terminal)"
       status: done
-      path: "docs/phases/PHASE-007-Agent-Instrumentation.md"
+      file: "docs/phases/PHASE-007-Agent-Instrumentation.md"
       features: ["FEAT-0019", "FEAT-0020", "FEAT-0021", "FEAT-0022", "FEAT-0023", "FEAT-0024", "FEAT-0025", "FEAT-0026", "FEAT-0027", "FEAT-0081", "FEAT-0030", "FEAT-0031", "FEAT-0032", "FEAT-0033", "FEAT-0034", "FEAT-0035", "FEAT-0036", "FEAT-0037", "FEAT-0038", "FEAT-0039"]
       issues: ["ISS-0104", "ISS-0105", "ISS-0312", "ISS-0002", "ISS-0003", "ISS-0004", "ISS-0005", "ISS-0006", "ISS-0007", "ISS-0008", "ISS-0009", "ISS-0010", "ISS-0011", "ISS-0012", "ISS-0013", "ISS-0022", "ISS-0023", "ISS-0032"]
       note: "2026-09-23: Reopened for bounded Codex parity work under FEAT-0019 and FEAT-0027. PHASE-040 remains deferred; session ownership is unchanged."
@@ -3736,12 +3736,12 @@ items:
     PHASE-008:
       title: "State & review surfaces"
       status: done
-      path: "docs/phases/PHASE-008-State-And-Review-Surfaces.md"
+      file: "docs/phases/PHASE-008-State-And-Review-Surfaces.md"
       features: ["FEAT-0040", "FEAT-0041"]
     PHASE-999:
       title: "Future / Unphased"
       status: planned
-      path: "docs/phases/PHASE-999-Future.md"
+      file: "docs/phases/PHASE-999-Future.md"
       # Sentinel parking-lot — does NOT advance the PHASE counter above.
 
   risks:
@@ -3760,11 +3760,11 @@ items:
     RISK-0012:
       title: "Any program on this Mac that can post JSON to a sidecar can put a prompt into a cockpit Claude session, read as the person's own words"
       status: open
-      path: "docs/risks/RISK-0012-A-Local-Request-Can-Put-A-Prompt-Into-A-Claude-Session.md"
+      file: "docs/risks/RISK-0012-A-Local-Request-Can-Put-A-Prompt-Into-A-Claude-Session.md"
     RISK-0011:
       title: "Renaming the walk to the release test can break links to the old address and drop results a tester saved in the browser mid-release"
       status: open
-      path: "docs/risks/RISK-0011-Renaming-The-Walk-Drops-Links-And-Saved-Progress.md"
+      file: "docs/risks/RISK-0011-Renaming-The-Walk-Drops-Links-And-Saved-Progress.md"
     RISK-0009:
       file: "docs/risks/RISK-0009-A-Design-Verdict-Stops-Naming-What-It-Judged.md"
       title: "A design verdict stops naming what it judged, so an approval given to revision 3 silently covers revision 6 — knowingly accepted by Edwin on 2026-09-12, with 'for now' in the sentence"
@@ -3794,19 +3794,19 @@ items:
     RISK-0001:
       title: "Terminal endpoint accidentally bound to non-loopback interface"
       status: open
-      path: "docs/risks/RISK-0001-Terminal-Exposure.md"
+      file: "docs/risks/RISK-0001-Terminal-Exposure.md"
     RISK-0002:
       title: "Project-os ID/schema drift outpaces the resolver"
       status: open
-      path: "docs/risks/RISK-0002-Schema-Drift.md"
+      file: "docs/risks/RISK-0002-Schema-Drift.md"
     RISK-0003:
       title: "Python 3.11+ runtime requirement excludes default macOS / common LTS"
       status: open
-      path: "docs/risks/RISK-0003-Python-Runtime-Floor.md"
+      file: "docs/risks/RISK-0003-Python-Runtime-Floor.md"
     RISK-0004:
       title: "Hook injection modifies agent CLI configuration surfaces"
       status: "open"
-      path: "docs/risks/RISK-0004-Hook-Injection-Surface.md"
+      file: "docs/risks/RISK-0004-Hook-Injection-Surface.md"
       mitigation_tasks: ["TASK-0633", "TASK-0634", "TASK-0635", "TASK-0636", "TASK-0637"]
   tests:
     TST-0106:
@@ -4055,91 +4055,91 @@ items:
     TST-0019:
       title: "Status vocabulary parity — one canonical band map, six surfaces held to it"
       status: active
-      path: "docs/features/cockpit/plan/tests/TST-0019-Status-Vocabulary-Parity.md"
+      file: "docs/features/cockpit/plan/tests/TST-0019-Status-Vocabulary-Parity.md"
       validates: ["TASK-0198", "ISS-0023", "REQ-0012"]
     TST-0018:
       title: "Status-diff layer — transitions emit once, non-changes and cold seed are silent"
       status: active
-      path: "docs/features/live-work/plan/tests/TST-0018-Status-Diff-Layer.md"
+      file: "docs/features/live-work/plan/tests/TST-0018-Status-Diff-Layer.md"
       validates: ["TASK-0162"]
     TST-0001:
       title: "Index — lookup tables, link graph, invalidation"
       status: active
-      path: "docs/tests/TST-0001-Index-Lookup-And-Backlinks.md"
+      file: "docs/tests/TST-0001-Index-Lookup-And-Backlinks.md"
       validates: ["REQ-0002", "REQ-0008"]
     TST-0002:
       title: "Cockpit JSON API — nav + context payloads"
       status: active
-      path: "docs/tests/TST-0002-Cockpit-Json-Api.md"
+      file: "docs/tests/TST-0002-Cockpit-Json-Api.md"
       validates: ["REQ-0013"]
     TST-0003:
       title: "Unknown POST drains body — keep-alive stays synced"
       status: active
-      path: "docs/features/cockpit/plan/tests/TST-0003-Unknown-Post-Drains-Body.md"
+      file: "docs/features/cockpit/plan/tests/TST-0003-Unknown-Post-Drains-Body.md"
       validates: ["TASK-0057", "FEAT-0006"]
     TST-0004:
       title: "Sidecar contract — /healthz, COCKPIT_DESKTOP gating, mode-1 regression guard"
       status: active
-      path: "docs/features/desktop-shell/plan/tests/TST-0004-Sidecar-Contract.md"
+      file: "docs/features/desktop-shell/plan/tests/TST-0004-Sidecar-Contract.md"
       validates: ["TASK-0059", "FEAT-0007"]
     TST-0005:
       title: "GET /api/render — HTML fragment + metadata, error shapes, path-traversal guard"
       status: active
-      path: "docs/features/cockpit-api-hardening/plan/tests/TST-0005-Render-Endpoint.md"
+      file: "docs/features/cockpit-api-hardening/plan/tests/TST-0005-Render-Endpoint.md"
       validates: ["TASK-0067", "FEAT-0008"]
     TST-0006:
       title: "Every JSON endpoint emits X-Cockpit-Schema matching cockpit.SCHEMA_VERSION"
       status: active
-      path: "docs/features/cockpit-api-hardening/plan/tests/TST-0006-Schema-Header.md"
+      file: "docs/features/cockpit-api-hardening/plan/tests/TST-0006-Schema-Header.md"
       validates: ["TASK-0068", "FEAT-0008"]
     TST-0007:
       title: "Wire-level coverage for focus POST, tab-state POST, and SSE event shapes"
       status: active
-      path: "docs/features/cockpit-api-hardening/plan/tests/TST-0007-Focus-Tab-State-SSE.md"
+      file: "docs/features/cockpit-api-hardening/plan/tests/TST-0007-Focus-Tab-State-SSE.md"
       validates: ["TASK-0069", "FEAT-0008"]
     TST-0008:
       title: "POST /api/notes/check-toggle — write-back, error shapes, nested tasks"
       status: active
-      path: "docs/features/native-center-pane/plan/tests/TST-0008-Check-Toggle.md"
+      file: "docs/features/native-center-pane/plan/tests/TST-0008-Check-Toggle.md"
       validates: ["TASK-0074", "FEAT-0011"]
     TST-0009:
       title: "Agent-state pipe — storage, endpoint, SSE delivery, decay, CLI"
       status: active
-      path: "docs/features/agent-state-signal/plan/tests/TST-0009-Agent-State.md"
+      file: "docs/features/agent-state-signal/plan/tests/TST-0009-Agent-State.md"
       validates: ["TASK-0076", "TASK-0077", "TASK-0078", "FEAT-0013"]
     TST-0010:
       title: "Agent-hook ingestion — endpoint, state mapping, sessions, provenance"
       status: active
-      path: "docs/features/agent-hooks/plan/tests/TST-0010-Agent-Hook-Ingestion.md"
+      file: "docs/features/agent-hooks/plan/tests/TST-0010-Agent-Hook-Ingestion.md"
     TST-0011:
       title: "Live-session instrumentation + activity surfaces — manual checklist"
       status: ready
-      path: "docs/features/agent-hooks/plan/tests/TST-0011-Live-Session-Instrumentation.md"
+      file: "docs/features/agent-hooks/plan/tests/TST-0011-Live-Session-Instrumentation.md"
     TST-0012:
       title: "Scoped stats payload + cache"
       status: active
-      path: "docs/features/overview-scopes/plan/tests/TST-0012-Scoped-Stats.md"
+      file: "docs/features/overview-scopes/plan/tests/TST-0012-Scoped-Stats.md"
     TST-0013:
       title: "Agent verb registry — defaults, YAML override, endpoint"
       status: active
-      path: "docs/features/agent-verbs/plan/tests/TST-0013-Verb-Registry.md"
+      file: "docs/features/agent-verbs/plan/tests/TST-0013-Verb-Registry.md"
     TST-0014:
       title: "Dispatch ledger, queue-requests, status-aware verbs, CLI"
       status: active
-      path: "docs/features/dispatch-runtime/plan/tests/TST-0014-Dispatch-Ledger.md"
+      file: "docs/features/dispatch-runtime/plan/tests/TST-0014-Dispatch-Ledger.md"
     TST-0015:
       title: "External agent-state hook — no-op scoping, state mapping, sidecar POST, fallback"
       status: active
-      path: "docs/features/external-signal/plan/tests/TST-0015-External-Hook.md"
+      file: "docs/features/external-signal/plan/tests/TST-0015-External-Hook.md"
     TST-0016:
       title: "Validation health — endpoint states, drift deep-links, SSE fan-out, badge flags"
       status: active
-      path: "docs/features/verification-health/plan/tests/TST-0016-Validation-Health.md"
+      file: "docs/features/verification-health/plan/tests/TST-0016-Validation-Health.md"
       validates: ["TASK-0111", "TASK-0113", "FEAT-0018"]
     TST-0017:
       title: "Sidecar identity guard — foreign-cwd rejection, identity endpoint, external-hook fallback"
       status: active
-      path: "docs/features/external-signal/plan/tests/TST-0017-Sidecar-Identity-Guard.md"
+      file: "docs/features/external-signal/plan/tests/TST-0017-Sidecar-Identity-Guard.md"
       validates: ["TASK-0146", "ISS-0007"]
   workflows: {}
   changes:
@@ -4282,19 +4282,19 @@ items:
     CHG-20260829-The-Fleet-Runs-One-Validator:
       title: "The fleet runs one validator — four repos migrated onto upstream's rules, two new scripts, and the drift is measured from now on"
       status: merged
-      path: "docs/changes/CHG-20260829-The-Fleet-Runs-One-Validator.md"
+      file: "docs/changes/CHG-20260829-The-Fleet-Runs-One-Validator.md"
       issues: ["ISS-0209"]
       features: ["FEAT-0143"]
     CHG-20260825-The-Console-Stops-Clipping-Its-Last-Line:
       title: "The console stops clipping its last line — the element xterm is opened into no longer carries padding the fit addon spends"
       status: merged
-      path: "docs/changes/CHG-20260825-The-Console-Stops-Clipping-Its-Last-Line.md"
+      file: "docs/changes/CHG-20260825-The-Console-Stops-Clipping-Its-Last-Line.md"
       issues: ["ISS-0255"]
       features: ["FEAT-0003"]
     CHG-20260814-The-Intent-Landing-Joins-The-Other-Three:
       title: "The Intent landing leads with what its badge counts, and the design register stops speaking a second row vocabulary"
       status: merged
-      path: "docs/changes/CHG-20260814-The-Intent-Landing-Joins-The-Other-Three.md"
+      file: "docs/changes/CHG-20260814-The-Intent-Landing-Joins-The-Other-Three.md"
       issues: ["ISS-0167"]
       features: ["FEAT-0092", "FEAT-0087"]
   releases: {}
@@ -4469,39 +4469,39 @@ items:
     ADR-0020:
       title: "Obligations live with their subject — the review desk dissolves into the views, the count moves to the buttons, and Tests becomes a view"
       status: accepted
-      path: "docs/decisions/ADR-0020-Obligations-Live-With-Their-Subject.md"
+      file: "docs/decisions/ADR-0020-Obligations-Live-With-Their-Subject.md"
     ADR-0010:
       title: "What the browser cockpit is for — the read-only front door is the reading surface, and its view set follows from that rather than from history"
       status: accepted
-      path: "docs/decisions/ADR-0010-What-The-Browser-Cockpit-Is-For.md"
+      file: "docs/decisions/ADR-0010-What-The-Browser-Cockpit-Is-For.md"
     ADR-0001:
       title: "Custom Python doc-server vs Quartz/mkdocs"
       status: accepted
-      path: "docs/decisions/ADR-0001-Custom-Python-Vs-Static-SSG.md"
+      file: "docs/decisions/ADR-0001-Custom-Python-Vs-Static-SSG.md"
     ADR-0002:
       title: "Embedded terminal: ttyd via iframe vs xterm.js+pty bridge"
       status: accepted
-      path: "docs/decisions/ADR-0002-Terminal-Approach.md"
+      file: "docs/decisions/ADR-0002-Terminal-Approach.md"
     ADR-0003:
       title: "Visual style: muted greyscale, semantic-only color, dual themes"
       status: accepted
-      path: "docs/decisions/ADR-0003-Visual-Style-Direction.md"
+      file: "docs/decisions/ADR-0003-Visual-Style-Direction.md"
     ADR-0004:
       title: "Cockpit data driver: code-emitted JSON vs `.base` evaluator"
       status: accepted
-      path: "docs/decisions/ADR-0004-Cockpit-Code-Driven-Vs-Bases.md"
+      file: "docs/decisions/ADR-0004-Cockpit-Code-Driven-Vs-Bases.md"
     ADR-0005:
       title: "Desktop shell: Electron + Python sidecar (additive, multi-project)"
       status: accepted
-      path: "docs/decisions/ADR-0005-Electron-Plus-Python-Sidecar.md"
+      file: "docs/decisions/ADR-0005-Electron-Plus-Python-Sidecar.md"
     ADR-0006:
       title: "Retire the delivered band — upstream ADR-0008 deleted its last two members"
       status: accepted
-      path: "docs/decisions/ADR-0006-Retire-Delivered-Band.md"
+      file: "docs/decisions/ADR-0006-Retire-Delivered-Band.md"
     ADR-0007:
       title: "Approval gate for planning artifacts — advisory first, measured before gating"
       status: accepted
-      path: "docs/decisions/ADR-0007-Planning-Artifact-Approval-Gate.md"
+      file: "docs/decisions/ADR-0007-Planning-Artifact-Approval-Gate.md"
       note: "Gating question SETTLED 2026-07-29: stay advisory, permanently. Not because review rubber-stamps but because the flow the gate would govern does not occur — the gate would have covered 1 of 62 review events (corrected 2026-07-30 from '1 of 63'; the sets overlap by one), because review here happens at close-out (QUALITY.md), not before implementation. Independent review upheld the decision and narrowed the ratio to ~17:1 on comparable windows. The measurement obligation is discharged and the tally surface removed (TASK-0247); ReviewStore keeps recording outcomes for any future revisit, though the count itself lives in gitignored .cockpit/ and is not reconstructible from the repo."
 
 metrics:
