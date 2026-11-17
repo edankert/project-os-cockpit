@@ -1159,6 +1159,9 @@ def _make_handler(
             if path == "/api/cockpit/cards/stop-waiting":
                 self._serve_card_stop_waiting()
                 return
+            if path == "/api/cockpit/cards/withdraw":
+                self._serve_card_withdraw()
+                return
             if path == "/api/cockpit/approvals/ask":
                 self._serve_approval_ask()
                 return
@@ -3280,6 +3283,29 @@ def _make_handler(
                 self._respond_json({"ok": False, "error": f"no card {card_id!r}"},
                                    status=HTTPStatus.NOT_FOUND)
                 return
+            self._respond_json({"ok": True, "card": card})
+
+        def _serve_card_withdraw(self) -> None:
+            """``POST /api/cockpit/cards/withdraw`` ``{card_id, session_id,
+            reason?}`` -- `cockpit withdraw`: the session that asked takes its
+            card back because the question no longer applies (ISS-0331,
+            TASK-0816). The card leaves the bar and nothing is written into its
+            note. `CardStore.withdraw` says when it is refused."""
+            if not self._require_loopback():
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            card_id = str(body.get("card_id") or "")
+            try:
+                card = card_store.withdraw(card_id, session_id=str(body.get("session_id") or ""),
+                                           reason=str(body.get("reason") or ""))
+            except cards_mod.CardError as exc:
+                status = HTTPStatus.NOT_FOUND if card_store.get(card_id) is None else HTTPStatus.BAD_REQUEST
+                self._respond_json({"ok": False, "error": str(exc)}, status=status)
+                return
+            card_waiters.pop(card_id, None)
+            self._publish_card(card)
             self._respond_json({"ok": True, "card": card})
 
         def _serve_card_file(self) -> None:

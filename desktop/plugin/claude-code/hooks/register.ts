@@ -365,6 +365,8 @@ export function dialogNotes(state: unknown): { note: string; from: keyof typeof 
 export function dialogRefusal(cardId: string, note: string, from: keyof typeof INFERRED_FROM): string {
   return `Edwin answers questions in the cockpit, not in this dialog. Your questions were filed as card ${cardId} `
     + `about ${note} (${INFERRED_FROM[from]}), and he answers them in the bar above the terminal. `
+    + `If the questions go out of date before he answers, take the card back with `
+    + `\`cockpit withdraw ${cardId} --reason "<why>"\`. `
     + 'His answer arrives as your next prompt. Do not ask again, in this dialog or in text, and do not repeat '
     + 'the questions here: say in one line that they wait in the cockpit, then end your turn.'
 }

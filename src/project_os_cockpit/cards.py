@@ -389,6 +389,9 @@ class CardStore:
                     "verb": verb, "option": chosen, "text": _text(text),
                     "parts": answers, "by": by, "at": _iso(now),
                 }
+                # Decided once, here, so the note write, the agent's message
+                # and the bar's status line all say the same (TASK-0816).
+                item["answer"]["into_note"] = goes_into_note(item)
                 if isinstance(payload, dict) and payload:
                     # What a kind's own answer carries (a step's result, a
                     # chosen board); its handler reads it (TASK-0761).
@@ -449,6 +452,46 @@ class CardStore:
                     return dict(item)
         return None
 
+    def withdraw(self, card_id: str, *, session_id: str, reason: str = "") -> dict[str, Any]:
+        """The session that asked takes its card back, because the question no
+        longer applies (ISS-0331, TASK-0816). The card leaves the bar and
+        nothing is written into its note.
+
+        Refused for a card the overview asked for (it is withdrawn by leaving
+        its row, `card_rows.withdraw`), a card no session asked, a card
+        another session asked, and a card that no longer waits for an answer.
+        """
+        want = _text(card_id, 40)
+        session = _text(session_id, 200)
+        with self._lock:
+            item = next((i for i in self._items if i.get("card_id") == want), None) if want else None
+            if item is None:
+                raise CardError(f"no card {want!r}")
+            if item.get("asked_by") == ROW_ASKER:
+                raise CardError(f"card {want} was asked by the overview; it is withdrawn by leaving its row")
+            asker = str(item.get("session_id") or "")
+            if not asker:
+                raise CardError(f"card {want} names no session that asked it, so no session can withdraw it; "
+                                "Edwin answers it in the bar")
+            if not session:
+                raise CardError("say which session is withdrawing the card: --session, or run the command "
+                                "inside Claude Code, where $CLAUDE_CODE_SESSION_ID is set")
+            if session != asker:
+                raise CardError(f"card {want} was asked by another session; only the session that asked "
+                                "can withdraw it")
+            status = item.get("status")
+            if status not in LIVE:
+                where = (f"; the answer is in {item.get('note_id')}"
+                         if status == "answered" and (item.get("answer") or {}).get("into_note", True) else "")
+                raise CardError(f"card {want} is already {status}{where}")
+            now = _iso(_now())
+            item["status"] = "withdrawn"
+            item["finished"] = now
+            item["withdrawal"] = {"by": "the session that asked", "reason": _text(reason, 1000), "at": now}
+            item.pop("later", None)
+            self._persist_locked()
+            return dict(item)
+
     def revert_lapse(self, card_id: str, status: str) -> bool:
         """Put a lapsed card back to `status`, only while it has no answer
         (TASK-0788). Edwin may have overturned the lapse while its note was
@@ -474,6 +517,24 @@ class CardStore:
                     self._persist_locked()
                     return dict(item)
         return None
+
+
+def note_was_guessed(card: dict[str, Any]) -> bool:
+    """Whether the plugin chose the card's note: Claude Code's question dialog
+    names none, so the plugin files it on the last focused note or the
+    snapshot's focus item (TASK-0766) and says so in `note_inferred_from`."""
+    payload = card.get("payload")
+    return isinstance(payload, dict) and bool(payload.get("note_inferred_from"))
+
+
+def goes_into_note(card: dict[str, Any]) -> bool:
+    """Whether an answer is written into the card's note as a Decision record
+    line. Every answer is, except a Decline on a note the plugin guessed: that
+    line would record a question the note is not about (ISS-0331, TASK-0816).
+    Accept, Change and Reply there are still written, as is a Decline on a
+    note the agent named."""
+    verb = (card.get("answer") or {}).get("verb")
+    return not (verb == "decline" and note_was_guessed(card))
 
 
 def answer_words(card: dict[str, Any]) -> str:
@@ -541,9 +602,14 @@ def delivery_text(card: dict[str, Any], to_session: str | None = None) -> str:
     by = str((card.get("answer") or {}).get("by") or "")
     who = "Edwin" if by.startswith("user:") else (by or "an agent")
     whose = "a card an earlier session in this project filed" if earlier else "your card"
+    if (card.get("answer") or {}).get("into_note", True):
+        where = f"It is written into {card.get('note_id')} under \"Decision record\"."
+    else:
+        where = (f"It is not written into {card.get('note_id')}: the question dialog names no note, so the "
+                 "cockpit guessed that one, and a Decline there would only record a question it is not about.")
     return (f"{who} answered {whose} in the cockpit about {card.get('note_id')} "
             f"(card {card.get('card_id')}): {card.get('title')}\n{answer_words(card)}\n"
-            f"It is written into {card.get('note_id')} under \"Decision record\"." + replaces)
+            + where + replaces)
 
 
 # ---- each kind in one place (TASK-0761) ------------------------------------
@@ -647,7 +713,8 @@ def note_changed(store: CardStore, docs_root: Path, note_rel: str,
 
 
 def _answer_question(card: dict[str, Any], ctx: AnswerContext) -> dict[str, Any] | None:
-    ctx.record(card)
+    if (card.get("answer") or {}).get("into_note", True):
+        ctx.record(card)
     return ctx.deliver(card)
 
 

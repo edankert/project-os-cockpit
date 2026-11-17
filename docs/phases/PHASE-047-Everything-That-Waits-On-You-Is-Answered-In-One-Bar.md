@@ -7,7 +7,7 @@ status: done
 order: 47
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-30
+updated: 2026-11-17
 goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
 features:
   - "[[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]"
@@ -20,8 +20,8 @@ features:
   - "[[FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It]]"
   - "[[FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption]]"
 requirements: []
-tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]", "[[TASK-0756]]", "[[TASK-0757]]", "[[TASK-0758]]", "[[TASK-0759]]", "[[TASK-0760]]", "[[TASK-0761]]", "[[TASK-0762]]", "[[TASK-0763]]", "[[TASK-0764]]", "[[TASK-0765]]", "[[TASK-0766]]", "[[TASK-0767]]", "[[TASK-0768]]", "[[TASK-0769]]", "[[TASK-0770]]", "[[TASK-0771]]", "[[TASK-0772]]", "[[TASK-0773]]", "[[TASK-0774]]", "[[TASK-0775]]", "[[TASK-0776]]", "[[TASK-0777]]", "[[TASK-0778]]", "[[TASK-0779]]", "[[TASK-0780]]", "[[TASK-0781]]", "[[TASK-0782]]", "[[TASK-0783]]", "[[TASK-0784]]", "[[TASK-0790]]", "[[TASK-0788]]", "[[TASK-0792]]", "[[TASK-0793]]", "[[TASK-0787]]", "[[TASK-0789]]", "[[TASK-0791]]", "[[TASK-0785]]", "[[TASK-0786]]", "[[TASK-0794]]", "[[TASK-0795]]", "[[TASK-0796]]", "[[TASK-0797]]", "[[TASK-0802]]", "[[TASK-0803]]", "[[TASK-0804]]", "[[TASK-0798]]", "[[TASK-0799]]", "[[TASK-0805]]", "[[TASK-0807]]"]
-issues: ["[[ISS-0301]]"]
+tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]", "[[TASK-0756]]", "[[TASK-0757]]", "[[TASK-0758]]", "[[TASK-0759]]", "[[TASK-0760]]", "[[TASK-0761]]", "[[TASK-0762]]", "[[TASK-0763]]", "[[TASK-0764]]", "[[TASK-0765]]", "[[TASK-0766]]", "[[TASK-0767]]", "[[TASK-0768]]", "[[TASK-0769]]", "[[TASK-0770]]", "[[TASK-0771]]", "[[TASK-0772]]", "[[TASK-0773]]", "[[TASK-0774]]", "[[TASK-0775]]", "[[TASK-0776]]", "[[TASK-0777]]", "[[TASK-0778]]", "[[TASK-0779]]", "[[TASK-0780]]", "[[TASK-0781]]", "[[TASK-0782]]", "[[TASK-0783]]", "[[TASK-0784]]", "[[TASK-0790]]", "[[TASK-0788]]", "[[TASK-0792]]", "[[TASK-0793]]", "[[TASK-0787]]", "[[TASK-0789]]", "[[TASK-0791]]", "[[TASK-0785]]", "[[TASK-0786]]", "[[TASK-0794]]", "[[TASK-0795]]", "[[TASK-0796]]", "[[TASK-0797]]", "[[TASK-0802]]", "[[TASK-0803]]", "[[TASK-0804]]", "[[TASK-0798]]", "[[TASK-0799]]", "[[TASK-0805]]", "[[TASK-0807]]", "[[TASK-0816]]"]
+issues: ["[[ISS-0301]]", "[[ISS-0331]]"]
 design: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 related:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
@@ -96,6 +96,7 @@ All nine features are done (FEAT-0170 to FEAT-0178), and each criterion above is
 
 ## Notes
 
+- **Reopened 2026-11-17** as the bar's standing home for [[ISS-0331]]: an agent could not take back a question that had gone out of date, and declining a question-dialog card wrote a line into the guessed note. [[TASK-0816]] under FEAT-0173 fixes both. The phase closes again when it is done. **Closed again 2026-11-17**: TASK-0816 is done ([[CHG-20261117-An-Agent-Takes-Back-An-Out-Of-Date-Question-And-Declining-A-Guessed-Note-Writes-Nothing]]).
 - **Focus.** Since 2026-10-29 focus is on this phase: FEAT-0172 and its first task, TASK-0756. FEAT-0167 in [[PHASE-045-The-Cockpit-In-Layers|PHASE-045]] is still `doing`.
 - **Space.** The bar sits in the space above the terminal that DES-0017 emptied when [[TASK-0703]] removed the band. Nothing else claims it.
 - **Built on.** [[FEAT-0159-A-Permission-Prompt-Is-Answered-From-The-Cockpit|FEAT-0159]] (the approval record and the shell's secret), [[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For|FEAT-0165]] (the overview's rows under each phase), [[FEAT-0076-Escalation-With-Defaults|FEAT-0076]] (the 24-hour lapse), [[FEAT-0097-A-Decision-Offers-Its-Options|FEAT-0097]] (a decision's options). FEAT-0159 and FEAT-0165 are still `doing`, waiting for walks and reviews; this phase does not wait for them to close, but FEAT-0172 changes the project card FEAT-0159 drew.

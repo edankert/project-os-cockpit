@@ -7,7 +7,7 @@ status: active
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-11-17
 source: ["[[FEAT-0173-An-Agent-Asks-You-Through-The-Bar]]", "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 scope: feature
 level: acceptance
@@ -16,7 +16,7 @@ command: ""
 last_verified: ""
 covers: ["[[FEAT-0173-An-Agent-Asks-You-Through-The-Bar]]"]
 issues: []
-tasks: ["[[TASK-0763-Cockpit-Ask-Files-A-Card-From-Any-Terminal]]", "[[TASK-0764-An-Answer-Reaches-The-Next-Session-When-The-One-That-Asked-Has-Ended]]", "[[TASK-0766-In-A-Cockpit-Terminal-The-Question-Dialog-Becomes-A-Card]]", "[[TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder]]", "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]"]
+tasks: ["[[TASK-0763-Cockpit-Ask-Files-A-Card-From-Any-Terminal]]", "[[TASK-0764-An-Answer-Reaches-The-Next-Session-When-The-One-That-Asked-Has-Ended]]", "[[TASK-0766-In-A-Cockpit-Terminal-The-Question-Dialog-Becomes-A-Card]]", "[[TASK-0767-A-Turn-That-Ends-With-A-Question-Gets-One-Reminder]]", "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]", "[[TASK-0816-An-Agent-Withdraws-An-Out-Of-Date-Question-And-Declining-A-Guessed-Note-Writes-Nothing]]"]
 artifacts: []
 adequacy: ""
 mutation_score: ""
@@ -55,6 +55,8 @@ Walks FEAT-0173's six acceptance lines in the cockpit app: an agent asks with `c
 8. Ask Claude to file another card with `cockpit ask --note FEAT-0001 "Include completed items?"`, then type `/exit` in its terminal before answering. Answer the card in the bar, then start a new Claude session in the same terminal and type nothing.
 9. In a new session, ask Claude a question that it cannot answer without you, such as "Plan FEAT-0001; I have not said which format I want." Do not mention the cockpit.
 10. Repeat step 9 in the same session.
+11. Ask Claude to file a card with `cockpit ask --note FEAT-0001 "Keep the old export?"`, then tell it the question no longer applies and to take it back with the command the filing printed.
+12. Ask Claude a question with its dialog again, as in step 6, and note the note it names. Answer that card in the bar with Decline. Open the note it named.
 
 ## Expect
 
@@ -68,6 +70,8 @@ Walks FEAT-0173's six acceptance lines in the cockpit app: an agent asks with `c
 - Step 8: the new session's first prompt begins "Edwin answered a card an earlier session in this project filed" and carries the answer. The ended session is not given it.
 - Step 9: if Claude ends its turn asking you something in the terminal, it is sent back once with "You ended your turn with a question for Edwin in the terminal". It then files the question as a card, with `cockpit ask` or its dialog, and ends its turn.
 - Step 10: no second reminder in the same session.
+- Step 11 (added 2026-11-17, TASK-0816): `cockpit ask` prints a `cockpit withdraw <card> --reason …` line. Claude runs it, it says the card is withdrawn and nothing was written into FEAT-0001, and the card leaves the bar. FEAT-0001 gains no line.
+- Step 12 (added 2026-11-17, TASK-0816): the bar's status line reads "Declined; nothing written into <note>, which was only a guess". The note gains no Decision record line. The session's next prompt carries the Decline and says it is not written into the note.
 
 ## Agent pre-walk, 2026-10-29
 

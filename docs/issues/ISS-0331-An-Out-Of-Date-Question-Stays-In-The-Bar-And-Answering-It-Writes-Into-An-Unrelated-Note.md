@@ -3,18 +3,18 @@ type: "[[issue]]"
 id: ISS-0331
 aliases: ["ISS-0331"]
 title: "An agent's question that has gone out of date stays in the bar, and answering it writes a line into an unrelated note"
-status: triage
-phase: ""
+status: fixed
+phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-11-17
 updated: 2026-11-17
 source: ["Claude session c8c36ef7-8469-41f9-8043-c0b86e3f3564, 2026-11-17, cards 8c1190c0b9b3 and 8080bcf472aa"]
 reported_by: user:edwin
-question: "Two changes, either or both: (A) let an agent withdraw a card it filed, closing it with no line in the note; (B) when a card's note was inferred rather than named, Decline writes no Decision record line. Recommendation: both. A alone still leaves Decline on an inferred note writing the wrong record when Edwin answers before the agent withdraws."
+question: ""
 severity: medium
 component: cockpit-server
 parent: ""
-related: ["[[FEAT-0173]]", "[[FEAT-0172]]", "[[ISS-0330]]", "[[DES-0018]]"]
+related: ["[[TASK-0816]]", "[[FEAT-0173]]", "[[FEAT-0172]]", "[[ISS-0330]]", "[[DES-0018]]"]
 tests: []
 ---
 
@@ -73,8 +73,8 @@ No trigger applies: no new dependency, environment variable, path, long-running 
 
 ## Next Actions
 
-- [ ] Edwin decides between A, B or both (the `question:` above).
-- [ ] Then a task under FEAT-0173: an agent-side withdraw (`cockpit ask --withdraw <card>` or a sidecar route that accepts the asking session's own card) and/or the Decline rule for inferred notes, with tests.
+- [x] Edwin decides between A, B or both. 2026-11-17, in the terminal: "do both A and B for ISS-0331".
+- [x] TASK-0816, under FEAT-0173, done 2026-11-17 ([[CHG-20261117-An-Agent-Takes-Back-An-Out-Of-Date-Question-And-Declining-A-Guessed-Note-Writes-Nothing]]): an agent-side withdraw (`cockpit ask --withdraw <card>` or a sidecar route that accepts the asking session's own card) and/or the Decline rule for inferred notes, with tests.
 - [x] Edwin answered both cards on 2026-11-17. The bar wrote both answers into FEAT-0168; they were moved to the Decision record below the same day, and FEAT-0168 was restored to its previous text.
 
 ## Decision record

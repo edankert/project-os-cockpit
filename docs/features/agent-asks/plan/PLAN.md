@@ -4,7 +4,7 @@ title: "Delivery plan: an agent asks you through the bar"
 status: done
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-11-17
 source: ["[[FEAT-0173-An-Agent-Asks-You-Through-The-Bar]]", "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 implements: ["[[FEAT-0173-An-Agent-Asks-You-Through-The-Bar]]"]
 related: ["[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"]

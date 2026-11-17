@@ -496,16 +496,12 @@ async function barAnswer(verb: string): Promise<void> {
   let said = '';
   try {
     const r = await sidecarPost('/api/cockpit/cards/answer', barAnswerBody(card, barState.draft, verb));
-    const data = await r.json() as { ok?: boolean; error?: string; card?: { status?: string } };
+    const data = await r.json() as { ok?: boolean; error?: string; card?: { status?: string; answer?: { into_note?: boolean } } };
     if (!r.ok || data.ok === false) {
       showStatus(data.error || `The answer was not sent: HTTP ${r.status}`, 'error');
     } else {
       said = queueSaidText(card, verb, barState.draft.option, barState.answers);
-      // A card still open after an answer waits for the agent (an accepted
-      // edit, FEAT-0174): nothing was written into the note.
-      showStatus(verb === 'later' ? 'Put away until the next pause, an hour, or a change to its note'
-        : data.card?.status === 'open' ? `Sent; the card stays until the agent has done it in ${card.note_id}`
-        : `Answered; written into ${card.note_id}`);
+      showStatus(barAnsweredStatus(card.note_id, verb, data.card));
       scheduleHide(3000);
       barState.draft = barEmptyDraft(null);
       barState.draftFor = '';

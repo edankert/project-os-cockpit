@@ -194,6 +194,19 @@ function barAnswerEnabled(card: BarCard, draft: BarDraft, verb: string): boolean
   return draft.parts.length === parts.length && draft.parts.every((p) => p !== null);
 }
 
+/** The status line after an answer the sidecar took. `after` is the card
+ *  the sidecar returned. A card still open waits for the agent (an accepted
+ *  edit, FEAT-0174), so nothing was written into the note yet. A Decline on
+ *  a note the cockpit guessed for a question dialog is not written into it
+ *  (TASK-0816); the sidecar says so with `answer.into_note`. */
+function barAnsweredStatus(noteId: string, verb: string,
+  after: { status?: string; answer?: { into_note?: boolean } } | undefined): string {
+  if (verb === 'later') return 'Put away until the next pause, an hour, or a change to its note';
+  if (after?.status === 'open') return `Sent; the card stays until the agent has done it in ${noteId}`;
+  if (after?.answer?.into_note === false) return `Declined; nothing written into ${noteId}, which was only a guess`;
+  return `Answered; written into ${noteId}`;
+}
+
 /** How long to wait before looking again for a card put away with Later,
  *  from the sidecar's `next_due`, or null for no timer. A second is added:
  *  the sidecar's times are to the second, and a card is due at its time,

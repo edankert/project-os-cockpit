@@ -29,7 +29,7 @@ let bar;
 before(async () => {
   const src = await fs.readFile(path.join(dist, 'answer-bar.js'), 'utf-8');   // fail loudly rather than skip
   bar = new Function(`${src}\nreturn { barQuietHtml, barPromptHtml, barCardHtml, barAnswerBody, barPick, barStarts, barEmptyDraft, barWhere, barRegisterKind, barKind, barLapsedView,
-    barPromptStep, barAnswerEnabled, barOffered, barDueDelay, barQuoteSpans };`)();
+    barPromptStep, barAnswerEnabled, barOffered, barDueDelay, barQuoteSpans, barAnsweredStatus };`)();
 });
 
 const card = {
@@ -250,4 +250,16 @@ test('the lapsed view shows lapsed cards only while nothing else is open', () =>
   assert.deepEqual(meanwhile.cards.map((c) => c.card_id), ['o1']);
   assert.equal(view(true, [], []).show, false, 'nothing lapsed, so there is no view to be in');
   assert.equal(view(false, lapsed, []).cards.length, 0, 'not asked for, so not shown');
+});
+
+test('the status line after an answer says whether it was written into the note (TASK-0816)', () => {
+  assert.equal(bar.barAnsweredStatus('REQ-0109', 'accept', { status: 'answered', answer: { into_note: true } }),
+    'Answered; written into REQ-0109');
+  // A card from before TASK-0816 carries no into_note: it was written.
+  assert.equal(bar.barAnsweredStatus('REQ-0109', 'decline', { status: 'answered', answer: {} }),
+    'Answered; written into REQ-0109');
+  assert.equal(bar.barAnsweredStatus('FEAT-0168', 'decline', { status: 'answered', answer: { into_note: false } }),
+    'Declined; nothing written into FEAT-0168, which was only a guess');
+  assert.match(bar.barAnsweredStatus('REQ-0109', 'accept', { status: 'open' }), /^Sent; the card stays/);
+  assert.match(bar.barAnsweredStatus('REQ-0109', 'later', undefined), /^Put away/);
 });

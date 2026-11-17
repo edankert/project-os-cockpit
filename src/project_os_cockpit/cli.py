@@ -385,8 +385,46 @@ def cmd_ask(args: argparse.Namespace) -> int:
     print(f"cockpit ask: card {card_id} about {card.get('note_id')} is in the bar above the terminal.")
     if not args.wait:
         print("Edwin's answer will arrive as your next prompt and is written into the note. End your turn now.")
+        print(f"If the question goes out of date before he answers, take it back: "
+              f"cockpit withdraw {card_id} --reason \"<why>\"")
         return 0
     return _wait_for_answer(base, card_id)
+
+
+def _withdraw_parser(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> argparse.ArgumentParser:
+    """``cockpit withdraw`` (TASK-0816)."""
+    p = sub.add_parser(
+        "withdraw",
+        help="Take back a card this session asked, because the question no longer applies.",
+        description=(
+            "Close a card your own session filed with cockpit ask or the question dialog, once the "
+            "question no longer applies. The card leaves the bar and nothing is written into its note. "
+            "A card another session asked, one the overview asked, or one already answered is refused."
+        ),
+    )
+    p.add_argument("card_id", help="The card's ID, as cockpit ask or the dialog's message printed it.")
+    p.add_argument("--reason", default="", help="Why the question no longer applies, in one line.")
+    p.add_argument("--session", default=None,
+                   help="The session that asked (default: $CLAUDE_CODE_SESSION_ID).")
+    p.set_defaults(func=cmd_withdraw)
+    return p
+
+
+def cmd_withdraw(args: argparse.Namespace) -> int:
+    """``cockpit withdraw CARD --reason …``: take back this session's card."""
+    session = args.session or os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    base = args.cockpit_url or _default_base_url()
+    status, reply = _post_json(base, "/api/cockpit/cards/withdraw",
+                               {"card_id": args.card_id, "session_id": session, "reason": args.reason})
+    if status == 0:
+        return 1
+    if status >= 400 or not reply.get("ok"):
+        print(f"cockpit withdraw: {reply.get('error') or f'HTTP {status}'}", file=sys.stderr)
+        return 1
+    card = reply.get("card") or {}
+    print(f"cockpit withdraw: card {card.get('card_id')} about {card.get('note_id')} is withdrawn and has "
+          "left the bar. Nothing was written into the note.")
+    return 0
 
 
 def _wait_for_answer(base: str, card_id: str) -> int:
@@ -587,6 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     p_focus.set_defaults(func=cmd_focus)
 
     _ask_parser(sub)
+    _withdraw_parser(sub)
 
     p_state = sub.add_parser(
         "state",

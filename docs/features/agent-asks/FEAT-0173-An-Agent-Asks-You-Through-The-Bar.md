@@ -7,7 +7,7 @@ status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-11-17
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], 'What the agent does', rule 4, D4, round 3 scenario 2"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
@@ -22,6 +22,7 @@ tasks:
   - "[[TASK-0768-The-Rule-For-Asking-Is-Proposed-Upstream-And-The-Acceptance-Check-Is-Written]]"
   - "[[TASK-0789-The-Reviews-Findings-Are-Fixed]]"
   - "[[TASK-0794-What-The-Second-Review-Noticed-Is-Fixed]]"
+  - "[[TASK-0816-An-Agent-Withdraws-An-Out-Of-Date-Question-And-Declining-A-Guessed-Note-Writes-Nothing]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0108-An-Agent-Asks-Through-The-Bar-And-Gets-The-Answer-As-Its-Next-Prompt]]"
@@ -53,6 +54,8 @@ An agent that needs Edwin's judgment asks through the bar, not at the end of its
 - **The answer is sent back** as a prompt to the session that asked. While that session is still running, the answer waits for it and goes to no other session. If that session has ended, the answer goes to the next Claude session started with the cockpit plugin in the project's cockpit terminal, and the note keeps it.
 - **Claude Code's question dialog becomes a card (D4).** In a cockpit terminal the plugin refuses the dialog's tool call, files its questions and options as a card, and tells the agent the answer will come as its next prompt.
 - **One reminder per session.** When a turn ends with a question to Edwin and no card was filed, the plugin tells the agent once.
+- **An agent takes back a question that has gone out of date** (added 2026-11-17, ISS-0331). `cockpit withdraw <card> --reason …` closes a card its own session asked. The card leaves the bar and nothing is written into the note.
+- **Declining a question whose note was guessed writes nothing into that note** (added 2026-11-17, ISS-0331). The question dialog names no note, so the plugin attaches the card to a guessed one; a Decline there would only put an unrelated line in that note's record.
 - **The rule goes upstream.** When to ask and how is proposed to project-os for `tools/instructions/COCKPIT.md`, which is template-owned.
 
 ## Acceptance
@@ -63,6 +66,8 @@ An agent that needs Edwin's judgment asks through the bar, not at the end of its
 - The session that asked receives the answer as its next prompt. If it has ended, the next Claude session started with the cockpit plugin in the project's cockpit terminal receives it. A session started without the plugin, such as one in another terminal, does not: the cockpit cannot type a prompt into it.
 - In a cockpit terminal, Claude Code's question dialog does not appear; a card with the same questions and options appears in the bar, and the agent's next prompt carries the answer.
 - A turn that ends with a question and no card gets one reminder from the plugin, and only one per session.
+- An agent withdraws a card its own session asked, and the card leaves the bar with nothing written into the note. A card another session asked, or one already answered, is refused with the reason.
+- Declining a question-dialog card writes no line into the guessed note, and the agent is told the answer was not written there. Every other answer, and a Decline on a note the agent named, still writes its line.
 
 ## Findings
 
@@ -99,7 +104,7 @@ Noticed, not findings: a narrow race can deliver an answer both to a waiting `co
 
 ## Tasks
 
-TASK-0763 to TASK-0768; the order is in `plan/PLAN.md`.
+TASK-0763 to TASK-0768; the order is in `plan/PLAN.md`. TASK-0816 (2026-11-17) adds withdrawing and the Decline rule for ISS-0331.
 
 ## Decision record
 

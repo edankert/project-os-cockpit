@@ -89,6 +89,10 @@ describe('the dialog becomes a card', () => {
     expect(reason).toContain('card c-7 about REQ-0109')
     expect(reason).toContain('His answer arrives as your next prompt')
     expect(reason).toContain('Do not ask again')
+    // How to take the card back once it is out of date (TASK-0816), and the
+    // sentence TASK-0765's live test needed still comes last.
+    expect(reason).toContain('cockpit withdraw c-7 --reason')
+    expect(String(reason).trim().endsWith('then end your turn.')).toBe(true)
     const [filed] = cardsFiled(s)
     expect(filed?.body).toEqual(expect.objectContaining({
       note: 'REQ-0109',
