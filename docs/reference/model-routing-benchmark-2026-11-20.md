@@ -6,7 +6,7 @@ title: "Model routing benchmark: Opus alone, Fable alone, Fable with sub-agents,
 status: active
 owner: user:edwin
 created: 2026-11-20
-updated: 2026-11-20
+updated: "2026-11-20"
 scope: "project"
 source:
   - "Edwin 2026-11-20: 'I would like to always use Fable as the model to talk to but this is quite expensive, so I would ideally like for Fable then to push any thing that can be handled by another model (the most suitable model for the task) to that model using sub agents.'"
@@ -106,3 +106,9 @@ The estimate made earlier the same day re-priced six weeks of this repository's 
 ## Maintenance
 
 This is a record of one measurement and is not updated. A later measurement gets its own dated note that links back here.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-20 (user:edwin)
+> Which model set-up should the cockpit terminals and project-os use?
+> → Accept — option 1: Build set-up C: Fable in front, with the closer, implementer and scout sub-agents on cheaper models, upstream in project-os, and make Fable the model in cockpit terminals (proposed); Can you implement this fully including the suggested adds and the main vs sub-agent share ...

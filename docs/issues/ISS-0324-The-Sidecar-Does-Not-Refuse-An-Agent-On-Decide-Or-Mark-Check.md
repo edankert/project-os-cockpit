@@ -7,7 +7,7 @@ status: triage
 phase: ""
 owner: user:edwin
 created: 2026-10-15
-updated: 2026-10-15
+updated: "2026-11-20"
 source: ["[[project-os-deck#PHASE-0005]]", "[[project-os-deck#REFERENCE-COCKPIT-ADOPTION]]"]
 reported_by: agent
 question: ""
@@ -31,3 +31,9 @@ project-os-deck refuses any identity that is not `user:` before it sends, so Dec
 ## Source
 
 Requested in [[project-os-deck#REFERENCE-COCKPIT-ADOPTION]], "Requests to the cockpit", 2026-10-14; found by Claude's review of project-os-deck FEAT-0029 against cockpit `ff08a0c`.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-20 (user:edwin)
+> The benchmark left four working fixes for this issue on branches. Take one onto main?
+> → Accept — option 1: Take bench/routing-D-t1 onto main (answers 400, lets a needs-re-run mark through, three commits, no benchmark files) (proposed)
