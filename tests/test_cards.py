@@ -516,7 +516,8 @@ def test_a_shown_card_carries_its_notes_title_and_last_pictures(tmp_path: Path) 
         shown = _showing(port)[0]
         assert shown["note_title"] == "Pro entitlement"
         names = [p["name"] for p in shown["pictures"]]
-        assert names == ["three.png", "four.png", "five.png"], "the last four, each once, and only ones on disk"
+        # A missing file no longer takes one of the four places (review of FEAT-0184).
+        assert names == ["two.jpg", "three.png", "four.png", "five.png"], "the last four on disk, each once"
         assert all(p["url"].startswith("/docs/") for p in shown["pictures"])
     finally:
         httpd.shutdown()
@@ -526,6 +527,9 @@ def test_note_pictures_reads_embeds_and_markdown_images() -> None:
     body = ('![[a.png]] ![[b.png|200]] ![x](c/d.png "a plate") ![[a.png]] ![z](https://h/x.png) [[not-an-image]] '
             "![[e.png#right]] ![[f.png]]")
     assert cards_mod.note_pictures(body) == ["b.png", "c/d.png", "e.png", "f.png"], "the last four, each once"
+    # A note embed is not a picture, and a path with spaces in <> is one (review of FEAT-0184).
+    assert cards_mod.note_pictures("![[REQ-0001]] ![p](<my plate.png>) ![[g.JPG]]") == ["my plate.png", "g.JPG"]
+    assert len(cards_mod.note_pictures(body, limit=None)) == 5
 
 
 def test_the_preview_is_the_message_the_answer_sends_and_stores_nothing(sidecar) -> None:
@@ -540,7 +544,9 @@ def test_the_preview_is_the_message_the_answer_sends_and_stores_nothing(sidecar)
     draft = {"card_id": card["card_id"], "verb": "accept", "parts": [{"option": 2, "text": "the left horn is low"}, None]}
     status, body = _post(port, "/api/cockpit/cards/preview", draft, SECRET)
     assert status == 200, body
-    assert body["text"].startswith(f"Edwin answered your card in the cockpit about REQ-0109 (card {card['card_id']})")
+    # No session is running here, so the answer would wait for the next one,
+    # and the preview says what that session is sent (review of FEAT-0184).
+    assert body["text"].startswith("Edwin answered a card an earlier session in this project filed in the cockpit about REQ-0109")
     assert "1. Horns? → Not yet — the left horn is low" in body["text"]
     assert "2. Commit? → (not answered yet)" in body["text"]
     assert _showing(port)[0]["status"] == "open", "a preview answered the card"
@@ -549,5 +555,27 @@ def test_the_preview_is_the_message_the_answer_sends_and_stores_nothing(sidecar)
     draft["parts"][1] = {"option": 1, "text": ""}
     preview = _post(port, "/api/cockpit/cards/preview", draft, SECRET)[1]["text"]
     sent = _post(port, "/api/cockpit/cards/answer", draft, SECRET)[1]["card"]
-    assert preview == cards_mod.delivery_text(sent)
+    assert preview == cards_mod.delivery_text(sent, to_session="the next session")
     assert _post(port, "/api/cockpit/cards/preview", {"card_id": "nope"}, SECRET)[0] == 404
+
+
+def test_the_preview_says_what_a_later_session_and_an_overturned_lapse_are_sent() -> None:
+    """The independent review of FEAT-0184 found two cases where "What the
+    agent receives" differed from the message sent: the asking session has
+    ended, and a lapsed card is overturned. The preview now takes the same
+    path as the answer in both."""
+    card = {"card_id": "c1", "note_id": "REQ-1", "title": "Ship it?", "kind": "question",
+            "session_id": "s-old", "options": ["Yes", "No"], "parts": [], "status": "open"}
+    later = cards_mod.preview_text(card, verb="accept", option=1, by="user:edwin", to_session="(the next session)")
+    assert later.startswith("Edwin answered a card an earlier session in this project filed")
+    assert later == cards_mod.delivery_text({**card, "answer": {"verb": "accept", "option": 1, "text": "", "parts": [],
+                                                                 "by": "user:edwin", "into_note": True}},
+                                            to_session="s-new")
+    lapsed = {**card, "status": "lapsed", "lapse": {"delivery_text": "Assumed yes."},
+              "delivery": {"state": "sent", "session": "s-old"}}
+    preview = cards_mod.preview_text(lapsed, verb="accept", option=2, by="user:edwin")
+    store_copy = {**lapsed, "lapse": cards_mod.lapse_told(lapsed),
+                  "answer": {"verb": "accept", "option": 2, "text": "", "parts": [], "by": "user:edwin"}}
+    store_copy["answer"]["into_note"] = cards_mod.goes_into_note(store_copy)
+    assert preview == cards_mod.delivery_text(store_copy)
+    assert "which was sent to you" in preview

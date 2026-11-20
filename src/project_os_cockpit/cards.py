@@ -402,15 +402,7 @@ class CardStore:
                 if verb in ("change", "reply") and not _text(text) and not answers:
                     raise CardError(f"{verb.capitalize()} needs words: what to change, or the reply")
                 if overturning:
-                    # Whether the lapse's message had reached a session, and
-                    # which, before this answer replaces its delivery: the
-                    # answer's message says so (TASK-0797). Sent, or read by
-                    # the waiting `cockpit ask --wait`, counts as told.
-                    sent = item.get("delivery") or {}
-                    told = sent.get("state") in ("sent", "not-sent")
-                    item["lapse"] = {**item["lapse"], "told": told,
-                                     "told_session": (str(sent.get("session") or item.get("session_id") or "")
-                                                      if told else "")}
+                    item["lapse"] = lapse_told(item)
                 item["status"] = "answered"
                 item["answer"] = {
                     "verb": verb, "option": chosen, "text": _text(text),
@@ -555,22 +547,28 @@ class CardStore:
 
 #: An image the note shows: an Obsidian embed, ``![[plate.png]]``, or a
 #: Markdown image, ``![alt](path)``.
-_PICTURE = re.compile(r"!\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]|!\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+_PICTURE = re.compile(r"!\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]|!\[[^\]]*\]\((?:<([^>]+)>|([^)\s]+))(?:\s+\"[^\"]*\")?\)")
 #: How many of a note's pictures the bar shows beside its question: the last
 #: ones, as a note adds its newest pictures at the end.
 CARD_PICTURES = 4
 
 
-def note_pictures(body: str) -> list[str]:
-    """The image targets a note's body shows, last `CARD_PICTURES` of them,
-    each once, in the order they appear. The bar shows them as thumbnails
-    beside a question about the note (2026-11-20)."""
+#: What counts as a picture: an embed of another note (`![[REQ-0001]]`) is
+#: not one (found by the independent review of FEAT-0184).
+_PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".bmp")
+
+
+def note_pictures(body: str, limit: int | None = CARD_PICTURES) -> list[str]:
+    """The image targets a note's body shows, each once, in the order they
+    appear; the last `limit` of them, or all with `limit=None`. The bar shows
+    them as thumbnails beside a question about the note (2026-11-20)."""
     seen: list[str] = []
     for m in _PICTURE.finditer(body or ""):
-        target = (m.group(1) or m.group(2) or "").strip()
-        if target and not target.startswith(("http://", "https://", "data:")) and target not in seen:
+        target = (m.group(1) or m.group(2) or m.group(3) or "").strip()
+        if (target and not target.startswith(("http://", "https://", "data:"))
+                and target.lower().endswith(_PICTURE_SUFFIXES) and target not in seen):
             seen.append(target)
-    return seen[-CARD_PICTURES:]
+    return seen if limit is None else seen[-limit:]
 
 
 def note_was_guessed(card: dict[str, Any]) -> bool:
@@ -618,13 +616,31 @@ def answer_words(card: dict[str, Any]) -> str:
     return f"{label}" + (f" — {'; '.join(pieces)}" if pieces else "")
 
 
+def lapse_told(item: dict[str, Any]) -> dict[str, Any]:
+    """The lapse of a card being overturned, with whether its message had
+    reached a session, and which, before the answer replaces its delivery:
+    the answer's message says so (TASK-0797). Sent, or read by the waiting
+    `cockpit ask --wait`, counts as told. `CardStore.answer` and
+    `preview_text` both use it, so the preview says what is sent."""
+    sent = item.get("delivery") or {}
+    told = sent.get("state") in ("sent", "not-sent")
+    return {**(item.get("lapse") or {}), "told": told,
+            "told_session": (str(sent.get("session") or item.get("session_id") or "") if told else "")}
+
+
 def preview_text(card: dict[str, Any], *, verb: str, option: Any = None, text: str = "",
-                 parts: Any = None, by: str) -> str:
+                 parts: Any = None, by: str, to_session: str | None = None) -> str:
     """What the agent would be sent if Edwin answered `card` this way now, for
     the bar's "What the agent receives" box (FEAT-0184, TASK-0820). Built by
     `delivery_text` from a copy, so the box and the message cannot differ.
     Nothing is stored or checked: a question not answered yet reads "(not
-    answered yet)" instead of refusing the whole preview."""
+    answered yet)" instead of refusing the whole preview.
+
+    `to_session` is who would receive it, as `delivery_text` takes it: the
+    caller passes another session's ID when the asking session has ended, so
+    the preview opens as a later session's message does. A lapsed card being
+    overturned gets the same lapse record the answer writes (both found by
+    the independent review of FEAT-0184)."""
     verb = _text(verb, 20).lower() or "accept"
     if verb not in VERBS:
         raise CardError(f"{verb!r} is not an answer; one of {', '.join(VERBS)}")
@@ -649,8 +665,10 @@ def preview_text(card: dict[str, Any], *, verb: str, option: Any = None, text: s
             answers.append({"option": opt, "text": words if (opt or words) else "(not answered yet)"})
     draft = {**card, "answer": {"verb": verb, "option": number(option, card.get("options") or []),
                                 "text": _text(text), "parts": answers, "by": by}}
+    if card.get("status") == "lapsed" and card.get("lapse") and not card.get("answer"):
+        draft["lapse"] = lapse_told(card)
     draft["answer"]["into_note"] = goes_into_note(draft)
-    return delivery_text(draft)
+    return delivery_text(draft, to_session=to_session)
 
 
 def _replaces_lapse(card: dict[str, Any], to_session: str | None, earlier: bool) -> str:

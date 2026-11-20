@@ -357,4 +357,17 @@ test('a question card shows the dialog\'s short names, the note\'s title and its
   // A long sentence with a colon far in is one label, not split.
   const long = 'Commit and push all of it now so that GitHub has a copy, including the pictures: they are small';
   assert.deepEqual(JSON.parse(JSON.stringify(bar.barSplitOption(long))), { label: long, desc: '', mark: '' });
+  // "(Recommended)" ends the label even when the label has a colon, and a
+  // description that quotes it keeps the words (review of FEAT-0184).
+  const split = (o) => JSON.parse(JSON.stringify(bar.barSplitOption(o)));
+  assert.deepEqual(split('Option B: strict (Recommended): Turns on the strict parser'),
+    { label: 'Option B: strict', desc: 'Turns on the strict parser', mark: 'recommended' });
+  assert.deepEqual(split('Keep: the dialog marks one "(Recommended)" option and this quotes it'),
+    { label: 'Keep', desc: 'the dialog marks one "(Recommended)" option and this quotes it', mark: '' });
+  assert.deepEqual(split('Build it all (proposed)'), { label: 'Build it all', desc: '', mark: 'proposed' });
+  // A Decline before every question is answered carries the notes typed so far.
+  const two = { ...dialog, card_id: 'c2' };
+  const noted = bar.barSetNote(two, bar.barEmptyDraft(two), 'the premise is wrong');
+  assert.deepEqual(JSON.parse(JSON.stringify(bar.barAnswerBody(two, noted, 'decline'))),
+    { card_id: 'c2', verb: 'decline', text: 'Question 1: the premise is wrong' }, 'Decline dropped the note');
 });

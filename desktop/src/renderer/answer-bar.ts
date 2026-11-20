@@ -104,8 +104,14 @@ function barKind(card: BarCard | null): BarKind {
  *  has a note box under each of its questions, which takes the place of
  *  Change and Reply on it (the bar's redesign, 2026-11-20). */
 function barIsQuestion(card: BarCard | null): boolean {
-  return !!card && !BAR_KINDS[card.kind];
+  return !!card && !BAR_KINDS[card.kind] && !BAR_PLAIN_KINDS.has(card.kind);
 }
+
+/** Kinds the sidecar answers itself but the bar draws with the plain card
+ *  and all five answers. An issue at triage keeps Change and Reply: they
+ *  send words to the session without moving the issue (`card_triage.py`).
+ *  The independent review of FEAT-0184 found it drawn as a question. */
+const BAR_PLAIN_KINDS: ReadonlySet<string> = new Set(['triage']);
 
 /** Whether an option asks for words in the note box: the agent's question
  *  dialog has a notes field, and its options say "say in the note field". */
@@ -409,8 +415,15 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
 function barSplitOption(o: string): { label: string; desc: string; mark: string } {
   let text = o;
   let mark = '';
-  const marked = /\s*\((Recommended|proposed)\)/i.exec(text);
-  if (marked) { mark = marked[1].toLowerCase() === 'proposed' ? 'proposed' : 'recommended'; text = text.replace(marked[0], ''); }
+  // Claude Code's dialog ends a label with "(Recommended)", and the plugin
+  // joins "label: description", so the words followed by ": " or the end
+  // mark where the label stops, even when the label has a colon of its own.
+  // Quoted inside a description they are left alone (review of FEAT-0184).
+  const marked = /\s*\((Recommended|proposed)\)(: |$)/i.exec(text);
+  if (marked) {
+    mark = marked[1].toLowerCase() === 'proposed' ? 'proposed' : 'recommended';
+    return { label: text.slice(0, marked.index).trim(), desc: text.slice(marked.index + marked[0].length).trim(), mark };
+  }
   const at = text.indexOf(': ');
   if (at > 0 && at <= 60) return { label: text.slice(0, at).trim(), desc: text.slice(at + 2).trim(), mark };
   return { label: text.trim(), desc: '', mark };
@@ -550,6 +563,13 @@ function barAnswerBody(card: BarCard, draft: BarDraft, verb: string): Record<str
       body.parts = draft.parts.map((p) => p ?? { option: null, text: '' });
     } else if (draft.parts.every((p) => p !== null)) {
       body.parts = draft.parts;
+    } else if (verb === 'decline' && !draft.text.trim()) {
+      // A Decline before every question is answered goes as one answer for
+      // the whole card, so the notes typed so far travel as its words.
+      // Without this Edwin's reason was dropped (review of FEAT-0184).
+      const notes = draft.parts.map((p, k) => (p?.text?.trim() ? `Question ${k + 1}: ${p.text.trim()}` : ''))
+        .filter(Boolean);
+      if (notes.length) body.text = notes.join('\n');
     }
   } else if (draft.option) {
     body.option = draft.option;
@@ -562,7 +582,8 @@ function barAnswerBody(card: BarCard, draft: BarDraft, verb: string): Record<str
 }
 
 /** Pick an option on the card on screen. With several questions it answers
- *  the current one and moves to the next unanswered. */
+ *  the current one and stays on it, so a note can follow; ↓, Next or the
+ *  list moves on (2026-11-20). */
 function barPick(card: BarCard, draft: BarDraft, n: number): BarDraft {
   const parts = card.parts ?? [];
   if (!parts.length) {

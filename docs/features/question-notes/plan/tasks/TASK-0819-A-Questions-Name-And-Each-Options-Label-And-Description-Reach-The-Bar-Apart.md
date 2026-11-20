@@ -34,7 +34,7 @@ The sidecar fills `choices` when the card is filed, so every reader sees the sam
 
 - An option may arrive as a string, the old way, or as `{label, description}`. A string becomes `{label: <the string>, description: ""}`. The matching `options` entry stays "label: description", as today.
 - `recommended` is true when the label ends with "(Recommended)", Claude Code's convention. Those words are removed from the label.
-- `asks_note` is true when the label or description asks for a note. The first rule is the redesign's: the words "note field", "say in the note" or "describe", ignoring case.
+- `asks_note` is true when the label or description asks for a note. The first rule is the redesign's: the words "note field", "say in the note" or "describe", ignoring case. *As built, the rule is narrower: "note field" or "note box" only (see the Outcome).*
 
 ## Definition of Done
 
@@ -56,7 +56,7 @@ The sidecar fills `choices` when the card is filed, so every reader sees the sam
 - **Parallel fields rather than options as objects.** Turning `options` into objects would break every reader at once, including Deck, which reads the sidecar's cards. Adding `choices` beside it breaks none.
 - **The `asks_note` rule is a first guess.** It is the regular expression the redesign's mock used. If it marks the wrong options in real cards, widen or narrow it; it lives in one place, in the sidecar.
 - **`cockpit ask` keeps `--option` as text.** Giving it a separate description flag is not part of this task.
-- **Older sessions.** A Claude session started before the plugin is rebuilt and reinstalled keeps sending joined strings. Its cards show no header, and each option shows as a label with no description.
+- **Older sessions.** A Claude session started before the plugin is rebuilt and reinstalled keeps sending joined strings. Its cards show no header, but each option still shows its label and description apart, because the bar splits "label: description" itself (see the Outcome).
 - Files: `desktop/plugin/claude-code/hooks/register.ts` and its tests, `src/project_os_cockpit/cards.py` and its tests.
 
 ## Outcome (2026-11-20)

@@ -27,10 +27,12 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: model:claude-opus-5-5
+review_date: 2026-11-20
+review_verdict: changes-requested
+review_round: 1
+review_response: "All findings of both reviewers applied on 2026-11-20; see Review, round 1."
+review_response_date: 2026-11-20
 related:
   - "[[FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer]]"
   - "[[FEAT-0173-An-Agent-Asks-You-Through-The-Bar]]"
@@ -54,7 +56,7 @@ In order of delivery (`plan/PLAN.md`):
 
 1. **A note box under every question, and picking an option stays on that question** ([[TASK-0817-Every-Question-On-A-Card-Has-A-Note-Box-And-Picking-An-Option-Stays-On-It|TASK-0817]]). The sidecar already accepts a note per question (`parts[k].text`) and sends it to the agent. Only the bar is missing it.
 2. **Two defects in the sidecar's card code** ([[TASK-0818-A-Whole-Card-Note-Reaches-The-Agent-And-A-Long-Option-Ends-With-An-Ellipsis|TASK-0818]]). A Reply's text on a several-question card is stored but never reaches the agent. An option longer than 200 characters is cut with no sign that it was cut; 50 of 417 options across the fleet are.
-3. **The plugin keeps each question's short name and each option's label and description apart** ([[TASK-0819-A-Questions-Name-And-Each-Options-Label-And-Description-Reach-The-Bar-Apart|TASK-0819]]). Today it joins label and description into one string and drops the dialog's `header`.
+3. **The plugin keeps each question's short name** ([[TASK-0819-A-Questions-Name-And-Each-Options-Label-And-Description-Reach-The-Bar-Apart|TASK-0819]]). It used to drop the dialog's `header`. *As built (2026-11-20):* each option still arrives as one "label: description" string, and the bar splits it. A label Claude Code marks "(Recommended)" is split there, even when it has a colon of its own. Otherwise the split is at the first ": " within 60 characters. TASK-0819's Outcome says why no separate field was added.
 4. **The question card's new layout** ([[TASK-0820-A-Question-Card-Shows-A-Question-List-The-Current-Question-And-What-The-Agent-Receives|TASK-0820]]), as drawn in the accepted redesign.
 5. **The quiet bar's new layout** ([[TASK-0821-The-Quiet-Bar-Says-What-The-Session-Is-On-And-What-Waits-Elsewhere|TASK-0821]]).
 6. **The capability register and the tests** ([[TASK-0822-The-Register-Rows-And-The-Tests-For-The-Redesigned-Bar|TASK-0822]]).
@@ -97,6 +99,19 @@ On 2026-11-20, on the working tree before commit:
 - `cd desktop && node --test tests/*.test.mjs`: 535 passed. One run had a failure in `tests/shell-secret.test.mjs`, a port test that passed three times on its own; it is a timing race when every test file runs at once, not this change.
 - `cd desktop && ~/.local/bin/claude plugin test plugin/claude-code`: 83 passed.
 - The redesigned card and the quiet line were drawn in headless Chrome from Man on spacehopper's real card, at 1,100 and 760 pixels wide, and compared with the design.
+
+## Review, round 1 (2026-11-20)
+
+Two independent reviewers read `review-packet.py FEAT-0184` from a clean context. Both asked for changes. Both were the same model as the author, which ADR-0013 allows. Every finding was applied the same day:
+
+- **An issue at triage lost Change and Reply** (reviewer A). The bar drew any card kind without a drawing of its own as a question, and triage has none. Triage cards are drawn as before with all five answers again, and the sitting test checks that Change and Reply are there.
+- **The preview differed from the message sent in two cases** (reviewer B). When the asking session has ended, the next session's message says the card was an earlier session's. When a lapsed card is overturned, the message says whether the lapse had been sent. The preview route now asks the same questions as the answer does (`lapse_told`, and `to_session` when the asker is not running). There is a test for each case.
+- **Decline dropped the notes** on a card where not every question had an answer (reviewer B). The bar now sends those notes as the Decline's words, each starting with its question's number.
+- **Scope item 3 described a plugin change that was not built** (both). It is reworded above. The pill is now taken only from the end of a label, so a description that quotes "(Recommended)" keeps those words, and a label with its own colon is split correctly.
+- **Pictures** (both, as observations). An embed of another note is no longer taken for a picture, and a path written in `<…>` with spaces is read. All pictures are checked on disk before the last four are taken, so a missing file no longer uses a place.
+- **Not changed.** Reviewer B noted that `cockpit withdraw` blames an old sidecar for any bare 404, including from a wrong `--cockpit-url`. The message names the likely cause, and a wrong URL fails earlier on most machines. A question's short name is cut at 40 characters without "…"; Claude Code's own limit is 12.
+
+Tests after the fixes: card, withdraw, lapse and remote-refusal tests 99 passed; desktop 535 passed.
 
 ## Findings
 

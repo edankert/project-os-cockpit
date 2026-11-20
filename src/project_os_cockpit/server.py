@@ -3217,10 +3217,13 @@ def _make_handler(
             if record is None:
                 return card
             pictures = []
-            for target in cards_mod.note_pictures(record.body):
+            # Every picture is resolved first, so one missing file does not
+            # take a slot from a picture that exists (review of FEAT-0184).
+            for target in cards_mod.note_pictures(record.body, limit=None):
                 url = index.resolve_asset(target, path)
                 if url:
                     pictures.append({"url": url, "name": target.rsplit("/", 1)[-1]})
+            pictures = pictures[-cards_mod.CARD_PICTURES:]
             return {**card, "note_title": record.title or "", "pictures": pictures}
 
         def _publish_card(self, card: dict[str, Any]) -> None:
@@ -3343,10 +3346,17 @@ def _make_handler(
                 self._respond_json({"ok": False, "error": f"no card {body.get('card_id')!r}"},
                                    status=HTTPStatus.NOT_FOUND)
                 return
+            # The asking session gets the answer while it runs; once it has
+            # ended, the next session does, and is told the card was an
+            # earlier session's (`_send_answer_locked`, `_give_waiting_locked`).
+            asker = card.get("session_id") or ""
+            live = asker and any(s.get("session_id") == asker and s.get("live")
+                                 for s in tracker.sessions_payload())
             try:
                 text = cards_mod.preview_text(
                     card, verb=str(body.get("verb") or "accept"), option=body.get("option"),
-                    text=str(body.get("text") or ""), parts=body.get("parts"), by=self._who(None))
+                    text=str(body.get("text") or ""), parts=body.get("parts"), by=self._who(None),
+                    to_session=None if live else "(the next session)")
             except cards_mod.CardError as exc:
                 self._respond_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
                 return
