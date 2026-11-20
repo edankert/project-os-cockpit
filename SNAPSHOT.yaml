@@ -119,7 +119,8 @@ focus:
   # 2026-11-20: Edwin: "Build it all, starting with the note box" (card b25f0d984cd1, option 1). PHASE-047 reopens as the bar's home; FEAT-0184 is doing and TASK-0817 (a note box under every question) starts now. FEAT-0168 in PHASE-045 is unchanged.
   # 2026-11-20: all FEAT-0184 code is built. TASK-0818, TASK-0819 and TASK-0823 are done; TASK-0817, TASK-0820 and TASK-0821 stay doing until Edwin walks TST-0115 (VERIFY-ACCEPTANCE); TASK-0822 waits on its agent pre-walk.
   # 2026-11-20, afternoon: Edwin: "do the next steps" after the Code Mode start test. The measured comparison is done (FEAT-0185, Why). TASK-0824 (FEAT-0185, PHASE-046) turns Code Mode on in cockpit terminals; RISK-0017 records the resume hazard. FEAT-0184 still waits on Edwin's walk of TST-0115.
-  task: "TASK-0824"
+  # 2026-11-20, afternoon, close: TASK-0824 is done (CHG-20261120-Claude-Sessions-In-Cockpit-Terminals-Start-In-Code-Mode). FEAT-0185 is at review while two independent reviewers run. Focus returns to FEAT-0184, which waits on Edwin's walk of TST-0115.
+  task: "TASK-0822"
   # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
@@ -134,8 +135,8 @@ focus:
   # TASK-0630 is also adding build identity and an optional PNG attachment at authored evidence prompts. The existing note attachment endpoint stores the PNG under the affected check.
   # 2026-10-14, late: focus moves to FEAT-0157 (Edwin: "Can we first implement the rest of the features in this phase and then test!"). FEAT-0159 stays doing, waiting on TST-0096 step 9 and its review. FEAT-0157 waits on project-os-dev FEAT-0041 TASK-0198 for its line segment; TASK-0671, TASK-0672 and TASK-0675 can be built before that.
   # 2026-10-24: Edwin does not want the project facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, made taller to show a test run in progress and CI. FEAT-0162 plans the move; Edwin answered question 1 ('hide the whole line in cockpit terminals'); the tasks wait on questions 2 and 3 (FEAT-0162, Open questions). FEAT-0157 is narrowed by it.
-  feature: "FEAT-0185"
-  phase: "PHASE-046"
+  feature: "FEAT-0184"
+  phase: "PHASE-047"
   issue: ""
   # 2026-10-29: Edwin set the goal "implement and test" PHASE-047 (DES-0018) fully. Focus moves to FEAT-0170 / TASK-0753; FEAT-0167 stays doing.
   # 2026-10-29, later: FEAT-0170 is built and FEAT-0171 waits on its TST-0107 walk. Focus moves to FEAT-0172 / TASK-0756: the bar's card store and the bar itself were written before they had a task. TASK-0756 to TASK-0759 record what is built (doing); TASK-0760 to TASK-0762 are what remains. FEAT-0173 to FEAT-0178 are broken into TASK-0763 to TASK-0783 (backlog).
