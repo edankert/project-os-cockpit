@@ -81,6 +81,18 @@ interface WkSession {
   agents?: WkAgent[];
   agents_done?: WkAgent[];
   on?: WkOn | null; squares?: WkSquare[];
+  /** Absent from a sidecar older than the split, and before the first turn. */
+  share?: WkShare | null;
+}
+/** One model's part of a session's estimated cost; `agents` is how many
+ *  sub-agents ran on it, given on the sub-agents' rows only. */
+interface WkShareModel { model: string | null; cost_usd: number; agents?: number }
+/** The session's estimated cost split between the main session and every
+ *  sub-agent it ran, by model, read by the sidecar from the transcripts at
+ *  list prices (`agent_meters.share`). The cards work out the percentages. */
+interface WkShare {
+  main: { cost_usd: number; by_model: WkShareModel[] };
+  agents: { count: number; cost_usd: number; by_model: WkShareModel[] };
 }
 /** A permission prompt held for a worker (FEAT-0159). No `agent_id` is main's. */
 interface WkHeld { session_id?: string; agent_id?: string; tool: string }
@@ -109,6 +121,11 @@ interface WkCard {
   costTitle: string;
   /** The cache reading `cacheBadge` reads, for the session or the agent. */
   cache: object | null;
+  /** Main's card only: how the session's cost splits between main and its
+   *  sub-agents, `main 71% · sub-agents 29% (Opus 21%, Sonnet 8%)`, and the
+   *  amounts on hover; '' when the sidecar sent no split, and on an agent's. */
+  share: string;
+  shareTitle: string;
   /** Line 2. `held` paints it red and outlines the card. */
   doing: string;
   doingTitle: string;
@@ -343,6 +360,75 @@ function workerCardsSidecarTooOld(snap: object | null | undefined): boolean {
   return !!snap && !('now' in snap);
 }
 
+/** Whole percentages of `values` that sum to 100: each rounded down, and
+ *  the points left over given to the largest remainders. */
+function wkPercentages(values: number[]): number[] {
+  const total = values.reduce((s, v) => s + v, 0);
+  if (!(total > 0)) return values.map(() => 0);
+  const exact = values.map((v) => (100 * v) / total);
+  const out = exact.map(Math.floor);
+  let left = 100 - out.reduce((s, v) => s + v, 0);
+  const order = exact.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+/** An estimate as the cards write one: `~$1.60`. */
+function wkEstimate(usd: number): string {
+  return `~$${(usd || 0).toFixed(2)}`;
+}
+
+/** The line under main's line 2 and its tooltip: how the session's estimated
+ *  cost splits between the main session and its sub-agents. The line names
+ *  each model family once, leaving out one that rounds to 0%; the tooltip
+ *  names every model with its amount. Null with no split, or nothing spent. */
+function workerShareLine(share: WkShare | null | undefined): { text: string; title: string } | null {
+  if (!share || !share.main || !share.agents) return null;
+  const mainCost = Math.max(0, share.main.cost_usd || 0);
+  const agentRows = share.agents.by_model ?? [];
+  const families: { name: string; cost: number }[] = [];
+  for (const row of agentRows) {
+    const name = (modelName(row.model) || 'other').split(' ')[0];
+    const at = families.find((f) => f.name === name);
+    if (at) at.cost += Math.max(0, row.cost_usd || 0);
+    else families.push({ name, cost: Math.max(0, row.cost_usd || 0) });
+  }
+  families.sort((a, b) => b.cost - a.cost);
+  const total = mainCost + families.reduce((s, f) => s + f.cost, 0);
+  if (!(total > 0)) return null;
+  const pcts = wkPercentages([mainCost, ...families.map((f) => f.cost)]);
+  const count = share.agents.count || 0;
+  let text: string;
+  if (count === 0) {
+    text = `main ${pcts[0]}% · no sub-agents`;
+  } else {
+    const parts = families.map((f, i) => ({ name: f.name, pct: pcts[i + 1] })).filter((p) => p.pct > 0);
+    const named = parts.length ? ` (${parts.map((p) => `${p.name} ${p.pct}%`).join(', ')})` : '';
+    text = `main ${pcts[0]}% · sub-agents ${100 - pcts[0]}%${named}`;
+  }
+  const label = (model: string | null): string => modelName(model) || 'an unnamed model';
+  const mainRows = share.main.by_model ?? [];
+  const mainModels = mainRows.length === 1
+    ? ` (${label(mainRows[0].model)})`
+    : mainRows.length > 1
+      ? ` (${mainRows.map((r) => `${label(r.model)} ${wkEstimate(r.cost_usd)}`).join(', ')})`
+      : '';
+  const each = agentRows.length
+    ? ` (${agentRows.map((r) => `${label(r.model)} ${wkEstimate(r.cost_usd)} in ${r.agents ?? 0}`).join(', ')})`
+    : '';
+  const agentsPart = count === 0
+    ? 'No sub-agents so far.'
+    : `${count} sub-agent${count === 1 ? '' : 's'}: ${wkEstimate(share.agents.cost_usd)}${each}.`;
+  return {
+    text,
+    title: `Estimated at list prices from the transcripts. Main session: ${wkEstimate(mainCost)}${mainModels}. ${agentsPart}`,
+  };
+}
+
 function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | null, nowMs: number): WkCard {
   const m = a.meters ?? null;
   const pct = m && typeof m.context_pct === 'number' ? m.context_pct : null;
@@ -360,6 +446,7 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
     cost: m ? `~$${m.cost_usd.toFixed(2)}` : '',
     costTitle: "This agent's cost so far, estimated from its transcript's token counts and a price table that drifts.",
     cache: m?.cache ?? null,
+    share: '', shareTitle: '',
     doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: a.squares ?? [], on: a.on?.id ?? '', phase: a.on?.phase ?? '',
     onType: a.on?.type ?? '', onTitle: a.on?.title ?? '', onRel: a.on?.rel ?? null,
@@ -392,6 +479,7 @@ function workerCards(
   const pct = typeof cost?.used_percentage === 'number' ? Math.round(cost.used_percentage) : null;
   const model = modelName(session.model);
   const doing = doingLine({ held: heldFor(null), done: false, running: session.running, state: session.state, main: true }, nowMs);
+  const split = workerShareLine(session.share);
   const main: WkCard = {
     key: 'main', name: 'main', colour: 'main', main: true, done: false,
     model,
@@ -402,6 +490,7 @@ function workerCards(
     cost: typeof cost?.total_cost_usd === 'number' ? `$${cost.total_cost_usd.toFixed(2)}` : '',
     costTitle: "The session's cost so far, as Claude Code's statusline reports it.",
     cache,
+    share: split?.text ?? '', shareTitle: split?.title ?? '',
     doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: session.squares ?? [], on: session.on?.id ?? '', phase: session.on?.phase ?? '',
     onType: session.on?.type ?? '', onTitle: session.on?.title ?? '', onRel: session.on?.rel ?? null,

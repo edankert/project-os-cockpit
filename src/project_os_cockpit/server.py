@@ -4851,7 +4851,9 @@ def _make_handler(
             out of ``/api/cockpit/sessions`` for the same reason.
             ``next_worker`` is the worker the focus item's lifecycle calls for
             next, with what it will do and what it waits for, or null
-            (``next_worker.py``, TASK-0706).
+            (``next_worker.py``, TASK-0706). The session carries ``share``,
+            its estimated cost split between the main session and every
+            sub-agent it ran, by model (``agent_meters.share``).
             """
             snap = state.snapshot()
             snap.update(tracker.snapshot())

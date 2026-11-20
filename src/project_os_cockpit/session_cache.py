@@ -6,7 +6,7 @@ FEAT-0020. Neither answers the question that actually drives the next
 turn's bill: **what does the conversation weigh, and is the cache behind
 it still warm?** ``ctx %`` is fill against the context window; the dollar
 figure is spend to date. The next turn's input cost is the prefix weight
-multiplied by either the cache-read rate (0.1x) or the cache-write rate
+multiplied by either the cache-read rate (0.1x, and 0.025x on Fable 5.2) or the cache-write rate
 (2x on the 1-hour TTL these sessions use) — a 20x swing that nothing
 surfaces.
 
@@ -48,6 +48,7 @@ import datetime as _dt
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Iterator
 
@@ -85,23 +86,67 @@ MODEL_SWITCH_NOTICE_SECONDS = 15 * 60
 TTL_1H = 3600
 TTL_5M = 300
 
-# Cache-write premium over base input, by TTL, and the read discount.
+# Cache-write premium over base input, by TTL, and the read discount a
+# model the table below does not name gets.
 WRITE_MULT_1H = 2.0
 WRITE_MULT_5M = 1.25
 READ_MULT = 0.1
-# Output over base input. The same for every family in the table below.
+# Output over base input. The same for every model in the table below.
 OUTPUT_MULT = 5.0
 
-# Base input $/MTok by model family. Drifts — every figure derived from
-# it is an estimate and must be rendered as one.
-_PRICE_PER_MTOK: tuple[tuple[str, float], ...] = (
-    ("fable", 10.0),
-    ("mythos", 10.0),
-    ("opus", 5.0),
-    ("sonnet", 3.0),
-    ("haiku", 1.0),
+
+@dataclass(frozen=True)
+class ModelPrice:
+    """One row of the price table: what a model charges per million tokens.
+
+    ``key`` is matched inside the model id and must not be followed by a
+    digit, so ``fable-5-2`` does not claim a dated ``fable-5-20…`` id.
+    ``read_mult`` is a cache read over base input. A model whose price rises
+    with the prompt's size gives ``long_from`` (prompt tokens) and
+    ``long_input``, the base input price above it."""
+
+    key: str
+    input: float
+    read_mult: float = READ_MULT
+    long_from: int | None = None
+    long_input: float | None = None
+
+
+# List prices in $ per million tokens, read on 2026-11-20 from the
+# claude-api skill's shared/models.md and shared/prompt-caching.md. They
+# drift: every figure derived from them is an estimate and must be rendered
+# as one. Output is 5x input and cache writes are 1.25x (5 minutes) and 2x
+# (1 hour) on every row. The most specific key wins (``fable-5-2`` before
+# ``fable-5`` before ``fable``); the family rows at the end price a model
+# the table does not name.
+_MODEL_PRICES: tuple[ModelPrice, ...] = (
+    ModelPrice("fable-5-2", 8.0, 0.025),     # $8 / $40, reads $0.20
+    ModelPrice("mythos-5-2", 8.0, 0.025),
+    ModelPrice("fable-5-1", 10.0, 0.025),    # $10 / $50, reads $0.25
+    ModelPrice("mythos-5-1", 10.0, 0.025),
+    ModelPrice("fable-5", 10.0, 0.1),        # $10 / $50, reads $1
+    ModelPrice("mythos-5", 10.0, 0.1),
+    ModelPrice("opus-5-5", 4.0, 0.05),       # $4 / $20, reads $0.20
+    ModelPrice("opus-5", 5.0, 0.1),          # $5 / $25
+    ModelPrice("opus-4-8", 5.0, 0.1),        # $5 / $25
+    ModelPrice("sonnet-5-5", 2.0, 0.05),     # $2 / $10, reads $0.10
+    ModelPrice("sonnet-5", 2.0, 0.1),        # $2 / $10
+    # $0.10 / $0.50 up to a 100K-token prompt, $0.50 / $2.50 above it.
+    ModelPrice("haiku-5-5", 0.10, 0.1, long_from=100_000, long_input=0.50),
+    # Families, for a model not named above.
+    ModelPrice("fable", 10.0),
+    ModelPrice("mythos", 10.0),
+    ModelPrice("opus", 5.0),
+    ModelPrice("sonnet", 3.0),
+    ModelPrice("haiku", 1.0),
 )
 _PRICE_DEFAULT = 5.0
+_DEFAULT_PRICE = ModelPrice("", _PRICE_DEFAULT)
+#: Longest key first, so the most specific row matches before its family.
+_PRICES_BY_SPECIFICITY: tuple[tuple["re.Pattern[str]", ModelPrice], ...] = tuple(
+    (re.compile(re.escape(p.key) + r"(?!\d)"), p)
+    for p in sorted(_MODEL_PRICES, key=lambda p: -len(p.key))
+)
 
 CAUSE_SESSION_START = "session-start"
 CAUSE_TTL_EXPIRY = "ttl-expiry"
@@ -114,13 +159,27 @@ _LIVE_CACHE: dict[str, tuple[float, int, "LiveCacheState | None"]] = {}
 _CACHE_MAX = 64
 
 
-def price_per_mtok(model: str | None) -> float:
-    """Base input price for a model id, by family substring."""
+def model_price(model: str | None) -> ModelPrice:
+    """The price table's row for a model id: the most specific match, then
+    its family, then the default."""
     name = (model or "").lower()
-    for key, price in _PRICE_PER_MTOK:
-        if key in name:
+    for pattern, price in _PRICES_BY_SPECIFICITY:
+        if pattern.search(name):
             return price
-    return _PRICE_DEFAULT
+    return _DEFAULT_PRICE
+
+
+def price_per_mtok(model: str | None, prompt_tokens: int = 0) -> float:
+    """Base input price for a model id, for a prompt of this many tokens."""
+    row = model_price(model)
+    if row.long_from is not None and row.long_input is not None and prompt_tokens > row.long_from:
+        return row.long_input
+    return row.input
+
+
+def read_mult(model: str | None) -> float:
+    """A cache read's price over base input, for a model id."""
+    return model_price(model).read_mult
 
 
 def _parse_iso(ts: Any) -> float:
@@ -172,13 +231,17 @@ class TurnUsage:
         """What re-writing this prefix from cold would cost."""
         return (
             self.prefix_tokens / 1e6
-            * price_per_mtok(self.model)
+            * price_per_mtok(self.model, self.prefix_tokens)
             * self.write_multiplier
         )
 
     def read_cost_usd(self) -> float:
         """What reading this prefix from a warm cache would cost."""
-        return self.prefix_tokens / 1e6 * price_per_mtok(self.model) * READ_MULT
+        return (
+            self.prefix_tokens / 1e6
+            * price_per_mtok(self.model, self.prefix_tokens)
+            * read_mult(self.model)
+        )
 
     @property
     def context_tokens(self) -> int:
@@ -186,14 +249,15 @@ class TurnUsage:
         return self.read + self.write + self.input
 
     def cost_usd(self) -> float:
-        """What this turn cost, estimated: cache reads at 0.1x, each cache
-        write at its TTL's premium, uncached input at base, output at 5x."""
-        price = price_per_mtok(self.model)
+        """What this turn cost, estimated: cache reads at the model's read
+        rate, each cache write at its TTL's premium, uncached input at base,
+        output at 5x."""
+        price = price_per_mtok(self.model, self.context_tokens)
         split = self.write_1h + self.write_5m
         unsplit = max(0, self.write - split)
         return price / 1e6 * (
             self.input
-            + self.read * READ_MULT
+            + self.read * read_mult(self.model)
             + self.write_1h * WRITE_MULT_1H
             + self.write_5m * WRITE_MULT_5M
             + unsplit * self.write_multiplier
@@ -616,8 +680,8 @@ def history(transcript_path: str | None) -> CacheHistory | None:
                 out.turns += 1
                 out.read_tokens += turn.read
                 out.write_tokens += turn.write
-                price = price_per_mtok(turn.model)
-                out.read_cost_usd += turn.read / 1e6 * price * READ_MULT
+                price = price_per_mtok(turn.model, turn.context_tokens)
+                out.read_cost_usd += turn.read / 1e6 * price * read_mult(turn.model)
                 out.write_cost_usd += (
                     turn.write / 1e6 * price * turn.write_multiplier
                 )
@@ -691,7 +755,12 @@ class _SpendScan:
     #: Each turn's cost by `message.id`. The last entry of a turn wins,
     #: since a turn split over several entries may grow its output count.
     costs: dict[str, float] = field(default_factory=dict)
+    #: Each turn's model by `message.id`, for the cost by model.
+    models: dict[str, str | None] = field(default_factory=dict)
     last: TurnUsage | None = None
+    #: The file's mtime when the scan stopped, so an unchanged file is not
+    #: opened again (a store of finished agents relies on it).
+    mtime: float = 0.0
 
 
 @dataclass
@@ -701,21 +770,34 @@ class Spend:
     cost_usd: float
     turns: int
     last: TurnUsage | None
+    #: The estimated cost by model id, None for a turn that named none.
+    by_model: dict[str | None, float] = field(default_factory=dict)
 
 
-def spend(transcript_path: str | None) -> Spend | None:
+def spend(
+    transcript_path: str | None,
+    store: dict[str, _SpendScan] | None = None,
+    store_max: int = _CACHE_MAX,
+) -> Spend | None:
     """The estimated cost of every turn in a transcript, and its last turn.
 
     Reads from where the previous call stopped, complete lines only. A
-    file that shrank was rewritten, and is read again from the start.
-    None for a missing or unreadable file."""
+    file that shrank, or changed without growing, was rewritten, and is
+    read again from the start. A file whose size and mtime have not changed
+    is not opened. None for a missing or unreadable file.
+
+    `store` is where the place is kept, `_SPEND_CACHE` by default; a
+    caller that reads more files than it holds brings its own, bounded at
+    `store_max` (TASK-0700, and the session's cost split)."""
+    if store is None:
+        store = _SPEND_CACHE
     stat = _stat(transcript_path)
     if stat is None:
         return None
     assert transcript_path is not None
-    size = stat[1]
-    scan = _SPEND_CACHE.get(transcript_path)
-    if scan is None or size < scan.offset:
+    mtime, size = stat
+    scan = store.get(transcript_path)
+    if scan is None or size < scan.offset or (size == scan.offset and mtime != scan.mtime):
         scan = _SpendScan()
     if size > scan.offset:
         try:
@@ -742,8 +824,16 @@ def spend(transcript_path: str | None) -> Spend | None:
                 if turn is None:
                     continue
                 scan.costs[mid] = turn.cost_usd()
+                scan.models[mid] = turn.model
                 scan.last = turn
-    _SPEND_CACHE.pop(transcript_path, None)
-    _SPEND_CACHE[transcript_path] = scan
-    _prune(_SPEND_CACHE)
-    return Spend(cost_usd=sum(scan.costs.values()), turns=len(scan.costs), last=scan.last)
+    scan.mtime = mtime
+    store.pop(transcript_path, None)
+    store[transcript_path] = scan
+    while len(store) > store_max:
+        store.pop(next(iter(store)))
+    by_model: dict[str | None, float] = {}
+    for mid, cost in scan.costs.items():
+        model = scan.models.get(mid)
+        by_model[model] = by_model.get(model, 0.0) + cost
+    return Spend(cost_usd=sum(scan.costs.values()), turns=len(scan.costs),
+                 last=scan.last, by_model=by_model)

@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0833
 aliases: ["TASK-0833"]
 title: "The two benchmark tasks are run again on the built set-up and the result is recorded"
-status: backlog
+status: doing
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-20

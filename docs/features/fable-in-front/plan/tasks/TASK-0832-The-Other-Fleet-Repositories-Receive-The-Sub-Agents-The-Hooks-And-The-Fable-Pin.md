@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0832
 aliases: ["TASK-0832"]
 title: "The other fleet repositories receive the sub-agents, the hooks and the Fable pin"
-status: backlog
+status: doing
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-20

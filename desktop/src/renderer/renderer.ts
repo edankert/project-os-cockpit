@@ -16615,6 +16615,8 @@ interface AgentSessionSlim {
    *  that stopped in the last minute (TASK-0690). */
   tickets?: WkTicket[];
   agents_done?: WkAgent[];
+  /** The session's cost split between main and its sub-agents (`agent_meters.share`). */
+  share?: WkShare | null;
 }
 
 interface RunningCall { tool: string; words: string; started: string; }
@@ -17099,6 +17101,13 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
   check.textContent = checkText;
   check.title = card.check ? `The check: ${card.check}` : '';
   check.hidden = !checkText;
+  // Under that on main's card: how the session's estimated cost splits
+  // between main and its sub-agents, the amounts on hover.
+  const share = document.createElement('div');
+  share.className = 'wk-card-share';
+  share.textContent = card.share;
+  share.title = card.shareTitle;
+  share.hidden = !card.share;
 
   // Line 3: the tasks of the feature the worker is on, each the overview's
   // own square (DES-0004), with a ring in the worker's colour on the note it
@@ -17114,7 +17123,7 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
   notes.className = 'wk-card-notes';
   for (const row of card.notes) notes.appendChild(buildWorkerNoteRow(row));
 
-  el.append(head, doing, check, todo, notes);
+  el.append(head, doing, check, share, todo, notes);
   if (selectable) {
     el.classList.add('is-selectable');
     el.tabIndex = 0;

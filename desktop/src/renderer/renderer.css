@@ -6800,6 +6800,8 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
    (TASK-0809), and the same line on its Now, in detail card. */
 .wk-card-check, .nd-check { font-size: 11px; color: var(--text-muted); }
 .wk-card-check[hidden] { display: none; }
+.wk-card-share { font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.wk-card-share[hidden] { display: none; }
 .nd-check { margin: 2px 0 4px; }
 
 /* ---- The bar above the terminal (FEAT-0172, DES-0018 round 3) ----

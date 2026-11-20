@@ -28,7 +28,7 @@ before(async () => {
   const src = await fs.readFile(path.join(dist, 'worker-cards.js'), 'utf-8');   // fail loudly rather than skip
   const cpSrc = await fs.readFile(path.join(dist, 'context-pane.js'), 'utf-8');
   const ctx = vm.createContext({});
-  vm.runInContext(`${src}\n${cpSrc}\n;globalThis.__wk = { workerCards, workerColours, modelName, callText, durationText, nextWorkerCard, workerCardsSidecarTooOld, contextTarget, workerCheckLine };`, ctx);
+  vm.runInContext(`${src}\n${cpSrc}\n;globalThis.__wk = { workerCards, workerColours, modelName, callText, durationText, nextWorkerCard, workerCardsSidecarTooOld, contextTarget, workerCheckLine, workerShareLine };`, ctx);
   const plain = (fn) => (...a) => JSON.parse(JSON.stringify(fn(...a)) ?? 'null');
   const all = Object.fromEntries(Object.entries(ctx.__wk).map(([k, fn]) => [k, k === 'workerColours'
     ? (...a) => Object.fromEntries(fn(...a)) : plain(fn)]));
@@ -134,7 +134,7 @@ test('line 4 names the three notes touched last', () => {
     [['FEAT-0163', 'wrote'], ['TASK-0701', 'wrote'], ['CHG-20261026-A-Note', 'created']]);
   assert.match(main.notes[0].tip, /written 1×/);
   const card = fnBody('buildWorkerCard');
-  assert.match(card, /el\.append\(head, doing, check, todo, notes\)/);
+  assert.match(card, /el\.append\(head, doing, check, share, todo, notes\)/);
   const row = fnBody('buildWorkerNoteRow');
   assert.match(row, /navigateTo\(rel\)/, 'a row opens its note');
   assert.match(row, /relTime\(row\.last\)/, 'and says how long ago');
@@ -495,4 +495,55 @@ test('the cache word is re-aged to now before it is drawn (TASK-0813)', () => {
   // The reading is worded when it is fetched, and an idle session fetches
   // nothing new: drawn as read, a card said warm for hours.
   assert.match(fnBody('buildWorkerCard'), /cacheBadge\(cacheAt\(card\.cache, Date\.now\(\)\)\)/);
+});
+
+// Main's card says how the session's cost splits between main and its
+// sub-agents, so a Fable session doing everything itself shows (setup C).
+const SPLIT = {
+  main: { cost_usd: 5.21, by_model: [{ model: 'claude-fable-5-2', cost_usd: 5.21 }] },
+  agents: { count: 3, cost_usd: 1.98, by_model: [
+    { model: 'claude-opus-5-5', cost_usd: 1.6, agents: 1 },
+    { model: 'claude-sonnet-5-5', cost_usd: 0.38, agents: 2 },
+  ] },
+};
+
+test("main's card splits the session's cost between main and its sub-agents", () => {
+  const [main, planner] = wk.workerCards(session({ share: SPLIT, agents: [agent('a1', 'planner', 30)] }), [], null, NOW);
+  // 5.21 / 7.19 is 72.5%, 1.60 is 22.3%, 0.38 is 5.3%: the spare point goes to the largest remainder.
+  assert.equal(main.share, 'main 73% · sub-agents 27% (Opus 22%, Sonnet 5%)');
+  assert.equal(main.shareTitle, 'Estimated at list prices from the transcripts. Main session: ~$5.21 (Fable 5.2). 3 sub-agents: ~$1.98 (Opus 5.5 ~$1.60 in 1, Sonnet 5.5 ~$0.38 in 2).');
+  assert.equal(planner.share, '', "an agent's card has no split");
+  // The card draws it under line 2, the amounts on hover, hidden when empty.
+  const card = fnBody('buildWorkerCard');
+  assert.match(card, /share\.className = 'wk-card-share';\s*share\.textContent = card\.share;\s*share\.title = card\.shareTitle;\s*share\.hidden = !card\.share;/);
+  assert.match(card, /el\.append\(head, doing, check, share, todo, notes\);/);
+  assert.match(css, /\.wk-card-share\[hidden\] \{ display: none; \}/);
+});
+
+test('a session with no sub-agents is all main, and one with no split says nothing', () => {
+  const alone = { main: { cost_usd: 2.5, by_model: [{ model: 'claude-fable-5-2', cost_usd: 2.0 }, { model: 'claude-opus-5-5', cost_usd: 0.5 }] },
+    agents: { count: 0, cost_usd: 0, by_model: [] } };
+  assert.deepEqual(wk.workerShareLine(alone), {
+    text: 'main 100% · no sub-agents',
+    title: 'Estimated at list prices from the transcripts. Main session: ~$2.50 (Fable 5.2 ~$2.00, Opus 5.5 ~$0.50). No sub-agents so far.',
+  });
+  const [main] = wk.workerCards(session(), [], null, NOW);
+  assert.deepEqual([main.share, main.shareTitle], ['', ''], 'an older sidecar, or no transcript yet: no line');
+  assert.equal(wk.workerShareLine(null), null);
+  assert.equal(wk.workerShareLine({ main: { cost_usd: 0, by_model: [] }, agents: { count: 1, cost_usd: 0, by_model: [] } }), null, 'nothing spent, nothing to split');
+});
+
+test('a model whose share rounds to 0% leaves the line but stays in the tooltip', () => {
+  const split = { main: { cost_usd: 6, by_model: [{ model: 'claude-fable-5-2', cost_usd: 6 }] },
+    agents: { count: 2, cost_usd: 4, by_model: [
+      { model: 'claude-opus-5-5', cost_usd: 3.98, agents: 1 },
+      { model: 'claude-haiku-5-5', cost_usd: 0.02, agents: 1 },
+    ] } };
+  const got = wk.workerShareLine(split);
+  assert.equal(got.text, 'main 60% · sub-agents 40% (Opus 40%)');
+  assert.match(got.title, /2 sub-agents: ~\$4\.00 \(Opus 5\.5 ~\$3\.98 in 1, Haiku 5\.5 ~\$0\.02 in 1\)\.$/);
+  // The percentages always sum to 100.
+  const thirds = wk.workerShareLine({ main: { cost_usd: 1, by_model: [] }, agents: { count: 2, cost_usd: 2, by_model: [
+    { model: 'claude-opus-5-5', cost_usd: 1, agents: 1 }, { model: 'claude-sonnet-5-5', cost_usd: 1, agents: 1 }] } });
+  assert.equal(thirds.text, 'main 34% · sub-agents 66% (Opus 33%, Sonnet 33%)');
 });

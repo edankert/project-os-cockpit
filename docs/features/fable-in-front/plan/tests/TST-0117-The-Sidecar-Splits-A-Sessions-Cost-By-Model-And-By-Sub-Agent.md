@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0117
 aliases: ["TST-0117"]
 title: "The sidecar splits a session's cost by model and between the main session and its sub-agents"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-11-20
 updated: 2026-11-20
@@ -36,7 +36,7 @@ This test proves the figures behind the worker card's split line. It builds fixt
 ## Procedure
 
 - Fixture: a main transcript on Fable and two files under `subagents/`, one on Opus and one on Sonnet, each with known input, cache-write, cache-read and output tokens.
-- Cases: the per-model cost equals the price table applied to those tokens; the main session's share equals the cost the card already shows; a session with no sub-agent reports no split; the shares add up to 100% of the total; a sub-agent on the same model as the main session counts as a sub-agent.
+- Cases: the per-model cost equals the price table applied to those tokens; the main session's share equals the cost the card already shows; a session with no sub-agent reports main alone and a sub-agent count of 0, and a session with no turn and no sub-agent reports no split; the shares add up to 100% of the total; a sub-agent on the same model as the main session counts as a sub-agent.
 
 ## Expected results
 
@@ -44,4 +44,5 @@ This test proves the figures behind the worker card's split line. It builds fixt
 
 ## Adequacy (who verifies this test?)
 
+- Checked 2026-11-20 by breaking the code three ways, one at a time; each made a case fail. Sub-agent costs left out of the sum: 4 failed. Fable 5.2's cache-read rate set to the old 0.1: 2 failed. An unchanged file opened again on every poll: 1 failed. Restored: 9 passed.
 - Written with the code in [[TASK-0831-Each-Worker-Card-Shows-How-The-Cost-Splits-Between-Main-And-Sub-Agents|TASK-0831]]. Before close-out, break the split (for example, count sub-agent turns as the main session's) and confirm a case fails.

@@ -124,7 +124,7 @@ focus:
   # 2026-11-20: TASK-0825 (ISS-0324) makes decide and mark-check refuse a reviewer or tester named agent: that names no charter, as acceptance-run does.
   # 2026-11-20, close: TASK-0825 is done and ISS-0324 fixed (CHG-20261120-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter). Focus returns to where it was.
   # 2026-11-20, evening: Edwin accepted set-up C on card f6fba29daa23 (REFERENCE-MODEL-ROUTING-BENCHMARK-20261120): Fable in front, with implementer, closer and scout sub-agents built upstream, and the main versus sub-agent cost share on the worker cards. FEAT-0186 (PHASE-046) holds the six tasks; TASK-0828 (upstream sub-agents and hint) starts now. TASK-0822 stays doing, waiting on Edwin's walk.
-  task: "TASK-0831"
+  task: "TASK-0833"
   # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
@@ -1203,17 +1203,17 @@ items:
       phase: "[[PHASE-046]]"
     TASK-0831:
       file: docs/features/fable-in-front/plan/tasks/TASK-0831-Each-Worker-Card-Shows-How-The-Cost-Splits-Between-Main-And-Sub-Agents.md
-      status: doing
+      status: done
       parent: FEAT-0186
       phase: "[[PHASE-046]]"
     TASK-0832:
       file: docs/features/fable-in-front/plan/tasks/TASK-0832-The-Other-Fleet-Repositories-Receive-The-Sub-Agents-The-Hooks-And-The-Fable-Pin.md
-      status: backlog
+      status: doing
       parent: FEAT-0186
       phase: "[[PHASE-046]]"
     TASK-0833:
       file: docs/features/fable-in-front/plan/tasks/TASK-0833-The-Two-Benchmark-Tasks-Run-Again-On-The-Built-Set-Up.md
-      status: backlog
+      status: doing
       parent: FEAT-0186
       phase: "[[PHASE-046]]"
     TASK-0825:
@@ -3939,7 +3939,7 @@ items:
     TST-0117:
       file: "docs/features/fable-in-front/plan/tests/TST-0117-The-Sidecar-Splits-A-Sessions-Cost-By-Model-And-By-Sub-Agent.md"
       title: "The sidecar splits a session's cost by model and between the main session and its sub-agents"
-      status: draft
+      status: active
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
       scope: feature
@@ -4657,7 +4657,7 @@ metrics:
     features_total: 185
     features_done: 146
     tasks_total: 825
-    tasks_done: 776
+    tasks_done: 777
     tests_total: 53
     tests_passing: 0
     test_cases_total: 182

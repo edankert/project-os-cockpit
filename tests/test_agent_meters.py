@@ -85,14 +85,15 @@ def test_the_cost_prices_each_turn_once(tmp_path: Path) -> None:
     path.write_text(_turn("m1", read=1_000_000, output=0)
                     + _turn("m1", read=1_000_000, output=1_000_000)
                     + _turn("m2", write=1_000_000, input_=1_000_000))
-    # Opus base $5/MTok: m1 = 1M read (0.5) + 1M out (25); m2 = 1M 1h write (10) + 1M in (5).
-    assert meters(str(path))["cost_usd"] == pytest.approx(40.5)
+    # Opus 5.5, $4/MTok in, reads 0.05x (2026-11-20): m1 = 1M read (0.2) + 1M out (20);
+    # m2 = 1M 1h write (8) + 1M in (4).
+    assert meters(str(path))["cost_usd"] == pytest.approx(32.2)
 
 
 def test_the_cost_is_read_incrementally(tmp_path: Path) -> None:
     path = tmp_path / "agent.jsonl"
     path.write_text(_turn("m1", input_=1_000_000))
-    assert session_cache.spend(str(path)).cost_usd == pytest.approx(5.0)
+    assert session_cache.spend(str(path)).cost_usd == pytest.approx(4.0)
     whole = _turn("m2", input_=1_000_000)
     with path.open("a") as fh:
         fh.write(whole[:40])                    # half a line: not yet a turn
@@ -100,10 +101,10 @@ def test_the_cost_is_read_incrementally(tmp_path: Path) -> None:
     with path.open("a") as fh:
         fh.write(whole[40:])
     got = session_cache.spend(str(path))
-    assert (got.turns, got.cost_usd) == (2, pytest.approx(10.0))
+    assert (got.turns, got.cost_usd) == (2, pytest.approx(8.0))
     path.write_text(_turn("m9", input_=200_000))   # rewritten, and shorter
     got = session_cache.spend(str(path))
-    assert (got.turns, got.cost_usd) == (1, pytest.approx(1.0))
+    assert (got.turns, got.cost_usd) == (1, pytest.approx(0.8))
 
 
 def test_no_transcript_no_meters(tmp_path: Path) -> None:
@@ -154,5 +155,5 @@ def test_the_state_route_serves_an_agents_meters(tmp_path: Path) -> None:
         httpd.shutdown()
     assert [a["id"] for a in agents] == ["a1"]
     assert agents[0]["meters"]["context_tokens"] == 100_000
-    # 100k read at $0.5/MTok plus 2k out at $25/MTok.
-    assert agents[0]["meters"]["cost_usd"] == pytest.approx(0.10)
+    # Opus 5.5: 100k read at $0.20/MTok plus 2k out at $20/MTok.
+    assert agents[0]["meters"]["cost_usd"] == pytest.approx(0.06)

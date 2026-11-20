@@ -18,6 +18,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from project_os_cockpit import session_cache as sc
 
 BASE = _dt.datetime(2026, 8, 6, 12, 0, tzinfo=_dt.timezone.utc)
@@ -666,6 +668,51 @@ def test_turn_without_a_timestamp_yields_no_badge(tmp_path: Path) -> None:
 def test_price_table_by_family() -> None:
     assert sc.price_per_mtok("claude-opus-5") == 5.0
     assert sc.price_per_mtok("claude-fable-5") == 10.0
-    assert sc.price_per_mtok("claude-sonnet-5") == 3.0
+    # Sonnet 5 is $2 in (models.md, read 2026-11-20); the family row stays $3.
+    assert sc.price_per_mtok("claude-sonnet-5") == 2.0
+    assert sc.price_per_mtok("claude-sonnet-4-6") == 3.0
     assert sc.price_per_mtok("claude-haiku-4-5-20251001") == 1.0
     assert sc.price_per_mtok(None) == sc._PRICE_DEFAULT
+
+
+def test_price_table_names_the_current_models() -> None:
+    """List prices read 2026-11-20: input $/MTok and the cache-read share."""
+    cases = {
+        "claude-fable-5-2": (8.0, 0.025),
+        "claude-mythos-5-2": (8.0, 0.025),
+        "claude-fable-5-1": (10.0, 0.025),
+        "claude-fable-5": (10.0, 0.1),
+        "claude-opus-5-5": (4.0, 0.05),
+        "claude-opus-5-5[1m]": (4.0, 0.05),
+        "claude-opus-5": (5.0, 0.1),
+        "claude-opus-4-8": (5.0, 0.1),
+        "claude-sonnet-5-5": (2.0, 0.05),
+        "claude-haiku-5-5": (0.10, 0.1),
+    }
+    for model, (price, read) in cases.items():
+        assert (sc.price_per_mtok(model), sc.read_mult(model)) == (price, read), model
+
+
+def test_the_most_specific_row_wins_and_a_dated_id_is_not_misread() -> None:
+    # `fable-5` must not take Fable 5.2, nor `fable-5-2` a dated Fable 5 id.
+    assert sc.price_per_mtok("claude-fable-5-2") == 8.0
+    assert sc.price_per_mtok("claude-fable-5-20260301") == 10.0
+    assert sc.read_mult("claude-fable-5-20260301") == 0.1
+    # An unnamed model of a known family falls back to its family row.
+    assert sc.price_per_mtok("claude-opus-9") == 5.0
+    assert sc.read_mult("claude-opus-9") == sc.READ_MULT
+
+
+def test_haiku_5_5_costs_more_above_a_100k_prompt() -> None:
+    assert sc.price_per_mtok("claude-haiku-5-5", 100_000) == 0.10
+    assert sc.price_per_mtok("claude-haiku-5-5", 100_001) == 0.50
+
+
+def test_a_fable_5_2_turn_is_priced_at_its_own_rates() -> None:
+    """1M each of read, 1h write, 5m write, input and output on Fable 5.2:
+    $0.20 + $16 + $10 + $8 + $40."""
+    turn = sc.TurnUsage(ts="", epoch=0.0, model="claude-fable-5-2", read=1_000_000,
+                        write=2_000_000, write_1h=1_000_000, write_5m=1_000_000,
+                        input=1_000_000, output=1_000_000)
+    assert turn.cost_usd() == pytest.approx(74.2)
+    assert turn.read_cost_usd() == pytest.approx(3_000_000 / 1e6 * 8.0 * 0.025)
