@@ -31,6 +31,7 @@ What a person would notice:
 - The variable is set only in the cockpit's own shell, and only when `~/.zshrc` has not set it. `export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0` there turns it off for every cockpit terminal; `COCKPIT_NO_INSTRUMENT=1` turns off everything the cockpit adds.
 - To resume a cockpit session from another terminal, start Claude there with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 claude --resume`.
 - A permission prompt from a cockpit terminal reaches the bar (FEAT-0159).
+- On Edwin's Mac, since 2026-11-20, `~/.zshrc` exports `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` for every terminal (his answer in FEAT-0185, Decision record), so any session resumes from any terminal there. The hazard remains for a terminal or machine without that line.
 
 ## Review
 

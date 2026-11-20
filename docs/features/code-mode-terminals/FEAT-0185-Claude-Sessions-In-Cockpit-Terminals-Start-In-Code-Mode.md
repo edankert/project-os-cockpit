@@ -95,3 +95,12 @@ Noted and left: the first commit message said the change takes effect "in termin
 - Task: [[TASK-0824-The-Terminal-Shell-Turns-On-Code-Mode-Unless-You-Turned-It-Off|TASK-0824]]
 - Risk: [[RISK-0017-A-Code-Mode-Session-Resumes-Only-With-Code-Mode-On|RISK-0017]]
 - Code: `desktop/src/ipc/agent-instrument.ts` (`zshrc`), tests in `desktop/tests/claude-plugin-shell.test.mjs`
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-20 (user:edwin)
+> Should Claude's Code Mode (measured about 25% cheaper on two small tasks) be on in every terminal, not only the cockpit's? Turning it on everywhere means adding `export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` to your ~/.zshrc. Then any session resumes from any terminal, and project-os-bench runs would also use Code Mode unless that repo pins the setting.
+> → Accept — option 1: Everywhere (Recommended): Add the export line to ~/.zshrc. Every new Claude session starts in Code Mode, and the resume restriction goes away. The cockpit change stays and keeps your value.
+
+Card aabdcb150909 wrote this line into TASK-0822, the snapshot's focus item; it was moved here, the note it is about. The line was added to Edwin's `~/.zshrc` the same day. This feature's cockpit change stays: on a Mac without that line it still turns Code Mode on in cockpit terminals.
+
