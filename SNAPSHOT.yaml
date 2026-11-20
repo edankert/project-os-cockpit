@@ -71,16 +71,16 @@ counters:
   CHG:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
-  FEAT: 185
+  FEAT: 186
   ISS: 331
   PHASE: 48
   REQ: 72
-  RISK: 17
+  RISK: 18
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 827
-  TST: 115
+  TASK: 833
+  TST: 117
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
 focus:
@@ -123,7 +123,8 @@ focus:
   # 2026-11-20, afternoon: FEAT-0185 is done after two review rounds (both approved in round 2). Focus stays on FEAT-0184, waiting on Edwin's walk of TST-0115.
   # 2026-11-20: TASK-0825 (ISS-0324) makes decide and mark-check refuse a reviewer or tester named agent: that names no charter, as acceptance-run does.
   # 2026-11-20, close: TASK-0825 is done and ISS-0324 fixed (CHG-20261120-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter). Focus returns to where it was.
-  task: "TASK-0822"
+  # 2026-11-20, evening: Edwin accepted set-up C on card f6fba29daa23 (REFERENCE-MODEL-ROUTING-BENCHMARK-20261120): Fable in front, with implementer, closer and scout sub-agents built upstream, and the main versus sub-agent cost share on the worker cards. FEAT-0186 (PHASE-046) holds the six tasks; TASK-0828 (upstream sub-agents and hint) starts now. TASK-0822 stays doing, waiting on Edwin's walk.
+  task: "TASK-0828"
   # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
@@ -138,8 +139,8 @@ focus:
   # TASK-0630 is also adding build identity and an optional PNG attachment at authored evidence prompts. The existing note attachment endpoint stores the PNG under the affected check.
   # 2026-10-14, late: focus moves to FEAT-0157 (Edwin: "Can we first implement the rest of the features in this phase and then test!"). FEAT-0159 stays doing, waiting on TST-0096 step 9 and its review. FEAT-0157 waits on project-os-dev FEAT-0041 TASK-0198 for its line segment; TASK-0671, TASK-0672 and TASK-0675 can be built before that.
   # 2026-10-24: Edwin does not want the project facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, made taller to show a test run in progress and CI. FEAT-0162 plans the move; Edwin answered question 1 ('hide the whole line in cockpit terminals'); the tasks wait on questions 2 and 3 (FEAT-0162, Open questions). FEAT-0157 is narrowed by it.
-  feature: "FEAT-0184"
-  phase: "PHASE-047"
+  feature: "FEAT-0186"
+  phase: "PHASE-046"
   issue: ""
   # 2026-10-29: Edwin set the goal "implement and test" PHASE-047 (DES-0018) fully. Focus moves to FEAT-0170 / TASK-0753; FEAT-0167 stays doing.
   # 2026-10-29, later: FEAT-0170 is built and FEAT-0171 waits on its TST-0107 walk. Focus moves to FEAT-0172 / TASK-0756: the bar's card store and the bar itself were written before they had a task. TASK-0756 to TASK-0759 record what is built (doing); TASK-0760 to TASK-0762 are what remains. FEAT-0173 to FEAT-0178 are broken into TASK-0763 to TASK-0783 (backlog).
@@ -148,6 +149,14 @@ focus:
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
   features:
+    FEAT-0186:
+      file: "docs/features/fable-in-front/FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs.md"
+      title: "Edwin talks to Fable in every cockpit terminal, and sub-agents on Opus and Sonnet do the long runs"
+      status: doing
+      owner: user:edwin
+      phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
+      tasks: [TASK-0828, TASK-0829, TASK-0830, TASK-0831, TASK-0832, TASK-0833]
+      note: "DOING 2026-11-20. Edwin accepted set-up C (card f6fba29daa23). Upstream sub-agents and hooks first (TASK-0828, TASK-0829), then this repo (TASK-0830), the cost split on the worker card (TASK-0831), the fleet (TASK-0832) and a re-run of the benchmark (TASK-0833)."
     FEAT-0185:
       file: "docs/features/code-mode-terminals/FEAT-0185-Claude-Sessions-In-Cockpit-Terminals-Start-In-Code-Mode.md"
       title: "A Claude session started in a cockpit terminal runs in Code Mode, unless you turned Code Mode off in your own shell settings"
@@ -1177,6 +1186,36 @@ items:
       file: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0828:
+      file: docs/features/fable-in-front/plan/tasks/TASK-0828-Project-Os-Generates-The-Implementer-Closer-And-Scout-Sub-Agents.md
+      status: doing
+      parent: FEAT-0186
+      phase: "[[PHASE-046]]"
+    TASK-0829:
+      file: docs/features/fable-in-front/plan/tasks/TASK-0829-A-Long-Main-Session-Is-Reminded-To-Hand-Over-And-A-Pinned-Agent-Keeps-Its-Model.md
+      status: backlog
+      parent: FEAT-0186
+      phase: "[[PHASE-046]]"
+    TASK-0830:
+      file: docs/features/fable-in-front/plan/tasks/TASK-0830-This-Repository-Runs-Fable-In-Front.md
+      status: backlog
+      parent: FEAT-0186
+      phase: "[[PHASE-046]]"
+    TASK-0831:
+      file: docs/features/fable-in-front/plan/tasks/TASK-0831-Each-Worker-Card-Shows-How-The-Cost-Splits-Between-Main-And-Sub-Agents.md
+      status: backlog
+      parent: FEAT-0186
+      phase: "[[PHASE-046]]"
+    TASK-0832:
+      file: docs/features/fable-in-front/plan/tasks/TASK-0832-The-Other-Fleet-Repositories-Receive-The-Sub-Agents-The-Hooks-And-The-Fable-Pin.md
+      status: backlog
+      parent: FEAT-0186
+      phase: "[[PHASE-046]]"
+    TASK-0833:
+      file: docs/features/fable-in-front/plan/tasks/TASK-0833-The-Two-Benchmark-Tasks-Run-Again-On-The-Built-Set-Up.md
+      status: backlog
+      parent: FEAT-0186
+      phase: "[[PHASE-046]]"
     TASK-0825:
       file: docs/tasks/TASK-0825-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter.md
       status: done
@@ -1311,11 +1350,6 @@ items:
       file: docs/features/checks-in-the-bar/plan/tasks/TASK-0775-Send-Writes-The-Walk-Pages-Ledger-Events-And-A-Fail-Drafts-An-Issue.md
       status: done
       parent: FEAT-0175
-      phase: "[[PHASE-047]]"
-    TASK-0776:
-      file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0776-An-ADR-Says-What-A-Framed-Widget-May-Send-To-The-Cockpit.md
-      status: done
-      parent: FEAT-0176
       phase: "[[PHASE-047]]"
     TASK-0777:
       file: docs/features/widgets-in-the-bar/plan/tasks/TASK-0777-A-Widget-Card-Frames-The-Agents-Page-In-The-Bar.md
@@ -3557,8 +3591,8 @@ items:
       status: active
       owner: user:edwin
       goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
-      features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159", "FEAT-0162", "FEAT-0163", "FEAT-0185"]
-      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701, TASK-0752, TASK-0824]
+      features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159", "FEAT-0162", "FEAT-0163", "FEAT-0185", "FEAT-0186"]
+      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701, TASK-0752, TASK-0824, TASK-0828, TASK-0829, TASK-0830, TASK-0831, TASK-0832, TASK-0833]
       note: "OPENED 2026-10-08 as PLANNED on Edwin's 'Plan the implementation in a new phase', after Claude Code mods shipped in v2.1.287 (installed 2.1.292) and the 2026-09-04 function-hooks review came due. Four features at backlog, feature notes only (feature-scaffold short path): FEAT-0156 plugin and telemetry first, then FEAT-0157 band and commands and FEAT-0158 submitted dispatch in either order, FEAT-0159 answerable approvals last and blocked on ISS-0301's secret. Risk notes are filed when the phase starts; the scan's findings are in the note. Leg 5 (porting project-os gates to a mod) and leg 6 (project-os as a plugin marketplace) are OUT: both are upstream-owned and recorded as follow-ups for project-os. Not active, no focus set; note writes need none (HC-001 exempts docs/)."
     PHASE-045:
       file: "docs/phases/PHASE-045-The-Cockpit-In-Layers.md"
@@ -3821,6 +3855,10 @@ items:
       # Sentinel parking-lot — does NOT advance the PHASE counter above.
 
   risks:
+    RISK-0018:
+      title: "A Fable session that keeps the work itself costs about twice what Opus alone costs"
+      status: open
+      file: "docs/risks/RISK-0018-A-Fable-Session-That-Keeps-The-Work-Costs-About-Twice-Opus-Alone.md"
     RISK-0017:
       title: "A Claude session started in a cockpit terminal is in Code Mode, which is experimental, and can be resumed only with Code Mode on"
       status: open
@@ -3889,6 +3927,24 @@ items:
       file: "docs/risks/RISK-0004-Hook-Injection-Surface.md"
       mitigation_tasks: ["TASK-0633", "TASK-0634", "TASK-0635", "TASK-0636", "TASK-0637"]
   tests:
+    TST-0116:
+      file: "docs/tests/acceptance/TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents.md"
+      title: "A new cockpit terminal runs Fable, names the implementer for a task in progress, and its worker card shows the cost split"
+      status: draft
+      owner: user:edwin
+      phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
+      scope: feature
+      level: acceptance
+      features: [FEAT-0186]
+    TST-0117:
+      file: "docs/features/fable-in-front/plan/tests/TST-0117-The-Sidecar-Splits-A-Sessions-Cost-By-Model-And-By-Sub-Agent.md"
+      title: "The sidecar splits a session's cost by model and between the main session and its sub-agents"
+      status: draft
+      owner: user:edwin
+      phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
+      scope: feature
+      level: unit
+      features: [FEAT-0186]
     TST-0115:
       file: "docs/tests/acceptance/TST-0115-A-Several-Question-Card-Is-Answered-With-A-Note-Under-Each-Question.md"
       title: "A several-question card is answered in the bar with a note under each question, and the agent receives every note"
@@ -4598,17 +4654,17 @@ metrics:
     # 2026-07-17: deltas applied for FEAT-0018 close-out + FEAT-0028/0029
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
-    features_total: 184
+    features_total: 185
     features_done: 146
-    tasks_total: 819
+    tasks_total: 825
     tasks_done: 773
-    tests_total: 51
+    tests_total: 52
     tests_passing: 0
     test_cases_total: 182
     test_cases_passing: 181
     tests_failing: 0
     issues_open: 18
     issues_triage: 3
-    risks_open: 14
+    risks_open: 15
     releases_total: 1
     decisions_total: 37
