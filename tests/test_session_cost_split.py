@@ -162,6 +162,33 @@ def test_finished_sub_agents_are_not_read_again(tmp_path: Path, monkeypatch: pyt
     assert again["agents"]["cost_usd"] == pytest.approx(first["agents"]["cost_usd"] + 0.02)
 
 
+def test_a_file_ending_in_an_unfinished_line_is_not_read_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A transcript can end in a line with no newline yet. That line is not
+    # counted, and the file is not opened again until it changes.
+    path = _session(tmp_path, _turn("m1", FABLE, input_=1_000_000))
+    with path.open("a") as fh:
+        fh.write(_turn("m2", FABLE, input_=1_000_000).rstrip("\n")[:-5])
+    opened: list[str] = []
+    real_open = builtins.open
+
+    def counting_open(file, *args, **kwargs):
+        opened.append(str(file))
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(session_cache, "open", counting_open, raising=False)
+    first = share(str(path))
+    assert first["main"]["cost_usd"] == 8.0      # the unfinished turn is not counted
+    assert len(opened) == 1
+    opened.clear()
+    assert share(str(path)) == first
+    assert opened == []
+    # Once the line is finished the file is read again, from where it stopped.
+    with path.open("w") as fh:
+        fh.write(_turn("m1", FABLE, input_=1_000_000) + _turn("m2", FABLE, input_=1_000_000))
+    assert share(str(path))["main"]["cost_usd"] == 16.0
+    assert len(opened) == 1
+
+
 def test_enrich_agents_puts_the_split_on_the_session(tmp_path: Path) -> None:
     path = _session(tmp_path, _turn("m1", FABLE, input_=1_000_000))
     _agent(tmp_path, "a1", _turn("x1", OPUS, input_=1_000_000))

@@ -511,7 +511,7 @@ test("main's card splits the session's cost between main and its sub-agents", ()
   const [main, planner] = wk.workerCards(session({ share: SPLIT, agents: [agent('a1', 'planner', 30)] }), [], null, NOW);
   // 5.21 / 7.19 is 72.5%, 1.60 is 22.3%, 0.38 is 5.3%: the spare point goes to the largest remainder.
   assert.equal(main.share, 'main 73% · sub-agents 27% (Opus 22%, Sonnet 5%)');
-  assert.equal(main.shareTitle, 'Estimated at list prices from the transcripts. Main session: ~$5.21 (Fable 5.2). 3 sub-agents: ~$1.98 (Opus 5.5 ~$1.60 in 1, Sonnet 5.5 ~$0.38 in 2).');
+  assert.equal(main.shareTitle, "The cockpit's estimate at list prices from the transcripts. The cost on this card is Claude Code's own figure and can differ. Main session: ~$5.21 (Fable 5.2). 3 sub-agents: ~$1.98 (Opus 5.5 ~$1.60 in 1, Sonnet 5.5 ~$0.38 in 2).");
   assert.equal(planner.share, '', "an agent's card has no split");
   // The card draws it under line 2, the amounts on hover, hidden when empty.
   const card = fnBody('buildWorkerCard');
@@ -525,7 +525,7 @@ test('a session with no sub-agents is all main, and one with no split says nothi
     agents: { count: 0, cost_usd: 0, by_model: [] } };
   assert.deepEqual(wk.workerShareLine(alone), {
     text: 'main 100% · no sub-agents',
-    title: 'Estimated at list prices from the transcripts. Main session: ~$2.50 (Fable 5.2 ~$2.00, Opus 5.5 ~$0.50). No sub-agents so far.',
+    title: "The cockpit's estimate at list prices from the transcripts. The cost on this card is Claude Code's own figure and can differ. Main session: ~$2.50 (Fable 5.2 ~$2.00, Opus 5.5 ~$0.50). No sub-agents so far.",
   });
   const [main] = wk.workerCards(session(), [], null, NOW);
   assert.deepEqual([main.share, main.shareTitle], ['', ''], 'an older sidecar, or no transcript yet: no line');

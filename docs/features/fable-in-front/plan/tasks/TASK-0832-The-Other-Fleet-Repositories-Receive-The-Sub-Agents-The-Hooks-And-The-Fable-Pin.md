@@ -22,7 +22,7 @@ tests: []
 
 ## Definition of Done
 - [ ] In each of the other repositories under `~/Dev/repos` that have a `SNAPSHOT.yaml`, `tools/scripts/sync-project-os.sh ../project-os` has run, followed by one local commit that names only the synced files. Nothing is pushed.
-- [ ] `"model": "opus"` is `"fable"` in the three other repositories that pin a model: project-os, project-os-deck and project-os-bench.
+- [ ] `"model": "opus"` is `"fable"` in the three other repositories that pin a model: project-os, project-os-deck and project-os-bench. (Done in project-os and project-os-bench. project-os-deck still pins `opus`; see Outcome.)
 - [x] A repository whose synced files were already dirty before the sync is skipped and listed with its dirty files. (None was; see Outcome for the seven skipped for other reasons.)
 - [x] The report lists every repository with one of: committed (with the commit hash), skipped (with the reason).
 
@@ -33,17 +33,18 @@ tests: []
 
 ## Outcome
 
-State on 2026-11-20: seven of the fourteen other repositories have the sync, committed locally. Five refuse every commit for a reason of their own, and two are not in a state to take one. Nothing was pushed. This task stays open until the five can commit.
+State on 2026-11-20. There are fifteen other repositories with a `SNAPSHOT.yaml`. One is project-os, the source of the sync, which has the changes as its own commits. Seven have the sync, committed locally. Five refuse every commit for a reason of their own, and two are not in a state to take one. Nothing was pushed. This task stays open until the five can commit.
 
 | Repository | Result |
 |---|---|
-| house | committed: `431606b` (template `444acf0`), `1edac5a` (template `d815ee9`) |
-| man-on-spacehopper | committed: `1811ffe`, `bde0587`. Its 32 uncommitted files were left alone |
-| project-os-bench | committed: `588488c`, `8fe6cb4`. The pin is now `"model": "fable"` |
-| your-applications.com | committed: `b7ad99d`, `fe325ac`, `58fd284`. Its uncommitted files were left alone |
-| your-health | committed: `01d029d`, `fc01889`, `387160c`. Its `.claude/settings.json` is gitignored, so the two hooks were registered in the local file with `generate-adapters.py --install-hooks` |
-| your-trainer | committed: `84be5ea`, `668f1c2`, `0b95d42` |
-| yourtrainer-mcp | committed: `a8b068b`, `0356ec4` |
+| project-os | the source: `0c9f822` (the sub-agents and the hooks), `444acf0` (the pin is now `"model": "fable"`), `d815ee9` (the closer sentence), `8dc0bba` (the reminder counts a script once) |
+| house | committed: `431606b` (template `444acf0`), `1edac5a` (template `d815ee9`), `ced1dd2` (template `8dc0bba`) |
+| man-on-spacehopper | committed: `1811ffe`, `bde0587`, `ee51c68`. Its 32 uncommitted files were left alone |
+| project-os-bench | committed: `588488c`, `8fe6cb4`, `fa5dd11`. The pin is now `"model": "fable"` |
+| your-applications.com | committed: `b7ad99d`, `fe325ac`, `58fd284`, `8d37546`. Its uncommitted files were left alone |
+| your-health | committed: `01d029d`, `fc01889`, `387160c`, `95270d2`. Its `.claude/settings.json` is gitignored, so the two hooks were registered in the local file with `generate-adapters.py --install-hooks` |
+| your-trainer | committed: `84be5ea`, `668f1c2`, `0b95d42`, `0fb1004` |
+| yourtrainer-mcp | committed: `a8b068b`, `0356ec4`, `10f68a6` |
 | project-os-deck | skipped: its pre-commit hook refuses every commit. The validator reports 17 errors at its HEAD, among them `VERIFY-ACCEPTANCE` for tasks covered by TST-0109, TST-0110 and TST-0111 and `TEST-ENTRYPOINT` for TST-0093. **It still pins `"model": "opus"`** |
 | project-os-dev | skipped, same cause: 5 errors, `VERIFY-ACCEPTANCE` for work covered by its TST-0021 and TST-0040. The template change is therefore not yet recorded there as a task |
 | edankert.com | skipped, same cause: 7 errors, `VERIFY-ACCEPTANCE` for work covered by its TST-0001 |
@@ -56,9 +57,11 @@ A `VERIFY-ACCEPTANCE` error means a task or issue is finished but the acceptance
 
 Each commit was made in a clean worktree of the repository and then fast-forwarded into the checkout, so no uncommitted file of anyone's was staged.
 
-**A defect of this method, found and fixed the same day.** your-applications.com, your-health and your-trainer have `core.fileMode=false`, so git recorded the two new hook scripts without the executable bit, and the fast-forward wrote them that way. `.claude/settings.json` runs the hooks by path, so they could not start. The middle commit in each of those three rows records the bit; `ls -l` shows it on disk; and the model-pin hook answered "deny" to a test call in each. The other four have `core.fileMode=true` and were right from the first commit.
+**A defect of this method, found and fixed the same day.** your-applications.com, your-health and your-trainer have `core.fileMode=false`, so git recorded the two new hook scripts without the executable bit, and the fast-forward wrote them that way. `.claude/settings.json` runs the hooks by path, so they could not start. The second commit in each of those three rows records the bit; `ls -l` shows it on disk; and the model-pin hook answered "deny" to a test call in each. The other four have `core.fileMode=true` and were right from the first commit.
 
-The second commit in each row carries one sentence for the generated `closer` (project-os `d815ee9`): it leaves a status alone when the verification gate would ask a person, because a sub-agent in the background cannot be answered.
+The commit for template `d815ee9` in each row carries one sentence for the generated `closer`: it leaves a status alone when the verification gate would ask a person, because a sub-agent in the background cannot be answered. The last commit in each row is template `8dc0bba`: the reminder counts a Code Mode script as one call ([[TASK-0834-The-Hand-Over-Reminder-Counts-A-Script-As-One-Call|TASK-0834]]).
+
+**More than one commit per repository.** The Definition of Done asks for one. Each repository got one commit per template change, because the template changed three times on the day, plus the commit that records the executable bit where it was lost. Each commit names only synced files.
 
 ## Notes
 project-os is the source of the sync, so it has nothing to sync from; it only gets the pin change, which can go in the TASK-0828 or TASK-0829 commit there. The 12 repositories without a pin already run Fable through Edwin's own `~/.claude/settings.json` (`"model": "fable"`, read 2026-11-20), so they get no pin.

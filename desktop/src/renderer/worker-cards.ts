@@ -425,7 +425,7 @@ function workerShareLine(share: WkShare | null | undefined): { text: string; tit
     : `${count} sub-agent${count === 1 ? '' : 's'}: ${wkEstimate(share.agents.cost_usd)}${each}.`;
   return {
     text,
-    title: `Estimated at list prices from the transcripts. Main session: ${wkEstimate(mainCost)}${mainModels}. ${agentsPart}`,
+    title: `The cockpit's estimate at list prices from the transcripts. The cost on this card is Claude Code's own figure and can differ. Main session: ${wkEstimate(mainCost)}${mainModels}. ${agentsPart}`,
   };
 }
 

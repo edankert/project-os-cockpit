@@ -758,9 +758,12 @@ class _SpendScan:
     #: Each turn's model by `message.id`, for the cost by model.
     models: dict[str, str | None] = field(default_factory=dict)
     last: TurnUsage | None = None
-    #: The file's mtime when the scan stopped, so an unchanged file is not
-    #: opened again (a store of finished agents relies on it).
+    #: The file's mtime and size when the scan stopped, so an unchanged file
+    #: is not opened again (a store of finished agents relies on it). The
+    #: size is kept beside `offset` because a file can end in a line with no
+    #: newline yet, and `offset` then stays short of the size.
     mtime: float = 0.0
+    size: int = -1
 
 
 @dataclass
@@ -799,7 +802,7 @@ def spend(
     scan = store.get(transcript_path)
     if scan is None or size < scan.offset or (size == scan.offset and mtime != scan.mtime):
         scan = _SpendScan()
-    if size > scan.offset:
+    if size > scan.offset and (size != scan.size or mtime != scan.mtime):
         try:
             with open(transcript_path, "rb") as fh:
                 fh.seek(scan.offset)
@@ -827,6 +830,7 @@ def spend(
                 scan.models[mid] = turn.model
                 scan.last = turn
     scan.mtime = mtime
+    scan.size = size
     store.pop(transcript_path, None)
     store[transcript_path] = scan
     while len(store) > store_max:
