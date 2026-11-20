@@ -146,7 +146,7 @@ items:
     FEAT-0184:
       file: "docs/features/question-notes/FEAT-0184-Every-Question-On-A-Card-Has-A-Note-Box.md"
       title: "Every question on a card has a note box under it, and the bar shows the questions by name, their options in full, and what the agent will receive"
-      status: doing
+      status: review
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0817, TASK-0818, TASK-0819, TASK-0820, TASK-0821, TASK-0822, TASK-0823]

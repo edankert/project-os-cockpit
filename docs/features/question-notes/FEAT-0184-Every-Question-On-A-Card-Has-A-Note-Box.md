@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0184
 aliases: ["FEAT-0184"]
 title: "Every question on a card has a note box under it, and the bar shows the questions by name, their options in full, and what the agent will receive"
-status: doing
+status: review
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-11-20
