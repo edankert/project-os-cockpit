@@ -3,7 +3,7 @@ type: "[[issue]]"
 id: ISS-0324
 aliases: ["ISS-0324"]
 title: "The sidecar refuses an agent only on acceptance-run; decide and mark-check accept any named reviewer"
-status: triage
+status: fixed
 phase: ""
 owner: user:edwin
 created: 2026-10-15
@@ -14,8 +14,9 @@ question: ""
 severity: medium
 component: sidecar
 parent: ""
-related: ["[[project-os-deck#FEAT-0029]]", "[[project-os-deck#FEAT-0028]]"]
+related: ["[[project-os-deck#FEAT-0029]]", "[[project-os-deck#FEAT-0028]]", "[[TASK-0825-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter]]"]
 tests: []
+tasks: ["[[TASK-0825]]"]
 ---
 
 # The sidecar does not refuse an agent on decide or mark-check
@@ -37,3 +38,11 @@ Requested in [[project-os-deck#REFERENCE-COCKPIT-ADOPTION]], "Requests to the co
 > [!note] Answered in the bar, asked by agent:claude — 2026-11-20 (user:edwin)
 > The benchmark left four working fixes for this issue on branches. Take one onto main?
 > → Accept — option 1: Take bench/routing-D-t1 onto main (answers 400, lets a needs-re-run mark through, three commits, no benchmark files) (proposed)
+
+## Resolution
+
+Fixed 2026-11-20 by [[TASK-0825-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter]] ([[CHG-20261120-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter]]).
+
+**`decide` and `mark-check` now refuse a name starting with `agent:` that names no charter, as `acceptance-run` does.** The rule is one function, `note_writes.refuse_undelegated_agent`, which all three call. A delegate witness built by `charter.witness()` is accepted. Both branches of `mark-check` are covered: the ledger branch through `record_verdict`, and the pre-ledger branch in the route.
+
+**The fuller request in Deck's reference, person-only verdicts, is not delivered.** Since TASK-0754 (2026-10-29) the sidecar records a write without the shell's secret that sends no name as the bare name `agent`. Edwin decided that day to "record who, refuse nothing", so refusing that name, or anything not `user:…`, would go against his decision and would refuse every verdict Deck sends today (project-os-deck ISS-0093). The bare `agent` and a `model:…` label still pass. An agent that sends no name is recorded, not refused.

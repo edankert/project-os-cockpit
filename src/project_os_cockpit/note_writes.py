@@ -903,6 +903,36 @@ def stamp_review(
     }
 
 
+def refuse_undelegated_agent(name: str, what: str) -> None:
+    """Refuse a name that starts with `agent:` and names no charter.
+
+    **A delegated judgment must name its authority** (REQ-0029, TASK-0334).
+    `agent:principal` alone is not enough: *delegation without
+    distinguishability is impersonation*, and an attribution that could be
+    confused with a person's is the whole failure. So a delegate has to carry
+    its charter and delegation shas, which `charter.witness()` builds, and one
+    that does not is refused rather than recorded as if a person stood behind
+    it.
+
+    One rule for every verb that records a judgment: an acceptance run, a
+    design decision and a check verdict ([[ISS-0324]], TASK-0825). Until then
+    only the acceptance run applied it.
+
+    **The bare name `agent` passes, and so does `model:…`.** `_who` in
+    `server.py` gives every write without the shell's secret the name
+    `agent` when it sends none (TASK-0754). Refusing that name would refuse
+    every unsigned write, which Edwin ruled out on 2026-10-29: "Record who,
+    refuse nothing". So this checks the name a caller gives itself; it does
+    not prove who the caller is.
+    """
+    text = (name or "").strip()
+    if text.lower().startswith("agent:") and not _charter.is_delegate_witness(text):
+        raise WriteError(
+            f"{text!r} is a delegate but names no charter — a delegated "
+            f"{what} must carry its charter and delegation (REQ-0029)"
+        )
+
+
 def stamp_decision(
     index: Index,
     note_id: str,
@@ -947,6 +977,7 @@ def stamp_decision(
         )
     if not reviewer.strip():
         raise WriteError("missing reviewer")
+    refuse_undelegated_agent(reviewer, "decision")
 
     # A decision may not rewrite a settled note (ISS-0056). Checked against the
     # note's CURRENT status, which the transition table cannot see: its pair is
@@ -2565,17 +2596,7 @@ def stamp_acceptance_run(
     stamps = complete and requested == "requested"
 
     witness = (actor or "").strip() or "unassigned"
-    # **A delegated run must name its authority** (REQ-0029, TASK-0334).
-    # `agent:principal` alone is not enough: *delegation without
-    # distinguishability is impersonation*, and an attribution that could be
-    # confused with a person's is the whole failure. So a delegate witness has
-    # to carry its charter and delegation shas, and one that does not is
-    # refused rather than silently recorded as if a human stood behind it.
-    if witness.lower().startswith("agent:") and not _charter.is_delegate_witness(witness):
-        raise WriteError(
-            f"{witness!r} is a delegate but names no charter — a delegated "
-            "acceptance must carry its charter and delegation (REQ-0029)"
-        )
+    refuse_undelegated_agent(witness, "acceptance")
     today = _today()
     filed = ", ".join(issues or [])
     outcome = (
@@ -2875,6 +2896,7 @@ def record_verdict(
                     "release test, the test for a run. Inventing one would put a name "
                     "behind a claim nobody made.",
                     status=400)
+            refuse_undelegated_agent(by, "check verdict")
             entry = _ledger.append(
                 docs_root, platform, check=check_id, mark=verdict,
                 by=by, method=method, reason=reason, evidence=evidence)

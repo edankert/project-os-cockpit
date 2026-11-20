@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 824
+  TASK: 825
   TST: 115
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -121,6 +121,8 @@ focus:
   # 2026-11-20, afternoon: Edwin: "do the next steps" after the Code Mode start test. The measured comparison is done (FEAT-0185, Why). TASK-0824 (FEAT-0185, PHASE-046) turns Code Mode on in cockpit terminals; RISK-0017 records the resume hazard. FEAT-0184 still waits on Edwin's walk of TST-0115.
   # 2026-11-20, afternoon, close: TASK-0824 is done (CHG-20261120-Claude-Sessions-In-Cockpit-Terminals-Start-In-Code-Mode). FEAT-0185 is at review while two independent reviewers run. Focus returns to FEAT-0184, which waits on Edwin's walk of TST-0115.
   # 2026-11-20, afternoon: FEAT-0185 is done after two review rounds (both approved in round 2). Focus stays on FEAT-0184, waiting on Edwin's walk of TST-0115.
+  # 2026-11-20: TASK-0825 (ISS-0324) makes decide and mark-check refuse a reviewer or tester named agent: that names no charter, as acceptance-run does.
+  # 2026-11-20, close: TASK-0825 is done and ISS-0324 fixed (CHG-20261120-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter). Focus returns to where it was.
   task: "TASK-0822"
   # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
@@ -1175,6 +1177,11 @@ items:
       file: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0825:
+      file: docs/tasks/TASK-0825-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter.md
+      status: done
+      parent: ISS-0324
+      phase: ""
     TASK-0824:
       file: docs/features/code-mode-terminals/plan/tasks/TASK-0824-The-Terminal-Shell-Turns-On-Code-Mode-Unless-You-Turned-It-Off.md
       status: done
@@ -2289,6 +2296,15 @@ items:
       status: released
       note: "RE-SCOPED 2026-08-11 by Edwin: defined by PHASES RESOLVED, not by a feature list. PHASE-023/024/025/026/027 must all reach `done`; PHASE-028/029 deferred. Leg 1 (11 features, done 2026-08-10) is closed and stays closed. Leg 2 is 16 features / 50 tasks, but the REAL bar is PHASE-CHILDREN + PHASE-BOXES: 76 unresolved children and 25 unticked exit criteria. Step 0 is ISS-0126, a decision rather than work. Order: 026 (release surface first — this note is hand-maintained until FEAT-0072 exists and has already drifted) -> 023 -> 024 -> 025 (parallel-capable) -> 027. SHIPPED 2026-08-11: all five phases `done`, the acceptance gate green on its first firing (34 of 34 Tier 1/2 — 33 walked, 1 settled by decision), `released` at 1.0.0, tag v1.0.0 local and never pushed. This note's earlier ending — 'Still `draft`, and now for a second reason: 17 leg-1 checks unwalked AND four phases barely started' — was true when written and stayed here after the status changed; independent review found it, which is the kind of thing prose the sync script deliberately does not touch will do."
   issues:
+    ISS-0324:
+      file: "docs/issues/ISS-0324-The-Sidecar-Does-Not-Refuse-An-Agent-On-Decide-Or-Mark-Check.md"
+      title: "The sidecar refuses an agent only on acceptance-run; decide and mark-check accept any named reviewer"
+      status: fixed
+      owner: user:edwin
+      phase: ""
+      severity: medium
+      component: sidecar
+      note: "2026-11-20: TASK-0825 brings decide and mark-check up to acceptance-run's rule: a name starting agent: is refused unless it names its charter. The bare agent name the sidecar gives an unsigned write is still accepted (Edwin 2026-10-29, 'Record who, refuse nothing')."
     ISS-0331:
       file: "docs/issues/ISS-0331-An-Out-Of-Date-Question-Stays-In-The-Bar-And-Answering-It-Writes-Into-An-Unrelated-Note.md"
       title: "An agent's question that has gone out of date stays in the bar, and answering it writes a line into an unrelated note"
@@ -4584,15 +4600,15 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 184
     features_done: 146
-    tasks_total: 816
-    tasks_done: 770
+    tasks_total: 817
+    tasks_done: 771
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182
     test_cases_passing: 181
     tests_failing: 0
     issues_open: 18
-    issues_triage: 4
+    issues_triage: 3
     risks_open: 14
     releases_total: 1
     decisions_total: 37

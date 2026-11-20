@@ -3910,6 +3910,11 @@ def _make_handler(
                         mtime=mtime,
                     )
                 else:
+                    #: `mark_check` records no tester, so it cannot check
+                    #: one; the rule `record_verdict` applies on the ledger
+                    #: branch is applied here instead ([[ISS-0324]]).
+                    note_writes.refuse_undelegated_agent(
+                        self._who(body.get("by")), "check verdict")
                     result = note_writes.mark_check(
                         index,
                         check_id=check_id,
