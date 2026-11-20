@@ -6819,8 +6819,22 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 .answer-bar:focus-within, .answer-bar:focus { box-shadow: inset 2px 0 0 var(--accent-link); }
 .answer-bar.bar-card, .answer-bar.bar-prompt { padding: 8px 12px 10px; }
 .answer-bar.bar-prompt { background: var(--prompt-tint, var(--bg-elevated)); }
-.bar-quiet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); }
-.bar-quiet-text { margin-right: 4px; }
+.bar-quiet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); flex: 1 1 auto; min-width: 0; }
+.bar-qstate { display: inline-flex; align-items: center; gap: 7px; }
+.bar-qstate b { color: var(--text); font-weight: 600; }
+.bar-qstate .bar-qdot { background: var(--status-done); }
+.bar-sep { width: 1px; align-self: stretch; background: var(--border); }
+/* Two groups: what is going on, which fills the room left and is cut short
+ * first, and the buttons, which move to a second row when the room runs out. */
+.bar-qleft { flex: 1 1 440px; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.bar-qright { flex: 0 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.bar-qright > button, .bar-qstate { flex-shrink: 0; white-space: nowrap; }
+.bar-now { flex: 1 1 auto; min-width: 0; display: flex; gap: 5px; overflow: hidden; }
+.bar-now-lead { flex-shrink: 0; }
+.bar-now-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bar-now b { color: var(--text); font-weight: 500; }
+.bar-start b { font-variant-numeric: tabular-nums; }
+.bar-start.bar-elsewhere { color: var(--severity-medium); border-color: currentColor; }
 .bar-start, .bar-ask {
   font: inherit; border: 1px solid var(--border); background: var(--bg); color: var(--text);
   border-radius: 999px; padding: 1px 9px; cursor: pointer;
@@ -6896,6 +6910,86 @@ mark.bar-passage.bar-edit-old[data-bar-edit-new]::after {
 .bar-design-comments { margin: 0 0 4px; padding-left: 20px; }
 .bar-design-on { color: var(--accent-link); margin-right: 4px; }
 .bar-given { margin: 0 0 4px; padding-left: 18px; color: var(--text-muted); font-size: 12px; }
+/* A question card's note box (the bar's redesign, 2026-11-20): under every
+ * question, amber when the chosen option asks for a note and none is written. */
+.bar-notebox { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; margin-top: 6px; align-items: end; }
+.bar-notebox label { grid-column: 1 / -1; font-size: 11.5px; color: var(--text-muted); }
+.bar-notebox.owes label { color: var(--severity-medium); font-weight: 600; }
+.bar-note-text { min-height: 2.8em; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; resize: vertical; width: 100%; }
+.bar-note-text:focus { outline: none; border-color: var(--accent-link); }
+.bar-notebox.owes .bar-note-text { border-color: var(--severity-medium); }
+.bar-owed { color: var(--severity-medium); font-size: 11.5px; align-self: center; }
+/* A question card (the bar's redesign, 2026-11-20): header, a list of the
+ * questions on the left when there are several, the question on screen, and
+ * a footer that stays in view while the card scrolls. */
+.answer-bar.bar-card:has(.bar-qcard) { padding: 0; }
+.bar-qcard { display: flex; flex-direction: column; }
+.bar-qhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 12px; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 55%, var(--bg-elevated)); color: var(--text-muted); }
+.bar-qwho { display: inline-flex; align-items: center; gap: 6px; }
+.bar-qwho b { color: var(--text); }
+.bar-qdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-link); }
+.bar-notechip { display: inline-flex; gap: 6px; align-items: baseline; min-width: 0; max-width: 46ch; padding: 1px 10px; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--bg-elevated); color: var(--accent-link); text-decoration: none; }
+.bar-notechip:hover { border-color: var(--accent-link); }
+.bar-notechip b { font-weight: 600; white-space: nowrap; }
+.bar-notechip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.bar-keys kbd { font: 10px ui-monospace, Menlo, monospace; border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+.bar-qcard > .bar-assume { padding: 4px 12px 0; margin: 0; }
+.bar-qbody { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; }
+.bar-qbody.single { grid-template-columns: minmax(0, 1fr); }
+.bar-qlist { display: flex; flex-direction: column; padding: 6px 0; border-right: 1px solid var(--border); }
+.bar-qrow { all: unset; cursor: pointer; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 7px; padding: 5px 10px;
+  border-left: 3px solid transparent; }
+.bar-qrow:hover { background: var(--row-hover); }
+.bar-qrow:focus-visible { outline: 2px solid var(--accent-link); outline-offset: -2px; }
+.bar-qrow.cur { background: var(--accent-soft); border-left-color: var(--accent-link); }
+.bar-qn { grid-row: span 2; align-self: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border);
+  display: grid; place-items: center; font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bar-qrow.done .bar-qn { background: var(--status-done); border-color: var(--status-done); color: var(--bg-elevated); }
+.bar-qrow.owes .bar-qn { background: var(--severity-medium); border-color: var(--severity-medium); color: var(--bg-elevated); }
+.bar-qname { font-weight: 600; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar-qsaid { font-size: 11px; color: var(--text-faint); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar-qrow.done .bar-qsaid { color: var(--status-done); }
+.bar-qrow.owes .bar-qsaid { color: var(--severity-medium); }
+.bar-qmain { padding: 8px 14px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bar-qmain .bar-q { margin: 0; line-height: 1.4; }
+.bar-qmain .bar-body { margin: 0; font-size: 11.5px; color: var(--text-faint); }
+.bar-qwhere { font-size: 11.5px; color: var(--accent-link); text-decoration: none; }
+.bar-pics { display: flex; gap: 6px; flex-wrap: wrap; }
+.bar-pic { display: block; height: 72px; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--bg); }
+.bar-pic:hover { border-color: var(--accent-link); }
+.bar-pic img { display: block; height: 100%; width: auto; max-width: 180px; object-fit: cover; }
+.bar-qopts { display: flex; flex-direction: column; gap: 4px; }
+.bar-qopt { all: unset; cursor: pointer; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline;
+  padding: 5px 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-elevated); }
+.bar-qopt:hover { border-color: var(--accent-link); }
+.bar-qopt:focus-visible { outline: 2px solid var(--accent-link); outline-offset: 1px; }
+.bar-qopt.sel { border-color: var(--accent-link); background: var(--accent-soft); }
+.bar-qopt kbd { font: 10.5px ui-monospace, Menlo, monospace; color: var(--text-faint); border: 1px solid var(--border); border-radius: 3px;
+  padding: 0 3px; justify-self: start; }
+.bar-qlab { font-weight: 600; }
+.bar-qmark { font-weight: 400; font-size: 10.5px; color: var(--status-done); border: 1px solid currentColor; border-radius: 999px;
+  padding: 0 6px; margin-left: 6px; }
+.bar-qwants { font-size: 10.5px; color: var(--severity-medium); white-space: nowrap; }
+.bar-qdesc { grid-column: 2 / -1; color: var(--text-muted); }
+.bar-qfoot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 12px;
+  border-top: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 55%, var(--bg-elevated)); }
+.bar-qfoot .bar-ans { margin: 0; }
+.bar-qbtns { display: flex; gap: 6px; margin-left: auto; }
+.bar-quiet-btn { border-color: transparent; background: transparent; color: var(--text-muted); }
+.bar-receive-btn[aria-expanded="true"] { color: var(--accent-link); }
+.bar-receive { padding: 6px 12px 8px; border-top: 1px dashed var(--border); scroll-margin-bottom: 48px; }
+.bar-receive-text { margin: 0; max-height: 9.5em; overflow: auto; white-space: pre-wrap; font: 11.5px/1.45 ui-monospace, Menlo, monospace;
+  color: var(--text-muted); }
+.bar-primary { background: var(--status-done); border-color: var(--status-done); color: var(--bg-elevated); font-weight: 600; }
+.bar-primary kbd { color: inherit; border-color: currentColor; opacity: .8; }
+@media (max-width: 760px) {
+  .bar-qbody { grid-template-columns: minmax(0, 1fr); }
+  .bar-qlist { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .bar-qrow { border-left: 0; border-bottom: 3px solid transparent; }
+  .bar-qrow.cur { border-bottom-color: var(--accent-link); }
+}
 .bar-given-q { color: var(--text-faint); }
 /* The answers stay in view when a long card scrolls inside its 46vh cap:
  * the question scrolls, the five answers do not. An open reply is drawn

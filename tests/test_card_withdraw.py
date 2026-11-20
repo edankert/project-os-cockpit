@@ -104,6 +104,35 @@ def test_cockpit_withdraw_takes_the_card_back(sidecar, capsys) -> None:
     # A second try is refused with the reason, and the command fails.
     assert cli.main(["--cockpit-url", url, "withdraw", card["card_id"], "--session", "s-1"]) == 1
     assert "already withdrawn" in capsys.readouterr().err
+    # A card that never existed is named as such (TASK-0823).
+    assert cli.main(["--cockpit-url", url, "withdraw", "c-nope", "--session", "s-1"]) == 1
+    assert "no card 'c-nope'" in capsys.readouterr().err
+
+
+def test_cockpit_withdraw_against_an_older_sidecar_says_so(capsys) -> None:
+    """TASK-0823: a sidecar that predates the route answers a bare 404, and the
+    command said only "HTTP 404"."""
+    import http.server
+    import threading
+
+    class Old(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802 -- the stdlib's name
+            self.send_error(404)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Old)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        code = cli.main(["--cockpit-url", f"http://127.0.0.1:{srv.server_address[1]}", "withdraw", "c1",
+                         "--session", "s-1", "--reason", "settled"])
+    finally:
+        srv.shutdown()
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "has no withdraw route" in err and "Restart the cockpit" in err
+    assert "HTTP 404" not in err
 
 
 def test_cockpit_ask_says_how_to_take_the_card_back(sidecar, capsys) -> None:

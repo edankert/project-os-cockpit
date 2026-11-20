@@ -3,11 +3,11 @@ type: "[[phase]]"
 id: PHASE-047
 aliases: ["PHASE-047"]
 title: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about as the context"
-status: done
+status: active
 order: 47
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-11-17
+updated: 2026-11-20
 goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
 features:
   - "[[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]"
@@ -19,8 +19,9 @@ features:
   - "[[FEAT-0176-An-Agents-Widget-Opens-In-The-Bar-And-Only-Proposes]]"
   - "[[FEAT-0177-The-Overview-Is-The-Queue-And-A-Sitting-Steps-Through-It]]"
   - "[[FEAT-0178-An-Unanswered-Question-Lapses-Into-Its-Stated-Assumption]]"
+  - "[[FEAT-0184-Every-Question-On-A-Card-Has-A-Note-Box]]"
 requirements: []
-tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]", "[[TASK-0756]]", "[[TASK-0757]]", "[[TASK-0758]]", "[[TASK-0759]]", "[[TASK-0760]]", "[[TASK-0761]]", "[[TASK-0762]]", "[[TASK-0763]]", "[[TASK-0764]]", "[[TASK-0765]]", "[[TASK-0766]]", "[[TASK-0767]]", "[[TASK-0768]]", "[[TASK-0769]]", "[[TASK-0770]]", "[[TASK-0771]]", "[[TASK-0772]]", "[[TASK-0773]]", "[[TASK-0774]]", "[[TASK-0775]]", "[[TASK-0776]]", "[[TASK-0777]]", "[[TASK-0778]]", "[[TASK-0779]]", "[[TASK-0780]]", "[[TASK-0781]]", "[[TASK-0782]]", "[[TASK-0783]]", "[[TASK-0784]]", "[[TASK-0790]]", "[[TASK-0788]]", "[[TASK-0792]]", "[[TASK-0793]]", "[[TASK-0787]]", "[[TASK-0789]]", "[[TASK-0791]]", "[[TASK-0785]]", "[[TASK-0786]]", "[[TASK-0794]]", "[[TASK-0795]]", "[[TASK-0796]]", "[[TASK-0797]]", "[[TASK-0802]]", "[[TASK-0803]]", "[[TASK-0804]]", "[[TASK-0798]]", "[[TASK-0799]]", "[[TASK-0805]]", "[[TASK-0807]]", "[[TASK-0816]]"]
+tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]", "[[TASK-0756]]", "[[TASK-0757]]", "[[TASK-0758]]", "[[TASK-0759]]", "[[TASK-0760]]", "[[TASK-0761]]", "[[TASK-0762]]", "[[TASK-0763]]", "[[TASK-0764]]", "[[TASK-0765]]", "[[TASK-0766]]", "[[TASK-0767]]", "[[TASK-0768]]", "[[TASK-0769]]", "[[TASK-0770]]", "[[TASK-0771]]", "[[TASK-0772]]", "[[TASK-0773]]", "[[TASK-0774]]", "[[TASK-0775]]", "[[TASK-0776]]", "[[TASK-0777]]", "[[TASK-0778]]", "[[TASK-0779]]", "[[TASK-0780]]", "[[TASK-0781]]", "[[TASK-0782]]", "[[TASK-0783]]", "[[TASK-0784]]", "[[TASK-0790]]", "[[TASK-0788]]", "[[TASK-0792]]", "[[TASK-0793]]", "[[TASK-0787]]", "[[TASK-0789]]", "[[TASK-0791]]", "[[TASK-0785]]", "[[TASK-0786]]", "[[TASK-0794]]", "[[TASK-0795]]", "[[TASK-0796]]", "[[TASK-0797]]", "[[TASK-0802]]", "[[TASK-0803]]", "[[TASK-0804]]", "[[TASK-0798]]", "[[TASK-0799]]", "[[TASK-0805]]", "[[TASK-0807]]", "[[TASK-0816]]", "[[TASK-0817]]", "[[TASK-0818]]", "[[TASK-0819]]", "[[TASK-0820]]", "[[TASK-0821]]", "[[TASK-0822]]", "[[TASK-0823]]"]
 issues: ["[[ISS-0301]]", "[[ISS-0331]]"]
 design: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 related:
@@ -91,11 +92,13 @@ Nine features, prerequisites first. Every feature has tasks: FEAT-0170 and FEAT-
 - [x] The record of every answer says whether Edwin or an agent gave it, and a transition only Edwin may make is refused without his signature.
 - [x] An item opened from an overview row returns Edwin to that list once answered, with its row gone and the next row selected; Esc returns without answering.
 - [x] An agent's question left unanswered for 24 hours proceeds on the assumption it stated, written where the answer would have gone. A permission prompt, a destructive action and a judgment reserved for Edwin never lapse.
+- [ ] On a card with several questions, Edwin can write his own words under each question, and they reach the agent beside the option he chose. An option that asks for a note shows that it does ([[FEAT-0184-Every-Question-On-A-Card-Has-A-Note-Box|FEAT-0184]], added 2026-11-20).
 
 All nine features are done (FEAT-0170 to FEAT-0178), and each criterion above is covered by their automated tests. Edwin's own walks of TST-0106 to TST-0114 are still owed: he closed FEAT-0172 without them on 2026-10-30 ("1 close"), and the checks stay `active`. ISS-0330, found on the day the phase closed, is at triage with no phase.
 
 ## Notes
 
+- **Reopened 2026-11-20** as the bar's home for [[FEAT-0184-Every-Question-On-A-Card-Has-A-Note-Box|FEAT-0184]]. Claude Code's question dialog has a notes field, but the bar that replaces it has no note box, so an option that says "say in the note field" cannot be answered from the bar. Edwin accepted a redesign of the question card and the quiet bar the same day ("Build it all, starting with the note box"). A new phase was not opened: the work serves this phase's goal, that everything waiting on Edwin is answered in the bar. The phase closes again when FEAT-0184 is done.
 - **Reopened 2026-11-17** as the bar's standing home for [[ISS-0331]]: an agent could not take back a question that had gone out of date, and declining a question-dialog card wrote a line into the guessed note. [[TASK-0816]] under FEAT-0173 fixes both. The phase closes again when it is done. **Closed again 2026-11-17**: TASK-0816 is done ([[CHG-20261117-An-Agent-Takes-Back-An-Out-Of-Date-Question-And-Declining-A-Guessed-Note-Writes-Nothing]]).
 - **Focus.** Since 2026-10-29 focus is on this phase: FEAT-0172 and its first task, TASK-0756. FEAT-0167 in [[PHASE-045-The-Cockpit-In-Layers|PHASE-045]] is still `doing`.
 - **Space.** The bar sits in the space above the terminal that DES-0017 emptied when [[TASK-0703]] removed the band. Nothing else claims it.

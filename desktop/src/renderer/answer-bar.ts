@@ -14,7 +14,11 @@
 // globals, tested in `tests/answer-bar.test.mjs`.
 
 interface BarAnswer { verb: string; label: string; key: string }
-interface BarPart { title: string; passage?: { quote?: string; heading?: string }; options?: string[] }
+interface BarPart {
+  title: string; passage?: { quote?: string; heading?: string }; options?: string[];
+  /** The question's short name, from Claude Code's dialog ("Horns"). */
+  header?: string;
+}
 interface BarCard {
   card_id: string;
   kind: string;
@@ -31,6 +35,10 @@ interface BarCard {
   /** Set when the card lapsed into its assumption (FEAT-0178). */
   lapse?: { assumption?: string; hours?: number; at?: string };
   payload?: Record<string, unknown>;
+  /** Added by the sidecar when it lists the cards: the note's title and its
+   *  last pictures, as `/docs/` URLs (2026-11-20). */
+  note_title?: string;
+  pictures?: { url: string; name: string }[];
 }
 interface BarPrompt {
   approval_id: string; tool: string; prompt: string; agent?: string; status: string; session_id?: string;
@@ -91,6 +99,63 @@ function barKind(card: BarCard | null): BarKind {
   return (card && BAR_KINDS[card.kind]) || {};
 }
 
+/** Whether a card is a question: a kind with no file of its own, which
+ *  Claude Code's question dialog and `cockpit ask` file. A question card
+ *  has a note box under each of its questions, which takes the place of
+ *  Change and Reply on it (the bar's redesign, 2026-11-20). */
+function barIsQuestion(card: BarCard | null): boolean {
+  return !!card && !BAR_KINDS[card.kind];
+}
+
+/** Whether an option asks for words in the note box: the agent's question
+ *  dialog has a notes field, and its options say "say in the note field". */
+const BAR_ASKS_FOR_NOTE = /\bnotes? (field|box)\b/i;
+
+function barOptionAsksForNote(option: string | undefined): boolean {
+  return !!option && BAR_ASKS_FOR_NOTE.test(option);
+}
+
+/** The current question's option number and note, on a card with several
+ *  questions or with one. */
+function barCurrentAnswer(card: BarCard, draft: BarDraft): { option: number | null; text: string } {
+  if ((card.parts ?? []).length) return draft.parts[draft.part] ?? { option: null, text: '' };
+  return { option: draft.option, text: draft.text };
+}
+
+/** The questions whose chosen option asks for a note that is still empty,
+ *  numbered from 1. A card with one question gives [1] or []. */
+function barNotesOwed(card: BarCard, draft: BarDraft): number[] {
+  const parts = card.parts ?? [];
+  if (!parts.length) {
+    const said = draft.option ? (card.options ?? [])[draft.option - 1] : undefined;
+    return barOptionAsksForNote(said) && !draft.text.trim() ? [1] : [];
+  }
+  const out: number[] = [];
+  parts.forEach((p, k) => {
+    const a = draft.parts[k];
+    if (a?.option && barOptionAsksForNote((p.options ?? [])[a.option - 1]) && !a.text.trim()) out.push(k + 1);
+  });
+  return out;
+}
+
+/** The draft with the current question's note set. On a card with several
+ *  questions a question with neither an option nor a note is unanswered. */
+function barSetNote(card: BarCard, draft: BarDraft, text: string): BarDraft {
+  const parts = card.parts ?? [];
+  if (!parts.length) return { ...draft, text };
+  const answered = draft.parts.slice();
+  const option = answered[draft.part]?.option ?? null;
+  answered[draft.part] = option === null && !text.trim() ? null : { option, text };
+  return { ...draft, parts: answered };
+}
+
+/** The draft showing question `k` (from 0), kept within the card. */
+function barGoPart(card: BarCard, draft: BarDraft, k: number): BarDraft {
+  const n = (card.parts ?? []).length;
+  if (n < 2) return draft;
+  return { ...draft, part: Math.max(0, Math.min(n - 1, k)) };
+}
+
 const BAR_ANSWERS_DEFAULT: BarAnswer[] = [
   { verb: 'accept', label: 'Accept', key: 'a' },
   { verb: 'change', label: 'Change', key: 'c' },
@@ -128,20 +193,35 @@ function barWhere(card: BarCard, part?: BarPart): string {
   return `${card.note_id}${bit ? ` › ${bit}` : ''}`;
 }
 
-/** The quiet line: nothing waits here; what can be started, with the same
- *  counts the left pane's rows give; prompts waiting in other projects.
- *  `lapsed` counts cards that lapsed into their assumption (FEAT-0178);
- *  `sit` is how many rows a sitting would step through (FEAT-0177). */
-function barQuietHtml(project: string, starts: BarStart[], elsewhere: number, lapsed = 0, sit = 0): string {
-  const startBtns = starts.filter((s) => s.count > 0)
-    .map((s) => `<button type="button" class="bar-start" data-bar-start="${barEsc(s.verb)}">${barEsc(s.verb)} ${s.count}</button>`).join('')
-    + (sit > 0 ? `<button type="button" class="bar-start bar-sit" data-bar-act="sit"><kbd>s</kbd>Sit through all ${sit}</button>` : '');
-  const other = elsewhere > 0
-    ? `<span class="bar-elsewhere">${elsewhere} prompt${elsewhere === 1 ? '' : 's'} in other projects, in their cards on the left</span>` : '';
+/** A project with prompts waiting, named on the quiet line. */
+interface BarElsewhere { id: string; name: string; count: number }
+
+/** The quiet line (redrawn 2026-11-20): nothing waits here, what the
+ *  session is on, what can be started with the counts the left pane's rows
+ *  give, prompts waiting in other projects by name, and the ways in.
+ *  `elsewhere` is a count, or the projects with prompts; `lapsed` counts
+ *  cards that lapsed into their assumption (FEAT-0178); `sit` is how many
+ *  rows a sitting would step through (FEAT-0177); `now` is the Now trail
+ *  (FEAT-0163). */
+function barQuietHtml(project: string, starts: BarStart[], elsewhere: number | BarElsewhere[], lapsed = 0, sit = 0,
+  now: BarNow | null = null): string {
+  // The project is named by its tab and the left pane; here only on hover.
+  const state = `<span class="bar-qstate" title="Nothing waits on you in ${barEsc(project || 'this project')}"><span class="bar-qdot"></span><b>Nothing waits on you</b></span>`;
+  const own = now?.item && (now.source === 'prompt' || now.source === 'session');
+  const doing = now?.item
+    ? `<span class="bar-sep"></span><span class="bar-now" title="${barEsc(now.item.title)}"><span class="bar-now-lead">${own ? 'The session is on' : 'Focus:'} <b>${barEsc(now.item.id)}</b></span>`
+      + `<span class="bar-now-title">${barEsc(now.item.title)}</span></span>` : '';
+  const startBtns = starts.filter((st) => st.count > 0)
+    .map((st) => `<button type="button" class="bar-start" data-bar-start="${barEsc(st.verb)}"><b>${st.count}</b> to ${barEsc(st.verb.toLowerCase())}</button>`).join('');
   const lapsedBtn = lapsed > 0
-    ? `<button type="button" class="bar-start bar-lapsed-open" data-bar-act="show-lapsed">${lapsed} lapsed into the agent's assumption</button>` : '';
-  return `<div class="bar-quiet"><span class="bar-quiet-text">Nothing waits on you in ${barEsc(project || 'this project')}.</span>${startBtns}${lapsedBtn}${other}`
-    + '<button type="button" class="bar-ask" data-bar-act="ask-agent">Ask the agent…</button></div>';
+    ? `<button type="button" class="bar-start bar-lapsed-open" data-bar-act="show-lapsed"><b>${lapsed}</b> lapsed into the agent's assumption</button>` : '';
+  const other = typeof elsewhere === 'number'
+    ? (elsewhere > 0 ? `<span class="bar-elsewhere">${elsewhere} prompt${elsewhere === 1 ? '' : 's'} in other projects, in their cards on the left</span>` : '')
+    : elsewhere.filter((e) => e.count > 0).map((e) => `<button type="button" class="bar-start bar-elsewhere" data-bar-act="open-ws" data-bar-ws="${barEsc(e.id)}">`
+      + `<b>${e.count}</b> prompt${e.count === 1 ? '' : 's'} in ${barEsc(e.name)}</button>`).join('');
+  const sitBtn = sit > 0 ? `<button type="button" class="bar-ans bar-quiet-btn bar-sit" data-bar-act="sit"><kbd>s</kbd>Sit through all ${sit}</button>` : '';
+  return `<div class="bar-quiet"><span class="bar-qleft">${state}${doing}</span><span class="bar-qright">${startBtns}${lapsedBtn}${other}${sitBtn}`
+    + '<button type="button" class="bar-ask" data-bar-act="ask-agent">Ask the agent…</button></span></div>';
 }
 
 /** The step the prompt's session is on, when the Now trail is that
@@ -180,7 +260,10 @@ function barPromptHtml(p: BarPrompt, more: number, step: { id: string; title: st
  *  Later. The drawing and the keys both read this. */
 function barOffered(card: BarCard, draft: BarDraft, answers: BarAnswer[] = BAR_ANSWERS_DEFAULT): BarAnswer[] {
   const kind = barKind(card);
-  const given = kind.answers ? kind.answers(card, draft, answers) : answers;
+  // On a question card the note box under each question carries your own
+  // words, so Change and Reply are not offered there.
+  const given = kind.answers ? kind.answers(card, draft, answers)
+    : barIsQuestion(card) ? answers.filter((a) => a.verb !== 'change' && a.verb !== 'reply') : answers;
   return card.lapse ? given.filter((a) => a.verb !== 'later') : given;
 }
 
@@ -190,8 +273,13 @@ function barOffered(card: BarCard, draft: BarDraft, answers: BarAnswer[] = BAR_A
  *  the key used to send what the button refused). */
 function barAnswerEnabled(card: BarCard, draft: BarDraft, verb: string): boolean {
   const parts = card.parts ?? [];
-  if (!parts.length || verb === 'later' || verb === 'decline') return true;
-  return draft.parts.length === parts.length && draft.parts.every((p) => p !== null);
+  if (verb === 'later' || verb === 'decline') return true;
+  // A card with one question can be accepted as it stands: with no options
+  // it is a yes-or-no question, and Accept is the yes.
+  if (!parts.length) return true;
+  // A question with a note and no option counts as answered.
+  return draft.parts.length === parts.length
+    && draft.parts.every((p) => p !== null && (p.option !== null || !!p.text.trim()));
 }
 
 /** The status line after an answer the sidecar took. `after` is the card
@@ -260,7 +348,8 @@ function barQuoteSpans(texts: string[], quote: string): { node: number; from: nu
 /** One card: who asks and about what, the request, its options and the
  *  five answers. Several questions are shown one at a time, with pips. */
 function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraft,
-  answers: BarAnswer[] = BAR_ANSWERS_DEFAULT, busy = false, lapsedCount = 0): string {
+  answers: BarAnswer[] = BAR_ANSWERS_DEFAULT, busy = false, lapsedCount = 0, base = '', receive: string | null = null): string {
+  if (barIsQuestion(card)) return barQuestionHtml(card, index, total, draft, answers, busy, lapsedCount, base, receive);
   const parts = card.parts ?? [];
   const part = parts.length ? parts[Math.min(draft.part, parts.length - 1)] : undefined;
   const options = part ? part.options ?? [] : card.options ?? [];
@@ -272,14 +361,16 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
     + `${parts.length > 1 ? ` · question ${draft.part + 1} of ${parts.length}` : ''} ${pips}`
     + `<a class="bar-where" href="#" data-bar-act="open-note">${barEsc(barWhere(card, part))}</a>`
     + (card.changed_since_asked ? '<span class="bar-changed" title="The note was edited after this was asked">changed since asked</span>' : '')
-    + `${count}<span class="bar-grow"></span><span class="bar-keys">j / k move · Esc closes words</span></div>`;
+    + `${count}<span class="bar-grow"></span><span class="bar-keys">${barIsQuestion(card)
+      ? `${options.length ? `1–${options.length} choose · ` : ''}n note${parts.length > 1 ? ' · ↑ ↓ question' : ''}${total > 1 ? ' · j / k card' : ''}`
+      : 'j / k move · Esc closes words'}</span></div>`;
   const title = `<div class="bar-q">${barEsc(part ? part.title : card.title)}</div>`;
   // The questions already answered stay on screen, so an answer given a
   // moment ago can be read back before the card is sent.
   const given = parts.map((p, k) => {
     const a = draft.parts[k];
     if (!a || k === draft.part) return '';
-    const said = a.option ? (p.options ?? [])[a.option - 1] ?? '' : a.text;
+    const said = [a.option ? (p.options ?? [])[a.option - 1] ?? '' : '', a.text.trim()].filter(Boolean).join(' — ');
     return `<li><span class="bar-given-q">${barEsc(p.title)}</span> → ${barEsc(said)}</li>`;
   }).join('');
   const answered = given ? `<ol class="bar-given">${given}</ol>` : '';
@@ -309,6 +400,137 @@ function barCardHtml(card: BarCard, index: number, total: number, draft: BarDraf
     + (kind.body ? `<div class="bar-kind bar-kind-${barEsc(card.kind)}">${kind.body(card, draft)}</div>` : '')
     + (opts ? `<div class="bar-opts">${opts}</div>` : '')
     + `${words}<div class="bar-answers">${ans}${back}${lapsedLine}</div></div>`;
+}
+
+/** One option as the bar draws it: a label, and the description after the
+ *  first ": " when the label before it is short. Claude Code's dialog sends
+ *  "label: description"; `cockpit ask` marks its proposal " (proposed)", and
+ *  the dialog its pick "(Recommended)". */
+function barSplitOption(o: string): { label: string; desc: string; mark: string } {
+  let text = o;
+  let mark = '';
+  const marked = /\s*\((Recommended|proposed)\)/i.exec(text);
+  if (marked) { mark = marked[1].toLowerCase() === 'proposed' ? 'proposed' : 'recommended'; text = text.replace(marked[0], ''); }
+  const at = text.indexOf(': ');
+  if (at > 0 && at <= 60) return { label: text.slice(0, at).trim(), desc: text.slice(at + 2).trim(), mark };
+  return { label: text.trim(), desc: '', mark };
+}
+
+/** A question card (the bar's redesign, 2026-11-20): a header naming who
+ *  asks and the note, a list of the questions on the left when there are
+ *  several, the question on screen with the note's pictures, its options
+ *  and a note box, and a footer whose Accept says how many are answered. */
+function barQuestionHtml(card: BarCard, index: number, total: number, draft: BarDraft,
+  answers: BarAnswer[], busy: boolean, lapsedCount: number, base: string, receive: string | null): string {
+  const parts = card.parts ?? [];
+  const many = parts.length > 1;
+  const part = parts.length ? parts[Math.min(draft.part, parts.length - 1)] : undefined;
+  const options = part ? part.options ?? [] : card.options ?? [];
+  const now = barCurrentAnswer(card, draft);
+  const owed = barNotesOwed(card, draft);
+
+  const asks = many ? `asks you ${parts.length} questions` : 'asks';
+  const p = part?.passage && (part.passage.quote || part.passage.heading) ? part.passage : card.passage;
+  const where = p?.heading ? p.heading : p?.quote ? `“${p.quote.length > 80 ? `${p.quote.slice(0, 77)}…` : p.quote}”` : '';
+  const head = `<div class="bar-qhead"><span class="bar-qwho"><span class="bar-qdot"></span><b>${barEsc(barWho(card.asked_by))}</b> ${asks}</span>`
+    + `<a class="bar-notechip" href="#" data-bar-act="open-note" title="Open ${barEsc(card.note_id)} in the centre pane"><b>${barEsc(card.note_id)}</b>`
+    + `${card.note_title ? `<span>${barEsc(card.note_title)}</span>` : ''}</a>`
+    + (card.changed_since_asked ? '<span class="bar-changed" title="The note was edited after this was asked">changed since asked</span>' : '')
+    + (total > 1 ? `<span class="bar-count">card ${index + 1} of ${total}</span>` : '')
+    + '<span class="bar-grow"></span>'
+    + `<span class="bar-keys">${options.length ? `<kbd>1</kbd>–<kbd>${options.length}</kbd> choose · ` : ''}<kbd>n</kbd> note`
+    + `${many ? ' · <kbd>↑</kbd><kbd>↓</kbd> question' : ''}${total > 1 ? ' · <kbd>j</kbd><kbd>k</kbd> card' : ''} · <kbd>⌘⏎</kbd> accept</span></div>`;
+
+  const assume = card.lapse
+    ? `<div class="bar-assume bar-lapsed">No answer came in ${barEsc(card.lapse.hours ?? 24)} hours, so the agent went on with: ${barEsc(card.lapse.assumption)}. Answer to overturn it; the lapse stays on the record.</div>`
+    : card.assumption ? `<div class="bar-assume">If you do not answer: ${barEsc(card.assumption)}</div>` : '';
+
+  const list = many ? `<nav class="bar-qlist" aria-label="Questions">${parts.map((q, k) => {
+    const a = draft.parts[k];
+    const owes = owed.includes(k + 1);
+    const label = a?.option ? barSplitOption((q.options ?? [])[a.option - 1] ?? '').label : '';
+    const said = owes ? `note owed · ${label}` : [label, a?.text.trim() ? (label ? '+ note' : 'note') : ''].filter(Boolean).join(' ');
+    const state = owes ? 'owes' : a ? 'done' : '';
+    // The dialog's short name, or the question's first words.
+    const name = q.header || barFirstWords(q.title);
+    return `<button type="button" class="bar-qrow${k === draft.part ? ' cur' : ''}${state ? ` ${state}` : ''}" data-bar-act="part" data-bar-part="${k}" title="${barEsc(q.title)}"${k === draft.part ? ' aria-current="true"' : ''}>`
+      + `<span class="bar-qn">${state === 'done' ? '✓' : k + 1}</span><span class="bar-qname">${barEsc(name)}</span>`
+      + `<span class="bar-qsaid">${said ? barEsc(said) : 'not answered'}</span></button>`;
+  }).join('')}</nav>` : '';
+
+  const pictures = (card.pictures ?? []).map((pic) =>
+    `<a class="bar-pic" href="#" data-bar-act="open-note" title="${barEsc(pic.name)}: opens ${barEsc(card.note_id)} in the centre pane">`
+    + `<img src="${barEsc(base + pic.url)}" alt="${barEsc(pic.name)}" loading="lazy"></a>`).join('');
+  const body = !many && card.body ? `<div class="bar-body">${barEsc(card.body)}</div>` : '';
+  const opts = options.map((o, k) => {
+    const sp = barSplitOption(o);
+    const sel = now.option === k + 1;
+    return `<button type="button" class="bar-qopt${sel ? ' sel' : ''}" role="radio" aria-checked="${sel}" data-bar-option="${k + 1}">`
+      + `<kbd>${k + 1}</kbd><span class="bar-qlab">${barEsc(sp.label)}${sp.mark ? `<span class="bar-qmark">${sp.mark}</span>` : ''}</span>`
+      + (barOptionAsksForNote(o) ? '<span class="bar-qwants">asks for a note</span>' : '')
+      + (sp.desc ? `<span class="bar-qdesc">${barEsc(sp.desc)}</span>` : '') + '</button>';
+  }).join('');
+  const main = `<div class="bar-qmain">${body}<div class="bar-q">${barEsc(part ? part.title : card.title)}</div>`
+    + (where ? `<a class="bar-qwhere" href="#" data-bar-act="open-note">${barEsc(card.note_id)} › ${barEsc(where)}</a>` : '')
+    + (pictures ? `<div class="bar-pics">${pictures}</div>` : '')
+    + (opts ? `<div class="bar-qopts" role="radiogroup">${opts}</div>` : '')
+    + `${barNoteHtml(card, draft, part ? draft.part : null, options, busy)}</div>`;
+
+  // The answers, Accept last and strongest. On a card with several
+  // questions it says how far you are.
+  const offered = barOffered(card, draft, answers);
+  const done = parts.filter((_, k) => draft.parts[k] !== null && draft.parts[k] !== undefined).length;
+  const btns = offered.filter((a) => a.verb !== 'accept').concat(offered.filter((a) => a.verb === 'accept')).map((a) => {
+    const off = busy || !barAnswerEnabled(card, draft, a.verb);
+    const label = a.verb === 'accept' && many
+      ? (done === parts.length ? `${a.label} · send ${parts.length} answers` : `${a.label} · ${done} of ${parts.length} answered`) : a.label;
+    return `<button type="button" class="bar-ans bar-ans-${barEsc(a.verb)}${a.verb === 'accept' ? ' bar-primary' : ''}" data-bar-answer="${barEsc(a.verb)}"${off ? ' disabled' : ''}><kbd>${barEsc(a.key)}</kbd>${barEsc(label)}</button>`;
+  }).join('');
+  const nav = many
+    ? `<button type="button" class="bar-ans bar-quiet-btn" data-bar-act="part-prev"${draft.part === 0 ? ' disabled' : ''}><kbd>↑</kbd>Previous</button>`
+      + `<button type="button" class="bar-ans bar-quiet-btn" data-bar-act="part-next"${draft.part >= parts.length - 1 ? ' disabled' : ''}><kbd>↓</kbd>Next question</button>` : '';
+  const status = owed.length
+    ? `<span class="bar-owed">${many ? `Question ${owed.join(' and ')} asks` : 'The option you chose asks'} for a note that is still empty</span>`
+    : !card.lapse && lapsedCount > 0
+      ? `<span class="bar-lapsed-count" title="They open from this bar once nothing else waits">${lapsedCount} more lapsed into the agent's assumption</span>` : '';
+  const back = card.lapse ? '<button type="button" class="bar-ans bar-ans-back" data-bar-act="leave-lapsed"><kbd>Esc</kbd>Back</button>' : '';
+  // What the agent receives (TASK-0820): the sidecar's own wording, asked
+  // for as Edwin answers; `receive` is null while the box is closed.
+  const open = receive !== null;
+  const toggle = `<button type="button" class="bar-ans bar-quiet-btn bar-receive-btn" data-bar-act="receive" aria-expanded="${open}"><kbd>w</kbd>What the agent receives</button>`;
+  const shown = open
+    ? `<div class="bar-receive"><pre id="bar-receive-text" class="bar-receive-text">${barEsc(receive || '…')}</pre></div>` : '';
+  // The answers keep to the right when the footer wraps.
+  const foot = `<div class="bar-qfoot">${nav}${toggle}${status}<span class="bar-qbtns">${back}${btns}</span></div>`;
+
+  return `<div class="bar-card bar-qcard" data-card="${barEsc(card.card_id)}">${head}${assume}`
+    + `<div class="bar-qbody${many ? '' : ' single'}">${list}${main}</div>${shown}${foot}</div>`;
+}
+
+/** A question's first words, for the list when it has no short name. */
+function barFirstWords(title: string, max = 32): string {
+  const t = title.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 12 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
+}
+
+/** The note box under a question card's question. It turns amber when the chosen option asks for a
+ *  note and none is written. `k` is the question's index, or null on a card
+ *  with one question. */
+function barNoteHtml(card: BarCard, draft: BarDraft, k: number | null, options: string[], busy: boolean): string {
+  const a = barCurrentAnswer(card, draft);
+  const chosen = a.option ? options[a.option - 1] : undefined;
+  const owes = barOptionAsksForNote(chosen) && !a.text.trim();
+  const label = chosen ? barSplitOption(chosen).label : '';
+  const what = owes ? `“${label}” asks you to say more. Write it here.`
+    : options.length
+      ? `Note${k !== null ? ` on question ${k + 1}` : ''} (optional). It goes to the agent with your choice.`
+      : 'Note (optional). It goes to the agent with your answer.';
+  return `<div class="bar-notebox${owes ? ' owes' : ''}"><label for="bar-note">${barEsc(what)}</label>`
+    + `<textarea id="bar-note" class="bar-note-text" data-bar-note rows="2"${busy ? ' disabled' : ''} placeholder="${owes ? 'What the agent asked you to say' : 'Anything the options do not cover'}">${barEsc(a.text)}</textarea>`
+    + '</div>';
 }
 
 /** Which cards the bar shows, and whether the lapsed view is still on
@@ -349,10 +571,14 @@ function barPick(card: BarCard, draft: BarDraft, n: number): BarDraft {
   }
   const part = parts[draft.part];
   if (!part || n < 1 || n > (part.options ?? []).length) return draft;
+  // The question stays on screen, so a note can be added to the choice; a
+  // second pick of the same option takes it back. Moving on is ↓ or Next.
   const answered = draft.parts.slice();
-  answered[draft.part] = { option: n, text: '' };
-  const next = answered.findIndex((p) => p === null);
-  return { ...draft, parts: answered, part: next >= 0 ? next : draft.part };
+  const was = answered[draft.part];
+  const text = was?.text ?? '';
+  const option = was?.option === n ? null : n;
+  answered[draft.part] = option === null && !text.trim() ? null : { option, text };
+  return { ...draft, parts: answered };
 }
 
 /** The verbs the waiting rows count, as the quiet bar's starts: one per

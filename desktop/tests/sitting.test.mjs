@@ -151,7 +151,7 @@ test('an issue at triage is answered with the moves the server allows', async ()
   for (let k = 0; k < 3; k += 1) await answer(w, 'later');
   assert.equal(w.shown().card_id, 'c-ISS-0300');
   for (const [k, label] of TRIAGE.entries()) {
-    assert.ok(w.bar.innerHTML.includes(`data-bar-option="${k + 1}"><kbd>${k + 1}</kbd>${label}</button>`), `the bar does not offer ${label}`);
+    assert.ok(w.bar.innerHTML.includes(`data-bar-option="${k + 1}"><kbd>${k + 1}</kbd><span class="bar-qlab">${label}</span></button>`), `the bar does not offer ${label}`);
   }
   w.key('5');
   await answer(w, 'accept');
@@ -181,7 +181,8 @@ test('a three-question group moves on only after the third answer is sent', asyn
   const w = await sittingWindow({ agent: [group] });
   await w.call('queueStartPass()');
   await w.settle();
-  w.key('1'); w.key('1');
+  // A pick stays on its question, for a note; ↓ moves on (2026-11-20).
+  w.key('1'); w.key('ArrowDown'); w.key('1'); w.key('ArrowDown');
   assert.match(w.bar.innerHTML, /data-bar-answer="accept" disabled/);
   await answer(w, 'accept');
   assert.equal(w.shown().card_id, 'g1', 'the sitting moved on before the third answer');

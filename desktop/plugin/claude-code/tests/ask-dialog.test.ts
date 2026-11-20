@@ -114,11 +114,11 @@ describe('the dialog becomes a card', () => {
 
   test('several questions go as one card with a part each', () => {
     const card = dialogCard({ questions: [
-      { question: 'Format?', options: [{ label: 'CSV' }, { label: 'JSON' }] },
+      { question: 'Format?', header: ' Format ', options: [{ label: 'CSV' }, { label: 'JSON', description: 'One object per row' }] },
       { question: 'Which columns?', options: ['Title', 'Due date'], multiSelect: true },
     ] })
     expect(card).toEqual({ parts: [
-      { title: 'Format?', options: ['CSV', 'JSON'] },
+      { title: 'Format?', options: ['CSV', 'JSON: One object per row'], header: 'Format' },
       { title: 'Which columns? (any number may be chosen)', options: ['Title', 'Due date'] },
     ] })
   })

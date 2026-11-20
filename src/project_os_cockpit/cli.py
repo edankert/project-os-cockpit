@@ -420,7 +420,13 @@ def cmd_withdraw(args: argparse.Namespace) -> int:
     if status == 0:
         return 1
     if status >= 400 or not reply.get("ok"):
-        print(f"cockpit withdraw: {reply.get('error') or f'HTTP {status}'}", file=sys.stderr)
+        why = reply.get("error")
+        if not why and status == 404:
+            # A sidecar started before `withdraw` existed answers a route it
+            # does not know with a bare 404 (TASK-0823).
+            why = ("the cockpit's sidecar has no withdraw route; it was started before `cockpit withdraw` "
+                   "existed. Restart the cockpit, then try again")
+        print(f"cockpit withdraw: {why or f'HTTP {status}'}", file=sys.stderr)
         return 1
     card = reply.get("card") or {}
     print(f"cockpit withdraw: card {card.get('card_id')} about {card.get('note_id')} is withdrawn and has "

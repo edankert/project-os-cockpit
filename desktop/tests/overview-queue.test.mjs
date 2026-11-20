@@ -132,7 +132,8 @@ test('an item with several parts goes back only once the last part is sent', asy
     ? [200, { ok: true }] : [400, { ok: false, error: 'this card asks 3 questions; answer each one' }]);
   const w = await makeWindow({ server });
   await openRow(w, 'REQ-0041');
-  w.key('1'); w.key('2');
+  // A pick stays on its question, for a note; ↓ moves on (2026-11-20).
+  w.key('1'); w.key('ArrowDown'); w.key('2'); w.key('ArrowDown');
   assert.match(w.bar.innerHTML, /data-bar-answer="accept" disabled/, 'Accept is offered before the third answer');
   await w.call('barAnswer("accept")');
   await w.settle();
@@ -381,7 +382,7 @@ test('a quiet bar drawn before the overview\'s rows arrive offers their count bu
   assert.doesNotMatch(w.bar.innerHTML, /data-bar-start/);
   w.set('listed', ITEMS);
   await w.call('refreshObligationBadges()');
-  assert.match(w.bar.innerHTML, /data-bar-start="Approve">Approve 1</, 'the bar was not drawn again when the rows arrived');
+  assert.match(w.bar.innerHTML, /data-bar-start="Approve"><b>1<\/b> to approve</, 'the bar was not drawn again when the rows arrived');
   assert.match(w.bar.innerHTML, /Sit through all 4/);
 });
 
@@ -393,5 +394,5 @@ test('the quiet bar\'s count buttons leave out the rows answered from the bar, a
   w.call('paintBar()');
   assert.match(w.bar.innerHTML, /Sit through all 3/);
   assert.doesNotMatch(w.bar.innerHTML, /data-bar-start="Accept"/, 'a row answered from the bar is still counted');
-  assert.match(w.bar.innerHTML, /data-bar-start="Approve">Approve 1</);
+  assert.match(w.bar.innerHTML, /data-bar-start="Approve"><b>1<\/b> to approve</);
 });

@@ -23,7 +23,7 @@ const FROM_RENDERER = [
   'queueDispatch', 'queuePlaceBar', 'queueHoldsPage', 'queueFollowWorkspace', 'queueAnswered',
   'queueFocusSelected', 'queueCurrentRows', 'queueFetchRowCard', 'queueOpenItem', 'queueOpenRow',
   'queueStartPass', 'queueStillListed', 'queueWithdraw', 'queueListHere', 'queueWireList', 'barOnClick',
-  'refreshObligationBadges',
+  'refreshObligationBadges', 'barPickOption', 'barShowPart',
 ];
 
 let sources;

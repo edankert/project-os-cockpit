@@ -29,6 +29,7 @@ import datetime as _dt
 import importlib
 import json
 import pkgutil
+import re
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -114,10 +115,29 @@ def _passage(raw: Any) -> dict[str, str]:
     return out
 
 
+#: How much of one option the card keeps. An option from Claude Code's
+#: question dialog is its label and its description; 200 cut 50 of the 417
+#: options filed across the fleet by 2026-11-20 mid-sentence.
+OPTION_LIMIT = 600
+
+
+def _option_text(value: Any) -> str:
+    """One option, cut at `OPTION_LIMIT` with an ellipsis that says so."""
+    text = str(value or "").strip()
+    if len(text) <= OPTION_LIMIT:
+        return text
+    cut = text[:OPTION_LIMIT - 1]
+    # At a word, unless that loses more than a fifth (one long word).
+    space = cut.rfind(" ")
+    if space > OPTION_LIMIT * 4 // 5:
+        cut = cut[:space]
+    return cut.rstrip() + "…"
+
+
 def _options(raw: Any) -> list[str]:
     if not isinstance(raw, list):
         return []
-    return [_text(o, 200) for o in raw if _text(o, 200)][:MAX_OPTIONS]
+    return [_option_text(o) for o in raw if _option_text(o)][:MAX_OPTIONS]
 
 
 class CardStore:
@@ -264,6 +284,9 @@ class CardStore:
                 continue
             out.append({
                 "title": _text(p.get("title") or p.get("question"), 500),
+                # The question's short name in the bar's list ("Horns"):
+                # Claude Code's dialog calls it `header` (2026-11-20).
+                "header": _text(p.get("header"), 40),
                 "passage": _passage(p.get("passage")),
                 "options": _options(p.get("options")),
                 "assumption": _text(p.get("assumption"), 1000),
@@ -530,6 +553,26 @@ class CardStore:
         return None
 
 
+#: An image the note shows: an Obsidian embed, ``![[plate.png]]``, or a
+#: Markdown image, ``![alt](path)``.
+_PICTURE = re.compile(r"!\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]|!\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+#: How many of a note's pictures the bar shows beside its question: the last
+#: ones, as a note adds its newest pictures at the end.
+CARD_PICTURES = 4
+
+
+def note_pictures(body: str) -> list[str]:
+    """The image targets a note's body shows, last `CARD_PICTURES` of them,
+    each once, in the order they appear. The bar shows them as thumbnails
+    beside a question about the note (2026-11-20)."""
+    seen: list[str] = []
+    for m in _PICTURE.finditer(body or ""):
+        target = (m.group(1) or m.group(2) or "").strip()
+        if target and not target.startswith(("http://", "https://", "data:")) and target not in seen:
+            seen.append(target)
+    return seen[-CARD_PICTURES:]
+
+
 def note_was_guessed(card: dict[str, Any]) -> bool:
     """Whether the plugin chose the card's note: Claude Code's question dialog
     names none, so the plugin files it on the last focused note or the
@@ -561,6 +604,10 @@ def answer_words(card: dict[str, Any]) -> str:
             said = (p.get("options") or [])[chosen - 1] if chosen else ""
             words = " — ".join(x for x in (said, a.get("text") or "") if x)
             pieces.append(f"{k}. {p['title']} → {words}")
+        # Words for the card as a whole, beside the answer to each question:
+        # they were stored and never sent (found 2026-11-20).
+        if ans.get("text"):
+            pieces.append(f"On the whole card: {ans['text']}")
         head = label if verb != "reply" else "Answered"
         return head + ":\n" + "\n".join(pieces)
     chosen = ans.get("option")
@@ -569,6 +616,41 @@ def answer_words(card: dict[str, Any]) -> str:
     if ans.get("text"):
         pieces.append(ans["text"])
     return f"{label}" + (f" — {'; '.join(pieces)}" if pieces else "")
+
+
+def preview_text(card: dict[str, Any], *, verb: str, option: Any = None, text: str = "",
+                 parts: Any = None, by: str) -> str:
+    """What the agent would be sent if Edwin answered `card` this way now, for
+    the bar's "What the agent receives" box (FEAT-0184, TASK-0820). Built by
+    `delivery_text` from a copy, so the box and the message cannot differ.
+    Nothing is stored or checked: a question not answered yet reads "(not
+    answered yet)" instead of refusing the whole preview."""
+    verb = _text(verb, 20).lower() or "accept"
+    if verb not in VERBS:
+        raise CardError(f"{verb!r} is not an answer; one of {', '.join(VERBS)}")
+    if verb == "later":
+        return "Later sends nothing. The card comes back in the bar."
+
+    def number(n: Any, offered: list[Any]) -> int | None:
+        try:
+            k = int(n)
+        except (TypeError, ValueError):
+            return None
+        return k if 1 <= k <= len(offered) else None
+
+    answers: list[dict[str, Any]] = []
+    want = card.get("parts") or []
+    if want and verb != "decline":
+        given = parts if isinstance(parts, list) else []
+        for k, p in enumerate(want):
+            a = given[k] if k < len(given) and isinstance(given[k], dict) else {}
+            opt = number(a.get("option"), p.get("options") or [])
+            words = _text(a.get("text"), 2000)
+            answers.append({"option": opt, "text": words if (opt or words) else "(not answered yet)"})
+    draft = {**card, "answer": {"verb": verb, "option": number(option, card.get("options") or []),
+                                "text": _text(text), "parts": answers, "by": by}}
+    draft["answer"]["into_note"] = goes_into_note(draft)
+    return delivery_text(draft)
 
 
 def _replaces_lapse(card: dict[str, Any], to_session: str | None, earlier: bool) -> str:

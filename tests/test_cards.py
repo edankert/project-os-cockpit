@@ -460,3 +460,94 @@ def test_a_direct_caller_can_file_a_kind_that_its_module_registers(tmp_path: Pat
         assert card["kind"] == "probe"
     finally:
         cards_mod._HANDLERS.pop("probe", None)
+
+
+def test_a_note_on_each_question_and_on_the_whole_card_reach_the_agent() -> None:
+    """The bar's note box (2026-11-20): an option and a note on each question
+    are sent together, and words for the card as a whole are sent too. They
+    were stored and dropped before."""
+    card = {
+        "card_id": "c9", "note_id": "TASK-0037", "title": "2 questions", "session_id": "s1",
+        "parts": [{"title": "Horns?", "options": ["Yes", "Not yet: say in the note field what you see"]},
+                  {"title": "Commit?", "options": ["Commit", "Wait"]}],
+        "answer": {"verb": "accept", "by": "user:edwin", "text": "and keep the seam where it is",
+                   "parts": [{"option": 2, "text": "the right horn comes out at the forearm"},
+                             {"option": 1, "text": ""}]},
+    }
+    words = cards_mod.answer_words(card)
+    assert "1. Horns? → Not yet: say in the note field what you see — the right horn comes out at the forearm" in words
+    assert "2. Commit? → Commit" in words
+    assert "On the whole card: and keep the seam where it is" in words
+    assert "the right horn comes out at the forearm" in cards_mod.delivery_text(card)
+
+
+def test_a_long_option_is_kept_whole_and_one_past_the_limit_says_it_was_cut(sidecar) -> None:
+    port, _note, _ = sidecar
+    dialog = ("Save it now: I build the land, the grass and the crops into the Main scene and save the file. "
+              "The old grass, the far dike and the bounce marks move to a collection that is excluded, as the "
+              "2018 slide had them, so nothing of the old ground is lost.")
+    huge = "x" * (cards_mod.OPTION_LIMIT + 50)
+    words = "the horn " * 80   # 720 characters of short words
+    status, body = _file(port, title="Save the land?", options=[dialog, huge, words])
+    assert status == 200, body
+    kept = body["card"]["options"]
+    assert kept[0] == dialog, "an option of 250 characters was cut"
+    assert len(kept[1]) == cards_mod.OPTION_LIMIT and kept[1].endswith("…"), "one long word is cut where it must be"
+    assert len(kept[2]) <= cards_mod.OPTION_LIMIT and kept[2].endswith("…")
+    assert words[len(kept[2]) - 1] == " ", "an option was cut inside a word"
+
+
+def test_a_shown_card_carries_its_notes_title_and_last_pictures(tmp_path: Path) -> None:
+    """The bar shows the note's title in its header and the note's pictures as
+    thumbnails beside the question (2026-11-20)."""
+    docs = _make_workspace(tmp_path)
+    folder = docs / "requirements"
+    (folder / "__attachments__").mkdir(parents=True)
+    for name in ("one.png", "two.jpg", "three.png", "four.png", "five.png"):
+        (folder / "__attachments__" / name).write_bytes(b"\x89PNG")
+    (folder / "REQ-0109-Pro-Entitlement.md").write_text(
+        REQ + "\n![[one.png]]\n![[two.jpg|300]]\n![a plate](__attachments__/three.png)\n![[four.png]]\n"
+        "![[five.png]]\n![[two.jpg]]\n![[missing.png]]\n![remote](https://example.com/x.png)\n",
+        encoding="utf-8")
+    server, httpd, port = _spin_up(docs, shell_secret=SECRET)
+    try:
+        status, body = _file(port)
+        assert status == 200, body
+        shown = _showing(port)[0]
+        assert shown["note_title"] == "Pro entitlement"
+        names = [p["name"] for p in shown["pictures"]]
+        assert names == ["three.png", "four.png", "five.png"], "the last four, each once, and only ones on disk"
+        assert all(p["url"].startswith("/docs/") for p in shown["pictures"])
+    finally:
+        httpd.shutdown()
+
+
+def test_note_pictures_reads_embeds_and_markdown_images() -> None:
+    body = ('![[a.png]] ![[b.png|200]] ![x](c/d.png "a plate") ![[a.png]] ![z](https://h/x.png) [[not-an-image]] '
+            "![[e.png#right]] ![[f.png]]")
+    assert cards_mod.note_pictures(body) == ["b.png", "c/d.png", "e.png", "f.png"], "the last four, each once"
+
+
+def test_the_preview_is_the_message_the_answer_sends_and_stores_nothing(sidecar) -> None:
+    """The bar's "What the agent receives" box (FEAT-0184, TASK-0820): the
+    sidecar builds it with `delivery_text`, so it reads exactly as the message
+    sent on Accept. A question not answered yet says so, and the card is left
+    open."""
+    port, note, _ = sidecar
+    before = note.read_text(encoding="utf-8")
+    card = _file(port, options=[], parts=[{"title": "Horns?", "options": ["Yes", "Not yet"]},
+                                          {"title": "Commit?", "options": ["Commit", "Wait"]}])[1]["card"]
+    draft = {"card_id": card["card_id"], "verb": "accept", "parts": [{"option": 2, "text": "the left horn is low"}, None]}
+    status, body = _post(port, "/api/cockpit/cards/preview", draft, SECRET)
+    assert status == 200, body
+    assert body["text"].startswith(f"Edwin answered your card in the cockpit about REQ-0109 (card {card['card_id']})")
+    assert "1. Horns? → Not yet — the left horn is low" in body["text"]
+    assert "2. Commit? → (not answered yet)" in body["text"]
+    assert _showing(port)[0]["status"] == "open", "a preview answered the card"
+    assert note.read_text(encoding="utf-8") == before, "a preview wrote into the note"
+    # Once every question is answered, the preview is the message the answer sends.
+    draft["parts"][1] = {"option": 1, "text": ""}
+    preview = _post(port, "/api/cockpit/cards/preview", draft, SECRET)[1]["text"]
+    sent = _post(port, "/api/cockpit/cards/answer", draft, SECRET)[1]["card"]
+    assert preview == cards_mod.delivery_text(sent)
+    assert _post(port, "/api/cockpit/cards/preview", {"card_id": "nope"}, SECRET)[0] == 404

@@ -8,7 +8,7 @@ status: accepted
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-10-29
+updated: 2026-11-20
 source:
   - "Edwin 2026-10-29, after three bare questions from a your-sudoku session: 'The issue is that I have no way to see the context for these items, so I don't know what to do. It would be great if when the LLM is asking me questions which require context that it shows me the context in the cockpit main editor section?'"
   - "Edwin 2026-10-29: 'I think what I would like is to have a question bar (maybe more) above the terminal, which can be controlled by the LLM and then the context to appear and highlighted in the editor above. I think the question bar can be a little more complete and maybe should allow the LLM to provide a more interactive option then just asking questions'"
@@ -206,7 +206,7 @@ These are Edwin's. Round 2 adds two that come first:
   - **A permission prompt answered from its project card** never moves you.
   - While an item is open from a list, the bar's first line says where you came from and that Esc goes back.
 
-- **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match. **Edwin, 2026-10-29: these five.**
+- **D1. The five answers.** Accept, Change, Reply, Decline, Later — or other words. Every surface is renamed to match. **Edwin, 2026-10-29: these five.** **Amended 2026-11-20 for question cards only:** a card made of an agent's questions has Accept, Decline and Later, and a note box under each question takes the place of Change and Reply. Every other card kind keeps all five (FEAT-0184).
 - **D2. An unanswered question.** Either it lapses after a time into the assumption the agent stated (FEAT-0076 defines 24 hours and nothing applies it), or it stays open until answered. Nothing destructive ever lapses. **Edwin, 2026-10-29: "go with the suggestion".** The note never named one, so this records the option its wording leans toward: an unanswered question lapses after 24 hours into the assumption the agent stated, which is written where the answer would have gone (FEAT-0076's rule). A permission prompt, anything destructive and any judgment reserved for Edwin never lapses; they wait. To be confirmed by Edwin, since it is a reading.
 - **D3. The status row and the review desk.** Keep them as other views of the same cards, or retire them once the bar covers what they do. **Edwin, 2026-10-29: keep them for now.**
 - **D4. Claude Code's question dialog.** Turn it into a card (it needs a live test), or rely on the rule and the reminder. **Edwin, 2026-10-29: turn it into a card.** It needs a live test with Claude Code first.
@@ -221,6 +221,7 @@ These are Edwin's. Round 2 adds two that come first:
 
 ## Revisions
 
+- 2026-11-20 — D1 amended for question cards. Edwin accepted a redesign of the question card (https://claude.ai/artifact/XJaH2tERgYd2VJGahAkPgd; his answer is in FEAT-0173's Decision record): a note box under every question replaces Change and Reply on a card made of questions. Every other card kind keeps the five answers. Built by [[FEAT-0184-Every-Question-On-A-Card-Has-A-Note-Box|FEAT-0184]].
 - 2026-10-29 — Accepted. Edwin accepted round 3 ("I accept, please restart."). It is built in [[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar|PHASE-047]] by FEAT-0170 to FEAT-0178, with the two prerequisites first: a framed page cannot change a note ([[ISS-0301-A-Framed-Page-Can-Post-To-The-Loopback-Write-Endpoints|ISS-0301]]), and a sidecar for every project with a live Claude session (D9). D2 stays recorded as a reading: Edwin accepted the round without objecting to it, and FEAT-0178 asks him to confirm it before it is built.
 - 2026-10-29 — Edwin answered D1 to D6: the five answers as named; D2 "go with the suggestion", recorded as the 24-hour lapse into the stated assumption, never for anything destructive, a prompt or a reserved judgment (a reading, to confirm); keep the status row and the review desk for now; turn Claude Code's question dialog into a card; the agent applies an accepted edit; the bar is B, a card that grows.
 - 2026-10-29 — Edwin agreed D8 (widgets only propose, ISS-0301 first) and D9 (a sidecar for every project with a live session), and answered D7: build without changing the views for now. His question about returning after an answer became D10, and round 3's scenario 9 now does it: an item opened from the overview returns there once answered, with its row gone and the next selected; Esc returns without answering. Checked by key in a hidden Electron window; the ten scenarios still pass with no console errors.

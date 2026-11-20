@@ -7,7 +7,7 @@ status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-11-17
+updated: "2026-11-20"
 source:
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]], 'What the agent does', rule 4, D4, round 3 scenario 2"
   - "Edwin 2026-10-29, accepting DES-0018 round 3: 'I accept, please restart.'"
@@ -126,3 +126,7 @@ TASK-0763 to TASK-0768; the order is in `plan/PLAN.md`. TASK-0816 (2026-11-17) a
 
 > [!note] Accepted at review — 2026-10-29 (user:edwin)
 > Answered in the bar, asked by agent:claude: Accept FEAT-0173 at review: An agent asks Edwin through the bar with cockpit ask; the answer is written as a dated Decision record line and sent to the session that asked
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-20 (user:edwin)
+> Shall I build the redesigned bar shown in the mock?
+> → Accept — option 1: Build it all: first the note box with the two fixes, then the new layout and the quiet bar (proposed)

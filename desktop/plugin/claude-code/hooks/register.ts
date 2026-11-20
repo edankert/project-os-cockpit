@@ -305,7 +305,9 @@ export const DIALOG_TOOL = 'AskUserQuestion'
 export type DialogCard = {
   title?: string
   options?: string[]
-  parts?: { title: string; options: string[] }[]
+  /** `header` is the dialog's short name for the question ("Horns"), which
+   *  the bar shows in its list of questions. */
+  parts?: { title: string; options: string[]; header?: string }[]
 }
 
 /** One option as the card shows it: its label, then its description. */
@@ -322,13 +324,15 @@ function optionText(o: unknown): string {
 export function dialogCard(input: unknown): DialogCard | undefined {
   const questions = (input as { questions?: unknown } | null)?.questions
   if (!Array.isArray(questions)) return undefined
-  const parts: { title: string; options: string[] }[] = []
+  const parts: { title: string; options: string[]; header?: string }[] = []
   for (const q of questions) {
-    const r = (q ?? {}) as { question?: unknown; options?: unknown; multiSelect?: unknown }
+    const r = (q ?? {}) as { question?: unknown; options?: unknown; multiSelect?: unknown; header?: unknown }
     const question = typeof r.question === 'string' ? r.question.trim() : ''
     if (!question) continue
     const options = Array.isArray(r.options) ? r.options.map(optionText).filter(Boolean) : []
-    parts.push({ title: r.multiSelect === true ? `${question} (any number may be chosen)` : question, options })
+    const header = typeof r.header === 'string' ? r.header.trim() : ''
+    parts.push({ title: r.multiSelect === true ? `${question} (any number may be chosen)` : question, options,
+      ...(header ? { header } : {}) })
   }
   if (!parts.length) return undefined
   return parts.length === 1 ? { title: parts[0].title, options: parts[0].options } : { parts }

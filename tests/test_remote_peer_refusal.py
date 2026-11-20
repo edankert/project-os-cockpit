@@ -265,7 +265,12 @@ def test_every_guarded_endpoint_refuses_a_remote_peer(remote_server) -> None:
     #: **39 -> 40 on 2026-11-17**, deliberately: [[FEAT-0173]]'s
     #: `/api/cockpit/cards/withdraw` (TASK-0816), with which the session that
     #: asked takes back its own out-of-date card.
-    assert (len(guarded), len(open_)) == (40, 5), (
+    #: **40 -> 41 on 2026-11-20**, deliberately: [[FEAT-0184]]'s
+    #: `/api/cockpit/cards/preview` (TASK-0820), which shows the bar the
+    #: message an answer would send. It writes nothing, but the message holds
+    #: an agent's question and Edwin's draft, so it is loopback-only like the
+    #: card list.
+    assert (len(guarded), len(open_)) == (41, 5), (
         f"the dispatch split moved: {len(guarded)} guarded / {len(open_)} open. "
         "That is not automatically wrong — but it must be a deliberate edit here."
     )
@@ -362,7 +367,9 @@ def test_no_guard_call_has_its_answer_discarded() -> None:
     # remote peer.
     # 48 -> 49 on 2026-11-17: [[FEAT-0173]]'s card withdraw route
     # (TASK-0816). The sweep above sends it a remote peer.
-    assert sites == 49, f"expected 49 guard call sites, found {sites}"
+    # 49 -> 50 on 2026-11-20: [[FEAT-0184]]'s card preview route (TASK-0820).
+    # The sweep above sends it a remote peer.
+    assert sites == 50, f"expected 50 guard call sites, found {sites}"
 
 
 def test_the_refusal_says_why(remote_server) -> None:

@@ -62,6 +62,9 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
         surroundContents(mark) { marked.push(r.t.data.slice(r.from, r.to)); mark.wrapped = true; } };
     },
     createElement: () => ({}) };
+  // The open "What the agent receives" box, which the preview fills in place.
+  const receiveEl = { textContent: '' };
+  doc.getElementById = (id) => (id === 'answer-bar' ? bar : id === 'bar-receive-text' ? receiveEl : null);
   const timers = [];
   let fetches = 0;
   const calls = [];
@@ -81,7 +84,13 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
     refreshObligationBadges: async () => {},
     approvalsByWs: new Map(prompt ? [['ws1', [{ approval_id: 'ap1', tool: 'Bash', prompt: 'ls', status: 'open' }]]] : []),
     cockpitApi: { approvals: { answer: async (ws, id, decision) => { calls.push(['prompt', id, decision]); return { ok: true }; } } },
-    sidecarPost: async (p, body) => { calls.push(['answer', body]); return { ok: true, json: async () => ({ ok: true }) }; },
+    sidecarPost: async (p, body) => {
+      if (p === '/api/cockpit/cards/preview') {
+        calls.push(['preview', body]);
+        return { ok: true, status: 200, json: async () => ({ ok: true, text: `Edwin answered your card: ${JSON.stringify(body.parts ?? body.option ?? null)}` }) };
+      }
+      calls.push(['answer', body]); return { ok: true, json: async () => ({ ok: true }) };
+    },
     showStatus: () => {}, scheduleHide: () => {}, navigateTo: async () => {}, stripFragment: (s) => s,
     currentRel: 'requirements/REQ-0109.md', docView: docView ?? { querySelectorAll: () => [], prepend() {} }, terminalPane: { hidden: true }, term: null,
     NodeFilter: { SHOW_TEXT: 4 },
@@ -109,7 +118,7 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
       preventDefault() {} };
     for (const fn of bar.listeners.click ?? []) fn(e);
   };
-  return { bar, doc, calls, api, key, click, feed, timers, marked, fetches: () => fetches };
+  return { bar, doc, calls, api, key, click, feed, timers, marked, receiveEl, fetches: () => fetches };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -157,6 +166,57 @@ test('with no prompt, a digit picks an option and `a` accepts the card on screen
   key(bar, 'a');
   await settle();
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), ['answer', { card_id: 'c1', verb: 'accept', option: 2 }]);
+});
+
+test('on a question card a pick stays on its question, the note box takes words, arrows move, and ⌘⏎ in the note accepts', async () => {
+  const card = { card_id: 'c2', kind: 'question', note_id: 'TASK-0037', note_rel: 'tasks/TASK-0037.md', title: '2 questions', options: [],
+    parts: [{ title: 'Horns?', options: ['Yes', 'Not yet: say in the note field what you see'] }, { title: 'Commit?', options: ['Commit', 'Wait'] }],
+    asked_by: 'agent:claude' };
+  const { bar, calls, api, key } = load({ card });
+  key(bar, '2');
+  assert.equal(api.barState.draft.part, 0, 'the pick moved off its question');
+  assert.equal(api.barState.noteFocus, true, 'an option that asks for a note does not send the keyboard to the note box');
+  assert.match(bar.innerHTML, /bar-notebox owes/);
+  const note = { matches: (sel) => sel.includes('data-bar-note'), value: 'the right horn comes out at the forearm' };
+  for (const fn of bar.listeners.input ?? []) fn({ target: note, isComposing: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(api.barState.draft.parts[0])), { option: 2, text: 'the right horn comes out at the forearm' });
+  assert.doesNotMatch(bar.innerHTML, /bar-notebox owes/, 'the box stays amber after the note is written');
+  key(bar, 'ArrowDown');
+  assert.equal(api.barState.draft.part, 1);
+  key(bar, '1');
+  key(bar, 'ArrowUp');
+  assert.equal(api.barState.draft.part, 0);
+  key(bar, 'Enter', { target: note, metaKey: true });
+  await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), ['answer', { card_id: 'c2', verb: 'accept',
+    parts: [{ option: 2, text: 'the right horn comes out at the forearm' }, { option: 1, text: '' }] }]);
+});
+
+test('"What the agent receives" opens with w, asks the sidecar once the draft is still, and fills in place', async () => {
+  const card = { card_id: 'c3', kind: 'question', note_id: 'TASK-0037', note_rel: 'tasks/TASK-0037.md', title: '2 questions', options: [],
+    parts: [{ title: 'Horns?', options: ['Yes', 'No'] }, { title: 'Commit?', options: ['Commit', 'Wait'] }], asked_by: 'agent:claude' };
+  const { bar, calls, api, key, timers, receiveEl } = load({ card });
+  assert.match(bar.innerHTML, /data-bar-act="receive" aria-expanded="false"/);
+  assert.doesNotMatch(bar.innerHTML, /bar-receive-text/, 'the box is open before it is asked for');
+  key(bar, 'w');
+  assert.match(bar.innerHTML, /aria-expanded="true"/);
+  assert.match(bar.innerHTML, /<pre id="bar-receive-text" class="bar-receive-text">…<\/pre>/);
+  key(bar, '1');
+  // Only the last timer is live: a pick inside the wait asks once.
+  const live = timers.filter((t) => !t.cleared && t.ms === 250);
+  assert.equal(live.length, 1);
+  await live[0].fn();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['preview', { card_id: 'c3', verb: 'accept', parts: [{ option: 1, text: '' }, { option: null, text: '' }] }]]);
+  assert.equal(receiveEl.textContent, 'Edwin answered your card: [{"option":1,"text":""},{"option":null,"text":""}]');
+  assert.equal(api.barState.receiveText, receiveEl.textContent, 'a repaint would lose the text');
+  // The next card never shows this card's message, even for a moment.
+  const next = { ...card, card_id: 'c4' };
+  api.barState.cards = [next];
+  api.barState.draftFor = 'c4';
+  api.paintBar();
+  assert.match(bar.innerHTML, /<pre id="bar-receive-text" class="bar-receive-text">…<\/pre>/, 'the last card\'s message showed on the next card');
+  key(bar, 'w');
+  assert.doesNotMatch(bar.innerHTML, /bar-receive-text/);
 });
 
 test('a held prompt is shown before any card, and `a` approves it rather than accepting the card', async () => {
@@ -239,7 +299,7 @@ const lapsedCard = { card_id: 'l1', kind: 'question', note_id: 'REQ-0109', note_
 async function intoLapsed(extra = {}) {
   const t = load({ cards: [], lapsed: [lapsedCard], ...extra });
   await t.api.refreshBarCards();
-  assert.match(t.bar.innerHTML, /1 lapsed into the agent's assumption/);
+  assert.match(t.bar.innerHTML, /<b>1<\/b> lapsed into the agent's assumption/);
   t.click('show-lapsed');
   await settle();
   assert.match(t.bar.innerHTML, /Old question\?/, 'the lapsed card is not shown');

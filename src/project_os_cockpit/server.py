@@ -1162,6 +1162,9 @@ def _make_handler(
             if path == "/api/cockpit/cards/withdraw":
                 self._serve_card_withdraw()
                 return
+            if path == "/api/cockpit/cards/preview":
+                self._serve_card_preview()
+                return
             if path == "/api/cockpit/approvals/ask":
                 self._serve_approval_ask()
                 return
@@ -3204,6 +3207,22 @@ def _make_handler(
                         out[rel] = None
             return out
 
+        def _card_context(self, card: dict[str, Any]) -> dict[str, Any]:
+            """A shown card with what the bar draws beside its question: the
+            note's title and the note's last pictures, as ``/docs/`` URLs
+            (the bar's redesign, 2026-11-20). Read from the index each time,
+            never stored on the card, so an edited note shows its edit."""
+            path = index.by_id(str(card.get("note_id") or "")) if card.get("note_id") else None
+            record = index.get(path) if path else None
+            if record is None:
+                return card
+            pictures = []
+            for target in cards_mod.note_pictures(record.body):
+                url = index.resolve_asset(target, path)
+                if url:
+                    pictures.append({"url": url, "name": target.rsplit("/", 1)[-1]})
+            return {**card, "note_title": record.title or "", "pictures": pictures}
+
         def _publish_card(self, card: dict[str, Any]) -> None:
             bus.publish(ControlEvent("cockpit:card", card))
 
@@ -3258,7 +3277,7 @@ def _make_handler(
             items = card_store.all()
             self._respond_json({
                 "lapsed": card_lapse.unanswered(items),
-                "cards": card_store.showing(note_mtimes=self._card_mtimes(items)),
+                "cards": [self._card_context(c) for c in card_store.showing(note_mtimes=self._card_mtimes(items))],
                 # When the next card put away with Later comes back by the
                 # clock: the bar sets one timer to it.
                 "next_due": card_store.next_due(),
@@ -3308,6 +3327,30 @@ def _make_handler(
             card_waiters.pop(card_id, None)
             self._publish_card(card)
             self._respond_json({"ok": True, "card": card})
+
+        def _serve_card_preview(self) -> None:
+            """``POST /api/cockpit/cards/preview`` ``{card_id, verb, option?,
+            text?, parts?}`` -> ``{ok, text}``: the message the agent would be
+            sent for this answer, built by the same code that sends it
+            (FEAT-0184). Nothing is stored; the bar asks as Edwin answers."""
+            if not self._require_loopback():
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            card = card_store.get(str(body.get("card_id") or ""))
+            if card is None:
+                self._respond_json({"ok": False, "error": f"no card {body.get('card_id')!r}"},
+                                   status=HTTPStatus.NOT_FOUND)
+                return
+            try:
+                text = cards_mod.preview_text(
+                    card, verb=str(body.get("verb") or "accept"), option=body.get("option"),
+                    text=str(body.get("text") or ""), parts=body.get("parts"), by=self._who(None))
+            except cards_mod.CardError as exc:
+                self._respond_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            self._respond_json({"ok": True, "text": text})
 
         def _serve_card_file(self) -> None:
             """``POST /api/cockpit/cards`` — an agent files a card. Refused
