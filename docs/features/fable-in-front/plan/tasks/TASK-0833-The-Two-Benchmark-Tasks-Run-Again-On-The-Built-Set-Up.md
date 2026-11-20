@@ -21,16 +21,29 @@ tests: []
 # The two benchmark tasks are run again on the built set-up and the result is recorded
 
 ## Definition of Done
-- [ ] The same two tasks as [[REFERENCE-MODEL-ROUTING-BENCHMARK-20261120]] ran again from base commit `861364c7`, with the built set-up from TASK-0830 in place of the hand-made one, under the same conditions (throwaway worktrees, `--permission-mode auto`, Code Mode on, effort high, `COCKPIT_NO_INSTRUMENT=1`).
-- [ ] A new dated reference note under `docs/reference/` records the method, the costs per task, which sub-agents each session started and how many requests each made, and links [[REFERENCE-MODEL-ROUTING-BENCHMARK-20261120]].
-- [ ] The note answers two questions in its first section: does the cost stay near 1.3 times Opus alone, and did the session hand over the programming.
-- [ ] The same correctness checks as the first run were applied to task 1 (the 29-request probe, the full Python suite, the validator, the record).
-- [ ] The worktrees and any tmux server are removed afterwards; the task-1 branch is kept.
+- [x] The same two tasks as [[REFERENCE-MODEL-ROUTING-BENCHMARK-20261120]] ran again from base commit `861364c7`, with the built set-up from TASK-0830 in place of the hand-made one, under the same conditions (throwaway worktrees, `--permission-mode auto`, Code Mode on, effort high, `COCKPIT_NO_INSTRUMENT=1`).
+- [x] A new dated reference note under `docs/reference/` records the method, the costs per task, which sub-agents each session started and how many requests each made, and links [[REFERENCE-MODEL-ROUTING-BENCHMARK-20261120]].
+- [x] The note answers two questions in its first section: does the cost stay near 1.3 times Opus alone, and did the session hand over the programming.
+- [x] The same correctness checks as the first run were applied to task 1 (the 29-request probe, the full Python suite, the validator, the record).
+- [x] The worktrees and any tmux server are removed afterwards; the task-1 branch is kept.
 
 ## Steps
-- [ ] Copy the method from the first note.
-- [ ] Because `861364c7` is before this feature, add the built agents, hooks, pin and `CLAUDE.md` section to each worktree as one commit before starting the session, as `216d88ca` did for the first run.
-- [ ] Price the transcripts with the same table as the first run, and compare with TASK-0831's worker-card split if it is built.
+- [x] Copy the method from the first note.
+- [x] Because `861364c7` is before this feature, add the built agents, hooks, pin and `CLAUDE.md` section to each worktree as one commit before starting the session, as `216d88ca` did for the first run.
+- [x] Price the transcripts with the same table as the first run, and compare with TASK-0831's worker-card split if it is built.
+
+## Outcome
+
+The re-run is recorded in [[REFERENCE-MODEL-ROUTING-RERUN-20261120]]. Both sessions produced correct work.
+
+- **Cost.** Both tasks together cost 1.47 times Opus alone ($8.18 against $5.58). The first run's hand-made version cost 1.34. On the large task alone the built set-up cost 1.30 times ($6.25 against $4.81). A 10% difference between two single runs is not a finding: the first note found 31% between two runs that should have cost the same.
+- **Hand-over.** Yes. On the large task Fable gave the fix to the `implementer` (Opus 5.5, 31 requests, $1.36) and the close-out to the `closer` (Sonnet 5.5, 10 requests, $0.28). It still repaired seven unrelated failing tests itself.
+- **The small task got dearer.** Fable handed the reading to two `scout` sub-agents and still cost $1.44 itself. Handing over a two-minute read does not pay.
+- **A defect the run exposed.** The reminder counted every call inside a script and appeared 14 times in 90 seconds. Fixed in [[TASK-0834-The-Hand-Over-Reminder-Counts-A-Script-As-One-Call|TASK-0834]].
+
+The main session checked the figures: it priced both transcripts again with the first run's `analyze.py` and got the same $6.25 and $1.93, and it counted the reminder lines in both transcripts. The branch `bench/routing-E-t1` is kept at `29838219`; the two worktrees are gone and no `routebench` tmux server runs.
+
+**Status.** The work is finished. This task stays at `doing` because its result is a note, so no test can be linked, and the verification gate then asks a person before the status becomes `done`. That answer is Edwin's.
 
 ## Notes
 One run per set-up. The first note found a 31% difference between two runs that should have cost the same, so a difference smaller than that is not a finding, and the new note should say so.

@@ -178,15 +178,16 @@ Contract IDs are `HC-001`..`HC-014`. (Earlier revisions of this file used `CHC-0
 
 ## HC-013: The hand-over reminder
 
-- Trigger: every tool call the main session makes, after it runs.
+- Trigger: every tool call the main session makes, after it runs. In Code Mode the model sends one script and the script makes the calls; the script counts as one call and the calls inside it are not counted.
 - Rule: `../adapters/claude-code/ADAPTER.md`, "Delegation and model pins", where the rule is stated once: a run of more than about ten tool calls goes to the `implementer`, the `closer` or the `scout` subagent. In the 2026-11-20 benchmark run that set the rule, the session handed over only the close-out and kept the programming, so the rule alone was not enough.
 - Check logic:
   1. Ignore a call whose hook input contains `"agent_id"`: it is a subagent's own call. A rare false match only loses a count.
-  2. Ignore a call whose `tool_name` is `Agent` or `Task` (the older name). A hand-over is what the reminder asks for, so it is not counted.
-  3. Ignore input with no readable `session_id` or `prompt_id`. Claude Code gives `prompt_id` one value per user turn.
-  4. Count calls per session in one small state file in `${TMPDIR:-/tmp}`, holding the current `prompt_id` and its count. A new `prompt_id` starts again at 1. The session id is sanitised before it names the file.
-  5. At call N, and again every 2N calls after it, add context: the count so far, and that implementation, close-out or bulk reading left in the turn goes to `implementer`, `closer` or `scout` with the note's path. With N=15 it speaks at calls 15, 45 and 75. Otherwise it prints nothing.
-  6. `PROJECT_OS_HANDOVER_AFTER` sets N, 15 by default. `0` or a value that is not a number turns the reminder off; a repo sets it in `.claude/settings.json` `env`.
+  2. Ignore a call whose `tool_use_id` starts `repl_`: a Code Mode script made it, and the script itself is counted once, as tool `REPL`. What costs money is each request to the model, and a script is one request. Measured 2026-11-20 with these calls counted: one script that read 130 notes brought the reminder 14 times in 90 seconds.
+  3. Ignore a call whose `tool_name` is `Agent` or `Task` (the older name). A hand-over is what the reminder asks for, so it is not counted. Ignore `Poll` too: it only waits for a script's output.
+  4. Ignore input with no readable `session_id` or `prompt_id`. Claude Code gives `prompt_id` one value per user turn.
+  5. Count calls per session in one small state file in `${TMPDIR:-/tmp}`, holding the current `prompt_id` and its count. A new `prompt_id` starts again at 1. The session id is sanitised before it names the file.
+  6. At call N, and again every 2N calls after it, add context: the count so far, and that implementation, close-out or bulk reading left in the turn goes to `implementer`, `closer` or `scout` with the note's path. With N=15 it speaks at calls 15, 45 and 75. Otherwise it prints nothing.
+  7. `PROJECT_OS_HANDOVER_AFTER` sets N, 15 by default. `0` or a value that is not a number turns the reminder off; a repo sets it in `.claude/settings.json` `env`.
 - Implementations: Claude Code `hooks/handover-reminder.sh`, registered for `PostToolUse` with no matcher. It runs after every tool call of every session, so it is plain bash, with no Python and no jq. Codex has no equivalent: its hook input does not say whether a call came from a subagent, so there the rule is the instruction only.
 - On failure: fail open. Anything unexpected exits 0 with no output.
 - Test: `bash tools/scripts/test-handover.sh`.

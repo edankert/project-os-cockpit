@@ -35,7 +35,7 @@ This test proves the three template pieces that make a session hand long runs ov
 
 ## Procedure
 
-The script feeds each hook the JSON that Claude Code sends it and reads what the hook prints. It makes 50 assertions in four groups.
+The script feeds each hook the JSON that Claude Code sends it and reads what the hook prints. It makes 54 assertions in four groups.
 
 - **The per-prompt line** (`model-routing-hint.sh`, HC-008): for a task in progress it names `implementer`, `closer` and `scout`, on one line.
 - **The reminder** (`handover-reminder.sh`, HC-013): nothing below 15 calls; the reminder at 15 and at 45; nothing between; a new prompt starts the count again; a sub-agent's call and the hand-over call are not counted; `PROJECT_OS_HANDOVER_AFTER` changes the number and `0` or a non-number switches it off.
@@ -44,9 +44,9 @@ The script feeds each hook the JSON that Claude Code sends it and reads what the
 
 ## Expected results
 
-- The last line reads `test-handover: 50 assertions, 0 failure(s)` and the script exits 0.
+- The last line reads `test-handover: 54 assertions, 0 failure(s)` and the script exits 0.
 
 ## Adequacy (who verifies this test?)
 
-- Written upstream with the hooks (project-os `0c9f822`). The implementer broke each hook in turn and saw an assertion fail; the main session re-ran the script in project-os and here, 50 assertions and 0 failures both times on 2026-11-20.
+- Written upstream with the hooks (project-os `0c9f822`). The implementer broke each hook in turn and saw an assertion fail; the main session re-ran the script in project-os and here, 50 assertions and 0 failures both times on 2026-11-20. Four more were added the same day with TASK-0834 (project-os `8dc0bba`): calls made inside a Code Mode script and `Poll` calls are not counted, and each script is counted once. Removing either guard from the hook failed two of them.
 - What it cannot show: that a real session acts on the reminder. That is [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]], which Edwin walks, and the benchmark re-run of [[TASK-0833-The-Two-Benchmark-Tasks-Run-Again-On-The-Built-Set-Up|TASK-0833]].

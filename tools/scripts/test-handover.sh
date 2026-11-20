@@ -3,7 +3,8 @@
 # Edwin 2026-11-20; HOOKS.md HC-008, HC-013 and HC-014).
 # The execution-state hint names the three execution subagents; the reminder
 # (handover-reminder.sh) speaks at call N and every 2N after it, counting only
-# the main session's own calls in the current turn; the pin hook
+# the main session's own calls in the current turn, and a Code Mode script
+# once whatever it calls inside; the pin hook
 # (agent-model-pin.sh) denies a hand-over that overrides an agent file's model;
 # the generator writes the five agent files; hooks.json registers both hooks;
 # --install-hooks adds the template hooks an existing hooks key lacks.
@@ -73,6 +74,17 @@ out="$(remind s1 p2 Agent)"; check "reminder: an Agent call is silent" test -z "
 out="$(remind s1 p2 Task)"; check "reminder: a Task call is silent" test -z "$out"
 out="$(remind s1 p2)"
 check "reminder: neither the subagent's call nor the hand-overs were counted (15th own call speaks)" grep -qF "made 15 tool calls" <<<"$out"
+# Code Mode: the script is tool REPL with an ordinary id; a call it makes
+# carries a tool_use_id starting "repl_"; Poll waits for the script's output.
+out="$(for i in $(seq 1 40); do remind s5 p1 Read ',"tool_use_id":"repl_0000-'"$i"'"'; done)"
+check "reminder: 40 calls made inside a Code Mode script are silent" test -z "$out"
+out="$(for i in $(seq 1 20); do remind s5 p1 Poll ',"tool_use_id":"toolu_p'"$i"'"'; done)"
+check "reminder: 20 Poll calls, which only wait, are silent" test -z "$out"
+for i in $(seq 1 14); do remind s5 p1 REPL ',"tool_use_id":"toolu_r'"$i"'"' >/dev/null; done
+out="$(remind s5 p1 REPL ',"tool_use_id":"toolu_r15"')"
+check "reminder: each script counts once and nothing inside it did (15th script speaks)" grep -qF "made 15 tool calls" <<<"$out"
+out="$(PROJECT_OS_HANDOVER_AFTER=1 remind s6 p1 Bash ',"tool_use_id":"toolu_x","tool_response":{"stdout":"\"tool_use_id\":\"repl_1\""}')"
+check "reminder: a direct call whose output quotes a script call's id is still counted" grep -qF "made 1 tool calls" <<<"$out"
 out="$(for i in $(seq 1 20); do PROJECT_OS_HANDOVER_AFTER=0 remind s0 p1; done)"
 check "reminder: PROJECT_OS_HANDOVER_AFTER=0 silences it" test -z "$out"
 out="$(for i in $(seq 1 20); do PROJECT_OS_HANDOVER_AFTER=off remind s9 p1; done)"

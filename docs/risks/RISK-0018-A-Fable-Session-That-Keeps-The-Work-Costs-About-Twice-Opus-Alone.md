@@ -36,4 +36,4 @@ Two smaller hazards ride with it:
 ## Triggers
 
 - A worker card shows Fable at well over 80% of a long session's cost.
-- The re-run in TASK-0833 comes out well above 1.3 times Opus alone.
+- The re-run in TASK-0833 comes out well above 1.3 times Opus alone. *2026-11-20: it came out at 1.47 for both tasks and 1.30 on the large one ([[REFERENCE-MODEL-ROUTING-RERUN-20261120]]). That is 10% above the first run, and two single runs in the first note differed by 31%, so this trigger is not met.*

@@ -21,6 +21,7 @@ tasks:
   - "[[TASK-0831-Each-Worker-Card-Shows-How-The-Cost-Splits-Between-Main-And-Sub-Agents]]"
   - "[[TASK-0832-The-Other-Fleet-Repositories-Receive-The-Sub-Agents-The-Hooks-And-The-Fable-Pin]]"
   - "[[TASK-0833-The-Two-Benchmark-Tasks-Run-Again-On-The-Built-Set-Up]]"
+  - "[[TASK-0834-The-Hand-Over-Reminder-Counts-A-Script-As-One-Call]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -77,7 +78,7 @@ Out of scope:
 - A new cockpit terminal in this repository starts a Claude session on Fable, and the project line shows no wrong-model warning.
 - With a task at `doing` in focus, the per-prompt project-os line names the `implementer` sub-agent.
 - `ls .claude/agents` in this repository lists five agents (closer, implementer, independent-reviewer, planner, scout), and `python3 tools/scripts/generate-adapters.py --check` reports nothing drifted.
-- In a main session, about 15 tool calls in one turn add one reminder to hand over; a sub-agent's own calls do not count toward it.
+- In a main session, about 15 tool calls in one turn add one reminder to hand over; a sub-agent's own calls do not count toward it. In Code Mode a script counts as one call, whatever it calls inside (added 2026-11-20 with TASK-0834, after the re-run showed the reminder 14 times in 90 seconds).
 - An Agent call that passes `model` for an agent whose file pins one is refused with a message naming the pin.
 - The main worker card shows one line splitting the session's estimated cost, for example "main 71% · sub-agents 29% (Opus 21%, Sonnet 8%)". A session that has used no sub-agent shows "main 100% · no sub-agents", because that is the case Edwin most needs to notice.
 - Each of the other 15 fleet repositories has one new local commit naming only the synced files, or is listed as skipped with the reason.
@@ -85,7 +86,19 @@ Out of scope:
 
 ## Verification
 
-Not run yet. The acceptance check is [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents]]. The cost split is tested by [[TST-0117-The-Sidecar-Splits-A-Sessions-Cost-By-Model-And-By-Sub-Agent]]. The upstream hooks are tested by `bash tools/scripts/test-hooks.sh` and `bash tools/scripts/test-handover.sh` in `~/Dev/repos/project-os`.
+Run on 2026-11-20, on the tree committed as `7f8fcb4f` (the cost split) on top of `bf86e088` (the set-up).
+
+- Full Python suite, `.venv/bin/pytest -q`: 2773 passed, 17 skipped.
+- Desktop suite, `node --test tests/*.test.mjs` in `desktop/`: 542 passed, 0 failed.
+- [[TST-0117-The-Sidecar-Splits-A-Sessions-Cost-By-Model-And-By-Sub-Agent|TST-0117]], the cost split: 9 passed. Three deliberate breaks each failed a case.
+- [[TST-0118-The-Hand-Over-Hooks-The-Hint-And-The-Generated-Agents-Behave-As-HOOKS-Md-States|TST-0118]], the hooks, the per-prompt line and the generated agents, `bash tools/scripts/test-handover.sh`: 50 assertions, 0 failures, here and in `~/Dev/repos/project-os`. `bash tools/scripts/test-hooks.sh` there: 0 failures.
+- `bash tools/scripts/validate-docs.sh`: OK. `python3 tools/scripts/generate-adapters.py --check`: all generated files current.
+- Seen in use, in the session that built this: the reminder appeared at that turn's 15th tool call and every 30 after; `claude -p` started in this folder with no `--model` answered from `claude-fable-5-2`; a close-out sub-agent waited on the verification gate's question, which led to one more sentence in the generated `closer` (project-os `d815ee9`).
+- The re-run ([[REFERENCE-MODEL-ROUTING-RERUN-20261120]]): both tasks correct. The large task cost 1.30 times Opus alone and the session handed the fix to the `implementer`; both tasks together cost 1.47 times, against 1.34 in the first run, which is inside the spread between two single runs.
+- After the re-run the reminder was changed to count a Code Mode script once ([[TASK-0834-The-Hand-Over-Reminder-Counts-A-Script-As-One-Call|TASK-0834]]). `bash tools/scripts/test-handover.sh` then: 54 assertions, 0 failures, here and in project-os. The Python and desktop suites were not run again, because no file they cover changed.
+- The fleet: seven of the fourteen other repositories are synced and five refuse every commit for a reason of their own ([[TASK-0832-The-Other-Fleet-Repositories-Receive-The-Sub-Agents-The-Hooks-And-The-Fable-Pin|TASK-0832]], Outcome).
+
+Still owed: [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents]], the check Edwin walks in a cockpit terminal.
 
 ## Impact analysis
 
@@ -108,6 +121,6 @@ This feature sits in PHASE-046 beside [[FEAT-0185-Claude-Sessions-In-Cockpit-Ter
 
 ## Links
 
-- Tasks: [[TASK-0828-Project-Os-Generates-The-Implementer-Closer-And-Scout-Sub-Agents]], [[TASK-0829-A-Long-Main-Session-Is-Reminded-To-Hand-Over-And-A-Pinned-Agent-Keeps-Its-Model]], [[TASK-0830-This-Repository-Runs-Fable-In-Front]], [[TASK-0831-Each-Worker-Card-Shows-How-The-Cost-Splits-Between-Main-And-Sub-Agents]], [[TASK-0832-The-Other-Fleet-Repositories-Receive-The-Sub-Agents-The-Hooks-And-The-Fable-Pin]], [[TASK-0833-The-Two-Benchmark-Tasks-Run-Again-On-The-Built-Set-Up]]
+- Tasks: [[TASK-0828-Project-Os-Generates-The-Implementer-Closer-And-Scout-Sub-Agents]], [[TASK-0829-A-Long-Main-Session-Is-Reminded-To-Hand-Over-And-A-Pinned-Agent-Keeps-Its-Model]], [[TASK-0830-This-Repository-Runs-Fable-In-Front]], [[TASK-0831-Each-Worker-Card-Shows-How-The-Cost-Splits-Between-Main-And-Sub-Agents]], [[TASK-0832-The-Other-Fleet-Repositories-Receive-The-Sub-Agents-The-Hooks-And-The-Fable-Pin]], [[TASK-0833-The-Two-Benchmark-Tasks-Run-Again-On-The-Built-Set-Up]], [[TASK-0834-The-Hand-Over-Reminder-Counts-A-Script-As-One-Call]]
 - Plan: `docs/features/fable-in-front/plan/PLAN.md`
 - Blueprint: commit `216d88ca` on branch `bench/routing-C-t1` (its `.claude/agents/*.md` and the "Model routing (who does what)" section of its `CLAUDE.md`)

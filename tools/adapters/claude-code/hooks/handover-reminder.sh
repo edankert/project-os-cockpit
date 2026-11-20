@@ -2,7 +2,8 @@
 # HC-013: The hand-over reminder
 # Claude Code PostToolUse hook, every tool (project-os-cockpit, Edwin 2026-11-20).
 #
-# Counts the main session's tool calls in the current user turn and, at call N
+# Counts the main session's tool calls in the current user turn (a Code Mode
+# script counts once, whatever it calls inside) and, at call N
 # and again every 2N calls after it (N=15: calls 15, 45, 75), reminds the model
 # that implementation, close-out and bulk reading go to the 'implementer',
 # 'closer' and 'scout' subagents. The rule is stated once, in
@@ -26,8 +27,17 @@ case "$INPUT" in
 esac
 
 ws='[[:space:]]*'
-re_tool="\"tool_name\"$ws:$ws\"(Agent|Task)\""
-# A hand-over is not counted: it is what the reminder asks for.
+# In Code Mode the model sends one script (tool REPL) and the script makes the
+# calls. Each of those reaches this hook with a tool_use_id starting "repl_".
+# They are not counted: the script was one request to the model and is counted
+# once, as REPL. Measured 2026-11-20: counting them, one script that read 130
+# notes brought the reminder 14 times in 90 seconds.
+re_inner="\"tool_use_id\"$ws:$ws\"repl_"
+[[ "$INPUT" =~ $re_inner ]] && exit 0
+
+# A hand-over is not counted: it is what the reminder asks for. Neither is
+# Poll, which only waits for a script's output.
+re_tool="\"tool_name\"$ws:$ws\"(Agent|Task|Poll)\""
 [[ "$INPUT" =~ $re_tool ]] && exit 0
 
 re_session="\"session_id\"$ws:$ws\"([^\"]+)\""
