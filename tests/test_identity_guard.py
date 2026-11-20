@@ -32,6 +32,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 APP_SETTINGS_TS = REPO_ROOT / "desktop" / "src" / "ipc" / "app-settings.ts"
 
 
+@pytest.fixture(autouse=True)
+def _instrumentation_on(monkeypatch):
+    """The hook exits at once when `COCKPIT_NO_INSTRUMENT` is set, and it
+    inherits this process's environment. A shell that turned instrumentation
+    off would make every test here fail (TASK-0826)."""
+    monkeypatch.delenv("COCKPIT_NO_INSTRUMENT", raising=False)
+
+
 @pytest.fixture()
 def live_server(tmp_path):
     root = tmp_path / "proj"
