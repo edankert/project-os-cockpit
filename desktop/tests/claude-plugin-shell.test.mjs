@@ -103,6 +103,48 @@ test('with no value of the user\'s, the variable is just the plugin, also in a n
   }
 });
 
+test('Claude starts in Code Mode, also in a nested shell, when the user set no value (FEAT-0185)', { skip: !hasZsh }, () => {
+  const { root, home, state } = sandbox();
+  try {
+    const before = fingerprint(path.join(home, '.claude'));
+    const instrument = load(state).ensureInstrumentation('ws');
+    assert.equal(instrument.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, undefined,
+      'set in the shell, after ~/.zshrc, never in the spawn environment');
+    const out = zsh(instrument, home,
+      'print -r -- "outer=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"; '
+      + 'zsh -i -c \'print -r -- "nested=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"\'; '
+      + 'print -r -- "exported=${${(t)CLAUDE_CODE_EXPERIMENTAL_CODE_MODE}}"');
+    assert.match(out, /^outer=1$/m);
+    assert.match(out, /^nested=1$/m);
+    assert.match(out, /^exported=scalar-export$/m, 'Claude, a child process, sees it');
+    assert.deepEqual(fingerprint(path.join(home, '.claude')), before, '~/.claude is untouched (RISK-0004)');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a Code Mode value from the user\'s zshrc is kept, 0 included, and the kill switch adds none', { skip: !hasZsh }, () => {
+  for (const mine of ['0', '1']) {
+    const { root, home, state } = sandbox(`export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=${mine}\n`);
+    try {
+      const out = zsh(load(state).ensureInstrumentation('ws'), home,
+        'print -r -- "mode=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"; zsh -i -c \'print -r -- "nested=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"\'');
+      assert.match(out, new RegExp(`^mode=${mine}$`, 'm'));
+      assert.match(out, new RegExp(`^nested=${mine}$`, 'm'));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+  const { root, home, state } = sandbox();
+  try {
+    const out = zsh(load(state).ensureInstrumentation('ws'), home,
+      'print -r -- "mode=${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE-unset}"', { COCKPIT_NO_INSTRUMENT: '1' });
+    assert.match(out, /^mode=unset$/m);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('no Claude settings, hook or status-line file is written, and an old one is left in place', () => {
   const { root, state } = sandbox();
   try {

@@ -173,11 +173,15 @@ function zshrc(dir: string, pluginDir: string | undefined): string {
     : '';
   return `# project-os-cockpit instrumented shell (FEAT-0019, FEAT-0156).
 # Sources your real zsh config first; the only additions are the cockpit
-# plugin on CLAUDE_CODE_PLUGIN_DIRS and the codex wrapper function below.
+# plugin on CLAUDE_CODE_PLUGIN_DIRS, Claude's Code Mode switched on unless
+# you set it, and the codex wrapper function below.
 # Disable with COCKPIT_NO_INSTRUMENT=1.
 [ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc"
 if [ -z "$COCKPIT_NO_INSTRUMENT" ]; then
-${loadPlugin}  # If your zshrc aliases codex (ISS-0002): the name below is QUOTED
+${loadPlugin}  # Claude starts in Code Mode, one script making several tool calls
+  # (FEAT-0185). A value you set in your zshrc, 0 included, is kept.
+  export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE="\${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:-1}"
+  # If your zshrc aliases codex (ISS-0002): the name below is QUOTED
   # because zsh alias-expands unquoted names while parsing this block —
   # before the unalias ever runs — which is a parse error; and the
   # unalias is still required because zsh resolves aliases before
