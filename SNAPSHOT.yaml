@@ -120,6 +120,7 @@ focus:
   # 2026-11-20: all FEAT-0184 code is built. TASK-0818, TASK-0819 and TASK-0823 are done; TASK-0817, TASK-0820 and TASK-0821 stay doing until Edwin walks TST-0115 (VERIFY-ACCEPTANCE); TASK-0822 waits on its agent pre-walk.
   # 2026-11-20, afternoon: Edwin: "do the next steps" after the Code Mode start test. The measured comparison is done (FEAT-0185, Why). TASK-0824 (FEAT-0185, PHASE-046) turns Code Mode on in cockpit terminals; RISK-0017 records the resume hazard. FEAT-0184 still waits on Edwin's walk of TST-0115.
   # 2026-11-20, afternoon, close: TASK-0824 is done (CHG-20261120-Claude-Sessions-In-Cockpit-Terminals-Start-In-Code-Mode). FEAT-0185 is at review while two independent reviewers run. Focus returns to FEAT-0184, which waits on Edwin's walk of TST-0115.
+  # 2026-11-20, afternoon: FEAT-0185 is done after two review rounds (both approved in round 2). Focus stays on FEAT-0184, waiting on Edwin's walk of TST-0115.
   task: "TASK-0822"
   # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
@@ -148,7 +149,7 @@ items:
     FEAT-0185:
       file: "docs/features/code-mode-terminals/FEAT-0185-Claude-Sessions-In-Cockpit-Terminals-Start-In-Code-Mode.md"
       title: "A Claude session started in a cockpit terminal runs in Code Mode, unless you turned Code Mode off in your own shell settings"
-      status: review
+      status: done
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
       tasks: [TASK-0824]
@@ -4582,7 +4583,7 @@ metrics:
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
     features_total: 184
-    features_done: 145
+    features_done: 146
     tasks_total: 816
     tasks_done: 770
     tests_total: 51

@@ -142,8 +142,9 @@ const CODE_MODE_MARKER = 'COCKPIT_CODE_MODE_DEFAULT';
  * cockpit's instrument folder; removes only the cockpit plugin from
  * CLAUDE_CODE_PLUGIN_DIRS, keeping the person's own entries. Drops the
  * Code Mode switch only when `codeModeByCockpit` says a cockpit shell
- * supplied it (COCKPIT_CODE_MODE_DEFAULT, FEAT-0185); a value the person
- * set is kept.
+ * supplied it (COCKPIT_CODE_MODE_DEFAULT, FEAT-0185) and it still holds
+ * that 1; a value the person set, even by hand after the shell started,
+ * is kept.
  */
 export function inheritedValue(
   name: string,
@@ -154,7 +155,7 @@ export function inheritedValue(
 ): string | undefined {
   if (CLAUDE_SESSION_VARIABLES.has(name)) return undefined;
   if (name === CODE_MODE_MARKER) return undefined;
-  if (name === 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE' && codeModeByCockpit) return undefined;
+  if (name === 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE' && codeModeByCockpit && value === '1') return undefined;
   if (name === 'TMUX' || name === 'TMUX_PANE') return undefined;
   if ((name === 'ZDOTDIR' || name === 'COCKPIT_INSTRUMENT_DIR')
     && (value === instrumentRoot || value.startsWith(instrumentRoot + path.sep))) return undefined;

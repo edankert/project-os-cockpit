@@ -132,6 +132,9 @@ test('a Code Mode 1 a cockpit shell supplied is dropped, with its marker; the pe
   let env = harness({ appEnv: { ...own, ...ours }, serverEnv: null }).spawns[0].env;
   assert.equal(env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, undefined, 'a cockpit started from a cockpit terminal passed its 1 on');
   assert.equal(env.COCKPIT_CODE_MODE_DEFAULT, undefined);
+  env = harness({ appEnv: { ...own, ...ours, CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0' }, serverEnv: null }).spawns[0].env;
+  assert.equal(env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '0', 'a 0 typed in a cockpit terminal, which still has the marker, was dropped');
+  assert.equal(env.COCKPIT_CODE_MODE_DEFAULT, undefined);
   for (const mine of ['1', '0', '']) {
     env = harness({ appEnv: { ...own, CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: mine }, serverEnv: null }).spawns[0].env;
     assert.equal(env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, mine, `the person's ${JSON.stringify(mine)} was dropped`);

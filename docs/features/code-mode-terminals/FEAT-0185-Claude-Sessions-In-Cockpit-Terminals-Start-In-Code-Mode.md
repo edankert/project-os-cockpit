@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0185
 aliases: ["FEAT-0185"]
 title: "A Claude session started in a cockpit terminal runs in Code Mode, unless you turned Code Mode off in your own shell settings"
-status: review
+status: done
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-20
@@ -18,11 +18,11 @@ release: ""
 acceptance_exception: "The only visible effect is Claude Code's own start-up line, 'Code Mode (experimental) is on'. An automated test starts zsh from the generated files and reads the variable back, and the measurement below ran real sessions; a walk would repeat the test by eye."
 acceptance: ""
 design: ""
-reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)"]
+reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)", "model:claude-opus-5-5 (independent-reviewer, round 2, A)", "model:claude-opus-5-5 (independent-reviewer, round 2, B)"]
 review_date: 2026-11-20
-review_verdict: changes-requested
-review_round: 1
-review_response: "Both findings applied in TASK-0824: an empty value from ~/.zshrc is kept (the shell tests ${VAR+set}), and a 1 the cockpit supplied no longer reaches the terminals of a cockpit started from a cockpit terminal (COCKPIT_CODE_MODE_DEFAULT marker, dropped with the variable in inheritedValue). Desktop 539 passed."
+review_verdict: approved
+review_round: 2
+review_response: "Round 1: both findings applied in TASK-0824: an empty value from ~/.zshrc is kept (the shell tests ${VAR+set}), and a 1 the cockpit supplied no longer reaches the terminals of a cockpit started from a cockpit terminal (COCKPIT_CODE_MODE_DEFAULT marker, dropped with the variable in inheritedValue). Round 2: both reviewers approved; the edge case reviewer A noted (a 0 typed by hand in a cockpit terminal was dropped) is fixed by dropping only a 1. Desktop 539 passed."
 review_response_date: 2026-11-20
 related: ["[[FEAT-0156-Claude-Sessions-Report-Through-The-Cockpit-Plugin]]", "[[RISK-0017-A-Code-Mode-Session-Resumes-Only-With-Code-Mode-On]]"]
 ---
@@ -85,6 +85,8 @@ Round 1: two independent reviewers, from the packet. B approved; A requested cha
 
 - **An empty value was replaced by `1`** (A and B). `export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=` in `~/.zshrc` came out as `1`, because `${VAR:-1}` treats empty as unset. The shell now tests whether the variable is set at all.
 - **The kill switch leaked a cockpit's `1`** (A). A cockpit started from a cockpit terminal, as `npm start` in `desktop/` often is, inherited the `1` and passed it to every terminal it opened, including one with `COCKPIT_NO_INSTRUMENT=1`. The shell now marks its `1` with `COCKPIT_CODE_MODE_DEFAULT=1`, and the terminal drops both.
+
+Round 2: two fresh reviewers, from the round-two packet. Both found both fixes hold and approved. Reviewer A noted an edge case outside the round: a `0` typed by hand in a cockpit terminal, which still carries the marker, was dropped by a cockpit started from it. Fixed the same day: the terminal drops the variable only while it holds the cockpit's `1`.
 
 Noted and left: the first commit message said the change takes effect "in terminals opened after a cockpit restart"; a tmux shell that survives the restart keeps its old environment, as the change note says.
 

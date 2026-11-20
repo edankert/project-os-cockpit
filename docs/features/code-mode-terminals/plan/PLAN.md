@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: Claude sessions in cockpit terminals start in Code Mode"
-status: active
+status: done
 owner: user:edwin
 created: 2026-11-20
 updated: 2026-11-20
