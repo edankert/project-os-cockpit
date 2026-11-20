@@ -220,7 +220,7 @@ function barQuietHtml(project: string, starts: BarStart[], elsewhere: number | B
   const startBtns = starts.filter((st) => st.count > 0)
     .map((st) => `<button type="button" class="bar-start" data-bar-start="${barEsc(st.verb)}"><b>${st.count}</b> to ${barEsc(st.verb.toLowerCase())}</button>`).join('');
   const lapsedBtn = lapsed > 0
-    ? `<button type="button" class="bar-start bar-lapsed-open" data-bar-act="show-lapsed"><b>${lapsed}</b> lapsed into the agent's assumption</button>` : '';
+    ? `<button type="button" class="bar-start bar-lapsed-open" data-bar-act="show-lapsed" title="${lapsed === 1 ? 'A card' : `${lapsed} cards`} lapsed into the agent's assumption; open to overturn"><b>${lapsed}</b> lapsed</button>` : '';
   const other = typeof elsewhere === 'number'
     ? (elsewhere > 0 ? `<span class="bar-elsewhere">${elsewhere} prompt${elsewhere === 1 ? '' : 's'} in other projects, in their cards on the left</span>` : '')
     : elsewhere.filter((e) => e.count > 0).map((e) => `<button type="button" class="bar-start bar-elsewhere" data-bar-act="open-ws" data-bar-ws="${barEsc(e.id)}">`

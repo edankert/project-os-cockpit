@@ -176,7 +176,7 @@ test('the quiet bar says how many cards lapsed and offers to open them', () => {
   const none = bar.barQuietHtml('Cockpit', [], 0, 0);
   assert.ok(!none.includes('lapsed'));
   const some = bar.barQuietHtml('Cockpit', [], 0, 2);
-  assert.match(some, /<b>2<\/b> lapsed into the agent's assumption/);
+  assert.match(some, /title="2 cards lapsed into the agent's assumption; open to overturn"><b>2<\/b> lapsed<\/button>/);
   assert.match(some, /data-bar-act="show-lapsed"/);
 });
 
@@ -370,4 +370,13 @@ test('a question card shows the dialog\'s short names, the note\'s title and its
   const noted = bar.barSetNote(two, bar.barEmptyDraft(two), 'the premise is wrong');
   assert.deepEqual(JSON.parse(JSON.stringify(bar.barAnswerBody(two, noted, 'decline'))),
     { card_id: 'c2', verb: 'decline', text: 'Question 1: the premise is wrong' }, 'Decline dropped the note');
+});
+
+test('the quiet bar never grows into the terminal\'s height', async () => {
+  // The bar element carries `bar-quiet` and sits in the column above the
+  // terminal; a grow rule on that class took half the column (2026-11-20,
+  // Edwin: "takes up way too much space"). Only the line inside may grow.
+  const css = await fs.readFile(new URL('../src/renderer/renderer.css', import.meta.url), 'utf8');
+  assert.match(css, /\.answer-bar\.bar-quiet \{ flex: 0 0 auto; \}/);
+  assert.doesNotMatch(css, /^\.bar-quiet \{[^}]*flex: 1/m, 'the bar element itself grows again');
 });

@@ -299,7 +299,7 @@ const lapsedCard = { card_id: 'l1', kind: 'question', note_id: 'REQ-0109', note_
 async function intoLapsed(extra = {}) {
   const t = load({ cards: [], lapsed: [lapsedCard], ...extra });
   await t.api.refreshBarCards();
-  assert.match(t.bar.innerHTML, /<b>1<\/b> lapsed into the agent's assumption/);
+  assert.match(t.bar.innerHTML, /<b>1<\/b> lapsed<\/button>/);
   t.click('show-lapsed');
   await settle();
   assert.match(t.bar.innerHTML, /Old question\?/, 'the lapsed card is not shown');

@@ -6819,15 +6819,23 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 .answer-bar:focus-within, .answer-bar:focus { box-shadow: inset 2px 0 0 var(--accent-link); }
 .answer-bar.bar-card, .answer-bar.bar-prompt { padding: 8px 12px 10px; }
 .answer-bar.bar-prompt { background: var(--prompt-tint, var(--bg-elevated)); }
-.bar-quiet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); flex: 1 1 auto; min-width: 0; }
+.bar-quiet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); }
+/* Only the line inside grows across the row. The bar element carries
+   `bar-quiet` too, and sits in the column above the terminal: growing it
+   took the terminal's height (2026-11-20, Edwin: "takes up way too much
+   space"). */
+.bar-quiet:not(.answer-bar) { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; }
+.answer-bar.bar-quiet { flex: 0 0 auto; }
 .bar-qstate { display: inline-flex; align-items: center; gap: 7px; }
 .bar-qstate b { color: var(--text); font-weight: 600; }
 .bar-qstate .bar-qdot { background: var(--status-done); }
 .bar-sep { width: 1px; align-self: stretch; background: var(--border); }
 /* Two groups: what is going on, which fills the room left and is cut short
  * first, and the buttons, which move to a second row when the room runs out. */
-.bar-qleft { flex: 1 1 440px; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.bar-qright { flex: 0 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+/* One line when it fits: what the session is on gives way first (with
+   "…"), then the buttons wrap among themselves, never below it. */
+.bar-qleft { flex: 1 1 160px; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.bar-qright { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: wrap; margin-left: auto; }
 .bar-qright > button, .bar-qstate { flex-shrink: 0; white-space: nowrap; }
 .bar-now { flex: 1 1 auto; min-width: 0; display: flex; gap: 5px; overflow: hidden; }
 .bar-now-lead { flex-shrink: 0; }
@@ -6837,7 +6845,7 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 .bar-start.bar-elsewhere { color: var(--severity-medium); border-color: currentColor; }
 .bar-start, .bar-ask {
   font: inherit; border: 1px solid var(--border); background: var(--bg); color: var(--text);
-  border-radius: 999px; padding: 1px 9px; cursor: pointer;
+  border-radius: 999px; padding: 1px 8px; cursor: pointer;
 }
 .bar-ask { margin-left: auto; color: var(--text-muted); }
 .bar-elsewhere { color: var(--severity-medium); }
