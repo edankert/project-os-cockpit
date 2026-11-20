@@ -179,8 +179,12 @@ function zshrc(dir: string, pluginDir: string | undefined): string {
 [ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc"
 if [ -z "$COCKPIT_NO_INSTRUMENT" ]; then
 ${loadPlugin}  # Claude starts in Code Mode, one script making several tool calls
-  # (FEAT-0185). A value you set in your zshrc, 0 included, is kept.
-  export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE="\${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE:-1}"
+  # (FEAT-0185). A value you set in your zshrc, 0 or empty included, is
+  # kept. The marker tells a cockpit started from this shell that the 1
+  # was ours, so it does not pass it on (terminal.ts, inheritedValue).
+  if [ -z "\${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE+set}" ]; then
+    export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 COCKPIT_CODE_MODE_DEFAULT=1
+  fi
   # If your zshrc aliases codex (ISS-0002): the name below is QUOTED
   # because zsh alias-expands unquoted names while parsing this block —
   # before the unalias ever runs — which is a parse error; and the

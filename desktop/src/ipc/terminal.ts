@@ -132,20 +132,29 @@ const CLAUDE_SESSION_VARIABLES = new Set([
   'AI_AGENT',
 ]);
 
+/** Set beside CLAUDE_CODE_EXPERIMENTAL_CODE_MODE when a cockpit shell supplied its 1 (FEAT-0185). */
+const CODE_MODE_MARKER = 'COCKPIT_CODE_MODE_DEFAULT';
+
 /**
  * What an inherited variable should become in a new terminal: `undefined`
  * to drop it, otherwise the value to keep. Drops a Claude session's
  * variables, tmux's own, and instrumentation that points into the
  * cockpit's instrument folder; removes only the cockpit plugin from
- * CLAUDE_CODE_PLUGIN_DIRS, keeping the person's own entries.
+ * CLAUDE_CODE_PLUGIN_DIRS, keeping the person's own entries. Drops the
+ * Code Mode switch only when `codeModeByCockpit` says a cockpit shell
+ * supplied it (COCKPIT_CODE_MODE_DEFAULT, FEAT-0185); a value the person
+ * set is kept.
  */
 export function inheritedValue(
   name: string,
   value: string,
   instrumentRoot: string,
   pluginDir: string | undefined,
+  codeModeByCockpit = false,
 ): string | undefined {
   if (CLAUDE_SESSION_VARIABLES.has(name)) return undefined;
+  if (name === CODE_MODE_MARKER) return undefined;
+  if (name === 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE' && codeModeByCockpit) return undefined;
   if (name === 'TMUX' || name === 'TMUX_PANE') return undefined;
   if ((name === 'ZDOTDIR' || name === 'COCKPIT_INSTRUMENT_DIR')
     && (value === instrumentRoot || value.startsWith(instrumentRoot + path.sep))) return undefined;
@@ -165,9 +174,10 @@ function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const root = instrumentRoot();
   const plugin = claudePluginDir();
   const out: Record<string, string> = {};
+  const byCockpit = env[CODE_MODE_MARKER] !== undefined;
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined) continue;
-    const kept = inheritedValue(name, value, root, plugin);
+    const kept = inheritedValue(name, value, root, plugin, byCockpit);
     if (kept !== undefined) out[name] = kept;
   }
   return out;
@@ -188,12 +198,14 @@ function cleanTmuxServerEnv(tmux: string): void {
   }
   const root = instrumentRoot();
   const plugin = claudePluginDir();
-  for (const line of listing.split('\n')) {
+  const lines = listing.split('\n');
+  const byCockpit = lines.some((line) => line.startsWith(CODE_MODE_MARKER + '='));
+  for (const line of lines) {
     const eq = line.indexOf('=');
     if (eq <= 0 || line.startsWith('-')) continue;
     const name = line.slice(0, eq);
     const value = line.slice(eq + 1);
-    const kept = inheritedValue(name, value, root, plugin);
+    const kept = inheritedValue(name, value, root, plugin, byCockpit);
     if (kept === value) continue;
     const args = kept === undefined
       ? ['-L', TMUX_SOCKET, 'set-environment', '-g', '-u', name]

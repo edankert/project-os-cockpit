@@ -113,8 +113,10 @@ test('Claude starts in Code Mode, also in a nested shell, when the user set no v
     const out = zsh(instrument, home,
       'print -r -- "outer=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"; '
       + 'zsh -i -c \'print -r -- "nested=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"\'; '
-      + 'print -r -- "exported=${${(t)CLAUDE_CODE_EXPERIMENTAL_CODE_MODE}}"');
+      + 'print -r -- "exported=${${(t)CLAUDE_CODE_EXPERIMENTAL_CODE_MODE}}"; '
+      + 'print -r -- "marker=$COCKPIT_CODE_MODE_DEFAULT"');
     assert.match(out, /^outer=1$/m);
+    assert.match(out, /^marker=1$/m, 'the marker says the 1 was the cockpit\'s');
     assert.match(out, /^nested=1$/m);
     assert.match(out, /^exported=scalar-export$/m, 'Claude, a child process, sees it');
     assert.deepEqual(fingerprint(path.join(home, '.claude')), before, '~/.claude is untouched (RISK-0004)');
@@ -123,14 +125,17 @@ test('Claude starts in Code Mode, also in a nested shell, when the user set no v
   }
 });
 
-test('a Code Mode value from the user\'s zshrc is kept, 0 included, and the kill switch adds none', { skip: !hasZsh }, () => {
-  for (const mine of ['0', '1']) {
+test('a Code Mode value from the user\'s zshrc is kept, 0 and empty included, and the kill switch adds none', { skip: !hasZsh }, () => {
+  for (const mine of ['0', '1', '']) {
     const { root, home, state } = sandbox(`export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=${mine}\n`);
     try {
       const out = zsh(load(state).ensureInstrumentation('ws'), home,
-        'print -r -- "mode=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"; zsh -i -c \'print -r -- "nested=$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"\'');
-      assert.match(out, new RegExp(`^mode=${mine}$`, 'm'));
-      assert.match(out, new RegExp(`^nested=${mine}$`, 'm'));
+        'print -r -- "mode=[$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE]"; '
+        + 'zsh -i -c \'print -r -- "nested=[$CLAUDE_CODE_EXPERIMENTAL_CODE_MODE]"\'; '
+        + 'print -r -- "marker=${COCKPIT_CODE_MODE_DEFAULT-none}"');
+      assert.ok(out.includes(`mode=[${mine}]`), `outer kept ${JSON.stringify(mine)}: ${out}`);
+      assert.ok(out.includes(`nested=[${mine}]`), `nested kept ${JSON.stringify(mine)}: ${out}`);
+      assert.match(out, /^marker=none$/m, 'no marker on a value the person set');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -138,8 +143,9 @@ test('a Code Mode value from the user\'s zshrc is kept, 0 included, and the kill
   const { root, home, state } = sandbox();
   try {
     const out = zsh(load(state).ensureInstrumentation('ws'), home,
-      'print -r -- "mode=${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE-unset}"', { COCKPIT_NO_INSTRUMENT: '1' });
-    assert.match(out, /^mode=unset$/m);
+      'print -r -- "mode=${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE-unset} marker=${COCKPIT_CODE_MODE_DEFAULT-unset}"',
+      { COCKPIT_NO_INSTRUMENT: '1' });
+    assert.match(out, /^mode=unset marker=unset$/m);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

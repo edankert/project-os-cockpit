@@ -18,10 +18,12 @@ release: ""
 acceptance_exception: "The only visible effect is Claude Code's own start-up line, 'Code Mode (experimental) is on'. An automated test starts zsh from the generated files and reads the variable back, and the measurement below ran real sessions; a walk would repeat the test by eye."
 acceptance: ""
 design: ""
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)"]
+review_date: 2026-11-20
+review_verdict: changes-requested
+review_round: 1
+review_response: "Both findings applied in TASK-0824: an empty value from ~/.zshrc is kept (the shell tests ${VAR+set}), and a 1 the cockpit supplied no longer reaches the terminals of a cockpit started from a cockpit terminal (COCKPIT_CODE_MODE_DEFAULT marker, dropped with the variable in inheritedValue). Desktop 539 passed."
+review_response_date: 2026-11-20
 related: ["[[FEAT-0156-Claude-Sessions-Report-Through-The-Cockpit-Plugin]]", "[[RISK-0017-A-Code-Mode-Session-Resumes-Only-With-Code-Mode-On]]"]
 ---
 
@@ -55,7 +57,7 @@ What else the tests showed:
 
 ## Scope
 
-In scope: the shell startup file a cockpit terminal runs (`.zshrc` under the instrument folder, written by `desktop/src/ipc/agent-instrument.ts`) sets `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` when the variable is not already set.
+In scope: the shell startup file a cockpit terminal runs (`.zshrc` under the instrument folder, written by `desktop/src/ipc/agent-instrument.ts`) sets `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` when the variable is not set at all, and sets `COCKPIT_CODE_MODE_DEFAULT=1` beside it. A cockpit started from such a terminal drops both from the environment it gives its own terminals (`inheritedValue` in `desktop/src/ipc/terminal.ts`), as it already drops its plugin folder.
 
 Out of scope:
 
@@ -66,15 +68,25 @@ Out of scope:
 ## Acceptance
 
 1. In a new cockpit terminal with no value of your own, `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` is `1`, also in a shell started inside it.
-2. A value set in `~/.zshrc`, including `0`, is kept unchanged.
-3. With `COCKPIT_NO_INSTRUMENT=1` inside the shell, the variable is not set by the cockpit.
+2. A value set in `~/.zshrc`, including `0` and an empty value, is kept unchanged.
+3. With `COCKPIT_NO_INSTRUMENT=1` inside the shell, the variable is not set by the cockpit, also when the cockpit itself was started from a cockpit terminal.
 4. Nothing under `~/.claude` is written (RISK-0004).
 
 ## Verification
 
-- `node --test tests/*.test.mjs` in `desktop/`, 2026-11-20: 538 passed, 0 failed.
-- Criteria 1 to 4 are the two new tests and the existing `~/.claude` fingerprint in `desktop/tests/claude-plugin-shell.test.mjs`, which start a real zsh from the generated files. Three deliberate breaks of the built file were each caught: no default value, a forced `1` that ignores `~/.zshrc`, and the line moved outside the `COCKPIT_NO_INSTRUMENT` block.
+- `node --test tests/*.test.mjs` in `desktop/`, 2026-11-20, after the review fixes: 539 passed, 0 failed.
+- Criteria 1, 2 and 4 are the two Code Mode tests and the `~/.claude` fingerprint in `desktop/tests/claude-plugin-shell.test.mjs`, which start a real zsh from the generated files. Criterion 3 is the kill-switch case there and the Code Mode test in `desktop/tests/terminal-inherited-env.test.mjs`, for the spawn environment and the tmux server's.
+- Deliberate breaks of the built files, each caught by a test: no default value, a forced `1`, the line outside the `COCKPIT_NO_INSTRUMENT` block, an empty value treated as unset, the cockpit's `1` not dropped, the tmux server's marker not read, and the marker passed on.
 - The measurement under "Why" ran real Claude sessions in Code Mode with both plugins loaded.
+
+## Review, round 1
+
+Two independent reviewers, from the packet. B approved; A requested changes. Both findings are applied (TASK-0824, "Review fixes, round 1").
+
+- **An empty value was replaced by `1`** (A and B). `export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=` in `~/.zshrc` came out as `1`, because `${VAR:-1}` treats empty as unset. The shell now tests whether the variable is set at all.
+- **The kill switch leaked a cockpit's `1`** (A). A cockpit started from a cockpit terminal, as `npm start` in `desktop/` often is, inherited the `1` and passed it to every terminal it opened, including one with `COCKPIT_NO_INSTRUMENT=1`. The shell now marks its `1` with `COCKPIT_CODE_MODE_DEFAULT=1`, and the terminal drops both.
+
+Noted and left: the first commit message said the change takes effect "in terminals opened after a cockpit restart"; a tmux shell that survives the restart keeps its old environment, as the change note says.
 
 ## Links
 
