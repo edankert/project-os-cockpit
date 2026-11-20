@@ -49,7 +49,7 @@ FOCUS_SLOTS = ("task", "issue", "feature")
 #: what the line said for the same focus item (FEAT-0162 criterion 11).
 ROUTES = {
     "planning": "planner",
-    "execution": "implement here",
+    "execution": "hand over long runs",
     "review": "independent-reviewer",
     "parked, not terminal": "parked",
     "terminal": "nothing in flight",

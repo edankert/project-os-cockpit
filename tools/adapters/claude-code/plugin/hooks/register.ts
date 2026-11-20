@@ -145,7 +145,7 @@ export type Facts = { focus?: Focus; route?: string; errors?: number; reviewStal
 /** What the routing hint's category in brackets is called on the line. */
 const ROUTES: Record<string, string> = {
   'planning': 'planner',
-  'execution': 'implement here',
+  'execution': 'hand over long runs',
   'review': 'independent-reviewer',
   'parked, not terminal': 'parked',
   'terminal': 'nothing in flight',

@@ -12,7 +12,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { honoursPin, lineText, modelKey, parseHint, parseSegment, parseValidator, takeSegments } from '../hooks/register.ts'
 
 const ROOT = '/repo'
-const HINT_DOING = "project-os: focus item FEAT-0157 is 'doing', phase PHASE-046 (execution): implement here. For new work outside it: ..."
+const HINT_DOING = "project-os: focus item FEAT-0157 is 'doing', phase PHASE-046 (execution): hand a run of more than about ten tool calls to a subagent with the note's path: code to 'implementer', close-out to 'closer', bulk reading to 'scout'. Do a small change here, and check what comes back. New work outside it gets its note first; a multi-item scaffold or an ambiguous ask goes to the 'planner'."
 const VALIDATOR = 'ERROR [ITEM-STATUS] TASK-1 drift\nERROR [LINK] x\nWARN  [REVIEW-STALE] ADR-1 is accepted\nvalidate-docs: FAIL (notes: FAIL)\n'
 
 type World = {
@@ -197,7 +197,7 @@ describe('the session runs on the pinned model (TASK-0201)', () => {
 describe('the project line (TASK-0202)', () => {
   test('its facts come from the hint and the validator', () => {
     const facts = { ...parseHint(HINT_DOING), ...parseValidator({ exitCode: 1, stdout: VALIDATOR, stderr: '' }) }
-    expect(lineText(facts)).toBe('FEAT-0157 doing · PHASE-046 · 2 validator errors · 1 review-stale · route: implement here')
+    expect(lineText(facts)).toBe('FEAT-0157 doing · PHASE-046 · 2 validator errors · 1 review-stale · route: hand over long runs')
     expect(lineText(parseHint('project-os: no focus item resolved: nothing in flight. ...'))).toBe('no focus item')
     expect(parseValidator({ exitCode: 0, stdout: 'validate-docs: OK (x)\n', stderr: '' })).toEqual({ errors: 0, reviewStale: 0 })
   })
@@ -244,7 +244,7 @@ describe('the project line (TASK-0202)', () => {
   test('a validator that did not finish leaves its counts out, never zero', () => {
     expect(parseValidator(undefined)).toBeUndefined()
     expect(parseValidator({ exitCode: 1, stdout: 'Traceback (most recent call last)\n', stderr: '' })).toBeUndefined()
-    expect(lineText({ ...parseHint(HINT_DOING) })).toBe('FEAT-0157 doing · PHASE-046 · route: implement here')
+    expect(lineText({ ...parseHint(HINT_DOING) })).toBe('FEAT-0157 doing · PHASE-046 · route: hand over long runs')
   })
 
   test('the line is drawn from the facts read at session start', async ($, on) => {
@@ -254,7 +254,7 @@ describe('the project line (TASK-0202)', () => {
     const ui = await $.ui.mount({ plugin: 'project-os', surface: 'terminal', ...BAND })
     const line = await ui.find({ key: 'project-os:line' })
     expect(line).toBeDefined()
-    expect(line!.text).toContain('FEAT-0157 doing · PHASE-046 · 2 validator errors · 1 review-stale · route: implement here')
+    expect(line!.text).toContain('FEAT-0157 doing · PHASE-046 · 2 validator errors · 1 review-stale · route: hand over long runs')
   })
 
   test('a validator that times out leaves the count off the drawn line', async ($, on) => {
@@ -276,7 +276,7 @@ describe('the project line (TASK-0202)', () => {
     await settle()
     const ui = await $.ui.mount({ plugin: 'project-os', surface: 'terminal', ...BAND })
     const line = await ui.find({ key: 'project-os:line' })
-    expect(line!.text).toMatch(/route: implement here.* · 3 need you$/)
+    expect(line!.text).toMatch(/route: hand over long runs.* · 3 need you$/)
   })
 
   test('a survey passes through untouched', async ($, on) => {
@@ -314,7 +314,7 @@ describe('the project line (TASK-0202)', () => {
 describe('the tests and CI segment on the line (FEAT-0042, TASK-0215)', () => {
   test('the segment ends the project facts', () => {
     const facts = { ...parseHint(HINT_DOING), tests: 'tests 3/5 ✗1 ▶ TST-0004 2m' }
-    expect(lineText(facts)).toBe('FEAT-0157 doing · PHASE-046 · route: implement here · tests 3/5 ✗1 ▶ TST-0004 2m')
+    expect(lineText(facts)).toBe('FEAT-0157 doing · PHASE-046 · route: hand over long runs · tests 3/5 ✗1 ▶ TST-0004 2m')
   })
 
   test('a segment script that failed, or printed nothing, is left out', () => {
@@ -330,7 +330,7 @@ describe('the tests and CI segment on the line (FEAT-0042, TASK-0215)', () => {
     await settle()
     const ui = await $.ui.mount({ plugin: 'project-os', surface: 'terminal', ...BAND })
     const line = await ui.find({ key: 'project-os:line' })
-    expect(line!.text).toContain('route: implement here · CI ✗ android-tests 8bf1562')
+    expect(line!.text).toContain('route: hand over long runs · CI ✗ android-tests 8bf1562')
     const ci = w.runs.find(r => r[1] === 'tools/scripts/ci-status.py')
     expect(ci).toEqual(['python3', 'tools/scripts/ci-status.py', '--repo-root', ROOT, '--max-age', '300', '--quiet'])
   })

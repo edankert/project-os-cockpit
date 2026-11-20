@@ -4,7 +4,7 @@ tool: claude-code
 status: active
 owner: group:maintainers
 created: 2026-03-08
-updated: 2026-07-17
+updated: 2026-11-20
 ---
 
 # Claude Code Adapter
@@ -27,7 +27,10 @@ Claude Code reads project instructions from `CLAUDE.md` in the repo root. It sup
 - `.claude/skills/<name>/SKILL.md` — one native skill per `tools/skills/*/SKILL.md` playbook, auto-discovered by Claude Code and invocable as `/<name>` (e.g. `/close-out`, `/issue-intake`). Each generated skill's `description` carries the playbook's "When to use" triggers so Claude invokes it unprompted; its body directs execution back to the canonical playbook, which stays the single source of truth.
 - `.claude/agents/planner.md` — subagent implementing the LIFECYCLE.md preflight pass (classify, allocate IDs, update the snapshot, create notes), pinned to a fixed Claude model. See "Delegation and model pins" below.
 - `.claude/agents/independent-reviewer.md` — subagent implementing the QUALITY.md independent-review pass, pinned to a fixed Claude model so `reviewed_by` is deterministic. What makes the review independent is a clean context, not a different vendor (`QUALITY.md`, "Independent review (clean-context)"); an external tool or a human may still review, with the frontmatter recorded by hand.
-- `.claude/settings.json` hooks — installed by `--install-hooks` (copies `hooks.json` when the file is absent; merges the `hooks` key when other settings exist; never overwrites an existing `hooks` key unless `--force-hooks`).
+- `.claude/agents/implementer.md` — subagent that implements one task from its note: the code, its tests and a test run. It sets no status and does not commit.
+- `.claude/agents/closer.md` — subagent for LIFECYCLE.md close-out of finished, tested work: statuses, the change note, the validator and the commit.
+- `.claude/agents/scout.md` — read-only subagent for a question that means opening many notes or files.
+- `.claude/settings.json` hooks — installed by `--install-hooks`. It copies `hooks.json` when the file is absent, and adds the `hooks` key when other settings exist. When a `hooks` key is already there, it adds each template hook command the key lacks under its event, into the entry with the same matcher or a new one, and removes or reorders nothing; a repo's own hooks and matchers stay. `--force-hooks` replaces the key with the template's.
 - `.cursor/rules/*.mdc` — the Cursor adapter's rule files, generated from the same sources (see `../cursor/ADAPTER.md`).
 - `.claude-plugin/marketplace.json` and two keys in `.claude/settings.json` — the repo's own marketplace for the project-os plugin, and its registration. See "The project-os plugin" below.
 
@@ -129,7 +132,7 @@ Preferred (installs hooks and regenerates the native skills/subagent/Cursor rule
 python3 tools/scripts/generate-adapters.py --install-hooks
 ```
 
-`--install-hooks` also sets the executable bit on every file in `hooks/`, and it does that even when it leaves an existing `hooks` key alone. Settings register each hook by bare path with no interpreter in front, so a hook without the bit fails with `Permission denied` on every event; re-run the command after any sync that brings in a new hook. If `git config core.fileMode` is `false` in your repo, git ignores the bit you just set, and a fresh clone gets an unexecutable hook again — record it once with `git update-index --chmod=+x tools/adapters/claude-code/hooks/*` and commit.
+`--install-hooks` also sets the executable bit on every file in `hooks/`, and it does that even when an existing `hooks` key needs nothing added. Settings register each hook by bare path with no interpreter in front, so a hook without the bit fails with `Permission denied` on every event; re-run the command after any sync that brings in a new hook. If `git config core.fileMode` is `false` in your repo, git ignores the bit you just set, and a fresh clone gets an unexecutable hook again — record it once with `git update-index --chmod=+x tools/adapters/claude-code/hooks/*` and commit.
 
 Manual fallback: copy `hooks.json` from this adapter directory into `.claude/settings.json` (merge the `hooks` key if the file already has other settings), then `chmod +x tools/adapters/claude-code/hooks/*`.
 
@@ -146,7 +149,9 @@ Manual fallback: copy `hooks.json` from this adapter directory into `.claude/set
 | `PostToolUse` | HC-006 Session Touch | `command` | Records that the session wrote a file, so the Stop hook can tell a turn that did work from one that did not |
 | `Stop` | HC-006 Close-out Check + HC-007 Docs Validation | `command` | Runs `tools/scripts/validate-docs.sh` and blocks stop on violations every time; checks focus is cleared, and forces close-out if not — but only on a stop that follows a write |
 | `SessionStart` | HC-002 Startup orientation | `command` | Prints focus, counts and in-flight items from `tools/scripts/snapshot-slice.py`; the old reminder only when that fails |
-| `UserPromptSubmit` | HC-008 Delegation Hint | `command` | Advisory: states the focus item, its status and its phase, and who writes the note for new work; names the planner only for a multi-item scaffold or an ambiguous ask, the reviewer only in review states |
+| `UserPromptSubmit` | HC-008 Delegation Hint | `command` | Advisory: states the focus item, its status and its phase, and who writes the note for new work; names the planner only for a multi-item scaffold or an ambiguous ask, the reviewer only in review states, and the `implementer`, `closer` and `scout` in the execution state |
+| `PostToolUse` | HC-013 Hand-over Reminder | `command` | Advisory: at the main session's 15th tool call in a turn, and every 30 after it, reminds the model to hand implementation, close-out or bulk reading to a subagent. Plain bash, no Python |
+| `PreToolUse` (`Agent\|Task`) | HC-014 Agent Model Pin | `command` | **Blocking**: denies a hand-over whose `model` differs from the one pinned in `.claude/agents/<type>.md` |
 
 **All hooks are `command` type** (fast shell scripts, no API calls). This avoids LLM cost/latency and 529 overload errors. Stop hooks use `{decision: "block", reason: "..."}` to force continuation. All scripts use `$CLAUDE_PROJECT_DIR` for path resolution. HC-003 and HC-007 need `python3` on PATH (stdlib only); they fail open with a note if it is missing, so a broken runtime never bricks edits — but treat that note as a setup error.
 
@@ -156,23 +161,30 @@ See `tools/instructions/HOOKS.md` for the full hook contract specifications and 
 
 ## Delegation and model pins (lifecycle phase → agent)
 
-Claude Code has no built-in "model A for planning, model B for execution" split for project-os phases; the only native combo alias is `opusplan` (Opus in plan mode → Sonnet for execution), and it governs the main loop only. project-os routes by lifecycle phase through the two generated subagents instead, since a subagent's `model` frontmatter is the one place a model can be pinned declaratively — and it takes precedence over the session model, so the pins hold whatever the session runs.
+Claude Code has no built-in "model A for planning, model B for execution" split for project-os phases; the only native combo alias is `opusplan` (Opus in plan mode → Sonnet for execution), and it governs the main loop only. project-os routes by lifecycle phase through the five generated subagents instead, since a subagent's `model` frontmatter is the one place a model can be pinned declaratively — and it takes precedence over the session model, so the pins hold whatever the session runs.
 
 | Lifecycle phase | Runs in | Model |
 |---|---|---|
 | Preflight / planning (LIFECYCLE preflight) | the main loop for a single issue or task; the `planner` subagent for a multi-item scaffold or an ambiguous ask | pinned — `PLANNER_MODEL` in `tools/scripts/generate-adapters.py` |
-| Implementation | main session loop | the session model (`model` in `.claude/settings.json`, or `/model`) |
+| Implementation of a task that has a note | `implementer` subagent | pinned — `IMPLEMENTER_MODEL` in the same file |
+| Small changes | the main loop | the session model (`model` in `.claude/settings.json`, or `/model`) |
+| Close-out (LIFECYCLE close-out) | `closer` subagent | pinned — `CLOSER_MODEL` in the same file |
+| Bulk reading (many notes or files) | `scout` subagent | pinned — `SCOUT_MODEL` in the same file |
 | Independent review (LIFECYCLE close-out, QUALITY gate) | `independent-reviewer` subagent | pinned — `REVIEWER_MODEL` in the same file |
+
+**Who does the work.** The session's model talks to the user, scopes the work, writes or checks the note, and judges the result. Hand a run you expect to take more than about ten tool calls to the sub-agent for it, with the note's path and one sentence on what the result enables: `implementer` for a task that has a note, `closer` for close-out, `scout` for reading many notes or files. Do a small change yourself. Before you report, read the diff and the test output: a sub-agent's report is a claim. Reason: a sub-agent runs on a cheaper model where the tool can pin one, and its tool output stays out of the session's context.
+
+Edwin chose the set-up above on 2026-11-20 from a benchmark in project-os-cockpit (`docs/reference/model-routing-benchmark-2026-11-20.md`). A capable session model handing runs to subagents cost 1.34 times as much as Opus alone. The capable model doing everything itself cost 2.19 times as much. Each set-up ran once, so a difference under about 30% is not a finding. The hand-over pays most when the session model costs more than the subagent's. A `model` passed on an `Agent` call would override an agent file's pin, so HC-014 denies such a call. HC-013 reminds the session to hand over when a turn runs long; `PROJECT_OS_HANDOVER_AFTER=0` in a repo's `.claude/settings.json` `env` switches that reminder off.
 
 The pins are a choice revisited at each model release, not a standing claim about the strongest model available. As of 2026-09-24 both are `claude-opus-5-5` at `effort: medium` (project-os-dev TASK-0156; before that `claude-opus-5`, ISS-0057 and ISS-0058): the Opus 5.5 prompting guide reports that at `medium` it matches or beats Opus 5 at `high` with fewer tokens. Opus 5 was first chosen because it lists at half of Fable 5.1 per token, ADR-0013 makes the reviewer's model a preference rather than a gate, and nothing about the planner is a gate at all. Which model is cheaper *per task* is unmeasured — fewer tokens at a higher price can win — so treat the pins as a current choice, not a finding. Planning and adversarial review reward capability; the model guides also say review quality holds at lower effort, so the reviewer does not need the highest effort the harness allows. Measure on your own work before raising it.
 
 **What makes the review independent is stated once, in `QUALITY.md` "Independent review (clean-context)"** (ADR-0013), and a subagent provides it by construction. The pinned model being the same as the authoring model is expected and is not a defect; what must never happen is the authoring session reviewing its own work. `reviewed_by` records the model as provenance, not as a compliance token.
 
-`HC-008` (`hooks/model-routing-hint.sh`) injects a per-prompt line stating the focus item, its status and its phase, and who writes the note for new work; it recommends the planner only for a multi-item scaffold or an ambiguous ask and the reviewer only in review states. A hook cannot change the session model, so the hint is advisory and the pins do the routing. The script keeps its filename so existing `.claude/settings.json` files keep resolving.
+`HC-008` (`hooks/model-routing-hint.sh`) injects a per-prompt line stating the focus item, its status and its phase, and who writes the note for new work; it recommends the planner only for a multi-item scaffold or an ambiguous ask and the reviewer only in review states. In the execution state it names the `implementer`, `closer` and `scout` for a run of more than about ten tool calls. A hook cannot change the session model, so the hint is advisory and the pins do the routing. The script keeps its filename so existing `.claude/settings.json` files keep resolving.
 
 Two Claude Code behaviours to know when relying on this. A **resumed** session keeps the model its transcript was saved with, regardless of the `model` key in `.claude/settings.json`; check `/model` if it matters, or start a fresh session. And the agent-file watcher only covers directories that **existed at session start**: creating `.claude/agents/` for the first time needs a new session before the subagents resolve. Edits to an agent file were expected to hot-reload, but on 2026-09-24 two reviewers launched after `planner.md` and `independent-reviewer.md` were regenerated both ran the old definition, body and model pin (project-os-dev TASK-0156). After retargeting the pins, start a new session before relying on them.
 
-To retarget the pins, edit `PLANNER_MODEL`/`REVIEWER_MODEL` and re-run the generator. Downstream repos inherit both the hook and the pins through the template sync plus a generator run (`tools/skills/adapter-sync/SKILL.md`).
+To retarget the pins, edit `PLANNER_MODEL`, `REVIEWER_MODEL`, `IMPLEMENTER_MODEL`, `CLOSER_MODEL` or `SCOUT_MODEL` and re-run the generator. Downstream repos inherit both the hook and the pins through the template sync plus a generator run (`tools/skills/adapter-sync/SKILL.md`).
 
 ## The project-os plugin
 
@@ -201,7 +213,7 @@ Claude Code runs the plugin from the repo's folder; it makes no copy. A sync tha
 
 - **A file changed from the shell counts as a write at close-out** (HC-006). The plugin fingerprints the working tree with `hooks/shared/fingerprint.sh` when a main-loop turn starts and when it stops. When the two differ and the turn ran a tool, it leaves the marker `hooks/session-touch.sh` leaves, at the path `hooks/shared/session-marker.sh` gives. The fingerprint covers tracked changes and untracked files' contents; `tools/scripts/test-plugin-fingerprint.sh` runs it on a real repository. A turn that ran no tool leaves no marker, because a change during it was made by someone else. A turn that ran a tool while another session changed the tree still counts; the fingerprint cannot tell whose change it was.
 - **A session on the wrong model is named** (HC-011): a warning row above the project line, and the same sentence in the model's context.
-- **The project line above the prompt** (HC-012): for example `FEAT-0157 doing · PHASE-046 · 2 validator errors · 61 review-stale · route: implement here`. It is read at session start, when a turn changes `SNAPSHOT.yaml` or `docs/`, and when a turn starts after they changed in between.
+- **The project line above the prompt** (HC-012): for example `FEAT-0157 doing · PHASE-046 · 2 validator errors · 61 review-stale · route: hand over long runs`. It is read at session start, when a turn changes `SNAPSHOT.yaml` or `docs/`, and when a turn starts after they changed in between.
 - **The tests and CI segment at the end of that line** (project-os-dev FEAT-0042): for example `tests 44/139 ✗1 ⏱2 ▶ TST-0270 8m` while a test run is in progress, and `CI ✗ android-tests 8bf1562` while the latest CI run of a workflow on the branch is red. It comes from `tools/scripts/test-status.py --segment`, read with the rest of the line. While a tool call runs, as `git push` does while the pre-push hook runs the tests, or while a run is shown as running, it is re-read every three seconds. Between turns the plugin also runs `tools/scripts/ci-status.py --max-age 300` in the background, so the segment knows CI's state without the drawing touching the network.
 - **A terminal can turn the line off** (project-os-dev TASK-0220). With `PROJECT_OS_NO_LINE` set to any non-empty value in the session's environment, the plugin draws no line. It is for a terminal that already shows the same facts some other way, such as one started by a program that draws them beside the terminal. The wrong-model warning is still drawn and still added to the model's context, the close-out marker is still left, and `ci-status.py --max-age 300` still runs between turns. The routing hint, the segment script and the validator are not run for the line, because nothing would show them. An empty value leaves the line on.
 

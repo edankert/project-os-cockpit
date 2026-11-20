@@ -3,7 +3,7 @@ type: "[[task]]"
 id: TASK-0831
 aliases: ["TASK-0831"]
 title: "Each worker card shows how the session's cost splits between the main model and its sub-agents"
-status: backlog
+status: doing
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-20

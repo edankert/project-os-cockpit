@@ -279,12 +279,12 @@ def test_the_route_is_read_from_the_hint_script_and_only_again_on_a_snapshot_cha
     script.write_text(
         "#!/bin/bash\n"
         f"echo x >> '{runs}'\n"
-        "echo \"project-os: focus item TASK-0009 is 'doing', phase PHASE-001 (execution): implement here.\"\n",
+        "echo \"project-os: focus item TASK-0009 is 'doing', phase PHASE-001 (execution): hand a run of more than about ten tool calls to a subagent with the note's path.\"\n",
         encoding="utf-8",
     )
     reader = project_row.RouteReader(root)
-    assert reader.route() == "implement here"
-    assert reader.route() == "implement here"
+    assert reader.route() == "hand over long runs"
+    assert reader.route() == "hand over long runs"
     assert runs.read_text().count("x") == 1
     (root / "SNAPSHOT.yaml").write_text("version: 1\nfocus: {}\n", encoding="utf-8")
     reader.route()

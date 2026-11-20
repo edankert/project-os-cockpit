@@ -1,5 +1,5 @@
 {
-  "model": "opus",
+  "model": "fable",
   "hooks": {
     "PreToolUse": [
       {
@@ -20,6 +20,15 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/tools/adapters/claude-code/hooks/review-budget.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/tools/adapters/claude-code/hooks/agent-model-pin.sh\""
           }
         ]
       }
@@ -52,6 +61,10 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/tools/adapters/claude-code/hooks/review-budget.sh\""
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/tools/adapters/claude-code/hooks/handover-reminder.sh\""
           }
         ]
       }

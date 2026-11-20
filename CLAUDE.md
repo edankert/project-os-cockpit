@@ -54,15 +54,37 @@ These files contain detailed rules. Read them when performing the related operat
 - Adapter sync: tools/skills/adapter-sync/SKILL.md
 - Cockpit driving: tools/skills/cockpit-driving/SKILL.md
 
-## Model routing (lifecycle phase → model)
+## Model routing (who does what)
 
-Models are pinned to lifecycle phases via subagents (FEAT-0039, upstreamed as project-os HC-008). The main session runs on Opus (`model` in `.claude/settings.json`) and does the implementation. Preflight/planning (LIFECYCLE steps 1–5) is delegated to the `planner` subagent (`.claude/agents/planner.md`, pinned to `claude-fable-5`). Close-out review (LIFECYCLE step 8) and ad-hoc review requests are delegated to the `independent-reviewer` subagent (`.claude/agents/independent-reviewer.md`, same pin). The `UserPromptSubmit` hook `tools/adapters/claude-code/hooks/model-routing-hint.sh` injects a routing hint derived from the SNAPSHOT focus item's status; follow it unless the prompt clearly says otherwise.
+The main session runs on Fable (`model` in `.claude/settings.json`). Edwin chose this on 2026-11-20: Fable is the model he talks to in every cockpit terminal (FEAT-0186). It talks to Edwin, scopes the work, writes or checks the note that describes it, and judges the result. **It does not carry out long runs itself.** A run you expect to take more than about ten tool calls goes to a sub-agent whose file under `.claude/agents/` pins its model:
 
-**Independence is clean context, not model family** ([[project-os-dev#ADR-0013]], QUALITY.md line 49). A session that starts from the notes and the diff alone — never the author's reasoning trace, never the session that authored the work — satisfies the review gate regardless of which model runs it. A human pass also satisfies it and remains the strongest option. There is **no cross-vendor requirement**; the rule that there was one was retired after an experiment refuted its premise. Keeping the reviewer on a different pin is therefore a preference, not a gate.
+| Work | Agent | Model |
+|---|---|---|
+| Implementing a task that has a note: code, tests, the test run | `implementer` | Opus 5.5 |
+| Close-out: statuses, change note, register row, validator, commit | `closer` | Sonnet 5.5 |
+| Reading many notes or files to answer one question | `scout` | Sonnet 5.5 |
+| Preflight for a multi-item scaffold or an ambiguous ask | `planner` | Opus 5.5 |
+| Review of a feature reaching done | `independent-reviewer` | Opus 5.5 |
 
-Watch out on resume: a resumed session keeps the model its transcript was saved with, *regardless* of the `model` pin above. Resuming a Fable session leaves you on Fable. That is a **routing** surprise, not a review problem — per ADR-0013 the reviewer's model is not the gate, so sharing a model with the reviewer breaks nothing. Check with `/model` after resuming, or start a fresh session to get the pinned default.
+- **Write the note first, then hand it over.** The brief is the note's path, one sentence on what the result enables, and what you have already ruled out.
+- **Do it yourself when it is small.** A change of a few calls, a lookup whose target you know, or a step whose next move depends on what you just read stays in the main session. A hand-over costs a brief and a summary, so it only pays for a long run.
+- **Split a bulk read.** When a question covers many items, give each `scout` a group of them and run the groups at the same time.
+- **Check what comes back.** Before you tell Edwin it is done, read the diff and the test output yourself. A sub-agent's report is a claim. In the benchmark the main session had to correct the `closer`'s commit messages.
+- **The `closer` follows this file too.** In this repository close-out includes the capability register row and `close-out-commit.sh` (both sections are below).
 
-Canonical ownership of these files is upstream in `~/Dev/repos/project-os/`: the hook is a hand-written adapter hook under `tools/adapters/claude-code/hooks/`, and both agent files are emitted by upstream's `tools/scripts/generate-adapters.py`. Edit them upstream, not here. The copies here are regenerated, not copied by hand. After every template sync, `sync-project-os.sh` runs this repo's own copy of `tools/scripts/generate-adapters.py`, which rewrites `.claude/agents/` and `.claude/skills/` and registers the hooks in `.claude/settings.json`. `python3 tools/scripts/generate-adapters.py --check` reports a generated file that has drifted (all 70 were current on 2026-10-21).
+**Why.** The benchmark of 2026-11-20 ran four set-ups once each on two real tasks ([[REFERENCE-MODEL-ROUTING-BENCHMARK-20261120]]). All four produced correct work. Opus alone cost 1.00, Fable with these sub-agents 1.34, Opus with a Fable advisor 1.56, and Fable doing everything 2.19. In that run Fable handed over only the close-out and kept the programming, which is why the reminder below exists.
+
+**Three things hold the routing in place.** Each is a template hook from project-os (`tools/instructions/HOOKS.md`):
+
+- The per-prompt project-os line names the agents for a task in progress (`model-routing-hint.sh`, HC-008). Follow it unless the prompt clearly says otherwise.
+- After 15 tool calls in one turn of the main session, a line is added to the context saying to hand the rest over, and again at 45 and 75 (`handover-reminder.sh`, HC-013). A sub-agent's own calls are not counted. `PROJECT_OS_HANDOVER_AFTER` in the settings `env` changes the number, and `0` switches it off. No hook can force a hand-over; this is a reminder.
+- An Agent call that passes `model` for an agent whose file pins one is refused (`agent-model-pin.sh`, HC-014). Leave `model` off the call. An agent type with no file here, such as `general-purpose`, may still be given a model.
+
+**Independence is clean context, not model family** ([[project-os-dev#ADR-0013]], QUALITY.md line 49). A session that starts from the notes and the diff alone — never the author's reasoning trace, never the session that authored the work — satisfies the review gate regardless of which model runs it. A human pass also satisfies it and remains the strongest option. There is **no cross-vendor requirement**; the rule that there was one was retired after an experiment refuted its premise.
+
+Watch out on resume: a resumed session keeps the model its transcript was saved with, *regardless* of the `model` pin above. Resuming a session saved on Opus leaves you on Opus, and the project line then shows the wrong-model warning. That is a **routing** surprise, not a review problem. Check with `/model` after resuming, or start a fresh session to get the pinned default. New agent files are also only seen by a session started after they were written.
+
+Canonical ownership of these files is upstream in `~/Dev/repos/project-os/`: the hooks are hand-written adapter hooks under `tools/adapters/claude-code/hooks/`, and all five agent files are emitted by upstream's `tools/scripts/generate-adapters.py`, where the model constants live. Edit them upstream, not here. The copies here are regenerated, not copied by hand. After every template sync, `sync-project-os.sh` runs this repo's own copy of `tools/scripts/generate-adapters.py`, which rewrites `.claude/agents/` and `.claude/skills/` and adds any template hook that `.claude/settings.json` does not register yet. `python3 tools/scripts/generate-adapters.py --check` reports a generated file that has drifted.
 
 ## When to open a phase — and when not to (ISS-0077)
 
