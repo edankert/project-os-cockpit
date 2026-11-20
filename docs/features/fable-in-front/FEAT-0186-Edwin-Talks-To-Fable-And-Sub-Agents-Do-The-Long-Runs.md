@@ -26,10 +26,10 @@ release: ""
 acceptance_exception: ""
 acceptance: ""
 design: ""
-reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)"]
+reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)", "model:claude-opus-5-5 (independent-reviewer, round 2)"]
 review_date: 2026-11-20
-review_verdict: changes-requested
-review_round: 1
+review_verdict: approved
+review_round: 2
 review_response: "Both refuted claims are answered. The split's tooltip now says that the cost on main's card is Claude Code's own figure and can differ from the cockpit's estimate. The fleet criterion is amended to one commit per template change, and TASK-0832 lists project-os as the fifteenth repository. The exception to the unchanged-file claim is fixed in spend() with a test."
 review_response_date: 2026-11-20
 related:
@@ -134,6 +134,17 @@ What was done with the findings:
 - **The pin hook lets a bare family through** when it names the pinned model's own family, such as `model: "opus"` for an agent pinned to Opus 5.5. Left as it is: the hook exists to stop a different model, and that call changes nothing.
 - **The reminder skips any input that contains the text `"agent_id"`.** Left as it is; the hook's comment and HOOKS.md accept the rare lost count.
 - **Not about this feature's code:** the review-budget hook (HC-010) counts every call inside a Code Mode script, and one reviewer saw its count drop back to 1 twice. Reported to Edwin in the session's summary; not changed here.
+
+**Round 2, 2026-11-20: approved.** One reviewer in a clean context (Opus 5.5) worked from a packet holding the table above and the diff since `473b959c`. It answered *fixed* for all three findings. For claim 7 it read the amended criterion and counted 15 rows in TASK-0832's table. For A1 it read the new tooltip and ran `node --test tests/worker-cards.test.mjs` (27 passed). For A2's exception it put the old condition back in `spend()` and saw `test_a_file_ending_in_an_unfinished_line_is_not_read_again` fail, then restored the file.
+
+The review is ahead of the status it gates. The feature stays at `doing` until the items under "Next actions" are settled; no code is expected to change before then.
+
+## Next actions
+
+1. **Edwin: card 1deb6243c106 on TASK-0833.** The re-run is finished, but a task whose result is a note has no test to link, and the verification gate lets only a person mark such a task `done`.
+2. **Edwin: walk [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]]** in a new cockpit terminal. The split line on main's card needs the cockpit app restarted once, because the built files changed while it was running.
+3. **TASK-0832: five repositories refuse every commit** because their own validator fails (project-os-deck, project-os-dev, edankert.com, your-sudoku, obsidian-supernote-sync). When one passes, run the sync there and commit the files it changed; in project-os-deck also change the pin from `opus` to `fable`. The task's Outcome has the errors per repository.
+4. When 1 to 3 are settled, set the feature to `done`. The review above covers it.
 
 ## Impact analysis
 
