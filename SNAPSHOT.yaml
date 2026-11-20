@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 826
+  TASK: 827
   TST: 115
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -4600,8 +4600,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 184
     features_done: 146
-    tasks_total: 818
-    tasks_done: 772
+    tasks_total: 819
+    tasks_done: 773
     tests_total: 51
     tests_passing: 0
     test_cases_total: 182

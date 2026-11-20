@@ -15,6 +15,7 @@ tasks:
   - "[[TASK-0390-The-Project-Id]]"
   - "[[TASK-0391-The-Cross-Repo-Wikilink]]"
   - "[[TASK-0392-Following-It]]"
+  - "[[TASK-0827-The-Project-Id-Test-Passes-In-A-Checkout-With-Another-Folder-Name]]"
 related: ["[[ISS-0148]]", "[[ISS-0123]]", "[[FEAT-0016]]", "[[ADR-0024]]"]
 
 ---

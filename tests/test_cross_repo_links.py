@@ -75,11 +75,18 @@ def test_both_wikilink_consumers_handle_it() -> None:
     assert "split_cross_repo" in strip
 
 
-def test_the_project_id_is_the_directory_name_by_default() -> None:
+def test_the_project_id_is_the_directory_name_by_default(tmp_path: Path) -> None:
     """Neither thing that looks like an id can be one: `project.name` carries
     spaces and reads `REPLACE ME` in the template, and the shell's workspace
-    id is a sha1 of an absolute path."""
-    assert project_id(REPO_DOCS) == "project-os-cockpit"
+    id is a sha1 of an absolute path.
+
+    Built in a temporary folder rather than read from this checkout, whose
+    folder is named whatever the clone or worktree was given (TASK-0827)."""
+    root = tmp_path / "project-os-cockpit"
+    (root / "docs").mkdir(parents=True)
+    (root / "SNAPSHOT.yaml").write_text(
+        'project:\n  name: "Project OS Cockpit"\n', encoding="utf-8")
+    assert project_id(root / "docs") == "project-os-cockpit"
     fleet = Path.home() / "Dev" / "repos"
     for name in ("project-os-dev", "your-health"):
         docs = fleet / name / "docs"
