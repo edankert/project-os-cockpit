@@ -45,6 +45,19 @@ The main session checked the figures: it priced both transcripts again with the 
 
 **Status.** The work is finished. This task stays at `doing` because its result is a note, so no test can be linked, and the verification gate then asks a person before the status becomes `done`. That answer is Edwin's.
 
+## Next Actions
+
+Hand-over written 2026-11-20, when the session stopped with this task still in focus.
+
+- **What was done.** Everything in the Definition of Done and the Steps. The result is in the Outcome above and in [[REFERENCE-MODEL-ROUTING-RERUN-20261120]], committed as `473b959c`.
+- **What is next.** Edwin answers card 1deb6243c106 in the cockpit's bar: may this task be marked `done` although no test is linked. If yes, set `status: done` here and clear `focus.task` in `SNAPSHOT.yaml`. Nothing else is left in this task. What is left in the feature is in [[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs|FEAT-0186]], "Next actions".
+- **Why the session did not set `done` itself.** The verification gate (HC-003) asks a person before a task with no linked test becomes `done`, and says to approve only a docs-only item. That approval is Edwin's, so the session asked him with a card and did not answer the gate for him.
+- **Approaches set aside.**
+  - Linking [[TST-0118-The-Hand-Over-Hooks-The-Hint-And-The-Generated-Agents-Behave-As-HOOKS-Md-States|TST-0118]] or another test that has a command. It would pass the gate without a question, but no command checks a measurement written into a note, so the link would be false.
+  - A dated waiver in the frontmatter (`QUALITY.md`, "Verification gating"). A waiver is for a test that is owed later. This task will never have one, and the validator turns an expired waiver into an error.
+  - Leaving a box unticked so the close-out check stays quiet. Every box is true.
+- **Edwin's words that govern this task.** From card f6fba29daa23, 2026-11-20: "Can you implement this fully including the suggested adds and the main vs sub-agent share ...". The re-run is one of the suggested adds.
+
 ## Notes
 One run per set-up. The first note found a 31% difference between two runs that should have cost the same, so a difference smaller than that is not a finding, and the new note should say so.
 
