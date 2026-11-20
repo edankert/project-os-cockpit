@@ -79,9 +79,9 @@ Out of scope:
 - Deliberate breaks of the built files, each caught by a test: no default value, a forced `1`, the line outside the `COCKPIT_NO_INSTRUMENT` block, an empty value treated as unset, the cockpit's `1` not dropped, the tmux server's marker not read, and the marker passed on.
 - The measurement under "Why" ran real Claude sessions in Code Mode with both plugins loaded.
 
-## Review, round 1
+## Review
 
-Two independent reviewers, from the packet. B approved; A requested changes. Both findings are applied (TASK-0824, "Review fixes, round 1").
+Round 1: two independent reviewers, from the packet. B approved; A requested changes. Both findings are applied (TASK-0824, "Review fixes, round 1").
 
 - **An empty value was replaced by `1`** (A and B). `export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=` in `~/.zshrc` came out as `1`, because `${VAR:-1}` treats empty as unset. The shell now tests whether the variable is set at all.
 - **The kill switch leaked a cockpit's `1`** (A). A cockpit started from a cockpit terminal, as `npm start` in `desktop/` often is, inherited the `1` and passed it to every terminal it opened, including one with `COCKPIT_NO_INSTRUMENT=1`. The shell now marks its `1` with `COCKPIT_CODE_MODE_DEFAULT=1`, and the terminal drops both.
