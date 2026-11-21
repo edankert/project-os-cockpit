@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0120
 aliases: ["TST-0120"]
 title: "The project-os plugin shows no wrong-model warning when ANTHROPIC_MODEL chose the model the session runs"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-11-21
 updated: 2026-11-21
@@ -45,4 +45,7 @@ This test proves the new rule of HC-011: when `ANTHROPIC_MODEL` is set and the s
 
 ## Adequacy (who verifies this test?)
 
-- To be filled by the implementer: remove the new `ANTHROPIC_MODEL` check from `register.ts` and record which case failed.
+- Removing the new check from `modelWarning` in `tools/adapters/claude-code/plugin/hooks/register.ts` (`if (chosen && honoursPin(model, chosen)) return undefined`) failed "a session on the model ANTHROPIC_MODEL chose draws no warning and adds none to the context". The implementer of TASK-0836 saw this in project-os on 2026-11-21, and the main session saw it again on this repository's copy after the sync. With the check restored the case passes.
+- Two more cases hold the rule in on both sides: "the same session with ANTHROPIC_MODEL unset is warned, naming the model and the pin" and "a session that left the model ANTHROPIC_MODEL chose is warned again".
+- The command runs the plugin's whole suite. One other test in it, about the project line, failed before this work and was fixed under [[TASK-0838-The-Project-Line-Test-For-Another-Plugins-Segment-Passes-Again|TASK-0838]], so the command exits 0 only from that fix on.
+- The command must be typed as `command claude plugin test …` on a machine where `claude` is an alias that adds an option; the alias makes the test command refuse to run.

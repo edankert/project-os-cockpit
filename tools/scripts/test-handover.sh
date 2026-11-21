@@ -5,8 +5,11 @@
 # (handover-reminder.sh) speaks at call N and every 2N after it, counting only
 # the main session's own calls in the current turn, and a Code Mode script
 # once whatever it calls inside; the pin hook
-# (agent-model-pin.sh) denies a hand-over that overrides an agent file's model;
-# the generator writes the five agent files; hooks.json registers both hooks;
+# (agent-model-pin.sh) gives a hand-over the model the routing table names for
+# the main session's model, learned from a fake transcript, ANTHROPIC_MODEL or
+# fake settings files, and denies a call that passes another model (TST-0119,
+# project-os-cockpit FEAT-0187); the generator writes the five agent files and
+# the routing table; hooks.json registers both hooks;
 # --install-hooks adds the template hooks an existing hooks key lacks.
 # Fixtures live under a tempdir, never this repo. Exit 0 = every assertion holds.
 set -uo pipefail
@@ -114,15 +117,80 @@ check "generator: the three new agents carry no effort line" bash -c '! grep -q 
 check "generator: the Codex profiles carry no model pin" bash -c '! grep -q "^model" "$0"/*.toml' "$GEN/.codex/agents"
 check "generator: --check passes on its own output" python3 "$ROOT/tools/scripts/generate-adapters.py" --repo-root "$GEN" --check
 
-# -- HC-014: a hand-over leaves the model to the agent's file -----------------
+# -- The generator writes the routing table ------------------------------------
+ROUTING="$GEN/.claude/project-os-routing.json"
+check "generator: writes .claude/project-os-routing.json" test -f "$ROUTING"
+check "generator: the table's Fable row equals the five agent files' pins" python3 - "$ROUTING" "$GEN/.claude/agents" <<'PY'
+import json, re, sys
+from pathlib import Path
+row = json.load(open(sys.argv[1]))["by_main_model"]["fable"]
+pins = {p.stem: re.search(r"^model: (.+)$", p.read_text(), re.M).group(1) for p in Path(sys.argv[2]).glob("*.md")}
+sys.exit(0 if row == pins and len(row) == 5 else 1)
+PY
+check "generator: the Opus row differs from the Fable row only in implementer, on claude-sonnet-5-5" python3 - "$ROUTING" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1]))["by_main_model"]
+diff = {k: t["opus"][k] for k in t["opus"] if t["opus"][k] != t["fable"].get(k)}
+sys.exit(0 if sorted(t) == ["fable", "opus"] and diff == {"implementer": "claude-sonnet-5-5"} and t["opus"].keys() == t["fable"].keys() else 1)
+PY
+cp "$ROUTING" "$TMP/routing.json"
+python3 - "$ROUTING" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1])); t["by_main_model"]["opus"]["closer"] = "claude-opus-5-5"
+open(sys.argv[1], "w").write(json.dumps(t, indent=2) + "\n")
+PY
+out="$(python3 "$ROOT/tools/scripts/generate-adapters.py" --repo-root "$GEN" --check 2>&1)"; rc=$?
+check "generator: --check reports a hand-edited routing table as stale" bash -c '[ "$0" -eq 1 ] && grep -qF "STALE .claude/project-os-routing.json" <<<"$1"' "$rc" "$out"
+python3 "$ROOT/tools/scripts/generate-adapters.py" --repo-root "$GEN" >/dev/null 2>&1
+check "generator: a run restores the routing table" cmp -s "$ROUTING" "$TMP/routing.json"
+
+# -- HC-014: a hand-over runs on the model the routing table names -------------
 printf -- '---\nname: nomodel\ndescription: x\n---\n\nBody.\n' > "$GEN/.claude/agents/nomodel.md"
-# pin <subagent_type> [model]
-pin() {
-  if [ $# -ge 2 ]; then
-    printf '{"tool_name":"Agent","tool_input":{"subagent_type":"%s","model":"%s","prompt":"x"}}' "$1" "$2"
-  else
-    printf '{"tool_name":"Agent","tool_input":{"subagent_type":"%s","prompt":"x"}}' "$1"
-  fi | CLAUDE_PROJECT_DIR="$GEN" bash "$HOOKS/agent-model-pin.sh"
+# The hook reads the main session's model from ANTHROPIC_MODEL and from
+# ~/.claude/settings.json too, so every call runs with neither of the
+# caller's: an empty fake home, and ANTHROPIC_MODEL unset unless a case sets it.
+FAKEHOME="$TMP/home"; mkdir -p "$FAKEHOME"
+# hand <subagent_type> <model, or - for none> [extra input json] [NAME=value...]
+hand() {
+  local m=""
+  [ "$2" != "-" ] && m=',"model":"'"$2"'"'
+  printf '{"session_id":"s","tool_name":"Agent","tool_use_id":"toolu_01","hook_event_name":"PreToolUse","tool_input":{"description":"d","prompt":"x","subagent_type":"%s"%s}%s}' "$1" "$m" "${3:-}" \
+    | env -u ANTHROPIC_MODEL HOME="$FAKEHOME" CLAUDE_PROJECT_DIR="${REPO:-$GEN}" "${@:4}" bash "$HOOKS/agent-model-pin.sh"
+}
+# pin <subagent_type> [model]: a call with no transcript and no other source,
+# so the main model is unknown and the file's pin applies, as before the table.
+pin() { hand "$1" "${2:--}"; }
+# transcript <file> <record...>: req:<querySource>:<model>, msg:<model>,
+# side:<model> (a subagent's message) and pad:<bytes>, oldest first.
+transcript() { python3 - "$@" <<'PY'
+import json, sys
+with open(sys.argv[1], "w") as fh:
+    for spec in sys.argv[2:]:
+        kind, _, rest = spec.partition(":")
+        if kind == "req":
+            qs, _, model = rest.rpartition(":")
+            rec = {"type": "api-request", "sessionId": "s", "version": "2.1.330", "querySource": qs, "params": {"model": model, "max_tokens": 64000}}
+        elif kind in ("msg", "side"):
+            rec = {"type": "assistant", "isSidechain": kind == "side", "message": {"model": rest, "role": "assistant", "content": []}}
+        elif kind == "pad":
+            rec = {"type": "user", "message": {"role": "user", "content": "p" * (int(rest) - 60)}}
+        fh.write(json.dumps(rec) + "\n")
+        if kind == "req":
+            fh.write(json.dumps({"type": "last-prompt"}) + "\n")
+PY
+}
+via() { printf ',"transcript_path":"%s"' "$1"; }
+T="$TMP/transcripts"; mkdir -p "$T"
+transcript "$T/opus.jsonl" req:repl_main_thread:claude-opus-5-5
+transcript "$T/fable.jsonl" req:repl_main_thread:claude-fable-5-2
+transcript "$T/sonnet.jsonl" req:repl_main_thread:claude-sonnet-5-5
+# is_rewrite <json> <model>: allow, with the whole tool_input plus that model.
+is_rewrite() { python3 - "$1" "$2" <<'PY'
+import json, sys
+o = json.loads(sys.argv[1])["hookSpecificOutput"]
+want = {"description": "d", "prompt": "x", "subagent_type": "implementer", "model": sys.argv[2]}
+sys.exit(0 if o["permissionDecision"] == "allow" and o["updatedInput"] == want else 1)
+PY
 }
 out="$(pin implementer fable)"
 check "pin: implementer with model fable is denied" grep -qF '"permissionDecision": "deny"' <<<"$out"
@@ -136,6 +204,77 @@ out="$(pin nomodel fable)"; check "pin: an agent file with no model: is allowed"
 out="$(pin '../agents/implementer' fable)"; check "pin: a type that is not a plain name is allowed" test -z "$out"
 out="$(printf 'not json' | CLAUDE_PROJECT_DIR="$GEN" bash "$HOOKS/agent-model-pin.sh")"; rc=$?
 check "pin: bad input fails open" test "$rc" -eq 0 -a -z "$out"
+
+# The rewrite, the allow and the refusal, by the main session's model.
+out="$(hand implementer - "$(via "$T/opus.jsonl")")"
+check "route, Opus main: implementer with no model is allowed with updatedInput = the call + model sonnet" is_rewrite "$out" sonnet
+check "route, Opus main: the rewrite says why" grep -qF "the main session runs claude-opus-5-5, so 'implementer' runs claude-sonnet-5-5" <<<"$out"
+out="$(hand closer - "$(via "$T/opus.jsonl")")"; check "route, Opus main: closer with no model is not rewritten" test -z "$out"
+out="$(hand planner - "$(via "$T/opus.jsonl")")"; check "route, Opus main: planner with no model is not rewritten" test -z "$out"
+out="$(hand implementer sonnet "$(via "$T/opus.jsonl")")"; check "route, Opus main: implementer passing sonnet (the table's model) is allowed" test -z "$out"
+out="$(hand implementer claude-sonnet-5-5 "$(via "$T/opus.jsonl")")"; check "route, Opus main: implementer passing claude-sonnet-5-5 is allowed" test -z "$out"
+out="$(hand implementer opus "$(via "$T/opus.jsonl")")"
+check "route, Opus main: implementer passing opus (its file's pin) is denied" grep -qF '"permissionDecision": "deny"' <<<"$out"
+check "route, Opus main: the denial names the table's model" grep -qF "gives it claude-sonnet-5-5 for this main session (the file's pin is claude-opus-5-5). Make the call again without 'model'." <<<"$out"
+out="$(hand closer opus "$(via "$T/opus.jsonl")")"; check "route, Opus main: closer passing opus is denied" grep -qF deny <<<"$out"
+out="$(hand implementer - "$(via "$T/fable.jsonl")")"; check "route, Fable main: implementer with no model is not rewritten" test -z "$out"
+out="$(hand implementer opus "$(via "$T/fable.jsonl")")"; check "route, Fable main: implementer passing opus is allowed" test -z "$out"
+out="$(hand implementer sonnet "$(via "$T/fable.jsonl")")"
+check "route, Fable main: implementer passing sonnet is denied, naming claude-opus-5-5" grep -qF "gives it claude-opus-5-5 for this main session" <<<"$out"
+out="$(hand implementer - "$(via "$T/sonnet.jsonl")")"; check "route, Sonnet main (no row): nothing is rewritten" test -z "$out"
+out="$(hand implementer - "$(via "$T/opus.jsonl"),\"tool_use_id\":\"repl_0123-1\"")"
+check "route: a call inside a Code Mode script (repl_ id) is rewritten like any other" is_rewrite "$out" sonnet
+out="$(hand implementer - "$(via "$T/opus.jsonl"),\"agent_id\":\"a1\",\"agent_type\":\"planner\"")"
+check "route: a subagent's call (agent_id) is not rewritten" test -z "$out"
+out="$(hand implementer sonnet "$(via "$T/opus.jsonl"),\"agent_id\":\"a1\"")"
+check "route: a subagent's call is checked against the file's pin, as before" grep -qF ".claude/agents/implementer.md (claude-opus-5-5)" <<<"$out"
+NOTABLE="$TMP/notable"; mkdir -p "$NOTABLE/.claude"; cp -R "$GEN/.claude/agents" "$NOTABLE/.claude/agents"
+out="$(REPO="$NOTABLE" hand implementer - "$(via "$T/opus.jsonl")")"; check "route: a repo with no routing file is not rewritten" test -z "$out"
+
+# Where the main session's model comes from, in order.
+transcript "$T/switched.jsonl" req:repl_main_thread:claude-fable-5-2 msg:claude-fable-5-2 req:repl_main_thread:claude-opus-5-5
+out="$(hand implementer - "$(via "$T/switched.jsonl")")"; check "source: the last main-thread request wins over older records" is_rewrite "$out" sonnet
+transcript "$T/sdk.jsonl" req:sdk:claude-opus-5-5
+out="$(hand implementer - "$(via "$T/sdk.jsonl")")"; check "source: a claude -p request (querySource sdk) counts" is_rewrite "$out" sonnet
+transcript "$T/agentreq.jsonl" req:repl_main_thread:claude-fable-5-2 req:agent:custom:x:claude-opus-5-5
+out="$(hand implementer - "$(via "$T/agentreq.jsonl")")"; check "source: a subagent's request record is skipped" test -z "$out"
+transcript "$T/msgonly.jsonl" msg:claude-opus-5-5 side:claude-fable-5-2 'msg:<synthetic>'
+out="$(hand implementer - "$(via "$T/msgonly.jsonl")")"
+check "source: with no request record, the last main-thread message counts (subagent and <synthetic> skipped)" is_rewrite "$out" sonnet
+out="$(hand implementer - "$(via "$T/fable.jsonl")" ANTHROPIC_MODEL=opus)"; check "source: the transcript wins over ANTHROPIC_MODEL" test -z "$out"
+out="$(hand implementer - "" ANTHROPIC_MODEL=opus)"; check "source: ANTHROPIC_MODEL when there is no transcript" is_rewrite "$out" sonnet
+out="$(hand implementer - "$(via "$T/none.jsonl")" ANTHROPIC_MODEL=opus)"; check "source: ANTHROPIC_MODEL when the transcript does not exist" is_rewrite "$out" sonnet
+transcript "$T/empty.jsonl" pad:200
+out="$(hand implementer - "$(via "$T/empty.jsonl")" ANTHROPIC_MODEL=opus)"; check "source: ANTHROPIC_MODEL when the transcript names no model" is_rewrite "$out" sonnet
+S1="$TMP/s1"; mkdir -p "$S1/.claude"; cp -R "$GEN/.claude/agents" "$GEN/.claude/project-os-routing.json" "$S1/.claude/"
+printf '{"model": "opus"}\n' > "$S1/.claude/settings.json"
+out="$(REPO="$S1" hand implementer -)"; check "source: .claude/settings.json" is_rewrite "$out" sonnet
+out="$(REPO="$S1" hand implementer - "" ANTHROPIC_MODEL=fable)"; check "source: ANTHROPIC_MODEL wins over .claude/settings.json" test -z "$out"
+printf '{"model": "fable"}\n' > "$S1/.claude/settings.local.json"
+out="$(REPO="$S1" hand implementer -)"; check "source: .claude/settings.local.json wins over .claude/settings.json" test -z "$out"
+printf '{"model": ' > "$S1/.claude/settings.local.json"
+out="$(REPO="$S1" hand implementer -)"; check "source: an unreadable settings.local.json is skipped" is_rewrite "$out" sonnet
+rm -f "$S1/.claude/settings.local.json" "$S1/.claude/settings.json"
+mkdir -p "$TMP/home2/.claude"; printf '{"model": "claude-opus-5-5[1m]"}\n' > "$TMP/home2/.claude/settings.json"
+out="$(REPO="$S1" hand implementer - "" HOME="$TMP/home2")"; check "source: ~/.claude/settings.json last" is_rewrite "$out" sonnet
+out="$(REPO="$S1" hand implementer -)"; check "source: none of them gives a model, so nothing changes" test -z "$out"
+out="$(REPO="$S1" hand implementer fable)"; check "source: none of them, and the file's pin still refuses another model" grep -qF ".claude/agents/implementer.md (claude-opus-5-5)" <<<"$out"
+
+# Only the tail of the transcript is read, and the hook fails open.
+transcript "$T/large.jsonl" req:repl_main_thread:claude-fable-5-2 pad:400000 pad:400000 pad:400000 pad:400000 pad:400000 req:repl_main_thread:claude-opus-5-5 pad:100000
+out="$(hand implementer - "$(via "$T/large.jsonl")")"
+check "tail: a 2 MB transcript whose last main-thread request is 100 KB from its end gives Opus" is_rewrite "$out" sonnet
+transcript "$T/deep.jsonl" req:repl_main_thread:claude-opus-5-5 $(for i in $(seq 1 10); do printf 'pad:1000000 '; done)
+out="$(hand implementer - "$(via "$T/deep.jsonl")")"
+check "tail: a request 10 MB from the end is beyond what is read, so nothing changes" test -z "$out"
+out="$(hand implementer - "$(via "$T")")"; rc=$?
+check "fail open: an unreadable transcript (a directory) lets the call through unchanged" test "$rc" -eq 0 -a -z "$out"
+out="$(hand implementer - "$(via "$T")" ANTHROPIC_MODEL=opus)"
+check "fail open: an unreadable transcript falls through to ANTHROPIC_MODEL" is_rewrite "$out" sonnet
+BADTABLE="$TMP/badtable"; mkdir -p "$BADTABLE/.claude"; cp -R "$GEN/.claude/agents" "$BADTABLE/.claude/agents"
+printf '{"by_main_model": ' > "$BADTABLE/.claude/project-os-routing.json"
+out="$(REPO="$BADTABLE" hand implementer - "$(via "$T/opus.jsonl")")"; rc=$?
+check "fail open: an unreadable routing table lets the call through unchanged" test "$rc" -eq 0 -a -z "$out"
 
 # -- hooks.json registers both hooks --------------------------------------------
 check "hooks.json: handover-reminder.sh runs on PostToolUse with no matcher" python3 - "$ROOT/tools/adapters/claude-code/hooks.json" handover-reminder.sh PostToolUse "" <<'PY'

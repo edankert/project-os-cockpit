@@ -23,6 +23,7 @@ tasks:
   - "[[TASK-0675-Cockpit-Needs-And-Cockpit-Release-Answer-In-A-Pane-Without-A-Turn]]"
   - "[[TASK-0676-The-Lines-Promises-Are-Proved-And-The-Register-Updated]]"
   - "[[TASK-0679-FEAT-0157-Review-Round-1-Fixes]]"
+  - "[[TASK-0838-The-Project-Line-Test-For-Another-Plugins-Segment-Passes-Again]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0097-The-Cockpits-Counts-And-Open-Button-Sit-On-The-Project-Line]]"

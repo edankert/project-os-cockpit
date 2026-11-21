@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0119
 aliases: ["TST-0119"]
 title: "The pin hook gives each sub-agent the model the routing table names for the main session's model"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-11-21
 updated: 2026-11-21
@@ -53,4 +53,19 @@ The script feeds the hook the JSON that Claude Code sends it, with a fake transc
 
 ## Adequacy (who verifies this test?)
 
-- To be filled by the implementer: for each new rule (the rewrite, the allow of the table's model, each source of the main model, the sub-agent check, the fail-open), remove its guard from the hook and record which assertion failed.
+Each guard below was removed from `tools/adapters/claude-code/hooks/agent-model-pin.py`, the script was run, the named assertion failed, and the guard was restored (2026-11-21, the implementer of TASK-0836, in project-os). The main session repeated the three marked "repeated here" on this repository's copy after the sync, with the same result.
+
+- **The rewrite** (repeated here). Without `if routed and not same_model(routed, pin) …`, "route, Opus main: implementer with no model is allowed with updatedInput = the call + model sonnet" failed, with 13 more.
+- **The table's model is allowed** (repeated here). With `applies = routed or pin` cut to `pin`, "route, Opus main: implementer passing sonnet (the table's model) is allowed" failed, with 3 more.
+- **A sub-agent's call** (repeated here). Without `if data.get("agent_id")`, "route: a subagent's call (agent_id) is not rewritten" failed, with 1 more.
+- **The transcript as a source.** With `transcript_model` returning nothing, "the transcript wins over ANTHROPIC_MODEL" failed, with 12 more.
+- **Only main-thread requests count.** Without the `querySource in MAIN_THREAD` check, "a subagent's request record is skipped" failed.
+- **A message no model wrote is skipped.** Without the check for a model name starting with `<`, "with no request record, the last main-thread message counts" failed.
+- **`ANTHROPIC_MODEL`.** With the environment not read, "ANTHROPIC_MODEL when there is no transcript" failed, with 4 more.
+- **The three settings files.** Dropping `.claude/settings.local.json` failed "settings.local.json wins over .claude/settings.json". Dropping `.claude/settings.json` failed "source: .claude/settings.json". Not adding `~/.claude/settings.json` failed "~/.claude/settings.json last".
+- **Only the end of the transcript is read.** With every read cut to 64 KiB, "a 2 MB transcript whose last main-thread request is 100 KB from its end gives Opus" failed. With the limit raised from 8 MiB to 1 GiB, "a request 10 MB from the end is beyond what is read" failed.
+- **Unreadable files let the call through.** Without the `except OSError` around the transcript read, "an unreadable transcript falls through to ANTHROPIC_MODEL" failed. Without the `except` around a settings file, seven assertions failed, the first "pin: implementer with model fable is denied". Without both the inner `except` and the outer catch-all for the routing table, "an unreadable routing table lets the call through unchanged" failed.
+
+One guard has no assertion of its own: the outer catch-all at the bottom of the file. No input reaches it while the inner guards are in place.
+
+A live run is not part of this script. On 2026-11-21 the main session ran the hook and the generated table in a scratch folder with a stand-in `implementer` pinned to Opus 5.5: with Opus as the main session the stand-in ran on Sonnet 5.5, and with Fable it ran on Opus 5.5.

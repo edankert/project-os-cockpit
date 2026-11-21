@@ -4,7 +4,7 @@ id: INSTR-HOOKS
 status: active
 owner: group:maintainers
 created: 2026-03-08
-updated: 2026-11-20
+updated: 2026-11-21
 tags: [instructions, hooks]
 ---
 
@@ -154,12 +154,13 @@ Contract IDs are `HC-001`..`HC-014`. (Earlier revisions of this file used `CHC-0
 ## HC-011: The session runs on the pinned model
 
 - Trigger: the start of a session and of each main-loop turn, and the first request's context.
-- Rule: `../adapters/claude-code/ADAPTER.md`, "Delegation and model pins": the session model is the `model` pinned in `.claude/settings.json`. A resumed session keeps the model its transcript was saved with, whatever the pin says, so nothing else notices.
+- Rule: `../adapters/claude-code/ADAPTER.md`, "Delegation and model pins": the session model is the `model` pinned in `.claude/settings.json`, unless the person chose another for the terminal with `ANTHROPIC_MODEL`. A resumed session keeps the model its transcript was saved with, whatever the pin says, so nothing else notices.
 - Check logic:
   1. Read `model` from the repo's `.claude/settings.json`. No pin, or a file that cannot be read: nothing to check.
   2. Compare it with the session's model in one spelling: lower case, no `claude-` prefix, no date or context suffix. A pin naming only a family (`opus`) is honoured by any model of that family.
-  3. When they differ, draw one row above the project line in the theme's `warning` colour: "This session runs <model>; this repo pins <pin> (.claude/settings.json). Switch with /model, or start a new session." The row goes away when the model changes to the pin.
-  4. Add the same sentence to the model's context, so a session where nothing is drawn (VS Code, `claude -p`) still records it.
+  3. When `ANTHROPIC_MODEL` is set and the session runs that model, compared the same way, there is no warning. Claude Code ranks that variable above the pin, and the cockpit sets it for its terminals (project-os-cockpit FEAT-0187). A session that has moved off that model, for example with `/model`, is warned as before.
+  4. Otherwise, when they differ, draw one row above the project line in the theme's `warning` colour: "This session runs <model>; this repo pins <pin> (.claude/settings.json). Switch with /model, or start a new session." The row goes away when the model changes to the pin.
+  5. Add the same sentence to the model's context, so a session where nothing is drawn (VS Code, `claude -p`) still records it.
 - Implementations: Claude Code, the project-os plugin (`plugin/hooks/register.ts`). Codex: none, its profiles carry no pin.
 - On failure: warn only. A session on the wrong model is not stopped.
 - Test: `claude plugin test tools/adapters/claude-code/plugin`.
@@ -192,17 +193,20 @@ Contract IDs are `HC-001`..`HC-014`. (Earlier revisions of this file used `CHC-0
 - On failure: fail open. Anything unexpected exits 0 with no output.
 - Test: `bash tools/scripts/test-handover.sh`.
 
-## HC-014: A hand-over leaves the model to the agent's file
+## HC-014: A hand-over runs on the model the routing table names
 
 - Trigger: before a hand-over, a call to the `Agent` tool (`Task` in older Claude Code versions).
-- Rule: `../adapters/claude-code/ADAPTER.md`, "Delegation and model pins": each generated subagent's model is pinned in its file, and the pin is chosen in `tools/scripts/generate-adapters.py`. A `model` passed on the call wins over the file, so without this check a caller could undo a pin without anyone deciding to.
+- Rule: `../adapters/claude-code/ADAPTER.md`, "Delegation and model pins". Each generated subagent's file pins a model, and `.claude/project-os-routing.json` (the routing table) says which model each one runs on for each main-session model family. Both are written by `tools/scripts/generate-adapters.py`. The table's cell applies when the main session's family has a row; the file's pin applies otherwise. A `model` passed on the call wins over the file, so without this check a caller could undo either without anyone deciding to.
 - Check logic:
-  1. Read `tool_input.subagent_type` and `tool_input.model`. Allow when either is missing, or when the type is not a plain name (`^[A-Za-z0-9_-]+$`).
+  1. Read `tool_input.subagent_type` and `tool_input.model`. Allow when the type is missing or is not a plain name (`^[A-Za-z0-9_-]+$`).
   2. Read `$CLAUDE_PROJECT_DIR/.claude/agents/<type>.md`. Allow when it does not exist or its frontmatter has no `model:`.
-  3. Allow when the requested model names the pinned one, compared as HC-011 compares: lower case, no `claude-` prefix, no date or context suffix. A bare family such as `opus` matches any pin of that family.
-  4. Otherwise deny, and say where the pin lives and that the call should be made again without `model`.
+  3. Learn the main session's model, which the hook input does not carry. First the transcript (`transcript_path`): the newest `api-request` record whose `querySource` is `repl_main_thread` (an interactive session) or `sdk` (`claude -p`), from its `params.model`. Only the end of the file is read, at most 8 MiB. Claude Code writes that record before the request's response, so it is there at the first hand-over of a session. With no such record, the newest main-thread assistant message's `message.model`, skipping `<synthetic>`. Then `ANTHROPIC_MODEL`. Then `"model"` in `.claude/settings.local.json`, `.claude/settings.json`, `~/.claude/settings.json`. Else the main model is unknown. A call made by a subagent (`agent_id` in the input) does not use the table.
+  4. Look up the table's row for the main model's family (`fable`, `opus`) and this agent's cell. No table, no row or no cell: the file's pin applies, as before the table.
+  5. No `model` on the call, and the cell names another model than the pin: allow, with `updatedInput` holding the whole `tool_input` plus `model` set to the cell's family name. The Agent tool accepts only `sonnet`, `opus`, `haiku` or `fable`; a full ID such as `claude-sonnet-5-5` fails its schema check and the hand-over is refused (checked on Claude Code 2.1.330). Claude Code picks the version that family runs.
+  6. A `model` on the call that names the model that applies: allow. Models compare as HC-011 compares: lower case, no `claude-` prefix, no date or context suffix, and a bare family such as `opus` matches any model of that family.
+  7. Any other `model` on the call: deny, name the model that applies and where it is set, and say to make the call again without `model`.
 - Implementations: Claude Code `hooks/agent-model-pin.sh` with `hooks/agent-model-pin.py`, registered for `PreToolUse` with the matcher `Agent|Task`. It runs on hand-overs only, so it may start Python. Codex has no equivalent: its profiles carry no model pin and its hook input names no per-call model.
-- On failure: fail open. A missing Python or unexpected input allows the call.
+- On failure: fail open. A missing Python or unexpected input allows the call unchanged. A transcript or settings file that cannot be read is skipped for the next source, and a routing table that cannot be read leaves the file's pin in charge.
 - Test: `bash tools/scripts/test-handover.sh`.
 
 ## Legacy CHC-* code mapping
