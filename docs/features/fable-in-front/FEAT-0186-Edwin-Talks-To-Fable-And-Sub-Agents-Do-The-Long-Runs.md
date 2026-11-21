@@ -22,6 +22,7 @@ tasks:
   - "[[TASK-0832-The-Other-Fleet-Repositories-Receive-The-Sub-Agents-The-Hooks-And-The-Fable-Pin]]"
   - "[[TASK-0833-The-Two-Benchmark-Tasks-Run-Again-On-The-Built-Set-Up]]"
   - "[[TASK-0834-The-Hand-Over-Reminder-Counts-A-Script-As-One-Call]]"
+  - "[[TASK-0835-The-Large-Benchmark-Task-Runs-Three-Times-With-Opus-In-Front]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
@@ -144,7 +145,8 @@ The review is ahead of the status it gates. The feature stays at `doing` until t
 1. ~~**Edwin: card 1deb6243c106 on TASK-0833.**~~ Settled 2026-11-21: Edwin accepted, and TASK-0833 is `done`. Its result is a note, so no test is linked.
 2. **Edwin: walk [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]]** in a new cockpit terminal. The split line on main's card needs the cockpit app restarted once, because the built files changed while it was running.
 3. **TASK-0832: five repositories refuse every commit** because their own validator fails (project-os-deck, project-os-dev, edankert.com, your-sudoku, obsidian-supernote-sync). When one passes, run the sync there and commit the files it changed; in project-os-deck also change the pin from `opus` to `fable`. The task's Outcome has the errors per repository.
-4. When 2 and 3 are settled, set the feature to `done`. The review above covers it.
+4. **[[TASK-0835-The-Large-Benchmark-Task-Runs-Three-Times-With-Opus-In-Front|TASK-0835]]: a measurement for a possible Opus-in-front mode** (Edwin, 2026-11-21: "measure it first"). The large benchmark task runs three times with Opus as the main session and three different implementers. A switch between Fable and Opus in front is built only after that, as its own task.
+5. When 2 to 4 are settled, set the feature to `done`. The review above covers it.
 
 ## Impact analysis
 
