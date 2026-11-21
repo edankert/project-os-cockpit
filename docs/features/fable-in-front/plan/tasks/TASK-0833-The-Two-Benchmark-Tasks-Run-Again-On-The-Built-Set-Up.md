@@ -3,11 +3,11 @@ type: "[[task]]"
 id: TASK-0833
 aliases: ["TASK-0833"]
 title: "The two benchmark tasks are run again on the built set-up and the result is recorded"
-status: doing
+status: done
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-20
-updated: 2026-11-20
+updated: "2026-11-21"
 source: ["[[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs]]"]
 parent: "[[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs]]"
 effort: ""
@@ -43,11 +43,11 @@ The re-run is recorded in [[REFERENCE-MODEL-ROUTING-RERUN-20261120]]. Both sessi
 
 The main session checked the figures: it priced both transcripts again with the first run's `analyze.py` and got the same $6.25 and $1.93, and it counted the reminder lines in both transcripts. The branch `bench/routing-E-t1` is kept at `29838219`; the two worktrees are gone and no `routebench` tmux server runs.
 
-**Status.** The work is finished. This task stays at `doing` because its result is a note, so no test can be linked, and the verification gate then asks a person before the status becomes `done`. That answer is Edwin's.
+**Status.** Done on 2026-11-21. The result of this task is a note, so no test is linked. The verification gate asks a person before such a task becomes `done`, and Edwin approved it on card 1deb6243c106 (Decision record below).
 
 ## Next Actions
 
-Hand-over written 2026-11-20, when the session stopped with this task still in focus.
+Settled 2026-11-21: Edwin accepted on card 1deb6243c106, the task is `done` and `focus.task` is cleared. Nothing is left in this task. The hand-over below is kept as the record of 2026-11-20, when the session stopped with this task still in focus.
 
 - **What was done.** Everything in the Definition of Done and the Steps. The result is in the Outcome above and in [[REFERENCE-MODEL-ROUTING-RERUN-20261120]], committed as `473b959c`.
 - **What is next.** Edwin answers card 1deb6243c106 in the cockpit's bar: may this task be marked `done` although no test is linked. If yes, set `status: done` here and clear `focus.task` in `SNAPSHOT.yaml`. Nothing else is left in this task. What is left in the feature is in [[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs|FEAT-0186]], "Next actions".
@@ -62,3 +62,9 @@ Hand-over written 2026-11-20, when the session stopped with this task still in f
 One run per set-up. The first note found a 31% difference between two runs that should have cost the same, so a difference smaller than that is not a finding, and the new note should say so.
 
 The previous note's Maintenance line says a later measurement gets its own note; that note is not edited.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-21 (user:edwin)
+> TASK-0833, the benchmark re-run, is finished. May it be marked done although no test is linked?
+> → Accept — option 1: Mark it done: its result is a note, so no test applies (proposed)

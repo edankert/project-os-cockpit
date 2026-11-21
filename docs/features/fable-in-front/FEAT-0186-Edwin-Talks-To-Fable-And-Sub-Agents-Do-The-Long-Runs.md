@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-20
-updated: 2026-11-20
+updated: 2026-11-21
 source:
   - "Edwin, 2026-11-20 (the original request): 'I would like to always use Fable as the model to talk to but this is quite expensive, so I would ideally like for Fable then to push any thing that can be handled by another model (the most suitable model for the task) to that model using sub agents.'"
   - "Edwin, 2026-11-20, answering card f6fba29daa23 on REFERENCE-MODEL-ROUTING-BENCHMARK-20261120: 'Accept — option 1: Build set-up C: Fable in front, with the closer, implementer and scout sub-agents on cheaper models, upstream in project-os, and make Fable the model in cockpit terminals (proposed); Can you implement this fully including the suggested adds and the main vs sub-agent share ...'"
@@ -141,10 +141,10 @@ The review is ahead of the status it gates. The feature stays at `doing` until t
 
 ## Next actions
 
-1. **Edwin: card 1deb6243c106 on TASK-0833.** The re-run is finished, but a task whose result is a note has no test to link, and the verification gate lets only a person mark such a task `done`.
+1. ~~**Edwin: card 1deb6243c106 on TASK-0833.**~~ Settled 2026-11-21: Edwin accepted, and TASK-0833 is `done`. Its result is a note, so no test is linked.
 2. **Edwin: walk [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]]** in a new cockpit terminal. The split line on main's card needs the cockpit app restarted once, because the built files changed while it was running.
 3. **TASK-0832: five repositories refuse every commit** because their own validator fails (project-os-deck, project-os-dev, edankert.com, your-sudoku, obsidian-supernote-sync). When one passes, run the sync there and commit the files it changed; in project-os-deck also change the pin from `opus` to `fable`. The task's Outcome has the errors per repository.
-4. When 1 to 3 are settled, set the feature to `done`. The review above covers it.
+4. When 2 and 3 are settled, set the feature to `done`. The review above covers it.
 
 ## Impact analysis
 
