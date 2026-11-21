@@ -135,6 +135,10 @@ const CLAUDE_SESSION_VARIABLES = new Set([
 /** Set beside CLAUDE_CODE_EXPERIMENTAL_CODE_MODE when a cockpit shell supplied its 1 (FEAT-0185). */
 const CODE_MODE_MARKER = 'COCKPIT_CODE_MODE_DEFAULT';
 
+/** Set beside ANTHROPIC_MODEL, to the same value, when a cockpit shell
+ *  exported the model the cockpit's settings chose (FEAT-0187). */
+const MAIN_MODEL_MARKER = 'COCKPIT_ANTHROPIC_MODEL';
+
 /**
  * What an inherited variable should become in a new terminal: `undefined`
  * to drop it, otherwise the value to keep. Drops a Claude session's
@@ -144,7 +148,9 @@ const CODE_MODE_MARKER = 'COCKPIT_CODE_MODE_DEFAULT';
  * Code Mode switch only when `codeModeByCockpit` says a cockpit shell
  * supplied it (COCKPIT_CODE_MODE_DEFAULT, FEAT-0185) and it still holds
  * that 1; a value the person set, even by hand after the shell started,
- * is kept.
+ * is kept. Drops ANTHROPIC_MODEL in the same way: only when
+ * `mainModelByCockpit`, the marker's value (COCKPIT_ANTHROPIC_MODEL,
+ * FEAT-0187), is the same model; a model the person set is kept.
  */
 export function inheritedValue(
   name: string,
@@ -152,10 +158,13 @@ export function inheritedValue(
   instrumentRoot: string,
   pluginDir: string | undefined,
   codeModeByCockpit = false,
+  mainModelByCockpit?: string,
 ): string | undefined {
   if (CLAUDE_SESSION_VARIABLES.has(name)) return undefined;
   if (name === CODE_MODE_MARKER) return undefined;
   if (name === 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE' && codeModeByCockpit && value === '1') return undefined;
+  if (name === MAIN_MODEL_MARKER) return undefined;
+  if (name === 'ANTHROPIC_MODEL' && mainModelByCockpit !== undefined && value === mainModelByCockpit) return undefined;
   if (name === 'TMUX' || name === 'TMUX_PANE') return undefined;
   if ((name === 'ZDOTDIR' || name === 'COCKPIT_INSTRUMENT_DIR')
     && (value === instrumentRoot || value.startsWith(instrumentRoot + path.sep))) return undefined;
@@ -176,9 +185,10 @@ function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const plugin = claudePluginDir();
   const out: Record<string, string> = {};
   const byCockpit = env[CODE_MODE_MARKER] !== undefined;
+  const modelByCockpit = env[MAIN_MODEL_MARKER];
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined) continue;
-    const kept = inheritedValue(name, value, root, plugin, byCockpit);
+    const kept = inheritedValue(name, value, root, plugin, byCockpit, modelByCockpit);
     if (kept !== undefined) out[name] = kept;
   }
   return out;
@@ -201,12 +211,14 @@ function cleanTmuxServerEnv(tmux: string): void {
   const plugin = claudePluginDir();
   const lines = listing.split('\n');
   const byCockpit = lines.some((line) => line.startsWith(CODE_MODE_MARKER + '='));
+  const modelLine = lines.find((line) => line.startsWith(MAIN_MODEL_MARKER + '='));
+  const modelByCockpit = modelLine === undefined ? undefined : modelLine.slice(MAIN_MODEL_MARKER.length + 1);
   for (const line of lines) {
     const eq = line.indexOf('=');
     if (eq <= 0 || line.startsWith('-')) continue;
     const name = line.slice(0, eq);
     const value = line.slice(eq + 1);
-    const kept = inheritedValue(name, value, root, plugin, byCockpit);
+    const kept = inheritedValue(name, value, root, plugin, byCockpit, modelByCockpit);
     if (kept === value) continue;
     const args = kept === undefined
       ? ['-L', TMUX_SOCKET, 'set-environment', '-g', '-u', name]

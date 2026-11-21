@@ -147,6 +147,30 @@ test('a Code Mode 1 a cockpit shell supplied is dropped, with its marker; the pe
   assert.equal(mineOnServer.tmuxCalls.slice(0, mineOnServer.spawns[0].tmuxCallsBefore).some((a) => a.includes('set-environment')), false);
 });
 
+test('an ANTHROPIC_MODEL a cockpit shell exported is dropped, with its marker; the person\'s own is kept (FEAT-0187)', () => {
+  const ours = { ANTHROPIC_MODEL: 'opus', COCKPIT_ANTHROPIC_MODEL: 'opus' };
+  let env = harness({ appEnv: { ...own, ...ours }, serverEnv: null }).spawns[0].env;
+  assert.equal(env.ANTHROPIC_MODEL, undefined, 'a cockpit started from a cockpit terminal took the cockpit\'s model for the person\'s');
+  assert.equal(env.COCKPIT_ANTHROPIC_MODEL, undefined);
+  env = harness({ appEnv: { ...own, ANTHROPIC_MODEL: 'sonnet', COCKPIT_ANTHROPIC_MODEL: 'opus' }, serverEnv: null }).spawns[0].env;
+  assert.equal(env.ANTHROPIC_MODEL, 'sonnet', 'a model typed in a cockpit terminal, which still has the marker, was dropped');
+  assert.equal(env.COCKPIT_ANTHROPIC_MODEL, undefined);
+  for (const mine of ['opus', 'fable', 'claude-sonnet-5-5', '']) {
+    env = harness({ appEnv: { ...own, ANTHROPIC_MODEL: mine }, serverEnv: null }).spawns[0].env;
+    assert.equal(env.ANTHROPIC_MODEL, mine, `the person's ${JSON.stringify(mine)} was dropped`);
+  }
+  const h = harness({ appEnv: own, serverEnv: { ...ours, LANG: 'en_GB.UTF-8' } });
+  const unset = h.tmuxCalls.slice(0, h.spawns[0].tmuxCallsBefore)
+    .filter((a) => a.includes('-u')).map((a) => a.at(-1)).sort();
+  assert.deepEqual(unset, ['ANTHROPIC_MODEL', 'COCKPIT_ANTHROPIC_MODEL']);
+  const mineOnServer = harness({ appEnv: own, serverEnv: { ANTHROPIC_MODEL: 'opus' } });
+  assert.equal(mineOnServer.tmuxCalls.slice(0, mineOnServer.spawns[0].tmuxCallsBefore).some((a) => a.includes('set-environment')), false);
+  const root = path.join(userData, 'instrument');
+  assert.equal(h.inheritedValue('ANTHROPIC_MODEL', 'opus', root, plugin, false, 'opus'), undefined);
+  assert.equal(h.inheritedValue('ANTHROPIC_MODEL', 'opus', root, plugin, false, 'fable'), 'opus');
+  assert.equal(h.inheritedValue('ANTHROPIC_MODEL', 'opus', root, plugin), 'opus');
+});
+
 test('the person\'s own ZDOTDIR and plugin folders are kept', () => {
   const { inheritedValue } = harness({ appEnv: own, serverEnv: {} });
   const root = path.join(userData, 'instrument');

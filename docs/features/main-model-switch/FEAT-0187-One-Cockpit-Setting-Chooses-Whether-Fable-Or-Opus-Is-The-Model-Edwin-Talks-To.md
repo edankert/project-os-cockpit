@@ -173,3 +173,11 @@ These three questions came from reading the code against the design. None change
 - Tests: [[TST-0119-The-Pin-Hook-Gives-Each-Sub-Agent-The-Model-The-Routing-Table-Names]], [[TST-0120-The-Wrong-Model-Warning-Stays-Quiet-For-A-Model-Chosen-For-The-Terminal]], [[TST-0121-The-Main-Model-Setting-Reaches-The-Shell-Of-Every-Cockpit-Terminal]], [[TST-0122-The-Strip-Above-The-Terminal-Agrees-With-The-Plugin-On-The-Chosen-Model]], [[TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus]]
 - Plan: `docs/features/main-model-switch/plan/PLAN.md`
 - Measurement: [[REFERENCE-MODEL-ROUTING-OPUS-IN-FRONT-20261121]]
+
+## Next actions
+
+State on 2026-11-21: both tasks are done and committed here. The feature stays at `doing` for the three things below.
+
+1. **The independent review** of this feature, by two reviewers from a clean context.
+2. **Edwin's walk**, [[TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus|TST-0123]]: switch the setting to Opus in the running cockpit, start a Claude session in a cockpit terminal, and see the implementer run on Sonnet; then switch back. The cockpit app shows the new settings row after its next start, and a terminal opened before that needs one new shell. [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]] and TST-0094 are reopened with it, because the generated shell changed.
+3. **Five fleet repositories** do not have the table of models, because they refuse every commit ([[RISK-0022-Five-Fleet-Repositories-Do-Not-Get-The-Routing-Table-Until-Their-Validators-Pass|RISK-0022]], and TASK-0832 in FEAT-0186). There each sub-agent runs on the model its file pins.

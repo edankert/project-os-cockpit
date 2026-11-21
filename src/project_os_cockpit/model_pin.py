@@ -9,6 +9,15 @@ The rules here are the plugin's (`modelKey` and `honoursPin` in
 `tests/test_model_pin.py` runs the plugin's own cases against them.
 
 A repo with no pin, or a settings file that cannot be read, has no warning.
+
+The cockpit's settings can choose the model of every cockpit terminal
+(FEAT-0187). The plugin then shows no warning when `ANTHROPIC_MODEL` is set and
+the session runs that model. The sidecar cannot see a terminal's environment,
+so the app hands it the path of the file it writes the choice to
+(`COCKPIT_MAIN_MODEL_FILE`), and `chosen_model` reads it each time the warning
+is worked out. A session on the chosen model, compared the way `honours_pin`
+compares a model with a pin, has no warning. With no path, no file, an empty
+file or a value other than `fable` or `opus`, the warning is as before.
 """
 
 from __future__ import annotations
@@ -48,6 +57,23 @@ def honours_pin(model: str, pin: str) -> bool:
     return bool(re.fullmatch(r"[a-z]+", p)) and family == p
 
 
+#: The models the cockpit's main-model setting can choose (FEAT-0187).
+CHOSEN_MODELS = ("fable", "opus")
+
+
+def chosen_model(path: str | Path | None) -> str | None:
+    """The model the cockpit's settings chose for its terminals, read from the
+    file at `path`: `fable`, `opus`, or None when there is no path, no
+    readable file, or any other value."""
+    if not path:
+        return None
+    try:
+        value = Path(path).read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return None
+    return value if value in CHOSEN_MODELS else None
+
+
 class PinReader:
     """The repo's pin, read again only when `.claude/settings.json` changes."""
 
@@ -76,12 +102,16 @@ class PinReader:
         return pin
 
 
-def warning(agent: Any, model: Any, pin: str | None) -> dict[str, str] | None:
+def warning(agent: Any, model: Any, pin: str | None,
+            chosen: str | None = None) -> dict[str, str] | None:
     """`{"model", "pin", "text"}` when a Claude session runs a model the pin
     does not allow; otherwise None. The pin is Claude's, so another agent
-    never has a warning."""
+    never has a warning. `chosen` is the model the cockpit's settings chose
+    for its terminals (`chosen_model`); a session on it has no warning."""
     if agent != "claude" or not isinstance(model, str) or not model.strip() or not pin:
         return None
     if honours_pin(model, pin):
+        return None
+    if chosen and honours_pin(model, chosen):
         return None
     return {"model": model, "pin": pin, "text": f"runs {model}; this repo pins {pin}"}

@@ -30,6 +30,7 @@ before(() => {
       if (name === 'node:os') return os;
       if (name === 'node:path') return path;
       if (name === './codex-external-hooks') return { configureCodexExternalHooks: () => ({ ok: true }) };
+      if (name === './agent-instrument') return { MAIN_MODELS: ['project', 'fable', 'opus'], writeMainModel: () => ({ ok: true }) };
       throw new Error(`Unexpected import: ${name}`);
     },
   }, { filename: built });

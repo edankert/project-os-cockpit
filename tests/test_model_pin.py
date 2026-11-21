@@ -10,7 +10,11 @@ Each test fails when one promise breaks:
 - `/api/cockpit/state` gives a live Claude session on another model a
   warning, and gives none to a session on the pin, a Codex session, an ended
   session, or a repo with no pin or an unreadable settings file;
-- the pin is read again when `.claude/settings.json` changes.
+- the pin is read again when `.claude/settings.json` changes;
+- a session on the model the cockpit's settings chose for its terminals has
+  no warning, read from the file the app names in `COCKPIT_MAIN_MODEL_FILE`;
+  with no such file, an empty one or an unknown value, the warning is as
+  before (FEAT-0187 / TASK-0837, TST-0122).
 """
 
 from __future__ import annotations
@@ -146,3 +150,63 @@ def test_the_pin_is_read_again_when_the_settings_change(tmp_path: Path) -> None:
     assert reader.pin() == "opus"
     (tmp_path / ".claude" / "settings.json").write_text('{"model": "claude-sonnet-5-5"}', encoding="utf-8")
     assert reader.pin() == "claude-sonnet-5-5"
+
+
+# ---- the model the cockpit's settings chose (FEAT-0187 / TST-0122) ----------
+
+
+def test_a_session_on_the_chosen_model_has_no_warning() -> None:
+    # Opus in a repo pinned to fable, with Opus chosen for the terminal.
+    assert model_pin.warning("claude", "claude-opus-5-5[1m]", "fable", "opus") is None
+    assert model_pin.warning("claude", "Opus 5.5", "fable", "opus") is None
+    assert model_pin.warning("claude", "claude-fable-5", "opus", "fable") is None
+    # The same session with nothing chosen: the warning names Opus and the pin.
+    assert model_pin.warning("claude", "claude-opus-5-5", "fable", None) == {
+        "model": "claude-opus-5-5", "pin": "fable", "text": "runs claude-opus-5-5; this repo pins fable"}
+    # Opus chosen, but the session runs Sonnet: the warning shows.
+    assert model_pin.warning("claude", "claude-sonnet-5-5", "fable", "opus") == {
+        "model": "claude-sonnet-5-5", "pin": "fable", "text": "runs claude-sonnet-5-5; this repo pins fable"}
+    # A choice never gives Codex a warning, nor a repo without a pin one.
+    assert model_pin.warning("codex", "gpt-6", "fable", "opus") is None
+    assert model_pin.warning("claude", "claude-sonnet-5-5", None, "opus") is None
+
+
+def test_the_chosen_model_is_read_from_the_file_and_only_fable_or_opus_counts(tmp_path: Path) -> None:
+    chosen = tmp_path / "main-model"
+    assert model_pin.chosen_model(None) is None
+    assert model_pin.chosen_model("") is None
+    assert model_pin.chosen_model(chosen) is None, "no file"
+    for text, want in (("opus\n", "opus"), ("fable", "fable"), ("", None), ("\n", None),
+                       ("sonnet\n", None), ("project\n", None), ("Opus\n", None)):
+        chosen.write_text(text, encoding="utf-8")
+        assert model_pin.chosen_model(chosen) == want, repr(text)
+    chosen.write_bytes(b"\xff\xfe")
+    assert model_pin.chosen_model(chosen) is None, "bytes that are not text"
+    assert model_pin.chosen_model(tmp_path) is None, "a folder"
+
+
+def test_the_state_route_follows_the_file_the_app_names(tmp_path: Path, monkeypatch) -> None:
+    docs = _workspace(tmp_path, '{"model": "fable"}')
+    chosen = tmp_path / "instrument" / "main-model"
+    chosen.parent.mkdir()
+    monkeypatch.setenv("COCKPIT_MAIN_MODEL_FILE", str(chosen))
+    tracker = _tracker(docs, tmp_path)
+    _session(tracker, "s-1", "claude", "claude-opus-5-5")
+    want = "runs claude-opus-5-5; this repo pins fable"
+    assert _state(docs, tracker)["session"]["model_warning"]["text"] == want, "no file: as before"
+    chosen.write_text("", encoding="utf-8")
+    assert _state(docs, tracker)["session"]["model_warning"]["text"] == want, "an empty file: as before"
+    chosen.write_text("sonnet\n", encoding="utf-8")
+    assert _state(docs, tracker)["session"]["model_warning"]["text"] == want, "an unknown value: as before"
+    chosen.write_text("opus\n", encoding="utf-8")
+    assert _state(docs, tracker)["session"]["model_warning"] is None, "Opus chosen, the session runs Opus"
+    _session(tracker, "s-1", "claude", "claude-sonnet-5-5")
+    assert _state(docs, tracker)["session"]["model_warning"]["text"] == "runs claude-sonnet-5-5; this repo pins fable"
+
+
+def test_a_sidecar_started_without_the_path_warns_as_before(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("COCKPIT_MAIN_MODEL_FILE", raising=False)
+    docs = _workspace(tmp_path, '{"model": "fable"}')
+    tracker = _tracker(docs, tmp_path)
+    _session(tracker, "s-1", "claude", "claude-opus-5-5")
+    assert _state(docs, tracker)["session"]["model_warning"]["text"] == "runs claude-opus-5-5; this repo pins fable"

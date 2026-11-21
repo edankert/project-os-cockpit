@@ -3,7 +3,7 @@ type: "[[test]]"
 id: TST-0123
 aliases: ["TST-0123"]
 title: "Switching the cockpit to Opus puts the implementer on Sonnet, and switching back to Fable puts it on Opus"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-11-21
 updated: 2026-11-21

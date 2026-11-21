@@ -31,7 +31,7 @@ function workspaceDir() {
   return root;
 }
 
-function load(workspace, { firstPort } = {}) {
+function load(workspace, { firstPort, modelEnv = {} } = {}) {
   const spawned = [];
   const events = [];
   const handlers = {};
@@ -69,7 +69,7 @@ function load(workspace, { firstPort } = {}) {
       }
       if (name === './workspaces') return { getWorkspace: () => workspace, markOpened: async () => {} };
       if (name === './agent-focus') return { subscribeAgentFocus() {}, unsubscribeAgentFocus() {} };
-      if (name === './agent-instrument') return { setSidecarUrl() {} };
+      if (name === './agent-instrument') return { setSidecarUrl() {}, mainModelEnv: () => modelEnv };
       if (name === './needs-elsewhere') return { refreshNeedsElsewhere() {} };
       if (name === './approvals') return { watchApprovals() {}, unwatchApprovals() {} };
       throw new Error(`unexpected import ${name}`);
@@ -184,4 +184,39 @@ test('a health check counts only the process the shell started (TASK-0784)', () 
   assert.equal(healthOf(200, body(42), undefined), 'other');
   assert.equal(healthOf(503, body(42), 42), 'none');
   assert.equal(healthOf(undefined, '', 42), 'none');
+});
+
+// FEAT-0187 / TASK-0837: the shell names the file it writes the chosen model
+// to, and the real sidecar reads it each time it works out the strip's
+// warning. The repo pins fable; the session runs Opus.
+test('a spawned sidecar is told where the chosen model is written, and the strip follows that file (FEAT-0187)', { timeout: 30000 }, async () => {
+  const root = workspaceDir();
+  fs.mkdirSync(path.join(root, '.claude'));
+  fs.writeFileSync(path.join(root, '.claude', 'settings.json'), '{"model": "fable"}\n');
+  const chosen = path.join(root, 'main-model');
+  fs.writeFileSync(chosen, 'opus\n');
+  const workspace = { id: 'ws-model', root, name: 'x', projectId: 'x', lastOpened: null, pinned: false };
+  const s = load(workspace, { modelEnv: { COCKPIT_MAIN_MODEL_FILE: chosen } });
+  try {
+    await s.open();
+    const ready = await until(() => s.events.find((e) => e.kind === 'ready' || e.kind === 'failed'));
+    assert.equal(ready.kind, 'ready', JSON.stringify(ready.payload));
+    assert.equal(s.spawned[0].options.env.COCKPIT_MAIN_MODEL_FILE, chosen);
+    for (const event of [
+      { hook_event_name: 'SessionStart', session_id: 's-1', agent: 'claude' },
+      { hook_event_name: 'Statusline', session_id: 's-1', agent: 'claude', model: { id: 'claude-opus-5-5' } },
+    ]) {
+      assert.equal((await post(`${ready.payload.url}/api/agent-hook`, event)).status, 200);
+    }
+    const warning = async () => {
+      const res = await fetch(`${ready.payload.url}/api/cockpit/state`);
+      return (await res.json()).session.model_warning;
+    };
+    assert.equal(await warning(), null, 'Opus was chosen and the session runs Opus');
+    fs.writeFileSync(chosen, '');
+    assert.equal((await warning())?.text, 'runs claude-opus-5-5; this repo pins fable', 'nothing chosen: the warning is back');
+  } finally {
+    s.shutdownAllSidecars();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

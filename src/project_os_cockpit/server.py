@@ -803,6 +803,10 @@ def _make_handler(
     # one reader per server, so the hint script runs once per snapshot change.
     route_reader = project_row.RouteReader(project_root)
     pin_reader = model_pin.PinReader(project_root)
+    # The file the cockpit app writes the model its settings chose to
+    # (FEAT-0187). The app names it when it starts this sidecar; a sidecar
+    # started by hand has none, and its warning is as before.
+    main_model_file = os.environ.get("COCKPIT_MAIN_MODEL_FILE") or None
     # Stats payload cache (TASK-0128): scope key → (index generation,
     # payload). Invalidation is generation comparison, nothing to evict.
     _stats_cache: dict[str, tuple[int, dict]] = {}
@@ -4867,12 +4871,14 @@ def _make_handler(
                 if isinstance(sess, dict):
                     sess["work_items"] = cockpit.work_items_for_session(index, sess)
             # A live Claude session on a model the repo does not pin
-            # (FEAT-0162 / TASK-0687). `session` is only ever the live one;
-            # an ended session is `last_session` and gets no warning.
+            # (FEAT-0162 / TASK-0687), and that the cockpit's settings did not
+            # choose for its terminals (FEAT-0187). `session` is only ever the
+            # live one; an ended session is `last_session` and gets no warning.
             sess = snap.get("session")
             if isinstance(sess, dict):
                 sess["model_warning"] = model_pin.warning(
-                    sess.get("agent"), sess.get("model"), pin_reader.pin())
+                    sess.get("agent"), sess.get("model"), pin_reader.pin(),
+                    model_pin.chosen_model(main_model_file))
             # The item the main session works on now, as a trail
             # (FEAT-0163 / TASK-0691). A failure leaves it out rather than
             # taking the rest of the state with it.

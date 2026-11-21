@@ -18,19 +18,31 @@
 // project-os repos (SNAPSHOT.yaml walk-up); POSTs the raw payload to
 // the sidecar named by `.cockpit/url` when present (full FEAT-0019
 // pipeline); otherwise writes `.cockpit/agent-state.json` atomically.
+//
+// `mainModel` (FEAT-0187) chooses the model of the Claude session in every
+// cockpit terminal: Fable, Opus, or each project's own setting, the default.
+// The choice is written to one file in the app's instrument folder
+// (agent-instrument.ts, `writeMainModel`), which the shells and the sidecars
+// read; nothing is written under ~/.claude.
 
 import { app, ipcMain } from 'electron';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { configureCodexExternalHooks } from './codex-external-hooks';
+import { MAIN_MODELS, type MainModel, writeMainModel } from './agent-instrument';
 
 export interface AppSettings {
   externalHook: boolean;
   externalCodexHook: boolean;
+  mainModel: MainModel;
 }
 
-const DEFAULTS: AppSettings = { externalHook: false, externalCodexHook: false };
+const DEFAULTS: AppSettings = { externalHook: false, externalCodexHook: false, mainModel: 'project' };
+
+function isMainModel(value: unknown): value is MainModel {
+  return typeof value === 'string' && (MAIN_MODELS as readonly string[]).includes(value);
+}
 
 const HOOK_EVENTS = [
   'UserPromptSubmit', 'PostToolUse', 'PermissionRequest',
@@ -60,6 +72,8 @@ function loadSettings(): void {
     const raw = JSON.parse(fs.readFileSync(settingsPath(), 'utf-8'));
     if (raw && typeof raw === 'object') {
       settings = { ...DEFAULTS, ...(raw as Partial<AppSettings>) };
+      // A value this build does not know, or none, is the default.
+      if (!isMainModel(settings.mainModel)) settings.mainModel = DEFAULTS.mainModel;
     }
   } catch { /* first run */ }
 }
@@ -316,6 +330,10 @@ export function registerSettingsIpc(): void {
     const res = setCodexHook(true);
     if (!res.ok) console.error('[app-settings] Codex hook refresh failed:', res.error);
   }
+  // The shells and the sidecars read the chosen model from its file; make it
+  // agree with the stored setting at every launch.
+  const model = writeMainModel(settings.mainModel);
+  if (!model.ok) console.error('[app-settings] main-model write failed:', model.error);
 
   ipcMain.handle('settings:get', () => getSettings());
 
@@ -337,6 +355,18 @@ export function registerSettingsIpc(): void {
           const res = setCodexHook(want);
           if (!res.ok) return { ok: false, error: res.error, settings: getSettings() };
           settings.externalCodexHook = want;
+          persistSettings();
+        }
+      }
+      if (patch && typeof patch === 'object' && 'mainModel' in patch) {
+        const want = patch.mainModel;
+        if (!isMainModel(want)) {
+          return { ok: false, error: `Unknown model choice: ${String(want)}`, settings: getSettings() };
+        }
+        const res = writeMainModel(want);
+        if (!res.ok) return { ok: false, error: res.error, settings: getSettings() };
+        if (want !== settings.mainModel) {
+          settings.mainModel = want;
           persistSettings();
         }
       }

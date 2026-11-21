@@ -27,6 +27,12 @@
 //                                      rewritten whenever the sidecar
 //                                      (re)spawns, so the scripts and the
 //                                      plugin always hit the live port.
+//   instrument/main-model              the model the cockpit's settings
+//                                      chose for Claude (FEAT-0187): fable,
+//                                      opus, or empty for each project's
+//                                      own setting. Every shell reads it
+//                                      before each command; the sidecar
+//                                      reads it for the strip's warning.
 //
 // An earlier version also wrote claude-settings.json, hook-forward.sh and
 // statusline.sh here. They are no longer written, and deliberately not
@@ -80,6 +86,46 @@ export function existingInstrumentDir(workspaceId: string): string | null {
     return fs.statSync(dir).isDirectory() ? dir : null;
   } catch {
     return null;
+  }
+}
+
+/** The choices of the cockpit's main-model setting (FEAT-0187). `project`,
+ *  the default, leaves the model to each project's own setting. */
+export type MainModel = 'project' | 'fable' | 'opus';
+export const MAIN_MODELS: readonly MainModel[] = ['project', 'fable', 'opus'];
+
+/** The file that carries the chosen model to every cockpit shell and to each
+ *  sidecar (FEAT-0187, feature note answer 1). One file for all projects. */
+export function mainModelFile(): string {
+  return path.join(instrumentRoot(), 'main-model');
+}
+
+/** The environment a sidecar is started with so it can read the chosen
+ *  model; empty when instrumentation is switched off. */
+export function mainModelEnv(): Record<string, string> {
+  return instrumentationDisabled() ? {} : { COCKPIT_MAIN_MODEL_FILE: mainModelFile() };
+}
+
+/**
+ * Write the chosen model to the file the shells and the sidecars read:
+ * `fable` or `opus` on one line, or an empty file for each project's own
+ * setting. With that default and no file yet, nothing is written. The text
+ * goes to a file beside it first and is renamed into place, so a shell
+ * reading before its next command never sees half a file.
+ */
+export function writeMainModel(model: MainModel): { ok: boolean; error?: string } {
+  if (instrumentationDisabled()) return { ok: true };
+  try {
+    const file = mainModelFile();
+    const content = model === 'project' ? '' : `${model}\n`;
+    if (!content && !fs.existsSync(file)) return { ok: true };
+    fs.mkdirSync(instrumentRoot(), { recursive: true });
+    const temporary = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, content, 'utf-8');
+    fs.renameSync(temporary, file);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err) };
   }
 }
 
@@ -158,6 +204,46 @@ exec codex --no-alt-screen ${codexHookArgs()} "$@"
 `;
 }
 
+/**
+ * The shell text that hands the chosen model to Claude (FEAT-0187). A
+ * function reads the file before every command (zsh's preexec) and before
+ * every prompt (precmd), so a terminal that is already open follows a change
+ * of the setting; it also runs once when the shell starts. It exports
+ * ANTHROPIC_MODEL with a marker, COCKPIT_ANTHROPIC_MODEL, holding the same
+ * value. A value without that marker, or one that differs from it, is the
+ * person's own and is never touched. Only shell builtins run, no subprocess.
+ * Registering checks the hook lists, so sourcing the zshrc twice adds it once.
+ */
+function mainModelBlock(): string {
+  const file = shellQuotePath(mainModelFile());
+  return `  # Claude's model, as the cockpit's settings chose it (FEAT-0187): fable,
+  # opus, or nothing for each project's own setting. Read again before every
+  # command, so this terminal follows a change. An ANTHROPIC_MODEL you set
+  # yourself has no matching marker and is never touched.
+  _cockpit_main_model() {
+    emulate -L zsh
+    [[ -n \${COCKPIT_NO_INSTRUMENT-} ]] && return 0
+    if [[ -n \${ANTHROPIC_MODEL+set} && $ANTHROPIC_MODEL != "\${COCKPIT_ANTHROPIC_MODEL-}" ]]; then
+      unset COCKPIT_ANTHROPIC_MODEL
+      return 0
+    fi
+    local chosen=
+    [[ -f ${file} && -r ${file} ]] && { IFS= read -r chosen < ${file} } 2>/dev/null
+    case $chosen in
+      fable|opus) export ANTHROPIC_MODEL=$chosen COCKPIT_ANTHROPIC_MODEL=$chosen ;;
+      *) unset ANTHROPIC_MODEL COCKPIT_ANTHROPIC_MODEL ;;
+    esac
+    return 0
+  }
+  () {
+    emulate -L zsh
+    (( \${preexec_functions[(Ie)_cockpit_main_model]} )) || preexec_functions+=(_cockpit_main_model)
+    (( \${precmd_functions[(Ie)_cockpit_main_model]} )) || precmd_functions+=(_cockpit_main_model)
+  }
+  _cockpit_main_model
+`;
+}
+
 function zshrc(dir: string, pluginDir: string | undefined): string {
   const plugin = pluginDir ? shellQuotePath(pluginDir) : '';
   // Appended, never assigned: a value you set in your zshrc, or that an
@@ -174,7 +260,8 @@ function zshrc(dir: string, pluginDir: string | undefined): string {
   return `# project-os-cockpit instrumented shell (FEAT-0019, FEAT-0156).
 # Sources your real zsh config first; the only additions are the cockpit
 # plugin on CLAUDE_CODE_PLUGIN_DIRS, Claude's Code Mode switched on unless
-# you set it, and the codex wrapper function below.
+# you set it, the model the cockpit's settings chose for Claude, and the
+# codex wrapper function below.
 # Disable with COCKPIT_NO_INSTRUMENT=1.
 [ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc"
 if [ -z "$COCKPIT_NO_INSTRUMENT" ]; then
@@ -185,7 +272,7 @@ ${loadPlugin}  # Claude starts in Code Mode, one script making several tool call
   if [ -z "\${CLAUDE_CODE_EXPERIMENTAL_CODE_MODE+set}" ]; then
     export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 COCKPIT_CODE_MODE_DEFAULT=1
   fi
-  # If your zshrc aliases codex (ISS-0002): the name below is QUOTED
+${mainModelBlock()}  # If your zshrc aliases codex (ISS-0002): the name below is QUOTED
   # because zsh alias-expands unquoted names while parsing this block —
   # before the unalias ever runs — which is a parse error; and the
   # unalias is still required because zsh resolves aliases before

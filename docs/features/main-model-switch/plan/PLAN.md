@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Plan: one cockpit setting chooses Fable or Opus in front"
-status: draft
+status: active
 owner: user:edwin
 created: 2026-11-21
 updated: 2026-11-21

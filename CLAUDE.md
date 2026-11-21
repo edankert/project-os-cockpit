@@ -56,16 +56,21 @@ These files contain detailed rules. Read them when performing the related operat
 
 ## Model routing (who does what)
 
-The main session runs on Fable (`model` in `.claude/settings.json`). Edwin chose this on 2026-11-20: Fable is the model he talks to in every cockpit terminal (FEAT-0186). It talks to Edwin, scopes the work, writes or checks the note that describes it, and judges the result. **It does not carry out long runs itself.** A run you expect to take more than about ten tool calls goes to a sub-agent whose file under `.claude/agents/` pins its model:
+The main session runs on Fable unless Edwin switches it to Opus. Fable is this repository's pin (`model` in `.claude/settings.json`). Edwin chose it on 2026-11-20 as the model he talks to in every cockpit terminal (FEAT-0186). Since 2026-11-21 one cockpit setting can start the Claude session of every cockpit terminal on Opus instead, and then no Fable is used at all (FEAT-0187). Whichever model it is, the main session talks to Edwin, scopes the work, writes or checks the note that describes it, and judges the result. **It does not carry out long runs itself.** A run you expect to take more than about ten tool calls goes to a sub-agent. The model a sub-agent runs on depends on the model of the main session:
 
-| Work | Agent | Model |
-|---|---|---|
-| Implementing a task that has a note: code, tests, the test run | `implementer` | Opus 5.5 |
-| Close-out: statuses, change note, register row, validator, commit | `closer` | Sonnet 5.5 |
-| Reading many notes or files to answer one question | `scout` | Sonnet 5.5 |
-| Preflight for a multi-item scaffold or an ambiguous ask | `planner` | Opus 5.5 |
-| Review of a feature reaching done | `independent-reviewer` | Opus 5.5 |
+| Work | Agent | Fable is the main session | Opus is the main session |
+|---|---|---|---|
+| Implementing a task that has a note: code, tests, the test run | `implementer` | Opus 5.5 | Sonnet 5.5 |
+| Close-out: statuses, change note, register row, validator, commit | `closer` | Sonnet 5.5 | Sonnet 5.5 |
+| Reading many notes or files to answer one question | `scout` | Sonnet 5.5 | Sonnet 5.5 |
+| Preflight for a multi-item scaffold or an ambiguous ask | `planner` | Opus 5.5 | Opus 5.5 |
+| Review of a feature reaching done | `independent-reviewer` | Opus 5.5 | Opus 5.5 |
 
+**How to switch.** In the cockpit app, open the settings and set "Claude's model in cockpit terminals" to Fable, to Opus, or to "Each project's own setting". The last is the default and leaves this repository on its Fable pin. The next Claude session started in any cockpit terminal runs the chosen model, also in a terminal that was already open. A session that is running keeps its model, and so does a resumed one. The setting works by exporting `ANTHROPIC_MODEL` in the terminal's shell, which Claude Code ranks above a repository's pin. An `ANTHROPIC_MODEL` you set yourself is kept, and a terminal outside the cockpit is not affected.
+
+**Nobody passes a model on a hand-over.** A hook reads which model the main session runs and gives each sub-agent the model in that column (the third bullet under "Three things hold the routing in place").
+
+- **Hand the programming over, whichever model you are.** In the measurement of 2026-11-21, Opus as the main session handed the programming over by itself in one run of three, and wrote the fix itself in the other two. Told to hand it over, it did in all three.
 - **Write the note first, then hand it over.** The brief is the note's path, one sentence on what the result enables, and what you have already ruled out.
 - **Do it yourself when it is small.** A change of a few calls, a lookup whose target you know, or a step whose next move depends on what you just read stays in the main session. A hand-over costs a brief and a summary, so it only pays for a long run.
 - **Split a bulk read.** When a question covers many items, give each `scout` a group of them and run the groups at the same time.
@@ -74,17 +79,19 @@ The main session runs on Fable (`model` in `.claude/settings.json`). Edwin chose
 
 **Why.** The benchmark of 2026-11-20 ran four set-ups once each on two real tasks ([[REFERENCE-MODEL-ROUTING-BENCHMARK-20261120]]). All four produced correct work. Opus alone cost 1.00, Fable with these sub-agents 1.34, Opus with a Fable advisor 1.56, and Fable doing everything 2.19. In that run Fable handed over only the close-out and kept the programming, which is why the reminder below exists.
 
+**Why the Opus column puts the implementer on Sonnet.** A second measurement on 2026-11-21 ran the larger task six times with Opus as the main session ([[REFERENCE-MODEL-ROUTING-OPUS-IN-FRONT-20261121]]). Told to hand the fix over, a run cost $2.49 with the implementer on Sonnet 5.5 and $2.93 with it on Opus 5.5, against $6.25 with Fable as the main session. The difference between the two implementers is smaller than the 31% margin of a single run. Three of the six Opus runs left one path unfixed, which none of the five earlier set-ups did. So with Opus as the main session, reading the diff that comes back matters more.
+
 **Three things hold the routing in place.** Each is a template hook from project-os (`tools/instructions/HOOKS.md`):
 
 - The per-prompt project-os line names the agents for a task in progress (`model-routing-hint.sh`, HC-008). Follow it unless the prompt clearly says otherwise.
 - After 15 tool calls in one turn of the main session, a line is added to the context saying to hand the rest over, and again at 45 and 75 (`handover-reminder.sh`, HC-013). In Code Mode, which every cockpit terminal uses, a script counts as one call whatever it calls inside (TASK-0834). A sub-agent's own calls are not counted. `PROJECT_OS_HANDOVER_AFTER` in the settings `env` changes the number, and `0` switches it off. No hook can force a hand-over; this is a reminder.
-- An Agent call that passes `model` for an agent whose file pins one is refused (`agent-model-pin.sh`, HC-014). Leave `model` off the call. An agent type with no file here, such as `general-purpose`, may still be given a model.
+- A hook gives each hand-over the model in the table above (`agent-model-pin.sh`, HC-014). It learns the main session's model from the end of the session's transcript, then from `ANTHROPIC_MODEL`, then from the `model` settings. When that model is Opus, it adds `model: sonnet` to a hand-over to the `implementer`. A hand-over that passes any other `model` for one of the five agents is refused, so leave `model` off the call. When the hook cannot tell which model the main session runs, each agent runs on the model its own file pins, which is the Fable column. An agent type with no file here, such as `general-purpose`, may still be given a model.
 
 **Independence is clean context, not model family** ([[project-os-dev#ADR-0013]], QUALITY.md line 49). A session that starts from the notes and the diff alone — never the author's reasoning trace, never the session that authored the work — satisfies the review gate regardless of which model runs it. A human pass also satisfies it and remains the strongest option. There is **no cross-vendor requirement**; the rule that there was one was retired after an experiment refuted its premise.
 
-Watch out on resume: a resumed session keeps the model its transcript was saved with, *regardless* of the `model` pin above. Resuming a session saved on Opus leaves you on Opus, and the project line then shows the wrong-model warning. That is a **routing** surprise, not a review problem. Check with `/model` after resuming, or start a fresh session to get the pinned default. New agent files are also only seen by a session started after they were written.
+Watch out on resume: a resumed session keeps the model its transcript was saved with, *regardless* of the `model` pin above. Resuming a session saved on Opus leaves you on Opus, and the project line then shows the wrong-model warning. That is a **routing** surprise, not a review problem. Check with `/model` after resuming, or start a fresh session to get the pinned default. The cockpit setting does not change a resumed session either. A session on the model the cockpit setting chose draws no wrong-model warning, in the project line or in the strip above the terminal. New agent files are also only seen by a session started after they were written.
 
-Canonical ownership of these files is upstream in `~/Dev/repos/project-os/`: the hooks are hand-written adapter hooks under `tools/adapters/claude-code/hooks/`, and all five agent files are emitted by upstream's `tools/scripts/generate-adapters.py`, where the model constants live. Edit them upstream, not here. The copies here are regenerated, not copied by hand. After every template sync, `sync-project-os.sh` runs this repo's own copy of `tools/scripts/generate-adapters.py`, which rewrites `.claude/agents/` and `.claude/skills/` and adds any template hook that `.claude/settings.json` does not register yet. `python3 tools/scripts/generate-adapters.py --check` reports a generated file that has drifted.
+Canonical ownership of these files is upstream in `~/Dev/repos/project-os/`: the hooks are hand-written adapter hooks under `tools/adapters/claude-code/hooks/`, and all five agent files are emitted by upstream's `tools/scripts/generate-adapters.py`, where the model constants live. The table of models per main session is `ROUTING` in the same script, which writes it to `.claude/project-os-routing.json` for the hook to read. Edit them upstream, not here. The copies here are regenerated, not copied by hand. After every template sync, `sync-project-os.sh` runs this repo's own copy of `tools/scripts/generate-adapters.py`, which rewrites `.claude/agents/` and `.claude/skills/` and adds any template hook that `.claude/settings.json` does not register yet. `python3 tools/scripts/generate-adapters.py --check` reports a generated file that has drifted.
 
 ## When to open a phase — and when not to (ISS-0077)
 

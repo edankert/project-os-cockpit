@@ -253,6 +253,17 @@
           <span class="settings-row-desc">Show Codex activity from terminals outside the cockpit. Adds hooks to your Codex configuration (normally <code>~/.codex/hooks.json</code>), keeps a backup, and removes only cockpit hooks when disabled. Review new hooks with <code>/hooks</code> in Codex. Only acts inside project-os repos.</span>
         </span>
       </label>
+      <div class="settings-row is-select">
+        <span class="settings-row-main">
+          <label class="settings-row-label" for="setting-main-model">Claude's model in cockpit terminals</label>
+          <select id="setting-main-model" class="settings-select">
+            <option value="project">Each project's own setting</option>
+            <option value="fable">Fable</option>
+            <option value="opus">Opus</option>
+          </select>
+          <span class="settings-row-desc">The next Claude session in every cockpit terminal starts on this model, also in a terminal that is already open. An <code>ANTHROPIC_MODEL</code> you set yourself is kept.</span>
+        </span>
+      </div>
       <p id="settings-status" class="settings-status" hidden></p>
     </div>
 

@@ -29,7 +29,7 @@ import { getPortPromise } from 'portfinder';
 
 import { getWorkspace, markOpened } from './workspaces';
 import { subscribeAgentFocus, unsubscribeAgentFocus } from './agent-focus';
-import { setSidecarUrl } from './agent-instrument';
+import { mainModelEnv, setSidecarUrl } from './agent-instrument';
 import { refreshNeedsElsewhere } from './needs-elsewhere';
 import { unwatchApprovals, watchApprovals } from './approvals';
 import type {
@@ -267,6 +267,9 @@ async function spawnSidecar(
           ...process.env,
           COCKPIT_DESKTOP: '1',
           PYTHONUNBUFFERED: '1',
+          // Where the model the cockpit's settings chose is written, so the
+          // strip shows no wrong-model warning for it (FEAT-0187).
+          ...mainModelEnv(),
         },
         stdio: ['pipe', 'pipe', 'pipe'],
       },

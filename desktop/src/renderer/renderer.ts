@@ -186,8 +186,8 @@ interface CockpitApi {
     onUrl: (cb: (url: string) => void) => () => void;
   };
   settings: {
-    get: () => Promise<{ externalHook: boolean; externalCodexHook: boolean }>;
-    set: (patch: Record<string, unknown>) => Promise<{ ok: boolean; error?: string; settings: { externalHook: boolean; externalCodexHook: boolean } }>;
+    get: () => Promise<{ externalHook: boolean; externalCodexHook: boolean; mainModel?: string }>;
+    set: (patch: Record<string, unknown>) => Promise<{ ok: boolean; error?: string; settings: { externalHook: boolean; externalCodexHook: boolean; mainModel?: string } }>;
   };
   dispatch: {
     execute: (workspaceId: string, item: unknown) => Promise<{ queued: boolean; delivered?: string; delivery?: Delivery; warning?: string; error?: string }>;
@@ -21126,6 +21126,7 @@ const settingsBtn = $<HTMLButtonElement>('#settings-toggle');
 const settingsPopover = $<HTMLDivElement>('#settings-popover');
 const settingExternalHook = $<HTMLInputElement>('#setting-external-hook');
 const settingExternalCodexHook = $<HTMLInputElement>('#setting-external-codex-hook');
+const settingMainModel = $<HTMLSelectElement>('#setting-main-model');
 const settingsStatus = $<HTMLParagraphElement>('#settings-status');
 
 function settingsFeedback(text: string, isError = false): void {
@@ -21139,6 +21140,7 @@ async function openSettingsPopover(): Promise<void> {
     const s = await cockpitApi.settings.get();
     settingExternalHook.checked = s.externalHook === true;
     settingExternalCodexHook.checked = s.externalCodexHook === true;
+    settingMainModel.value = s.mainModel ?? 'project';
   } catch { /* leave unchecked */ }
   settingsFeedback('');
   const rect = settingsBtn.getBoundingClientRect();
@@ -21195,6 +21197,24 @@ settingExternalCodexHook.addEventListener('change', () => {
     settingExternalCodexHook.checked = !want;
     settingsFeedback('Could not update Codex setting. Try again.', true);
   }).finally(() => { settingExternalCodexHook.disabled = false; });
+});
+
+// The model of the Claude session in every cockpit terminal (FEAT-0187).
+const MAIN_MODEL_FEEDBACK: Record<string, string> = {
+  project: 'Claude sessions started from now on use each project\'s own model.',
+  fable: 'Claude sessions started from now on run Fable. A resumed session keeps the model it was saved with.',
+  opus: 'Claude sessions started from now on run Opus. A resumed session keeps the model it was saved with.',
+};
+
+settingMainModel.addEventListener('change', () => {
+  const want = settingMainModel.value;
+  settingMainModel.disabled = true;
+  void cockpitApi.settings.set({ mainModel: want }).then((res) => {
+    settingMainModel.value = res.settings.mainModel ?? 'project';
+    settingsFeedback(res.ok ? MAIN_MODEL_FEEDBACK[want] ?? '' : res.error || 'Failed to update the model setting', !res.ok);
+  }).catch(() => {
+    settingsFeedback('Could not update the model setting. Try again.', true);
+  }).finally(() => { settingMainModel.disabled = false; });
 });
 
 

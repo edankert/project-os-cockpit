@@ -63,7 +63,7 @@ function load(workspace, { others = [], focus = { subscribeAgentFocus() {}, unsu
       if (name === 'portfinder') return requireFromDesktop('portfinder');
       if (name === './workspaces') return { getWorkspace: (id) => byId.get(id) ?? workspace, markOpened: async (id) => { opened.push(id); } };
       if (name === './agent-focus') return focus;
-      if (name === './agent-instrument') return { setSidecarUrl() {} };
+      if (name === './agent-instrument') return { setSidecarUrl() {}, mainModelEnv: () => ({}) };
       if (name === './needs-elsewhere') return { refreshNeedsElsewhere() {} };
       if (name === './approvals') return { watchApprovals() {}, unwatchApprovals() {} };
       throw new Error(`unexpected import ${name}`);
