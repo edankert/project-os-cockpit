@@ -205,6 +205,16 @@ test('an ANTHROPIC_MODEL from the person\'s zshrc is kept, and so is one typed a
   } finally {
     box.done();
   }
+  // An empty value is still a value the person set: with no marker beside it, it is kept.
+  box = sandbox('export ANTHROPIC_MODEL=\n');
+  try {
+    const app = start(box.state);
+    app.set({ mainModel: 'opus' });
+    const instrument = app.instrument.ensureInstrumentation('ws');
+    assert.match(zsh(instrument, box.home, SHOW).out, /^model= marker=unset type=scalar-export$/m, 'an empty value the person exported is kept');
+  } finally {
+    box.done();
+  }
 });
 
 test('a shell that is already open follows a change of the setting at its next command', { skip: !hasZsh }, async () => {

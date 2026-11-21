@@ -18,14 +18,15 @@ requirements: []
 tasks:
   - "[[TASK-0836-The-Sub-Agents-Models-Follow-The-Model-Of-The-Main-Session]]"
   - "[[TASK-0837-A-Cockpit-Setting-Starts-Claude-Sessions-On-Fable-Or-On-Opus]]"
+  - "[[TASK-0839-FEAT-0187-Review-Round-1-Fixes]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
 design: ""
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
-review_round: ""
+reviewed_by: ["model:claude-opus-5-5 (independent-reviewer, round 1, A)", "model:claude-opus-5-5 (independent-reviewer, round 1, B)"]
+review_date: 2026-11-21
+review_verdict: approved
+review_round: 1
 related:
   - "[[REFERENCE-MODEL-ROUTING-OPUS-IN-FRONT-20261121]]"
   - "[[FEAT-0185-Claude-Sessions-In-Cockpit-Terminals-Start-In-Code-Mode]]"
@@ -126,7 +127,56 @@ Out of scope:
 
 ## Verification
 
-Not run yet. Each task names its test notes: [[TST-0119-The-Pin-Hook-Gives-Each-Sub-Agent-The-Model-The-Routing-Table-Names|TST-0119]] and [[TST-0120-The-Wrong-Model-Warning-Stays-Quiet-For-A-Model-Chosen-For-The-Terminal|TST-0120]] for TASK-0836, [[TST-0121-The-Main-Model-Setting-Reaches-The-Shell-Of-Every-Cockpit-Terminal|TST-0121]] and [[TST-0122-The-Strip-Above-The-Terminal-Agrees-With-The-Plugin-On-The-Chosen-Model|TST-0122]] for TASK-0837, and the walked check [[TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus|TST-0123]] for the feature.
+Last full runs, 2026-11-21, after the review fixes of TASK-0839, each in the foreground:
+
+- The full Python suite, `.venv/bin/pytest -q`: 2783 passed, 17 skipped. Plain `python3 -m pytest` does not work on this machine, because pytest is installed only in `.venv`.
+- The desktop suite, `cd desktop && npm run build && COCKPIT_DESKTOP_PYTHON=<repo>/.venv/bin/python node --test-timeout 20000 --test tests/*.test.mjs`: 551 tests, 551 pass, 0 fail.
+- The hand-over hooks, `bash tools/scripts/test-handover.sh`: 98 assertions, 0 failures.
+- The plugin's tests, `command claude plugin test tools/adapters/claude-code/plugin`: 40 pass, 0 fail.
+- `python3 tools/scripts/generate-adapters.py --check`: all 77 artifacts current.
+- One live check with the committed hook and table, outside the cockpit: `claude -p` with `ANTHROPIC_MODEL=opus` used Opus 5.5 and Sonnet 5.5 for a hand-over to a stand-in `implementer`; with `fable` it used Fable 5.2 and Opus 5.5.
+
+Not verified by anyone: the settings row in the running app, and a real session in a cockpit terminal after switching. That is the walk TST-0123.
+
+Each task names its test notes: [[TST-0119-The-Pin-Hook-Gives-Each-Sub-Agent-The-Model-The-Routing-Table-Names|TST-0119]] and [[TST-0120-The-Wrong-Model-Warning-Stays-Quiet-For-A-Model-Chosen-For-The-Terminal|TST-0120]] for TASK-0836, [[TST-0121-The-Main-Model-Setting-Reaches-The-Shell-Of-Every-Cockpit-Terminal|TST-0121]] and [[TST-0122-The-Strip-Above-The-Terminal-Agrees-With-The-Plugin-On-The-Chosen-Model|TST-0122]] for TASK-0837, and the walked check [[TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus|TST-0123]] for the feature.
+
+## Review
+
+Round 1, 2026-11-21. Two reviewers in clean contexts, both Opus 5.5, worked from one packet covering the commits `74246d9c` and `a4592501`. The packet's diff was 2,046 lines, over the 1,500 the playbook warns at; the size was accepted and the review was not split. Both returned **approved** and refuted no claim, so there is no round two.
+
+Between them they removed five guards, and a test caught each: the sub-agent check in `agent-model-pin.py` (2 failures in `test-handover.sh`, both reviewers), the `preexec` registration in the generated zshrc (2 failures), the check that keeps the person's own model (1 failure, both reviewers), the chosen-model check in the plugin's `register.ts` (39 pass, 1 fail) and the same check in `model_pin.py` (2 failed, 9 passed).
+
+| # | Claim | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Set to Opus, a session in a terminal that was already open runs Opus 5.5, and neither the project line nor the strip shows a wrong-model warning. | holds for each mechanism; not checked live | The shell: without the `preexec` registration, "a shell that is already open follows a change of the setting at its next command" fails. The project line and the strip: removing either chosen-model check fails its tests. That Opus 5.5 really runs needs the walk TST-0123. |
+| 2 | In that session a hand-over to the `implementer` with no `model` runs on Sonnet 5.5, and main's card shows its cost under Sonnet. | the rewrite holds; the card is not checked | `test-handover.sh` asserts "implementer with no model is allowed with updatedInput = the call + model sonnet", also for a Code Mode call. Reviewer B confirmed that real transcripts carry the record the hook reads. The card needs the walk. |
+| 3 | The `closer` and `scout` run on Sonnet 5.5, the `planner` and `independent-reviewer` on Opus 5.5, unchanged. | holds | The table's Opus row differs from the Fable row only in `implementer`. The `closer` and `planner` had cases of their own; `scout` and `independent-reviewer` had none (see below). |
+| 4 | Set to Fable, the implementer runs on Opus 5.5 and no hand-over is rewritten. | holds | "route, Fable main: implementer with no model is not rewritten" passes. |
+| 5 | With the default the shell exports no `ANTHROPIC_MODEL`. | holds | An empty or missing file reaches the `unset` branch; the main-model tests pass. |
+| 6 | An `ANTHROPIC_MODEL` the person set is kept, whatever the setting says. | holds, with two exceptions | Removing the guard fails 1 test. The exceptions: a value equal to the cockpit's choice, and an empty value (see below). |
+| 7 | The table's model is allowed; another is refused, and the message names the model that applies. | holds | The allow and deny cases pass; the denial reads "gives it claude-sonnet-5-5 for this main session (the file's pin is claude-opus-5-5)". |
+| 8 | A sub-agent's hand-over, and one where the main model is unknown, is neither rewritten nor refused for that reason. | holds | Removing the `agent_id` check fails 2 assertions. "none of them gives a model, so nothing changes" passes. |
+| 9 | `generate-adapters.py --check` reports the table as current, and as drifted after a hand edit. | holds | "all 77 artifacts current"; the stale-table test passes. |
+| 10 | `CLAUDE.md` has a column per main model and says how to switch; the register has the setting. | holds | Both reviewers read the table, the "How to switch" paragraph and the three register rows. |
+| S1 | Scope, upstream: the table, the hook, the warning rule, HOOKS.md, ADAPTER.md, the tests. | holds; ADAPTER.md not read | Neither reviewer read the ADAPTER.md part of the diff. |
+| S2 | Scope, fleet: the sync here and in seven repositories; nothing pushed. | holds for the sync; "nothing pushed" not checked | Reviewer A found template commit 9589806 and the table in this repository and seven others. |
+| S3 | Scope, here: the setting, the generated shell, the strip's warning. | holds | Read in `app-settings.ts`, `index.html`, `renderer.ts` and `sidecar.ts`; covered by the tests above. |
+| T119–T122 | Each of TST-0119, TST-0120, TST-0121 and TST-0122 fails when its behaviour is broken. | holds | One guard removal or more per test note, listed above. |
+| T123 | TST-0123 fails when its behaviour is broken. | not checked | A manual check that has not been walked. |
+
+What was done with what they noticed (TASK-0839):
+
+1. **The full test run was missing from this note.** Both said so. The runs were recorded in the two change notes only. "Verification" above now has them, run again after the fixes below.
+2. **An empty value the person set was replaced.** Reviewer A noticed it. A person who exports `ANTHROPIC_MODEL` as an empty value had it overwritten, because an unset marker also reads as empty. Fixed: the shell function checks that the marker is set before it compares. The test has a case for it and fails with the old comparison.
+3. **A value equal to the cockpit's choice cannot be told from the cockpit's own.** Both noticed it. Not changed: the shell has nothing else to tell them apart by. The change note and the register now state it.
+4. **The strip stays quiet for a session on the chosen model that was started outside the cockpit.** Both noticed it. Not changed: the sidecar does not see a session's environment, which is also why it may warn about a model the person exported. The change note and the register now state it.
+5. **`scout` and `independent-reviewer` had no test case of their own under an Opus main session.** Reviewer B noticed it. Two cases added in project-os (commit 26bcede) and synced here; `test-handover.sh` has 98 assertions.
+6. **The hook answers "allow" when it adds a model, which also skips the permission question for that hand-over.** Reviewer B asked whether that is intended. It is; HC-014 in `tools/instructions/HOOKS.md` now says so (same commit).
+7. **The packet names `python3 -m pytest -q` as this repository's suite**, which fails here. Not changed: that line comes from `review-packet.py`, which is the template's. "Verification" above names the command that works.
+
+The seven fleet repositories stay on template commit 9589806. Commit 26bcede changes no behaviour of the hook, so it reaches them with the next template sync.
+
+Reviewer A created and deleted one backup file outside its scratch folder, `/tmp/ai.bak`. Neither reviewer changed a file in the repository.
 
 ## Impact analysis
 
@@ -176,8 +226,7 @@ These three questions came from reading the code against the design. None change
 
 ## Next actions
 
-State on 2026-11-21: both tasks are done and committed here. The feature stays at `doing` for the three things below.
+State on 2026-11-21: the three tasks are done and committed here, and the independent review is approved (see "Review"). The feature stays at `doing` for the two things below.
 
-1. **The independent review** of this feature, by two reviewers from a clean context.
-2. **Edwin's walk**, [[TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus|TST-0123]]: switch the setting to Opus in the running cockpit, start a Claude session in a cockpit terminal, and see the implementer run on Sonnet; then switch back. The cockpit app shows the new settings row after its next start, and a terminal opened before that needs one new shell. [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]] and TST-0094 are reopened with it, because the generated shell changed.
-3. **Five fleet repositories** do not have the table of models, because they refuse every commit ([[RISK-0022-Five-Fleet-Repositories-Do-Not-Get-The-Routing-Table-Until-Their-Validators-Pass|RISK-0022]], and TASK-0832 in FEAT-0186). There each sub-agent runs on the model its file pins.
+1. **Edwin's walk**, [[TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus|TST-0123]]: switch the setting to Opus in the running cockpit, start a Claude session in a cockpit terminal, and see the implementer run on Sonnet; then switch back. The cockpit app shows the new settings row after its next start, and a terminal opened before that needs one new shell. [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]] and TST-0094 are reopened with it, because the generated shell changed.
+2. **Five fleet repositories** do not have the table of models, because they refuse every commit ([[RISK-0022-Five-Fleet-Repositories-Do-Not-Get-The-Routing-Table-Until-Their-Validators-Pass|RISK-0022]], and TASK-0832 in FEAT-0186). There each sub-agent runs on the model its file pins.

@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 838
+  TASK: 839
   TST: 123
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -156,7 +156,7 @@ items:
       status: doing
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
-      tasks: [TASK-0836, TASK-0837]
+      tasks: [TASK-0836, TASK-0837, TASK-0839]
       note: "SCAFFOLDED 2026-11-21. Edwin, card fb04d84b5625 on TASK-0835: 'Build the switch; with Opus in front the implementer runs on Sonnet 5.5'. A new feature, not more FEAT-0186 tasks, because FEAT-0186's review is approved and this adds capability. Upstream first (TASK-0836), then this repository (TASK-0837)."
     FEAT-0186:
       file: "docs/features/fable-in-front/FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs.md"
@@ -1195,6 +1195,11 @@ items:
       file: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0839:
+      file: docs/features/main-model-switch/plan/tasks/TASK-0839-FEAT-0187-Review-Round-1-Fixes.md
+      status: done
+      parent: FEAT-0187
+      phase: "[[PHASE-046]]"
     TASK-0838:
       file: docs/features/session-band/plan/tasks/TASK-0838-The-Project-Line-Test-For-Another-Plugins-Segment-Passes-Again.md
       status: done
@@ -3621,7 +3626,7 @@ items:
       owner: user:edwin
       goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
       features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159", "FEAT-0162", "FEAT-0163", "FEAT-0185", "FEAT-0186", "FEAT-0187"]
-      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701, TASK-0752, TASK-0824, TASK-0828, TASK-0829, TASK-0830, TASK-0831, TASK-0832, TASK-0833, TASK-0834, TASK-0835, TASK-0836, TASK-0837, TASK-0838]
+      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701, TASK-0752, TASK-0824, TASK-0828, TASK-0829, TASK-0830, TASK-0831, TASK-0832, TASK-0833, TASK-0834, TASK-0835, TASK-0836, TASK-0837, TASK-0838, TASK-0839]
       note: "OPENED 2026-10-08 as PLANNED on Edwin's 'Plan the implementation in a new phase', after Claude Code mods shipped in v2.1.287 (installed 2.1.292) and the 2026-09-04 function-hooks review came due. Four features at backlog, feature notes only (feature-scaffold short path): FEAT-0156 plugin and telemetry first, then FEAT-0157 band and commands and FEAT-0158 submitted dispatch in either order, FEAT-0159 answerable approvals last and blocked on ISS-0301's secret. Risk notes are filed when the phase starts; the scan's findings are in the note. Leg 5 (porting project-os gates to a mod) and leg 6 (project-os as a plugin marketplace) are OUT: both are upstream-owned and recorded as follow-ups for project-os. Not active, no focus set; note writes need none (HC-001 exempts docs/)."
     PHASE-045:
       file: "docs/phases/PHASE-045-The-Cockpit-In-Layers.md"
@@ -4746,8 +4751,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 186
     features_done: 146
-    tasks_total: 830
-    tasks_done: 783
+    tasks_total: 831
+    tasks_done: 784
     tests_total: 57
     tests_passing: 0
     test_cases_total: 182

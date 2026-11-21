@@ -211,6 +211,8 @@ check "route, Opus main: implementer with no model is allowed with updatedInput 
 check "route, Opus main: the rewrite says why" grep -qF "the main session runs claude-opus-5-5, so 'implementer' runs claude-sonnet-5-5" <<<"$out"
 out="$(hand closer - "$(via "$T/opus.jsonl")")"; check "route, Opus main: closer with no model is not rewritten" test -z "$out"
 out="$(hand planner - "$(via "$T/opus.jsonl")")"; check "route, Opus main: planner with no model is not rewritten" test -z "$out"
+out="$(hand scout - "$(via "$T/opus.jsonl")")"; check "route, Opus main: scout with no model is not rewritten" test -z "$out"
+out="$(hand independent-reviewer - "$(via "$T/opus.jsonl")")"; check "route, Opus main: independent-reviewer with no model is not rewritten" test -z "$out"
 out="$(hand implementer sonnet "$(via "$T/opus.jsonl")")"; check "route, Opus main: implementer passing sonnet (the table's model) is allowed" test -z "$out"
 out="$(hand implementer claude-sonnet-5-5 "$(via "$T/opus.jsonl")")"; check "route, Opus main: implementer passing claude-sonnet-5-5 is allowed" test -z "$out"
 out="$(hand implementer opus "$(via "$T/opus.jsonl")")"

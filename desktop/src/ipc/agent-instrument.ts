@@ -210,7 +210,7 @@ exec codex --no-alt-screen ${codexHookArgs()} "$@"
  * every prompt (precmd), so a terminal that is already open follows a change
  * of the setting; it also runs once when the shell starts. It exports
  * ANTHROPIC_MODEL with a marker, COCKPIT_ANTHROPIC_MODEL, holding the same
- * value. A value without that marker, or one that differs from it, is the
+ * value. A value with no marker set (an empty value too), or one that differs from it, is the
  * person's own and is never touched. Only shell builtins run, no subprocess.
  * Registering checks the hook lists, so sourcing the zshrc twice adds it once.
  */
@@ -223,7 +223,7 @@ function mainModelBlock(): string {
   _cockpit_main_model() {
     emulate -L zsh
     [[ -n \${COCKPIT_NO_INSTRUMENT-} ]] && return 0
-    if [[ -n \${ANTHROPIC_MODEL+set} && $ANTHROPIC_MODEL != "\${COCKPIT_ANTHROPIC_MODEL-}" ]]; then
+    if [[ -n \${ANTHROPIC_MODEL+set} && ( -z \${COCKPIT_ANTHROPIC_MODEL+set} || $ANTHROPIC_MODEL != "$COCKPIT_ANTHROPIC_MODEL" ) ]]; then
       unset COCKPIT_ANTHROPIC_MODEL
       return 0
     fi
