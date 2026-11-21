@@ -3,11 +3,11 @@ type: "[[task]]"
 id: TASK-0835
 aliases: ["TASK-0835"]
 title: "The large benchmark task runs three times with Opus in front, to choose the implementer for that mode"
-status: doing
+status: done
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-21
-updated: 2026-11-21
+updated: "2026-11-21"
 source: ["[[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs]]"]
 parent: "[[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs]]"
 effort: ""
@@ -52,11 +52,11 @@ The measurement is recorded in [[REFERENCE-MODEL-ROUTING-OPUS-IN-FRONT-20261121]
 
 The main session checked the figures on 2026-11-21: it priced all six transcripts again with the first run's `analyze.py` and got the same totals and the same split per sub-agent, and it counted the recorded effort per sub-agent in round two. The six branches `bench/routing-F-t1`, `G`, `H`, `F2`, `G2` and `H2` are kept; the worktrees are gone and no `routebench` tmux server runs.
 
-**Status.** The work is finished. Like TASK-0833, this task's result is a note, so no test is linked, and the verification gate asks a person before the status becomes `done`. Edwin's approval for TASK-0833 does not cover this task.
+**Status.** Done on 2026-11-21. The result of this task is a note, so no test is linked. The verification gate asks a person before such a task becomes `done`, and Edwin approved it on card c045fad58120 (Decision record below).
 
 ## Next Actions
 
-Hand-over written 2026-11-21.
+Settled 2026-11-21: Edwin accepted on card c045fad58120, the task is `done` and `focus.task` is cleared. One thing is still open and it is not part of this task: card fb04d84b5625 asks Edwin what to build from the result. The hand-over below is kept as the record of the moment the session stopped.
 
 - **What was done.** Everything in the Definition of Done and the Steps, in two rounds. The result is in the Outcome above and in the reference note.
 - **What is next.** Two cards wait for Edwin in the cockpit's bar, both on this note. One asks whether this task may be marked `done` with no test linked. The other asks what to build from the result. If he approves the first, set `status: done` here and clear `focus.task` in `SNAPSHOT.yaml`. What he chooses on the second becomes its own task under [[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs|FEAT-0186]]; nothing is built before that.
@@ -70,3 +70,13 @@ The main session checks the figures before anything is reported to Edwin: it pri
 **Round two, 2026-11-21.** In round one only run F started its implementer; in G and H the Opus main session wrote the fix itself, so the Sonnet and the medium-effort implementer never ran. Round two repeats the three runs (F2, G2, H2) with one sentence added to the prompt that tells the session to hand the code change and its tests to the `implementer`. That makes the three runs differ in the implementer alone. Round one stays in the note as its own finding: with this routing text, Opus in front handed the programming over in one run of three.
 
 Nothing in this task changes the cockpit or the template. The switch and the per-orchestrator table of sub-agent models are a later task, written once the result is known.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-21 (user:edwin)
+> TASK-0835, the Opus-in-front measurement, is finished. May it be marked done although no test is linked?
+> → Accept — option 1: Mark it done: its result is a note, so no test applies (proposed)
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-11-21 (user:edwin)
+> What should be built from the Opus-in-front measurement?
+> → Accept — option 1: Build the switch; with Opus in front the implementer runs on Sonnet 5.5 (proposed)
