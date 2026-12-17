@@ -72,7 +72,7 @@ counters:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
   FEAT: 187
-  ISS: 332
+  ISS: 333
   PHASE: 48
   REQ: 72
   RISK: 22
@@ -2369,6 +2369,14 @@ items:
       status: released
       note: "RE-SCOPED 2026-08-11 by Edwin: defined by PHASES RESOLVED, not by a feature list. PHASE-023/024/025/026/027 must all reach `done`; PHASE-028/029 deferred. Leg 1 (11 features, done 2026-08-10) is closed and stays closed. Leg 2 is 16 features / 50 tasks, but the REAL bar is PHASE-CHILDREN + PHASE-BOXES: 76 unresolved children and 25 unticked exit criteria. Step 0 is ISS-0126, a decision rather than work. Order: 026 (release surface first — this note is hand-maintained until FEAT-0072 exists and has already drifted) -> 023 -> 024 -> 025 (parallel-capable) -> 027. SHIPPED 2026-08-11: all five phases `done`, the acceptance gate green on its first firing (34 of 34 Tier 1/2 — 33 walked, 1 settled by decision), `released` at 1.0.0, tag v1.0.0 local and never pushed. This note's earlier ending — 'Still `draft`, and now for a second reason: 17 leg-1 checks unwalked AND four phases barely started' — was true when written and stayed here after the status changed; independent review found it, which is the kind of thing prose the sync script deliberately does not touch will do."
   issues:
+    ISS-0333:
+      file: "docs/issues/ISS-0333-A-Helper-Agent-That-Never-Sends-A-Stop-Message-Stays-On-Its-Worker-Card-For-Days.md"
+      title: "A helper agent that never sends a stop message stays on its worker card as still working, for days"
+      status: triage
+      owner: user:edwin
+      severity: medium
+      component: cockpit-server
+      note: "2026-12-17: Edwin, 'file the cockpit issue for the stuck worker cards'. 36 finished helpers stayed listed across 10 projects; a web-fetch helper sends no SubagentStart or SubagentStop, and only SubagentStop removes one."
     ISS-0332:
       file: "docs/issues/ISS-0332-The-Tests-Panel-And-The-Step-Runner-Count-Every-Step-Of-A-Test-A-Command-Already-Runs.md"
       title: "The tests panel and the step runner count every step of a test that a command already runs, so TST-0003 shows 13 steps when nobody has any to run"
@@ -4773,7 +4781,7 @@ metrics:
     test_cases_passing: 181
     tests_failing: 0
     issues_open: 18
-    issues_triage: 3
+    issues_triage: 4
     risks_open: 19
     releases_total: 1
     decisions_total: 37
