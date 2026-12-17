@@ -2829,7 +2829,7 @@ def _make_handler(
                 "note": cockpit._slim_note(record),
             }
             if (record.note_type or "").lower() == "test":
-                payload["steps"] = cockpit.manual_test_steps(record.body)
+                payload["steps"] = cockpit.hand_test_steps(record)
                 payload["mtime"] = record.path.stat().st_mtime
                 fm = record.frontmatter
                 payload["last_run"] = str(fm.get("last_run") or "")

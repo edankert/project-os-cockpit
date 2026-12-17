@@ -2236,7 +2236,7 @@ def review_queue_payload(
                 # on a human.
                 if not _is_manual_test(record):
                     continue
-                item["steps"] = len(manual_test_steps(record.body))
+                item["steps"] = len(hand_test_steps(record))
                 runs.append(item)
             elif note_type in ("adr", "decision"):
                 decisions.append(item)
@@ -2572,7 +2572,7 @@ def scope_tests_payload(index: Index, note_id: str) -> dict[str, Any]:
             "status": test.status or "",
             "last_run": str(fm.get("last_run") or fm.get("last_verified") or ""),
             "manual": _is_manual_test(test),
-            "steps": len(manual_test_steps(test.body)),
+            "steps": len(hand_test_steps(test)),
             # TASK-0371: the panel used to decide staleness itself, in the
             # renderer, at 60 days on `last_run` and only for manual tests —
             # while the validator and the overview's `unproven` marker used
@@ -2737,6 +2737,10 @@ def _build_step(n: int, text: str) -> dict[str, Any] | None:
 def manual_test_steps(body: str) -> list[dict[str, Any]]:
     """Parse a manual test's procedure into ordered steps (ISS-0172).
 
+    Every list item is a step, numbered by its place in that list. A test a
+    command partly covers shows a person fewer steps than this returns:
+    `hand_test_steps` decides which ones.
+
     Two rules, in order:
 
     1. **A procedure heading**, which runs until a heading **at or above its
@@ -2752,6 +2756,15 @@ def manual_test_steps(body: str) -> list[dict[str, Any]]:
 
     Returning ``[]`` is a real answer and callers must render it as one: an
     affordance that silently disappears is what ISS-0172 was filed about.
+    """
+    return _parse_manual_steps(body, [])
+
+
+def _parse_manual_steps(body: str, source_lines: list[str]) -> list[dict[str, Any]]:
+    """`manual_test_steps`, also filling `source_lines` with the line each step came from.
+
+    `hand_test_steps` needs the line to tell a numbered step under `## Steps`
+    (which `hand_steps:` counts) from a bullet nested under one.
     """
     lines = (body or "").splitlines()
     steps: list[dict[str, Any]] = []
@@ -2779,6 +2792,7 @@ def manual_test_steps(body: str) -> list[dict[str, Any]]:
         step = _build_step(len(steps) + 1, item.group(1).strip())
         if step:
             steps.append(step)
+            source_lines.append(line)
 
     if steps or level:
         return steps
@@ -2795,7 +2809,59 @@ def manual_test_steps(body: str) -> list[dict[str, Any]]:
         step = _build_step(len(steps) + 1, item.group(1).strip())
         if step:
             steps.append(step)
+            source_lines.append(line)
     return steps
+
+
+def hand_test_steps(record: NoteRecord) -> list[dict[str, Any]]:
+    """The steps a person runs for a test note: `manual_test_steps` less what a command covers.
+
+    Decided as the release test decides it with no platform named
+    (`Check.hand_parts` in `release_test_bundled.py`, TESTING.md "The release
+    test", rules 1 and 2), by that module's own readers:
+
+    - a `command:` covers every step except the `hand_steps:` positions, and
+      all of them when it lists none, so the result is `[]`;
+    - no `command:` keeps every step. `commands:` alone does too, because it
+      covers one named platform and nothing here names one;
+    - a `hand_steps:` the release test calls broken keeps every step, so a
+      typo never takes a step off a person's list.
+
+    A kept step keeps its number under `## Steps`, which is the number
+    `hand_steps:` and the release test's part `TST-0002.19` use, not its place
+    in the list returned. A bullet nested under a numbered step is not a step
+    `hand_steps:` counts, so it is dropped with the steps a command covers.
+    """
+    lines: list[str] = []
+    every = _parse_manual_steps(record.body or "", lines)
+    fm = record.frontmatter or {}
+    command = str(fm.get("command") or "").strip()
+    if not command or not every:
+        return every
+    rt = _acceptance._release_test_module()
+    check = rt.Check(id=record.note_id or "", title="", path="",
+                     steps=rt.under_heading(record.body or "", "Steps", "Procedure"),
+                     command=command)
+    kept, broken = rt.read_hand_steps(fm.get("hand_steps"), check)
+    if broken:
+        return every
+    # `hand_steps:` counts the top-level numbered items under `## Steps`; walk
+    # them in order and pair each with the list item parsed from the same line.
+    first_lines = [item[0] for item in rt.step_items(check)[1]]
+    position_of: dict[int, int] = {}
+    nxt = 0
+    for index, line in enumerate(lines):
+        if nxt < len(first_lines) and line == first_lines[nxt]:
+            nxt += 1
+            position_of[index] = nxt
+    if any(p not in position_of.values() for p in kept):
+        return every          # the two parses disagree: keep everything
+    out = []
+    for index, step in enumerate(every):
+        number = position_of.get(index)
+        if number in kept:
+            out.append({**step, "n": number})
+    return out
 
 
 #: How a manifest entry reads as a nav row. Borrowed from the status
@@ -4101,7 +4167,7 @@ def manual_test_runs(body: str) -> list[dict[str, Any]]:
     return runs
 
 
-def manual_test_step_state(body: str) -> dict[str, Any]:
+def manual_test_step_state(body: str, steps: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Which steps currently stand, and which are unproven (ISS-0197).
 
     The question the write-only log could not answer. A step's state is its
@@ -4113,7 +4179,7 @@ def manual_test_step_state(body: str) -> dict[str, Any]:
         for step in run["steps"]:
             if step["text"]:
                 latest[step["text"]] = step["result"].lower()
-    declared = [s["text"] for s in manual_test_steps(body)]
+    declared = [s["text"] for s in (manual_test_steps(body) if steps is None else steps)]
     proven = [t for t in declared if latest.get(t) in ("pass", "passing", "ok")]
     unproven = [t for t in declared if t not in proven]
     return {
@@ -4245,14 +4311,14 @@ def _test_item(
         "features": features,
         "last_verified": verified,
         "stale": _test_is_stale(fm, days),
-        "steps": len(manual_test_steps(record.body)),
+        "steps": len(hand_test_steps(record)),
         # ISS-0197: how many of those steps currently stand. Before the read-back
         # this row could say a test had 107 steps and nothing about whether any
         # of them held -- so a walk abandoned at step 60 looked exactly like one
         # nobody had started. Absent when the note carries no run, because "0 of
         # 107 proven" and "never walked" are different sentences.
         **({"steps_proven": _proven["proven"]}
-           if (_proven := manual_test_step_state(record.body))["results"] else {}),
+           if (_proven := manual_test_step_state(record.body, hand_test_steps(record)))["results"] else {}),
         **_owed_flag(record, index),
         **_verification_flags(record),
     }

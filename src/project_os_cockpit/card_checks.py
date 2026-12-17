@@ -82,7 +82,8 @@ def roll_up(results: list[dict[str, Any]]) -> tuple[str, str]:
 
 def _steps(record: Any) -> list[dict[str, Any]]:
     out = []
-    for step in cockpit.manual_test_steps(record.body or ""):
+    # Only the steps a person runs: a command covers the others (ISS-0332).
+    for step in cockpit.hand_test_steps(record):
         item = {"n": int(step["n"]), "text": str(step["text"])}
         if step.get("expected"):
             item["expected"] = str(step["expected"])
@@ -99,8 +100,8 @@ def _check(raw: dict[str, Any], ctx: FileContext) -> dict[str, Any]:
         raise CardError(f"a checks card names an acceptance test: {exc.message}") from None
     steps = _steps(record)
     if not steps:
-        raise CardError(f"{ctx.note_id} has no steps to check: a procedure is a `## Steps` "
-                        "section or a body of `- [ ]` checkboxes")
+        raise CardError(f"{ctx.note_id} has no steps for a person to check: a command runs "
+                        "them all, or its procedure is not a `## Steps` section or a body of `- [ ]` checkboxes")
     if len(steps) > MAX_STEPS:
         raise CardError(f"{ctx.note_id} has {len(steps)} steps; a checks card takes at most {MAX_STEPS}")
     sent = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}

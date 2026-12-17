@@ -19,6 +19,7 @@ tasks:
   - "[[TASK-0775-Send-Writes-The-Walk-Pages-Ledger-Events-And-A-Fail-Drafts-An-Issue]]"
   - "[[TASK-0793-The-Reviews-Findings-Are-Fixed]]"
   - "[[TASK-0796-What-The-Second-Review-Noticed-Is-Fixed]]"
+  - "[[TASK-0845-The-Steps-A-Person-Runs-Are-Counted-Once-From-Command-And-Hand-Steps]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""
