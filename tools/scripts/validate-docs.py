@@ -44,6 +44,9 @@ TRACEABILITY.md define by convention:
  11. Grandfathering: items already violating a gate when that gate was promoted
      to error are listed in tools/GRANDFATHERED.yaml and report as warnings.
      Everything else errors immediately — there is no date-based exemption.
+     A rule in PROMOTIONS warns until its date. After it, a finding the repo
+     already had then (listed under `old:` in the same file) warns, and a new
+     one is an error; under --release every finding of the rule is an error.
 
 Exit codes: 0 = clean, 1 = violations found, 2 = usage/internal error.
 
@@ -790,6 +793,10 @@ _NON_STATUS_COLLECTIONS = frozenset({
     # exactly the mechanism that made an unregistered table invisible.
     "_CHECKED_TABLE_NAMES",
     "_NON_STATUS_COLLECTIONS",
+    # Python's builtins, which is a dict, not a module, when this file is
+    # imported rather than run. grandfather.py --old imports it to record a
+    # rule's old findings (project-os-dev TASK-0234).
+    "__builtins__",
     # ISS-0124 / ISS-0163: note TYPES and frontmatter KEYS, not statuses.
     # Both were caught by this very guard on the day they were added, which is
     # the behaviour ISS-0012 and ISS-0013 paid for.
@@ -1212,12 +1219,71 @@ REVIEW_ROUND_FROM = "2026-09-18"
 REPORTED_BY_RE = re.compile(r"^(user:\S+|review|agent)$")
 
 
-def promotion_emit(report, gate, grandfathered, item_id):
-    """error / warn for a gate under ADR-0011's dated-promotion rule."""
-    if item_id in grandfathered.get(gate, ()):
+#: True under `--release`, the release check. There every finding of a rule
+#: past its PROMOTIONS date is an error, and so are an expired waiver and a
+#: linked manual test that is passing but stale. Those two are a date passing
+#: on a note nobody changed, so they warn everywhere else (TASK-0236).
+#:
+#: At a commit, a push and in CI, a rule past its date splits its findings in
+#: two (project-os-dev TASK-0234, which corrects TASK-0231). A finding the repo
+#: already had when the date passed warns. A finding that appeared since is an
+#: error. The repo's old findings are listed by `grandfather.py --old` under
+#: `old:` in tools/GRANDFATHERED.yaml, which the pre-commit hook writes.
+#:
+#: Why old findings warn: on 2026-12-19 the validator failed in 11 of 27 repos,
+#: ten of them with no change by anyone, because nine rules reached their date
+#: at once and the pre-commit hook then refused every commit there. Edwin,
+#: 2026-12-19: "I was only considering the old findings, new findings need to
+#: be addressed."
+RELEASE_MODE = False
+
+
+def dated_emit(report, strict):
+    """`strict` (report.error or a grandfather-aware emitter) in a release
+    check, report.warn otherwise: for a finding that a date alone can cause."""
+    return strict if RELEASE_MODE else report.warn
+
+
+def promotion_emit(report, gate, grandfathered, item_id, key=None):
+    """report.warn or report.error for one finding of a rule in PROMOTIONS.
+
+    - Before the rule's date the finding warns everywhere.
+    - An `item_id` listed for the rule under `gates:` in GRANDFATHERED.yaml
+      warns everywhere, the release check included.
+    - After the date, in the release check, the finding is an error.
+    - After the date, at a commit, a push and in CI, a finding listed for the
+      rule under `old:` warns, and any other finding is an error.
+    - A rule past its date with no `old:` list yet warns for every finding,
+      so a date passing never turns a repo red by itself. The run then names
+      the rule and says how to write its list.
+
+    `key` is how the finding is written in the `old:` list; it defaults to
+    `item_id`. It is a string, or a list of strings for a finding that names
+    several things, such as an index missing three entries. Such a finding is
+    old only when every one of its keys is listed, so a fourth missing entry
+    makes it new. A finding with no key at all is always new: nothing could
+    list it. Every call site passes one.
+    """
+    if key is None:
+        key = item_id
+    if not isinstance(key, (list, tuple, set)):
+        key = [key]
+    keys = [str(k) for k in key if k is not None]
+    seen = getattr(report, "promoted", None)
+    if seen is not None and keys:
+        seen.setdefault(gate, set()).update(keys)
+    if item_id is not None and item_id in grandfathered.get(gate, ()):
         return report.warn
     cutover = PROMOTIONS.get(gate)
     if cutover and _today().isoformat() < cutover:
+        return report.warn
+    if RELEASE_MODE:
+        return report.error
+    old = (getattr(report, "old", None) or {}).get(gate)
+    if old is None:
+        getattr(report, "unlisted", set()).add(gate)
+        return report.warn
+    if keys and all(k in old for k in keys):
         return report.warn
     return report.error
 
@@ -1315,6 +1381,34 @@ def load_grandfathered(root):
                 out[str(gate)] = set(entries.keys())
             elif isinstance(entries, list):
                 out[str(gate)] = {str(e).split(":")[0].strip() for e in entries if e}
+    return out
+
+
+def load_old_findings(root):
+    """rule -> set of finding keys, from the `old:` section of GRANDFATHERED.yaml.
+
+    A rule appears only when it has a list, even an empty one: a rule with no
+    list warns for every finding, and a rule with an empty list errors for
+    every finding (promotion_emit). `grandfather.py --old` writes the lists.
+    """
+    path = root / GRANDFATHER_FILE
+    if not path.is_file():
+        return {}
+    try:
+        data = load_yaml(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    old = (data or {}).get("old") if isinstance(data, dict) else None
+    out = {}
+    if isinstance(old, dict):
+        for gate, entries in old.items():
+            if isinstance(entries, dict):
+                entries = list(entries.keys())
+            elif not isinstance(entries, list):
+                entries = []       # `RULE:` with nothing after it is an empty list
+            keys = {str(e) for e in entries if e is not None}
+            # Without PyYAML the subset parser leaves a single-quoted '' doubled.
+            out[str(gate)] = keys | {k.replace("''", "'") for k in keys}
     return out
 
 
@@ -1910,6 +2004,15 @@ class Report:
         self.released = set()
         self.release_tag = ""
         self.released_hidden = 0
+        #: The `old:` lists from tools/GRANDFATHERED.yaml, set by validate():
+        #: rule -> the keys of the findings the repo had when its date passed.
+        #: A rule with no list is absent (promotion_emit, TASK-0234).
+        self.old = {}
+        #: rule -> the keys of every finding of it this run, which is what
+        #: `grandfather.py --old` records.
+        self.promoted = {}
+        #: Rules past their date that drew a finding and have no `old:` list.
+        self.unlisted = set()
 
     def _skip(self, code, msg):
         if code not in STRUCTURAL_CODES and code != "FROZEN-EDIT" and (self.archived or ARCHIVE_DIR in msg):
@@ -2936,7 +3039,7 @@ def validate_vouched_ledgers(root, report, note_index):
             target = root / "docs" / LEDGERS_REL / name
             rel = "docs/%s/%s" % (LEDGERS_REL, name)
             if not target.is_file():
-                promotion_emit(report, "LEDGER-SEALED", {}, None)(
+                promotion_emit(report, "LEDGER-SEALED", {}, None, key="%s: %s" % (note_id, rel))(
                     "LEDGER-SEALED",
                     "%s vouches for %s and it is not there. A release that "
                     "records what it was measured against, against a file "
@@ -2946,7 +3049,7 @@ def validate_vouched_ledgers(root, report, note_index):
             raw = target.read_bytes()
             found = hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()
             if found != vouched:
-                promotion_emit(report, "LEDGER-SEALED", {}, None)(
+                promotion_emit(report, "LEDGER-SEALED", {}, None, key="%s: %s" % (note_id, rel))(
                     "LEDGER-SEALED",
                     "%s no longer hashes to what %s records (%s != %s). "
                     "`was release R tested?` is answerable only while that "
@@ -3217,7 +3320,8 @@ def validate_moved_verdict_fields(root, report, note_index):
                 rel = path.relative_to(root)
             except ValueError:                       # pragma: no cover
                 rel = path
-            promotion_emit(report, "LEDGER-FIELD", {}, None)(
+            promotion_emit(report, "LEDGER-FIELD", {}, None,
+                           key=["%s: %s" % (note_id, f) for f in found])(
                 "LEDGER-FIELD",
                 "%s carries %s — this repo records verdicts in "
                 "docs/%s/, and a verdict on the note is a second source for "
@@ -3328,7 +3432,8 @@ def validate_index_coverage(root, grandfathered, report):
             continue
         missing = [e for e in entries if e not in text]
         if missing:
-            promotion_emit(report, "INDEX-COVERAGE", grandfathered, index_rel)(
+            promotion_emit(report, "INDEX-COVERAGE", grandfathered, index_rel,
+                           key=["%s: %s" % (index_rel, e) for e in missing])(
                 "INDEX-COVERAGE", "%s lists %d of the %d entries in %s/; missing: %s"
                 % (index_rel, len(entries) - len(missing), len(entries), dir_rel, ", ".join(missing)))
 
@@ -3387,6 +3492,10 @@ def validate_fields_documented(root, grandfathered, report):
 #: Files a citation may name before the repo has them, each with its reason.
 _OPTIONAL_CITATIONS = frozenset({
     "GRANDFATHERED.yaml",   # written the first time a repo grandfathers a finding
+    # A person's own Claude Code settings: on their machine, ignored by git,
+    # never in a clone. HOOKS.md names it, so the check passed on the author's
+    # Mac and failed in CI (project-os-dev TASK-0232).
+    "settings.local.json",
 })
 _CITED_PATH_RE = re.compile(r"`([A-Za-z0-9_.][A-Za-z0-9_./-]*/[A-Za-z0-9_./-]*\.(?:md|py|sh|yaml|yml|json|mjs|base))`")
 _CITED_SECTION_RE = re.compile(r"`([A-Za-z0-9_.][A-Za-z0-9_./-]*\.md)`,?\s+\"([^\"]+)\"")
@@ -3463,7 +3572,9 @@ def validate_citations(root, grandfathered, report):
                     tried = [(b / ref).resolve() for b in starts]
                     if all(docs in t.parents and templates not in t.parents for t in tried):
                         continue
-                    promotion_emit(report, "CITATION", grandfathered, where)(
+                    # Keyed without the line number, which moves with any edit above it.
+                    promotion_emit(report, "CITATION", grandfathered, where,
+                                   key="%s: %s" % (src.relative_to(root), ref))(
                         "CITATION", "%s cites `%s`, which resolves to no file" % (where, ref))
             for match in _CITED_SECTION_RE.finditer(line):
                 ref, heading = match.group(1), match.group(2)
@@ -3474,7 +3585,8 @@ def validate_citations(root, grandfathered, report):
                     continue
                 wanted = norm(heading)
                 if not any(a == wanted or a.startswith(wanted) for a in anchors(target)):
-                    promotion_emit(report, "CITATION", grandfathered, where)(
+                    promotion_emit(report, "CITATION", grandfathered, where,
+                                   key="%s: %s#%s" % (src.relative_to(root), ref, heading))(
                         "CITATION", '%s cites `%s`, "%s", and that file has no such heading'
                         % (where, ref, heading))
 
@@ -3526,7 +3638,7 @@ def validate_frontmatter_parses(root, report):
                 rel = path.relative_to(root)
             except ValueError:                           # pragma: no cover
                 rel = path
-            promotion_emit(report, "NOTE-FRONTMATTER", {}, None)(
+            promotion_emit(report, "NOTE-FRONTMATTER", {}, None, key=str(rel))(
                 "NOTE-FRONTMATTER",
                 "%s: frontmatter does not parse (%s). Identity comes from the "
                 "filename, so this note still indexes and links while every "
@@ -3695,7 +3807,7 @@ def validate_ledgers(root, report, note_index):
                     "nothing behind it" % (rel, n, key[0] or "?", key[1] or "?"))
 
         if str(data.get("sealed") or "").strip() and path.name not in sealed_shas:
-            promotion_emit(report, "LEDGER-SEALED", {}, None)(
+            promotion_emit(report, "LEDGER-SEALED", {}, None, key=str(rel))(
                 "LEDGER-SEALED",
                 "%s is sealed and no release note vouches for it. A sealed "
                 "ledger with nothing recording its hash is exactly the state "
@@ -3927,6 +4039,10 @@ def validate_frozen_edits(root, report):
         code, path = parts[0], parts[-1]
         if code.startswith("R100") or code.startswith("A") or code.startswith("D"):
             continue
+        # A ticket is a Markdown note. A changed picture under docs/ is bytes,
+        # not text, and reading it stopped the validator (project-os-dev TASK-0235).
+        if not path.endswith(".md"):
+            continue
         before = parts[1]
         old = _git_out(root, "show", "%s:%s" % (tag, before))
         if old is None:
@@ -3950,6 +4066,7 @@ def validate_frozen_edits(root, report):
 
 
 def validate(root, report):
+    report.old = load_old_findings(root)
     # Self-check first: it needs no repo state, and a validator whose own status
     # tables disagree cannot be trusted to report on anything else.
     validate_status_tables(report)
@@ -4243,7 +4360,9 @@ def validate(root, report):
                         emit_for("WAIVER", item_id)(
                             "WAIVER", "%s waiver_expires is not a YYYY-MM-DD date: %r" % (item_id, expires_raw))
                     elif expires < _today():
-                        emit_for("WAIVER", item_id)(
+                        # The date passing is the only cause, so it is an
+                        # error only in a release check (TASK-0231).
+                        dated_emit(report, emit_for("WAIVER", item_id))(
                             "WAIVER", "%s is %s under a waiver that expired %s; renew it with a reason or "
                             "satisfy the gate" % (item_id, terminal, expires))
                     else:
@@ -4290,7 +4409,8 @@ def validate(root, report):
                             # a renamed test file leaves a command that runs
                             # nothing, and nothing would say so.
                             if any(resolve_command(c, root) == CMD_BROKEN for c in tst_commands):
-                                promotion_emit(report, "VERIFY-COMMAND", grandfathered, item_id)(
+                                promotion_emit(report, "VERIFY-COMMAND", grandfathered, item_id,
+                                               key="%s: %s" % (item_id, tst))(
                                     "VERIFY-COMMAND",
                                     "%s is %s but linked automated test %s has a broken command -- "
                                     "it names something that no longer exists, so nothing is verifying it"
@@ -4300,7 +4420,7 @@ def validate(root, report):
                             if not _acceptance_is_settled(tst, note_index, ledger_cleared):
                                 promotion_emit(
                                     report, "VERIFY-ACCEPTANCE",
-                                    grandfathered, item_id)(
+                                    grandfathered, item_id, key="%s: %s" % (item_id, tst))(
                                     "VERIFY-ACCEPTANCE",
                                     ("%s is %s but the acceptance test %s covering it is not "
                                      "settled -- no ledger verdict clears it (pass, partial, na "
@@ -4323,8 +4443,11 @@ def validate(root, report):
                             emit_for("VERIFY", item_id)("VERIFY", "%s is %s but linked test %s is '%s', not passing" % (item_id, terminal, tst, tst_status))
                         elif tst in note_index and is_stale(note_index[tst][1], staleness_days):
                             # REQ-0023: verification that was true a year ago is not
-                            # evidence about today's system.
-                            emit_for("VERIFY", item_id)(
+                            # evidence about today's system. Only a date passing makes
+                            # a test stale, so it is an error in the release check and
+                            # a warning at a commit, a push and in CI (project-os-dev
+                            # TASK-0236).
+                            dated_emit(report, emit_for("VERIFY", item_id))(
                                 "VERIFY", "%s is %s but linked manual test %s is passing yet stale (last_verified over %d days ago)"
                                 % (item_id, terminal, tst, staleness_days))
                     if coll_name == "features":
@@ -4406,7 +4529,8 @@ def validate(root, report):
                 continue
             seen_types.setdefault(ntype, rel)
     for ntype, rel in sorted(seen_types.items()):
-        promotion_emit(report, "STATUS-TYPE", grandfathered, rel)(
+        # Keyed by the type: `rel` is only the first note found with it.
+        promotion_emit(report, "STATUS-TYPE", grandfathered, rel, key=ntype)(
             "STATUS-TYPE",
             "note type '%s' appears in docs/ but has no entry in ALLOWED_STATUS and is not in "
             "STATUS_FREE_TYPES, so any status: it carries is validated against nothing (e.g. %s)"
@@ -5210,8 +5334,14 @@ def main(argv=None):
                     help="Print only findings about files changed since HEAD, with a count of the rest; "
                          "the exit status still counts every error")
     ap.add_argument("--fix-metrics", action="store_true", help="Rewrite metrics.counts to the computed counts before validating")
+    ap.add_argument("--release", action="store_true",
+                    help="The release check: every finding of a rule past its PROMOTIONS date is an error, "
+                         "and so is an expired waiver. Without it, a finding listed under old: in "
+                         "tools/GRANDFATHERED.yaml warns and any other finding of the rule is an error")
     ap.add_argument("--self-check", action="store_true", help="Run only the validator's internal consistency checks (STATUS-TABLE) and exit; needs no repo")
     args = ap.parse_args(argv)
+    global RELEASE_MODE
+    RELEASE_MODE = bool(args.release)
 
     # Internal-consistency only: no SNAPSHOT.yaml, no docs/, no repo at all.
     #
@@ -5285,6 +5415,11 @@ def main(argv=None):
         if report.archived_hidden:
             print("validate-docs: %d finding(s) about archived notes not shown; only structural "
                   "checks judge docs/archive/ (ISS-0091)" % report.archived_hidden)
+        if report.unlisted and not RELEASE_MODE:
+            print("validate-docs: %d rule(s) past their date have no list of this repo's old findings "
+                  "(%s), so all their findings warn. Record the list with: python3 "
+                  "tools/scripts/grandfather.py --old (the pre-commit hook runs it); after that a new "
+                  "finding of these rules is an error" % (len(report.unlisted), ", ".join(sorted(report.unlisted))))
         if report.predating:
             print("validate-docs: %d finding(s) not shown, about notes finished before their rule "
                   "arrived (%s); ADR-0048" % (sum(report.predating.values()), ", ".join(

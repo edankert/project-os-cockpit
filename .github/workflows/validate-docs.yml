@@ -1,5 +1,13 @@
 # Non-bypassable backstop for the project-os docs invariants.
 # Session hooks and pre-commit can be skipped (--no-verify); CI cannot.
+#
+# Two jobs, run side by side (project-os-dev FEAT-0044, TASK-0228). `docs` checks
+# the notes and the snapshot; `tests` runs the repo's own test commands. They
+# were one job named validate-docs until 2026-12-19, and of about 60 red runs
+# across the fleet only 4 were a docs rule: the rest were a Jest, Gradle or
+# pytest failure reported as "validate-docs failed". A failing test also stopped
+# the snapshot and adapter checks below it from running, so that push got no
+# docs verdict at all.
 name: validate-docs
 
 on:
@@ -7,7 +15,29 @@ on:
   pull_request:
 
 jobs:
-  validate-docs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate SNAPSHOT.yaml <-> docs consistency
+        run: bash tools/scripts/validate-docs.sh --repo-root "$GITHUB_WORKSPACE"
+      - name: Verify SNAPSHOT.yaml derived fields match the notes
+        run: |
+          if [ -f tools/scripts/sync-snapshot.py ]; then
+            python3 tools/scripts/sync-snapshot.py --repo-root "$GITHUB_WORKSPACE" --check
+          fi
+      - name: Verify Codex adapter hook contracts
+        run: |
+          if [ -f tools/scripts/test-codex-adapter.sh ]; then
+            bash tools/scripts/test-codex-adapter.sh
+          fi
+      - name: Verify generated adapter artifacts are current
+        run: |
+          if [ -f tools/scripts/generate-adapters.py ]; then
+            python3 tools/scripts/generate-adapters.py --repo-root "$GITHUB_WORKSPACE" --check
+          fi
+
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +65,20 @@ jobs:
       - name: Install it with its dev dependencies, so its test commands can run
         if: hashFiles('pyproject.toml') != ''
         run: python -m pip install --upgrade pip && (python -m pip install -e ".[dev]" || python -m pip install -e .)
-      - name: Validate SNAPSHOT.yaml <-> docs consistency
-        run: bash tools/scripts/validate-docs.sh --repo-root "$GITHUB_WORKSPACE"
+      # A Node repo's test commands (npm test) need Node and node_modules, or
+      # they come back unrunnable and fail this job. Same construction as the
+      # Python step: only when the repo has a package-lock.json. Eight Supernote
+      # plugin repos each carried this step as a local edit to this file before
+      # it moved here (project-os-dev TASK-0228).
+      - name: Set up the Node project this repo is
+        if: hashFiles('package-lock.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Install its dependencies, so its test commands can run
+        if: hashFiles('package-lock.json') != ''
+        run: npm ci
       # --ci runs the repo's declared ci.suite_command once. A repo's test notes
       # carry filtered commands -- 26 of your-health's are the same Gradle task
       # with different --tests filters, each a subset of the whole suite -- and
@@ -61,16 +103,6 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
-      - name: Verify SNAPSHOT.yaml derived fields match the notes
-        run: |
-          if [ -f tools/scripts/sync-snapshot.py ]; then
-            python3 tools/scripts/sync-snapshot.py --repo-root "$GITHUB_WORKSPACE" --check
-          fi
-      - name: Verify Codex adapter hook contracts
-        run: |
-          if [ -f tools/scripts/test-codex-adapter.sh ]; then
-            bash tools/scripts/test-codex-adapter.sh
-          fi
       # The template's own test scripts guard the validator, the sync and the
       # hooks every repo receives. Before this they ran only in project-os-dev,
       # one TST note per script (project-os-dev ISS-0065). They test the
@@ -95,11 +127,6 @@ jobs:
       - name: Validate and test the project-os plugin on the version it declares (the template repository only)
         if: github.repository == 'edankert/project-os'
         run: |
-          npm install -g @anthropic-ai/claude-code@2.1.300
+          npm install -g @anthropic-ai/claude-code@2.1.330
           claude plugin validate tools/adapters/claude-code/plugin
           claude plugin test tools/adapters/claude-code/plugin
-      - name: Verify generated adapter artifacts are current
-        run: |
-          if [ -f tools/scripts/generate-adapters.py ]; then
-            python3 tools/scripts/generate-adapters.py --repo-root "$GITHUB_WORKSPACE" --check
-          fi
