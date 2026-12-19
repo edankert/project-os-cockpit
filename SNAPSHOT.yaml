@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 845
+  TASK: 846
   TST: 123
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -505,7 +505,7 @@ items:
       owner: user:edwin
       phase: "[[PHASE-041-The-Gate-Runs-Where-The-Checks-Are]]"
       requirements: []
-      tasks: ["TASK-0579", "TASK-0580", "TASK-0581", "TASK-0582", "TASK-0583", "TASK-0584", "TASK-0585", "TASK-0586", "TASK-0587", "TASK-0588", "TASK-0589", "TASK-0590", "TASK-0591"]
+      tasks: ["TASK-0579", "TASK-0580", "TASK-0581", "TASK-0582", "TASK-0583", "TASK-0584", "TASK-0585", "TASK-0586", "TASK-0587", "TASK-0588", "TASK-0589", "TASK-0590", "TASK-0591", "TASK-0846"]
       note: "The census (TASK-0579) replaced the estimate that parked ISS-0209 for a quarter: 1086 errors across four repos, 100% from PARENT-BACKLINK and SNAPSHOT-MEMBERSHIP, which are one relationship seen from two ends. acceptance_exception is set — this ships no user-facing surface; its observable behaviour is the upstream validator exiting 0 where it reported 1086."
     FEAT-0133:
       file: "docs/features/verdict-ledger/FEAT-0133-The-Ledger-Is-The-Only-Place-A-Verdict-Lives.md"
@@ -4773,8 +4773,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 186
     features_done: 146
-    tasks_total: 832
-    tasks_done: 785
+    tasks_total: 833
+    tasks_done: 786
     tests_total: 57
     tests_passing: 0
     test_cases_total: 182

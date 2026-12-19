@@ -30,11 +30,21 @@ SNAPSHOT = (
     'version: 1\nupdated: "2026-08-21"\ncounters:\n  FEAT: 1\n'
     'focus:\n  task: ""\nitems:\n  features: {}\n'
 )
+#: The fixture repo had no REVIEW-STALE finding when the rule's date passed,
+#: so its list of old findings is empty and a finding here is new, which the
+#: validator reports as an error. Without the list, a rule past its date warns,
+#: and the validator prints a notice naming the rule, which is a second line
+#: holding "REVIEW-STALE" (project-os-dev TASK-0234; tools/instructions/
+#: STATUSES.md, "Grandfathering").
+GRANDFATHERED = "version: 1\nold:\n  REVIEW-STALE: []\n"
 
 
 def _repo(tmp: Path, extra: str, *, status: str = "done") -> Path:
     (tmp / "docs" / "features" / "f").mkdir(parents=True, exist_ok=True)
     (tmp / "SNAPSHOT.yaml").write_text(SNAPSHOT, encoding="utf-8")
+    (tmp / "tools").mkdir(parents=True, exist_ok=True)
+    (tmp / "tools" / "GRANDFATHERED.yaml").write_text(GRANDFATHERED,
+                                                      encoding="utf-8")
     (tmp / "docs" / "features" / "f" / "FEAT-0001-F.md").write_text(
         f'---\ntype: "[[feature]]"\nid: FEAT-0001\ntitle: "F"\n'
         f'status: {status}\nowner: user:edwin\n{extra}---\n\n# F\n',

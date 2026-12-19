@@ -27,11 +27,25 @@ SNAPSHOT = (
 GOOD = {"check": "TST-0001", "mark": "pass", "date": "2026-08-19",
         "by": "user:edwin", "method": "manual"}
 
+#: The fixture repo had no LEDGER-SEALED finding when the rule's date passed,
+#: so its list of old findings is empty and every finding a test makes here is
+#: new, which the validator reports as an error. Without the list, a rule past
+#: its date warns, and the validator prints a notice that names the rule. That
+#: notice contains "LEDGER-SEALED" but no "[CODE]", so `_codes` could not read
+#: it (project-os-dev TASK-0234; tools/instructions/STATUSES.md, "Grandfathering").
+GRANDFATHERED = "version: 1\nold:\n  LEDGER-SEALED: []\n"
+
+
+def _no_old_findings(tmp_path: Path) -> None:
+    (tmp_path / "tools").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "tools" / "GRANDFATHERED.yaml").write_text(GRANDFATHERED)
+
 
 def _run(tmp_path: Path, ledger: dict, name: str = "WORKING-macos.json"):
     (tmp_path / "docs" / "releases" / "ledgers").mkdir(parents=True,
                                                        exist_ok=True)
     (tmp_path / "SNAPSHOT.yaml").write_text(SNAPSHOT)
+    _no_old_findings(tmp_path)
     (tmp_path / "docs" / "releases" / "ledgers" / name).write_text(
         json.dumps(ledger))
     out = subprocess.run(
@@ -153,6 +167,7 @@ def _vouched(tmp_path: Path, text: str,
     (tmp_path / "docs" / "releases" / "ledgers").mkdir(parents=True,
                                                        exist_ok=True)
     (tmp_path / "SNAPSHOT.yaml").write_text(SNAPSHOT)
+    _no_old_findings(tmp_path)
     (tmp_path / "docs" / "tests").mkdir(parents=True, exist_ok=True)
     (tmp_path / "docs" / "tests" / "TST-0001-A.md").write_text(
         '---\ntype: "[[test]]"\nid: TST-0001\nstatus: active\n'
