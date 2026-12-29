@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-12-29
-updated: 2026-12-29
+updated: "2026-12-29"
 source: ["Edwin, 2026-12-29: two prompts, verbatim under As requested"]
 goal: "Edwin sees on each project's cards when its agent will need him again, so he can plan his own time. The worker card and the project card show the same time by the same rules, and show nothing when he is needed now."
 requirements: []
@@ -123,3 +123,13 @@ Built and tested with automated tests on 2026-12-29 (TST-0126, TST-0127, TST-012
 - Tasks: [[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate|TASK-0847]], [[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again|TASK-0848]], TASK-0850 to TASK-0852
 - Acceptance check: [[TST-0125-Both-Cards-Show-When-You-Are-Needed-Again|TST-0125]]
 - Depends on: [[project-os-dev#FEAT-0045-An-Agent-Says-When-It-Will-Need-You-Again]]
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
+> Should I commit the synced project-os files in the other 24 projects?
+> → Accept — option 1: Commit only the synced files in each project, and push nothing (proposed)
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
+> May the sync commits also include the list of known documentation problems?
+> → Accept — option 1: Yes, in the seven projects with no unfinished notes; the other ten wait until your work there is committed (proposed)
