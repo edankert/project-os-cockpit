@@ -44,3 +44,4 @@ This test proves that a dialog question that allows several options is filed as 
 ## Adequacy (who verifies this test?)
 
 - The implementer breaks each rule once, on purpose, and notes here that a test failed.
+- Implementer, 2026-12-29: removing `several` from a part or a one-question card, the old words, the new refusal sentence or the new reminder sentence each made a case fail.

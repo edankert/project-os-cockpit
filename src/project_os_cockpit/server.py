@@ -3367,7 +3367,7 @@ def _make_handler(
 
         def _serve_card_preview(self) -> None:
             """``POST /api/cockpit/cards/preview`` ``{card_id, verb, option?,
-            text?, parts?}`` -> ``{ok, text}``: the message the agent would be
+            options?, text?, parts?}`` -> ``{ok, text}``: the message the agent would be
             sent for this answer, built by the same code that sends it
             (FEAT-0184). Nothing is stored; the bar asks as Edwin answers."""
             if not self._require_loopback():
@@ -3389,6 +3389,7 @@ def _make_handler(
             try:
                 text = cards_mod.preview_text(
                     card, verb=str(body.get("verb") or "accept"), option=body.get("option"),
+                    options=body.get("options"),
                     text=str(body.get("text") or ""), parts=body.get("parts"), by=self._who(None),
                     to_session=None if live else "(the next session)")
             except cards_mod.CardError as exc:
@@ -3433,7 +3434,8 @@ def _make_handler(
         def _serve_card_answer(self) -> None:
             """``POST /api/cockpit/cards/answer`` — Edwin answers a card.
 
-            Body: ``{card_id, verb, option?, text?, parts?}``. Later puts the
+            Body: ``{card_id, verb, option?, options?, text?, parts?}``
+            (``options`` for a question that takes several, FEAT-0190). Later puts the
             card away. Any other answer is written into the card's note as a
             Decision record line and then goes to the session that asked; if
             the note cannot be written, the card stays open and says why.
@@ -3476,6 +3478,7 @@ def _make_handler(
             try:
                 card = card_store.answer(
                     card_id, verb=str(body.get("verb") or ""), option=body.get("option"),
+                    options=body.get("options"),
                     text=str(body.get("text") or ""), parts=body.get("parts"), by=who,
                     note_mtime=mtime, payload=body.get("payload"))
             except cards_mod.CardError as exc:

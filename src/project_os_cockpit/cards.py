@@ -71,6 +71,16 @@ LATER_SECONDS = 3600
 MAX_OPEN = 50
 MAX_TEXT = 4000
 MAX_OPTIONS = 9
+#: The fewest options a question that takes several may offer (FEAT-0190).
+SEVERAL_MIN = 2
+#: How much `wanted` holds: what the agent wanted to ask and the card could not.
+WANTED_LIMIT = 200
+#: An option with no description is its own label, cut here in the record.
+LABEL_LIMIT = 120
+#: What the plugin adds to a question from Claude Code's dialog that allows
+#: several options, for a sidecar older than the `several` field.
+SEVERAL_WORDS = "(any number may be chosen)"
+DIALOG_TOOL = "AskUserQuestion"
 
 
 class CardError(ValueError):
@@ -138,6 +148,69 @@ def _options(raw: Any) -> list[str]:
     if not isinstance(raw, list):
         return []
     return [_option_text(o) for o in raw if _option_text(o)][:MAX_OPTIONS]
+
+
+# ---- questions that take several options (FEAT-0190) ----------------------
+
+
+def _several(raw: dict[str, Any], where: str) -> bool:
+    if "several" not in raw:
+        return False
+    if not isinstance(raw["several"], bool):
+        raise CardError(f"{where}: several must be true or false")
+    return raw["several"]
+
+
+def _option_count(raw: Any) -> int:
+    return len([o for o in raw if _option_text(o)]) if isinstance(raw, list) else 0
+
+
+def _check_several_count(options: Any, where: str) -> None:
+    """Counted before `_options` drops anything after the ninth, so that no
+    option of a several-option question disappears unseen."""
+    n = _option_count(options)
+    if not SEVERAL_MIN <= n <= MAX_OPTIONS:
+        raise CardError(f"{where} takes several options, so it needs {SEVERAL_MIN} to "
+                        f"{MAX_OPTIONS} of them; it has {n}")
+
+
+def _dialog_words(title: Any, options: Any, dialog: bool) -> tuple[str, bool]:
+    """The title without the old plugin's "(any number may be chosen)", and
+    whether it had them. Only for a card from Claude Code's dialog, and only
+    when the options fit a question that takes several."""
+    text = str(title or "").strip()
+    if (dialog and text.endswith(SEVERAL_WORDS)
+            and SEVERAL_MIN <= _option_count(options) <= MAX_OPTIONS):
+        return text[:-len(SEVERAL_WORDS)].rstrip(), True
+    return text, False
+
+
+#: `barSplitOption`'s mark (`desktop/src/renderer/answer-bar.ts`).
+_MARKED = re.compile(r"\s*\((?:recommended|proposed)\)(?=: |\Z)", re.IGNORECASE)
+
+
+def option_label(option: str) -> str:
+    """An option as the record names it: the part before its description,
+    split as the bar splits it (`barSplitOption`), keeping "(Recommended)".
+    An option with no description is cut at `LABEL_LIMIT`, and a label with a
+    comma is quoted so that a list of them can be read back."""
+    text = str(option or "")
+    marked = _MARKED.search(text)
+    at = text.find(": ")
+    if marked:
+        label = text[:marked.end()].strip()
+        described = bool(text[marked.end() + 2:].strip())
+    elif 0 < at <= 60:
+        label, described = text[:at].strip(), True
+    else:
+        label, described = text.strip(), False
+    if not described and len(label) > LABEL_LIMIT:
+        label = label[:LABEL_LIMIT - 1].rstrip() + "…"
+    return f'"{label}"' if "," in label else label
+
+
+def _named(options: list[str], numbers: list[int]) -> str:
+    return ", ".join(option_label(options[n - 1]) for n in numbers)
 
 
 class CardStore:
@@ -227,14 +300,36 @@ class CardStore:
         kind = _text(raw.get("kind"), 20).lower() or "question"
         if kind not in KINDS and kind not in _HANDLERS:
             raise CardError(f"{kind!r} is not a card kind; one of {', '.join(KINDS)}")
-        title = _text(raw.get("title") or raw.get("question"), 500)
-        parts = self._parts(raw.get("parts"))
+        payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}
+        dialog = kind == "question" and payload.get("asked_with") == DIALOG_TOOL
+        parts = self._parts(raw.get("parts"), dialog)
+        several = _several(raw, "the card")
+        words, had_words = _dialog_words(raw.get("title") or raw.get("question"), raw.get("options"),
+                                         dialog)
+        if parts:
+            # The card's own title is no question: only the words go.
+            words, _ = _dialog_words(raw.get("title") or raw.get("question"), ["1", "2"], dialog)
+        title = _text(words, 500)
+        if parts and several:
+            raise CardError("this card has several questions: set several on each question in parts, "
+                            "not on the card")
+        if not parts:
+            several = several or had_words
+        if (several or any(p.get("several") for p in parts)) and kind != "question":
+            raise CardError(f"only a question card can take several options; this is a {kind} card")
+        if several:
+            _check_several_count(raw.get("options"), f"the question {title!r}")
+        wanted = raw.get("wanted")
+        if wanted is not None and not isinstance(wanted, str):
+            raise CardError("wanted must be text: what you wanted to ask and the card cannot hold")
+        wanted = (wanted or "").strip()
+        if len(wanted) > WANTED_LIMIT:
+            raise CardError(f"wanted takes up to {WANTED_LIMIT} characters; this has {len(wanted)}")
         if not title and not parts:
             raise CardError("a card needs a title: the request in one line")
         if not title:
             title = f"{len(parts)} questions" if len(parts) > 1 else parts[0]["title"]
         session = _text(raw.get("session_id"), 200)
-        payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}
         with self._lock:
             for item in self._items:
                 if (item.get("status") in LIVE and item.get("session_id") == session
@@ -242,9 +337,14 @@ class CardStore:
                         and item.get("kind") == kind):
                     # Asking again about a card put away with Later brings
                     # it back: the agent still needs the answer.
-                    if item.get("status") == "later":
+                    again = item.get("status") == "later"
+                    if again:
                         item["status"] = "open"
                         item.pop("later", None)
+                    if wanted and item.get("wanted") != wanted:
+                        item["wanted"] = wanted
+                        again = True
+                    if again:
                         self._persist_locked()
                     return dict(item)
             if sum(1 for i in self._items if i.get("status") in LIVE) >= MAX_OPEN:
@@ -269,12 +369,18 @@ class CardStore:
                 "status": "open",
                 "created": _iso(_now()),
             }
+            # Absent means one option and nothing wanted, as on every card
+            # stored before FEAT-0190.
+            if several:
+                card["several"] = True
+            if wanted:
+                card["wanted"] = wanted
             self._items.append(card)
             self._persist_locked()
             return dict(card)
 
     @staticmethod
-    def _parts(raw: Any) -> list[dict[str, Any]]:
+    def _parts(raw: Any, dialog: bool = False) -> list[dict[str, Any]]:
         """Several questions answered together (round 3, scenario 2)."""
         if not isinstance(raw, list):
             return []
@@ -282,14 +388,19 @@ class CardStore:
         for p in raw[:MAX_OPTIONS]:
             if not isinstance(p, dict) or not _text(p.get("title") or p.get("question"), 500):
                 continue
+            words, had_words = _dialog_words(p.get("title") or p.get("question"), p.get("options"), dialog)
+            several = _several(p, f"question {len(out) + 1}") or had_words
+            if several:
+                _check_several_count(p.get("options"), f"question {len(out) + 1} ({words[:60]!r})")
             out.append({
-                "title": _text(p.get("title") or p.get("question"), 500),
+                "title": _text(words, 500),
                 # The question's short name in the bar's list ("Horns"):
                 # Claude Code's dialog calls it `header` (2026-11-20).
                 "header": _text(p.get("header"), 40),
                 "passage": _passage(p.get("passage")),
                 "options": _options(p.get("options")),
                 "assumption": _text(p.get("assumption"), 1000),
+                **({"several": True} if several else {}),
             })
         return out
 
@@ -367,7 +478,7 @@ class CardStore:
     # ---- answering ---------------------------------------------------------
 
     def answer(self, card_id: str, *, verb: str, option: Any = None, text: str = "",
-               parts: Any = None, by: str, note_mtime: float | None = None,
+               options: Any = None, parts: Any = None, by: str, note_mtime: float | None = None,
                payload: Any = None) -> dict[str, Any]:
         """Record an answer on the card. Later puts it away; anything else
         finishes it. Writing the answer into the note is the caller's, so a
@@ -385,7 +496,14 @@ class CardStore:
                 raise CardError(f"card {card_id} is already {item.get('status')}")
             if overturning and verb == "later":
                 raise CardError("a lapsed card is overturned with an answer; Later does not apply")
-            chosen = self._option(item, option)
+            ticks: list[int] | None = None
+            if item.get("several"):
+                ticks = self._ticks(item, option, options, "this card")
+                chosen = None
+            else:
+                if options is not None:
+                    raise CardError("this card takes one option: send option, not options")
+                chosen = self._option(item, option)
             # Later and Decline answer the card as a whole; neither needs an
             # answer to each of its questions (FEAT-0172 review).
             whole = verb in ("later", "decline") and not parts
@@ -401,6 +519,9 @@ class CardStore:
             else:
                 if verb in ("change", "reply") and not _text(text) and not answers:
                     raise CardError(f"{verb.capitalize()} needs words: what to change, or the reply")
+                if verb == "accept" and ticks == [] and not _text(text):
+                    raise CardError("tick at least one option or write a note: "
+                                    f"{str(item.get('title') or '')[:120]!r}")
                 if overturning:
                     item["lapse"] = lapse_told(item)
                 item["status"] = "answered"
@@ -408,6 +529,8 @@ class CardStore:
                     "verb": verb, "option": chosen, "text": _text(text),
                     "parts": answers, "by": by, "at": _iso(now),
                 }
+                if ticks is not None:
+                    item["answer"]["options"] = ticks
                 # Decided once, here, so the note write, the agent's message
                 # and the bar's status line all say the same (TASK-0816).
                 item["answer"]["into_note"] = goes_into_note(item)
@@ -432,6 +555,30 @@ class CardStore:
         return n
 
     @staticmethod
+    def _ticks(question: dict[str, Any], option: Any, options: Any, name: str) -> list[int]:
+        """The ticked options of a question that takes several, in rising
+        order with no number twice. A single `option`, which a window that was
+        not restarted sends, counts as one tick."""
+        offered = len(question.get("options") or [])
+        single = option not in (None, "")
+        if options is None:
+            options = [option] if single else []
+        elif single:
+            raise CardError(f"{name}: send options or option, not both")
+        if not isinstance(options, list):
+            raise CardError(f"{name}: options must be a list of numbers")
+        out = set()
+        for o in options:
+            try:
+                n = int(o)
+            except (TypeError, ValueError):
+                raise CardError(f"{name}: option {o!r} is not a number") from None
+            if not 1 <= n <= offered:
+                raise CardError(f"{name} offers {offered} options; {n} is not one")
+            out.add(n)
+        return sorted(out)
+
+    @staticmethod
     def _part_answers(item: dict[str, Any], parts: Any) -> list[dict[str, Any]]:
         """One answer per part, each an option number or words."""
         want = item.get("parts") or []
@@ -444,6 +591,14 @@ class CardStore:
             a = a if isinstance(a, dict) else {}
             text = _text(a.get("text"), 2000)
             opt = a.get("option")
+            if p.get("several"):
+                ticks = CardStore._ticks(p, opt, a.get("options"), f"question {k}")
+                if not ticks and not text:
+                    raise CardError(f"question {k} has no answer")
+                out.append({"option": None, "options": ticks, "text": text})
+                continue
+            if a.get("options") is not None:
+                raise CardError(f"question {k} takes one option: send option, not options")
             if opt not in (None, ""):
                 try:
                     opt = int(opt)
@@ -599,7 +754,10 @@ def answer_words(card: dict[str, Any]) -> str:
     if parts and ans.get("parts"):
         for k, (p, a) in enumerate(zip(parts, ans["parts"]), start=1):
             chosen = a.get("option")
-            said = (p.get("options") or [])[chosen - 1] if chosen else ""
+            if p.get("several"):
+                said = _named(p.get("options") or [], a.get("options") or [])
+            else:
+                said = (p.get("options") or [])[chosen - 1] if chosen else ""
             words = " — ".join(x for x in (said, a.get("text") or "") if x)
             pieces.append(f"{k}. {p['title']} → {words}")
         # Words for the card as a whole, beside the answer to each question:
@@ -609,7 +767,11 @@ def answer_words(card: dict[str, Any]) -> str:
         head = label if verb != "reply" else "Answered"
         return head + ":\n" + "\n".join(pieces)
     chosen = ans.get("option")
-    if chosen:
+    ticks = (ans.get("options") or []) if card.get("several") else []
+    if ticks:
+        pieces.append(f"option{'s' if len(ticks) > 1 else ''} {', '.join(map(str, ticks))}: "
+                      f"{_named(card.get('options') or [], ticks)}")
+    elif chosen:
         pieces.append(f"option {chosen}: {(card.get('options') or [])[chosen - 1]}")
     if ans.get("text"):
         pieces.append(ans["text"])
@@ -629,7 +791,7 @@ def lapse_told(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def preview_text(card: dict[str, Any], *, verb: str, option: Any = None, text: str = "",
-                 parts: Any = None, by: str, to_session: str | None = None) -> str:
+                 options: Any = None, parts: Any = None, by: str, to_session: str | None = None) -> str:
     """What the agent would be sent if Edwin answered `card` this way now, for
     the bar's "What the agent receives" box (FEAT-0184, TASK-0820). Built by
     `delivery_text` from a copy, so the box and the message cannot differ.
@@ -654,17 +816,34 @@ def preview_text(card: dict[str, Any], *, verb: str, option: Any = None, text: s
             return None
         return k if 1 <= k <= len(offered) else None
 
+    def ticked(question: dict[str, Any], one: Any, many: Any) -> list[int]:
+        offered = question.get("options") or []
+        given = many if isinstance(many, list) else [one]
+        return sorted({k for k in (number(n, offered) for n in given) if k})
+
     answers: list[dict[str, Any]] = []
     want = card.get("parts") or []
     if want and verb != "decline":
         given = parts if isinstance(parts, list) else []
         for k, p in enumerate(want):
             a = given[k] if k < len(given) and isinstance(given[k], dict) else {}
-            opt = number(a.get("option"), p.get("options") or [])
             words = _text(a.get("text"), 2000)
+            if p.get("several"):
+                ticks = ticked(p, a.get("option"), a.get("options"))
+                answers.append({"option": None, "options": ticks,
+                                "text": words if (ticks or words) else "(not answered yet)"})
+                continue
+            opt = number(a.get("option"), p.get("options") or [])
             answers.append({"option": opt, "text": words if (opt or words) else "(not answered yet)"})
-    draft = {**card, "answer": {"verb": verb, "option": number(option, card.get("options") or []),
-                                "text": _text(text), "parts": answers, "by": by}}
+    said = _text(text)
+    answer: dict[str, Any] = {"verb": verb, "option": number(option, card.get("options") or []),
+                              "parts": answers, "by": by}
+    if card.get("several"):
+        answer["option"] = None
+        answer["options"] = ticked(card, option, options)
+        if verb == "accept" and not answer["options"] and not said:
+            said = "(not answered yet)"
+    draft = {**card, "answer": {**answer, "text": said}}
     if card.get("status") == "lapsed" and card.get("lapse") and not card.get("answer"):
         draft["lapse"] = lapse_told(card)
     draft["answer"]["into_note"] = goes_into_note(draft)

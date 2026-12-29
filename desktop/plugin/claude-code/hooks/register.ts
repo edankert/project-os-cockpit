@@ -305,9 +305,11 @@ export const DIALOG_TOOL = 'AskUserQuestion'
 export type DialogCard = {
   title?: string
   options?: string[]
+  /** The question takes any number of its options (FEAT-0190). */
+  several?: true
   /** `header` is the dialog's short name for the question ("Horns"), which
    *  the bar shows in its list of questions. */
-  parts?: { title: string; options: string[]; header?: string }[]
+  parts?: { title: string; options: string[]; header?: string; several?: true }[]
 }
 
 /** One option as the card shows it: its label, then its description. */
@@ -324,18 +326,24 @@ function optionText(o: unknown): string {
 export function dialogCard(input: unknown): DialogCard | undefined {
   const questions = (input as { questions?: unknown } | null)?.questions
   if (!Array.isArray(questions)) return undefined
-  const parts: { title: string; options: string[]; header?: string }[] = []
+  const parts: NonNullable<DialogCard['parts']> = []
   for (const q of questions) {
     const r = (q ?? {}) as { question?: unknown; options?: unknown; multiSelect?: unknown; header?: unknown }
     const question = typeof r.question === 'string' ? r.question.trim() : ''
     if (!question) continue
     const options = Array.isArray(r.options) ? r.options.map(optionText).filter(Boolean) : []
     const header = typeof r.header === 'string' ? r.header.trim() : ''
-    parts.push({ title: r.multiSelect === true ? `${question} (any number may be chosen)` : question, options,
-      ...(header ? { header } : {}) })
+    const several = r.multiSelect === true
+    // The words stay in the title beside `several`: a sidecar older than the
+    // field ignores it, and then the words are all Edwin sees. A current one
+    // takes them out again (FEAT-0190).
+    parts.push({ title: several ? `${question} (any number may be chosen)` : question, options,
+      ...(header ? { header } : {}), ...(several ? { several: true as const } : {}) })
   }
   if (!parts.length) return undefined
-  return parts.length === 1 ? { title: parts[0].title, options: parts[0].options } : { parts }
+  if (parts.length > 1) return { parts }
+  const [{ title, options, several }] = parts
+  return { title, options, ...(several ? { several } : {}) }
 }
 
 /** Where an inferred note came from, in the words the card and the agent read. */
@@ -372,7 +380,8 @@ export function dialogRefusal(cardId: string, note: string, from: keyof typeof I
     + `If the questions go out of date before he answers, take the card back with `
     + `\`cockpit withdraw ${cardId} --reason "<why>"\`. `
     + 'His answer arrives as your next prompt. Do not ask again, in this dialog or in text, and do not repeat '
-    + 'the questions here: say in one line that they wait in the cockpit, then end your turn.'
+    + 'the questions here. If they wanted something a card cannot hold, such as a number or a date, say so with '
+    + '`cockpit ask --wanted "<what>"` next time. Now say in one line that they wait in the cockpit, then end your turn.'
 }
 
 /** File the dialog's questions as a card. Returns the refusal the agent
@@ -456,7 +465,8 @@ export function endsWithQuestion(text: unknown): boolean {
 export const REMINDER = 'You ended your turn with a question for Edwin in the terminal. In the cockpit he answers '
   + 'in the bar above the terminal, with the note in front of him. File the question there and end your turn: '
   + '`cockpit ask --note <ID> --quote "<the passage>" --option "<A>" --option "*<your proposal>" "<the question>"` '
-  + '(`cockpit ask --help` has the rest). Where that command is not installed yet, ask with your question dialog '
+  + '(`--several` lets him tick more than one option, `--wanted "<what>"` says what a card cannot hold, and '
+  + '`cockpit ask --help` has the rest). Where that command is not installed yet, ask with your question dialog '
   + 'instead: the cockpit turns it into a card. Do not repeat the question here. This reminder comes once per session.'
 
 /** One session's asking: whether this turn filed a card, and whether the

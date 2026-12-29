@@ -62,6 +62,27 @@ history     : 14 events (showing 5)
   ...
 ```
 
+## Asking the owner a question
+
+In a cockpit terminal, an agent asks the owner through the bar above the terminal, never at the end of its turn in the terminal. A question left in the terminal has no note beside it, and the owner may not be looking at that terminal.
+
+**When to ask.** Ask when the judgment is the owner's: a status change only a person may make, a change of scope, or a decision record. Ask too when two readings of the request lead to different work. Otherwise take the reading the request most directly supports, state the assumption, and carry on (`LIFECYCLE.md`, "Scope of a change").
+
+**How to ask.** File a card with `cockpit ask`. It must name the note the question is about, and should quote the passage:
+
+```
+cockpit ask --note REQ-0109 --quote "the sentence in question" \
+  --option "Keep it" --option "*Reword it" "Should criterion 7 be reworded?"
+```
+
+A leading `*` marks your proposal. `--assume` says what you will do if no answer comes; `--reserved` or `--destructive` marks a question that must wait for an answer whatever happens. Several questions go as one card with `--json <file>` and a `parts` list. A card that names no note is refused.
+
+When the owner may choose several options, add `--several`, or `"several": true` to that question in the JSON. When you wanted something the card cannot hold, such as a number, a date or a form, file the nearest question and say what you wanted with `--wanted "a date"`.
+
+**After asking, end your turn.** The answer is written into the note under "Decision record" and arrives as your next prompt, or the next session's if yours has ended. Do not repeat the question in the terminal. Use `--wait` only when the rest of the turn cannot go on without the answer; it keeps you in the turn until the owner answers.
+
+Claude Code's own question dialog also becomes a card in a cockpit terminal, about the note last focused. Prefer `cockpit ask`, which names the note you mean.
+
 ## When to focus
 
 Focus on **context changes**, not file accesses:

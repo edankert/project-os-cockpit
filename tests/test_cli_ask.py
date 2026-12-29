@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from project_os_cockpit import cards as cards_mod
 from project_os_cockpit import cli
 from project_os_cockpit import server as server_mod
 from test_agent_hooks import SECRET, _get, _make_workspace, _post, _spin_up
@@ -527,3 +528,114 @@ def test_a_look_that_times_out_is_a_missed_look(capsys, monkeypatch: pytest.Monk
     monkeypatch.setattr(cli, "_sleep", lambda s: None)
     assert cli._wait_for_answer("http://x", "c1") == 0
     assert "keep it" in capsys.readouterr().out
+
+
+# ---- several options and what the card could not hold (FEAT-0190, TASK-0859)
+
+
+def test_several_files_a_card_that_takes_several_options(sidecar, capsys) -> None:
+    port = sidecar
+    assert _ask(port, "--note", "REQ-0109", "--several", "--option", "CSV", "--option", "JSON", "Formats?") == 0
+    [card] = _cards(port)
+    assert card["several"] is True and card["options"] == ["CSV", "JSON"]
+    assert "was stored without" not in capsys.readouterr().err
+
+
+def test_several_in_json_works_on_the_card_and_on_each_question(sidecar, tmp_path: Path, capsys) -> None:
+    port = sidecar
+    spec = tmp_path / "card.json"
+    spec.write_text(json.dumps({"note": "REQ-0109", "title": "One?", "several": True, "options": ["a", "b"]}),
+                    encoding="utf-8")
+    assert _ask(port, "--json", str(spec)) == 0
+    spec.write_text(json.dumps({"note": "REQ-0109", "title": "Two", "parts": [
+        {"title": "A?", "options": ["a", "b"], "several": True}, {"title": "B?", "options": ["a", "b"]}]}),
+        encoding="utf-8")
+    assert _ask(port, "--json", str(spec)) == 0
+    by_title = {c["title"]: c for c in _cards(port)}
+    assert by_title["One?"]["several"] is True
+    assert [p.get("several", False) for p in by_title["Two"]["parts"]] == [True, False]
+    assert "was stored without" not in capsys.readouterr().err
+
+
+def test_the_several_flag_with_parts_is_an_error(sidecar, tmp_path: Path, capsys) -> None:
+    port = sidecar
+    spec = tmp_path / "card.json"
+    spec.write_text(json.dumps({"note": "REQ-0109", "parts": [{"title": "A?", "options": ["a", "b"]}]}),
+                    encoding="utf-8")
+    assert _ask(port, "--json", str(spec), "--several") == 2
+    assert 'set "several": true on each question' in capsys.readouterr().err
+    assert _cards(port) == []
+
+
+def test_wanted_is_stored_from_the_flag_and_from_json_and_a_blank_one_is_not(sidecar, tmp_path: Path,
+                                                                            capsys) -> None:
+    port = sidecar
+    assert _ask(port, "--note", "REQ-0109", "--wanted", "a date", "First?") == 0
+    spec = tmp_path / "card.json"
+    spec.write_text(json.dumps({"note": "REQ-0109", "title": "Second?", "wanted": "a form"}), encoding="utf-8")
+    assert _ask(port, "--json", str(spec)) == 0
+    assert _ask(port, "--note", "REQ-0109", "--wanted", "   ", "Third?") == 0
+    by_title = {c["title"]: c for c in _cards(port)}
+    assert by_title["First?"]["wanted"] == "a date" and by_title["Second?"]["wanted"] == "a form"
+    assert "wanted" not in by_title["Third?"]
+    assert "was stored without" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("wanted,says", [("x" * 201, "up to 200 characters"), (7, "wanted must be text"),
+                                         (["a date"], "wanted must be text")])
+def test_wanted_that_is_too_long_or_not_text_is_refused(sidecar, tmp_path: Path, capsys, wanted, says) -> None:
+    port = sidecar
+    spec = tmp_path / "card.json"
+    spec.write_text(json.dumps({"note": "REQ-0109", "title": "Q?", "wanted": wanted}), encoding="utf-8")
+    assert _ask(port, "--json", str(spec)) == 1
+    assert says in capsys.readouterr().err
+    assert _cards(port) == []
+
+
+def test_wanted_reaches_no_text_anyone_reads(sidecar, tmp_path: Path) -> None:
+    port = sidecar
+    assert _ask(port, "--note", "REQ-0109", "--option", "A", "--wanted", "zyzzyva", "Which?") == 0
+    [card] = _cards(port)
+    draft = {"card_id": card["card_id"], "verb": "accept", "option": 1}
+    preview = _post(port, "/api/cockpit/cards/preview", draft, SECRET)[1]["text"]
+    status, body = _post(port, "/api/cockpit/cards/answer", draft, SECRET)
+    assert status == 200, body
+    note = next(tmp_path.rglob("REQ-0109-*.md")).read_text(encoding="utf-8")
+    assert "Decision record" in note
+    for text in (preview, cards_mod.delivery_text(body["card"]), note):
+        assert "zyzzyva" not in text
+
+
+@pytest.mark.parametrize("argv,lost", [
+    (["--several", "--option", "A", "--option", "B"], "several"),
+    (["--wanted", "a date"], "wanted"),
+])
+def test_an_older_sidecar_that_drops_a_field_is_named_and_the_card_is_filed(monkeypatch, capsys, argv, lost) -> None:
+    def old_sidecar(base: str, path: str, body: dict) -> tuple[int, dict]:
+        return 200, {"ok": True, "card": {"card_id": "c-1", "note_id": body["note"]}}
+
+    monkeypatch.setattr(cli, "_post_json", old_sidecar)
+    assert _ask(1, "--note", "REQ-0109", *argv, "Q?") == 0
+    err = capsys.readouterr().err
+    assert f"was stored without '{lost}'" in err and "must be restarted" in err and "cockpit withdraw" in err
+
+
+def test_an_older_sidecar_that_drops_several_from_a_question_is_named(monkeypatch, capsys, tmp_path: Path) -> None:
+    monkeypatch.setattr(cli, "_post_json", lambda base, path, body: (
+        200, {"ok": True, "card": {"card_id": "c-1", "note_id": "REQ-0109", "parts": [{"title": "A?"}]}}))
+    spec = tmp_path / "card.json"
+    spec.write_text(json.dumps({"note": "REQ-0109", "parts": [{"title": "A?", "options": ["a", "b"],
+                                                              "several": True}]}), encoding="utf-8")
+    assert _ask(1, "--json", str(spec)) == 0
+    assert "was stored without 'several'" in capsys.readouterr().err
+
+
+def test_the_help_explains_both_flags_with_an_example_of_each(capsys) -> None:
+    with pytest.raises(SystemExit) as done:
+        cli.main(["ask", "--help"])
+    assert done.value.code == 0
+    out = capsys.readouterr().out
+    assert "tick any number of the options" in " ".join(out.split())
+    assert "What you wanted to ask and the card cannot hold" in " ".join(out.split())
+    examples = out.split("examples:")[1]
+    assert "--several --option" in examples and '--wanted "a date"' in examples

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import getpass
+import json
 from pathlib import Path
 
 import pytest
@@ -579,3 +580,224 @@ def test_the_preview_says_what_a_later_session_and_an_overturned_lapse_are_sent(
     store_copy["answer"]["into_note"] = cards_mod.goes_into_note(store_copy)
     assert preview == cards_mod.delivery_text(store_copy)
     assert "which was sent to you" in preview
+
+
+# ---- a question that takes several options (FEAT-0190, TASK-0856) ----------
+
+FORMATS = ["CSV: comma separated", "JSON: nested", "XML"]
+
+
+def _several(port: int, **card) -> dict:
+    status, body = _file(port, **{"title": "Which formats?", "options": FORMATS, "several": True, **card})
+    assert status == 200, body
+    return body["card"]
+
+
+def _send(port: int, card: dict, **answer) -> tuple[int, dict]:
+    return _post(port, "/api/cockpit/cards/answer",
+                 {"card_id": card["card_id"], "verb": "accept", **answer}, SECRET)
+
+
+@pytest.mark.parametrize("card,says", [
+    ({"several": "yes"}, "must be true or false"),
+    ({"several": 1}, "must be true or false"),
+    ({"several": None}, "must be true or false"),
+    ({"several": True, "parts": [{"title": "A?", "options": ["a", "b"]}]}, "set several on each question"),
+    ({"parts": [{"title": "A?", "options": ["a", "b"], "several": "x"}]}, "question 1: several must be true or false"),
+    ({"several": True, "options": ["only"]}, "needs 2 to 9 of them; it has 1"),
+    ({"several": True, "options": [str(n) for n in range(10)]}, "needs 2 to 9 of them; it has 10"),
+    ({"parts": [{"title": "A?", "options": ["a", "b"]},
+                {"title": "B?", "options": [str(n) for n in range(10)], "several": True}]},
+     "question 2 ('B?') takes several options, so it needs 2 to 9 of them; it has 10"),
+])
+def test_a_several_card_the_store_cannot_hold_is_refused_and_not_stored(sidecar, card, says) -> None:
+    port, _note, _ = sidecar
+    status, body = _file(port, **card)
+    assert status == 400 and says in body["error"], body
+    assert _showing(port) == []
+
+
+@pytest.mark.parametrize("kind", ["widget", "design", "triage"])
+def test_only_a_question_card_takes_several_options(tmp_path: Path, kind) -> None:
+    store = cards_mod.CardStore(tmp_path)
+    for card in ({"several": True}, {"parts": [{"title": "A?", "options": ["a", "b"], "several": True}]}):
+        with pytest.raises(cards_mod.CardError, match="only a question card"):
+            store.file({"title": "q", "kind": kind, "options": ["a", "b"], **card},
+                       note_id="REQ-1", note_rel="r.md", note_mtime=1.0, asked_by="agent")
+    assert store.all() == []
+
+
+def test_several_is_stored_and_ten_options_on_a_one_option_question_are_cut_to_nine(sidecar) -> None:
+    port, _note, _ = sidecar
+    assert _several(port)["several"] is True
+    status, body = _file(port, title="One?", options=[str(n) for n in range(10)], several=False)
+    assert status == 200 and len(body["card"]["options"]) == 9 and "several" not in body["card"]
+    parts = _file(port, title="Two", options=[], parts=[
+        {"title": "A?", "options": ["a", "b"], "several": True}, {"title": "B?", "options": ["a", "b"]}])[1]["card"]["parts"]
+    assert parts[0]["several"] is True and "several" not in parts[1]
+
+
+@pytest.mark.parametrize("answer,stored,line", [
+    ({"options": [3, 1, 3]}, [1, 3], "Accept — options 1, 3: CSV, XML"),
+    ({"options": [2]}, [2], "Accept — option 2: JSON"),
+    ({"option": 2}, [2], "Accept — option 2: JSON"),
+    ({"options": [1, 2, 3]}, [1, 2, 3], "Accept — options 1, 2, 3: CSV, JSON, XML"),
+    ({"options": [1, 2], "text": "and keep the header row"}, [1, 2],
+     "Accept — options 1, 2: CSV, JSON; and keep the header row"),
+    ({"options": [], "text": "none of these"}, [], "Accept — none of these"),
+])
+def test_the_ticked_options_are_stored_and_named_in_the_note(sidecar, answer, stored, line) -> None:
+    port, note, _ = sidecar
+    card = _several(port)
+    status, body = _send(port, card, **answer)
+    assert status == 200, body
+    got = body["card"]["answer"]
+    assert got["options"] == stored and got["option"] is None
+    assert line + "\n" in note.read_text(encoding="utf-8") + "\n"
+    assert line in cards_mod.delivery_text(body["card"])
+
+
+@pytest.mark.parametrize("answer,says", [
+    ({}, "tick at least one option or write a note: 'Which formats?'"),
+    ({"options": []}, "tick at least one option"),
+    ({"options": [4]}, "offers 3 options; 4 is not one"),
+    ({"options": ["x"]}, "is not a number"),
+    ({"options": 1}, "must be a list"),
+    ({"options": [1], "option": 2}, "not both"),
+])
+def test_a_tick_answer_the_card_cannot_take_is_refused(sidecar, answer, says) -> None:
+    port, note, _ = sidecar
+    card = _several(port)
+    status, body = _send(port, card, **answer)
+    assert status == 400 and says in body["error"], body
+    assert "Decision record" not in note.read_text(encoding="utf-8")
+
+
+def test_options_for_a_one_option_question_are_refused(sidecar) -> None:
+    port, _note, _ = sidecar
+    status, body = _send(port, _file(port)[1]["card"], options=[1])
+    assert status == 400 and "send option, not options" in body["error"]
+    parts = _file(port, title="Two", options=[], parts=[{"title": "A?", "options": ["a", "b"]}])[1]["card"]
+    status, body = _send(port, parts, parts=[{"options": [1]}])
+    assert status == 400 and "question 1 takes one option" in body["error"]
+
+
+@pytest.mark.parametrize("verb", ["later", "decline"])
+def test_later_and_decline_need_no_tick(sidecar, verb) -> None:
+    port, _note, _ = sidecar
+    card = _several(port)
+    status, body = _post(port, "/api/cockpit/cards/answer", {"card_id": card["card_id"], "verb": verb}, SECRET)
+    assert status == 200, body
+
+
+def test_ticks_on_a_card_with_several_questions_are_named_per_question(sidecar) -> None:
+    port, note, _ = sidecar
+    card = _file(port, title="Two", options=[], parts=[
+        {"title": "How big?", "options": ["Small: s", "Large: l"]},
+        {"title": "Which formats?", "options": FORMATS, "several": True}])[1]["card"]
+    status, body = _send(port, card, parts=[{"option": 2}, {}])
+    assert status == 400 and "question 2 has no answer" in body["error"], body
+    status, body = _send(port, card, parts=[{"option": 2}, {"options": [2, 1], "text": "keep the header row"}])
+    assert status == 200, body
+    assert body["card"]["answer"]["parts"][1] == {"option": None, "options": [1, 2], "text": "keep the header row"}
+    text = note.read_text(encoding="utf-8")
+    assert "2. Which formats? → CSV, JSON — keep the header row" in text
+    assert "1. How big? → Large: l" in text
+
+
+def test_labels_are_split_as_the_bar_splits_them() -> None:
+    label = cards_mod.option_label
+    assert label("CSV: comma separated") == "CSV"
+    assert label("Option B: strict (Recommended): Turns on the strict parser") == "Option B: strict (Recommended)"
+    assert label('Keep: the dialog marks one "(Recommended)" option and this quotes it') == "Keep"
+    assert label("Build it all (proposed)") == "Build it all (proposed)"
+    assert label("Yes, please: and more") == '"Yes, please"'
+    long = "x" * 130
+    assert label(long) == "x" * 119 + "…"
+    assert label(long + " (Recommended)") == "x" * 119 + "…"
+
+
+def test_the_preview_says_what_the_ticked_answer_sends(sidecar) -> None:
+    port, _note, _ = sidecar
+    card = _several(port)
+    status, body = _post(port, "/api/cockpit/cards/preview",
+                         {"card_id": card["card_id"], "verb": "accept", "options": [3, 1]}, SECRET)
+    assert status == 200, body
+    sent = _send(port, card, options=[1, 3])[1]["card"]
+    line = "Accept — options 1, 3: CSV, XML"
+    assert line in body["text"] and line in cards_mod.delivery_text(sent)
+    assert cards_mod.preview_text(card, verb="accept", options=[1, 3], by=sent["answer"]["by"],
+                                  to_session="(the next session)") == cards_mod.delivery_text(
+                                      sent, to_session="(the next session)")
+    bare = _post(port, "/api/cockpit/cards/preview",
+                 {"card_id": card["card_id"], "verb": "accept"}, SECRET)[1]["text"]
+    assert "(not answered yet)" in bare
+
+
+# The plugin's exact card for a one-question dialog, copied from the expected
+# value in desktop/plugin/claude-code/tests/ask-dialog.test.ts ("one question
+# that allows several goes with several and the old words").
+PLUGIN_CARD = {
+    "title": "Which columns? (any number may be chosen)",
+    "options": ["Title: the note's title", "Due date"],
+    "several": True,
+}
+DIALOG = {"asked_with": "AskUserQuestion", "note_inferred_from": "snapshot"}
+
+
+@pytest.mark.parametrize("several", [True, False])
+def test_a_dialog_question_is_stored_with_several_and_without_the_old_words(sidecar, several) -> None:
+    port, _note, _ = sidecar
+    # Without the field it is what a plugin older than this feature sends.
+    sent = {k: v for k, v in PLUGIN_CARD.items() if several or k != "several"}
+    card = _file(port, payload=DIALOG, **sent)[1]["card"]
+    assert card["title"] == "Which columns?" and card["several"] is True
+    again = _file(port, payload=DIALOG, **sent)[1]["card"]
+    assert again["card_id"] == card["card_id"]
+    answered = _send(port, card, options=[1, 2])[1]["card"]
+    assert "Title, Due date\n" in cards_mod.delivery_text(answered)
+    assert "any number" not in cards_mod.delivery_text(answered)
+
+
+def test_old_words_on_parts_become_several_and_stay_text_elsewhere(sidecar) -> None:
+    port, _note, _ = sidecar
+    parts = [{"title": "Which columns? (any number may be chosen)", "options": ["a", "b"]},
+             {"title": "Which row?", "options": ["a", "b"]}]
+    card = _file(port, title="", options=[], payload=DIALOG, parts=parts)[1]["card"]
+    assert card["parts"][0]["title"] == "Which columns?" and card["parts"][0]["several"] is True
+    assert "several" not in card["parts"][1]
+    typed = _file(port, title=PLUGIN_CARD["title"], options=["a", "b"])[1]["card"]
+    assert typed["title"] == PLUGIN_CARD["title"] and "several" not in typed
+
+
+def test_cards_stored_before_several_options_load_list_and_answer(tmp_path: Path) -> None:
+    base = {"kind": "question", "note_id": "REQ-1", "note_rel": "r.md", "note_mtime": 1.0, "passage": {},
+            "body": "", "assumption": "", "reserved": False, "destructive": False, "payload": {},
+            "asked_by": "agent", "session_id": "s", "created": "2026-12-01T00:00:00Z"}
+    old = [
+        {**base, "card_id": "a1", "title": "Which? (any number may be chosen)", "options": ["x", "y"],
+         "parts": [], "status": "open"},
+        {**base, "card_id": "a2", "title": "Two", "options": [], "status": "open",
+         "parts": [{"title": "A?", "header": "", "passage": {}, "options": ["x", "y"], "assumption": ""}]},
+        {**base, "card_id": "a3", "title": "Done", "options": ["x", "y"], "parts": [], "status": "answered",
+         "answer": {"verb": "accept", "option": 2, "text": "", "parts": [], "by": "user:edwin",
+                    "at": "2026-12-01T00:00:00Z"}},
+    ]
+    path = tmp_path / ".cockpit" / "cards.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps({"cards": old, "last_pause": None}), encoding="utf-8")
+    store = cards_mod.CardStore(tmp_path)
+    assert [c["card_id"] for c in store.showing()] == ["a1", "a2"]
+    assert cards_mod.answer_words(store.get("a3")) == "Accept — option 2: y"
+    one = store.answer("a1", verb="accept", option=1, by="user:edwin")
+    assert cards_mod.answer_words(one) == "Accept — option 1: x" and "options" not in one["answer"]
+    two = store.answer("a2", verb="accept", parts=[{"option": 2}], by="user:edwin")
+    assert cards_mod.answer_words(two) == "Accept:\n1. A? → y"
+
+
+def test_a_line_too_long_for_the_note_leaves_the_card_open(sidecar) -> None:
+    port, note, _ = sidecar
+    card = _several(port, options=[c * 600 for c in "abcdefghi"])
+    status, body = _send(port, card, options=[1, 2], text="t" * 2500)
+    assert status == 409 and "not written" in body["error"], body
+    assert [c["card_id"] for c in _showing(port)] == [card["card_id"]]

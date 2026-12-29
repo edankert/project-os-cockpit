@@ -74,6 +74,8 @@ describe('the reminder', () => {
     const result = await turnEnding($, 't-1', ASKING)
     expect(result.block).toBe(REMINDER)
     expect(REMINDER).toContain('cockpit ask --note')
+    expect(REMINDER).toContain('--several')
+    expect(REMINDER).toContain('--wanted')
     // The Stop still reaches the sidecar, as every Stop does.
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(calls.some(c => c.path === '/api/agent-hook' && c.body.hook_event_name === 'Stop')).toBe(true)

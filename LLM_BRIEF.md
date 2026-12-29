@@ -65,6 +65,7 @@ In practice, five questions answered without opening a file:
 - Validate the corpus: `bash tools/scripts/validate-docs.sh`
 - Commit at close-out: `bash tools/scripts/close-out-commit.sh <paths…> -m "…"` — **name the paths**; it refuses none
 - Sync from upstream: `tools/scripts/sync-project-os.sh ../project-os`
+- Ask Edwin through the bar above the terminal: `cockpit ask --note <ID> --option "<A>" --option "*<your proposal>" "<the question>"`. Add `--several` when he may tick more than one option, and `--wanted "a date"` when you wanted something the card cannot hold.
 
 ## External Dependencies
 

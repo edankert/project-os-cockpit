@@ -126,7 +126,7 @@ focus:
   # 2026-11-20, evening: Edwin accepted set-up C on card f6fba29daa23 (REFERENCE-MODEL-ROUTING-BENCHMARK-20261120): Fable in front, with implementer, closer and scout sub-agents built upstream, and the main versus sub-agent cost share on the worker cards. FEAT-0186 (PHASE-046) holds the six tasks; TASK-0828 (upstream sub-agents and hint) starts now. TASK-0822 stays doing, waiting on Edwin's walk.
   # 2026-11-21: Edwin answered card fb04d84b5625 on TASK-0835: "Build the switch; with Opus in front the implementer runs on Sonnet 5.5". FEAT-0187 is scaffolded in PHASE-046. TASK-0836 (upstream in project-os: the routing table, the pin hook rewrites the model, the wrong-model warning) comes first, then TASK-0837 (the cockpit setting, the shell, the strip, CLAUDE.md).
   # 2026-12-08: Edwin answered card 82378e177e87 (system-console FEAT-0003): the cockpit frames a project's own local tool page, such as the system console, in its centre pane. FEAT-0188 is planned in PHASE-005, reopened for it. Its five tasks wait on ADR-0047 (proposed: how a project declares the page, the frame's sandbox, where it appears, what shows when it does not answer). FEAT-0187 still waits on Edwin's walk of TST-0123.
-  task: "TASK-0856"
+  task: ""
   # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
   # TASK-0629 is correcting a full Electron walk finding: the session-wide readiness list stays expanded and repeats the current warning, and Walk options lacks a direct step picker. The isolated browser uses copied Your Trainer docs and ledgers.
@@ -1224,27 +1224,27 @@ items:
   tasks:
     TASK-0856:
       file: docs/features/several-options/plan/tasks/TASK-0856-The-Card-Store-Takes-Several-Options-And-The-Record-Names-Each-One.md
-      status: doing
+      status: done
       parent: FEAT-0190
       phase: "[[PHASE-047]]"
     TASK-0857:
       file: docs/features/several-options/plan/tasks/TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options.md
-      status: backlog
+      status: done
       parent: FEAT-0190
       phase: "[[PHASE-047]]"
     TASK-0858:
       file: docs/features/several-options/plan/tasks/TASK-0858-The-Question-Dialogs-Multi-Select-Becomes-A-Question-With-Ticks.md
-      status: backlog
+      status: done
       parent: FEAT-0190
       phase: "[[PHASE-047]]"
     TASK-0859:
       file: docs/features/several-options/plan/tasks/TASK-0859-Cockpit-Ask-Can-Ask-For-Several-Options-And-Say-What-The-Card-Could-Not-Hold.md
-      status: backlog
+      status: done
       parent: FEAT-0190
       phase: "[[PHASE-047]]"
     TASK-0860:
       file: docs/features/several-options/plan/tasks/TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar.md
-      status: backlog
+      status: done
       parent: FEAT-0190
       phase: "[[PHASE-047]]"
     TASK-0855:
@@ -4562,6 +4562,11 @@ items:
       validates: ["TASK-0146", "ISS-0007"]
   workflows: {}
   changes:
+    CHG-20261229-A-Question-On-A-Card-Can-Take-Several-Options:
+      file: "docs/changes/CHG-20261229-A-Question-On-A-Card-Can-Take-Several-Options.md"
+      title: "A question on a card can take several options, and the record names each one you ticked"
+      status: merged
+      features: ["FEAT-0190"]
     CHG-20261229-Both-Cards-Draw-The-Estimate-As-A-Time-Bar:
       file: "docs/changes/CHG-20261229-Both-Cards-Draw-The-Estimate-As-A-Time-Bar.md"
       title: "Both cards draw the estimate as a time bar with a soft end"
@@ -4971,7 +4976,7 @@ metrics:
     features_total: 189
     features_done: 146
     tasks_total: 852
-    tasks_done: 795
+    tasks_done: 800
     tests_total: 64
     tests_passing: 0
     test_cases_total: 182

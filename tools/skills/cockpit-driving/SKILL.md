@@ -64,6 +64,10 @@ cockpit focus <CHG-id>   # e.g. cockpit focus CHG-20260523-Foo
 
 Surfaces the change record so the user can review what you delivered.
 
+## Asking the owner
+
+Ask the owner through the bar with `cockpit ask`, as [`COCKPIT.md`](../../instructions/COCKPIT.md#asking-the-owner-a-question) says.
+
 ## When the cockpit isn't running
 
 The CLI errors with a clear message. Don't ask the user to start the

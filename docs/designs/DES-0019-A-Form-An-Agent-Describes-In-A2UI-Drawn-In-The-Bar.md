@@ -227,7 +227,7 @@ These parts held: the release date, the licence, the break from 0.9, the 500 cha
 
 Edwin took option 2 of ADR-0048. Nothing is planned for the A2UI card.
 
-- **Now, option 2:** [[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]], with five tasks and one acceptance check. A question can take several options in the store, the bar, the question dialog and `cockpit ask`, and an agent can say what the card could not hold.
+- **Now, option 2:** [[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]], with five tasks and one acceptance check. A question can take several options in the store, the bar, the question dialog and `cockpit ask`, and an agent can say what the card could not hold. Option 2 is built (2026-12-29); Edwin's check TST-0130 and the independent review are still open.
 - **Later, if A2UI is reopened:** one requirement with the safety rules of ADR-0048, and one feature with five tasks: the catalog and the checker; the fields in the bar with typing and repainting; the answer in the note and in the message; the skill; and tests with hostile cards. One acceptance check and an independent review.
 
 Either one updates [[cockpit-capability-register]].

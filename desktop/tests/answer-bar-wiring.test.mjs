@@ -68,6 +68,7 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
   const timers = [];
   let fetches = 0;
   const calls = [];
+  const saids = [];
   const env = {
     document: doc,
     activeId: 'ws1',
@@ -77,7 +78,7 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
     phaseSitCount: () => 0,
     phaseListVisible: (items) => items ?? [],
     // The overview queue's hooks live outside the bar's block (FEAT-0177).
-    queueAnswered: () => {}, queueDispatch: () => {}, queueFollowWorkspace: () => {}, queuePlaceBar: () => {},
+    queueAnswered: (_c, _v, said) => { saids.push(said); }, queueDispatch: () => {}, queueFollowWorkspace: () => {}, queuePlaceBar: () => {},
     queueHoldsPage: () => false, queueFocusSelected: () => {}, queueCurrentRows: () => [],
     queueFetchRowCard: async () => null, queueOpenItem: async () => {}, queueOpenRow: () => {}, queueStartPass: async () => {},
     // The counts are fetched again after an answer (TASK-0805); outside the bar's block.
@@ -118,7 +119,12 @@ function load({ prompt = false, docView = null, cards = null, card: shown = null
       preventDefault() {} };
     for (const fn of bar.listeners.click ?? []) fn(e);
   };
-  return { bar, doc, calls, api, key, click, feed, timers, marked, receiveEl, fetches: () => fetches };
+  const pick = (n) => {
+    const e = { target: { closest: (sel) => (sel === '[data-bar-option]' ? { dataset: { barOption: String(n) } } : null) },
+      preventDefault() {} };
+    for (const fn of bar.listeners.click ?? []) fn(e);
+  };
+  return { pick, saids, bar, doc, calls, api, key, click, feed, timers, marked, receiveEl, fetches: () => fetches };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -366,4 +372,129 @@ test('switching project leaves the lapsed view', async () => {
   await t.api.refreshBarCards();
   assert.equal(t.api.barState.showLapsed, false);
   assert.match(t.bar.innerHTML, /Nothing waits on you/);
+});
+
+// ---- a question that takes several options (FEAT-0190, TASK-0857) ----------
+
+const SEVERAL = { card_id: 'm1', kind: 'question', note_id: 'REQ-0109', note_rel: 'requirements/REQ-0109.md',
+  title: 'Which formats?', options: ['CSV: comma separated', 'JSON'], several: true, asked_by: 'agent' };
+const ticks = (api) => JSON.parse(JSON.stringify(api.barState.draft.options ?? []));
+const inNote = { matches: (sel) => sel === 'textarea[data-bar-note]' };
+
+test('digits and clicks tick and untick; keys typed in the note box do neither', async () => {
+  const { bar, calls, api, key, pick } = load({ card: SEVERAL });
+  bar.focused = true;
+  key(bar, '2');
+  pick(1);
+  assert.deepEqual(ticks(api), [1, 2]);
+  key(bar, '2');
+  key(bar, '9');
+  assert.deepEqual(ticks(api), [1]);
+  pick(1);
+  assert.deepEqual(ticks(api), []);
+  let stopped = false;
+  for (const k of ['1', 'a', ' ', 'Enter']) {
+    for (const fn of bar.listeners.keydown) {
+      fn({ key: k, target: inNote, preventDefault() { stopped = true; }, metaKey: false, ctrlKey: false, altKey: false });
+    }
+  }
+  await settle();
+  assert.deepEqual(ticks(api), []);
+  assert.deepEqual(calls, []);
+  assert.equal(stopped, false, 'a key typed in the note box was taken from it');
+});
+
+test('Space and Enter on a focused option are left to the button, which ticks it', async () => {
+  const { bar, api, calls } = load({ card: SEVERAL });
+  let stopped = false;
+  for (const k of [' ', 'Enter']) {
+    for (const fn of bar.listeners.keydown) {
+      fn({ key: k, target: { matches: () => false }, preventDefault() { stopped = true; }, metaKey: false, ctrlKey: false, altKey: false });
+    }
+  }
+  await settle();
+  assert.equal(stopped, false, 'the bar acted on the key before the button could');
+  assert.deepEqual(calls, []);
+  assert.match(bar.innerHTML, /<button type="button" class="bar-qopt several"/);
+});
+
+test('a key accepts only once something is ticked, and sends every tick', async () => {
+  const { bar, calls, key, saids } = load({ card: SEVERAL });
+  key(bar, 'a');
+  await settle();
+  assert.deepEqual(calls, []);
+  key(bar, '2');
+  key(bar, '1');
+  key(bar, 'a');
+  await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['answer', { card_id: 'm1', verb: 'accept', options: [1, 2] }]]);
+  assert.deepEqual(saids, ['Done: REQ-0109, CSV, JSON.']);
+});
+
+/** A tick box as the browser holds it while it has focus. */
+function focusedBox(bar, doc, n) {
+  const box = { dataset: { barOption: String(n) }, focused: 0, focus() { this.focused += 1; },
+    matches: (sel) => sel === '[data-bar-option][role="checkbox"]' };
+  doc.activeElement = box;
+  bar.focused = true;
+  bar.querySelector = (sel) => (sel === `[data-bar-option="${n}"]` ? box : null);
+  return box;
+}
+
+test('a repaint between two ticks keeps the ticks and puts the keyboard back on the same box', () => {
+  const { bar, doc, api, pick } = load({ card: SEVERAL });
+  pick(2);
+  const box = focusedBox(bar, doc, 2);
+  api.paintBar();
+  assert.equal(box.focused, 1, 'the repaint took the keyboard from the tick box');
+  assert.deepEqual(ticks(api), [2]);
+  // Space on that box presses it: the same option is unticked.
+  pick(box.dataset.barOption);
+  assert.deepEqual(ticks(api), []);
+});
+
+test('the keyboard does not follow to a box of another question', () => {
+  const two = { ...SEVERAL, card_id: 'm2', options: [], parts: [
+    { title: 'A?', options: ['a', 'b'], several: true }, { title: 'B?', options: ['c', 'd'], several: true }] };
+  const { bar, doc, api, key } = load({ card: two });
+  const box = focusedBox(bar, doc, 1);
+  key(bar, 'ArrowDown');
+  assert.equal(api.barState.draft.part, 1);
+  assert.equal(box.focused, 0);
+});
+
+test('Later, and another card and back, leave nothing ticked', async () => {
+  const other = { ...SEVERAL, card_id: 'm3' };
+  const { bar, calls, api, key } = load({ card: SEVERAL });
+  api.barState.cards = [SEVERAL, other];
+  key(bar, '1');
+  key(bar, 'j');
+  key(bar, 'k');
+  assert.deepEqual(ticks(api), []);
+  key(bar, '1');
+  key(bar, 'l');
+  await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ['answer', { card_id: 'm1', verb: 'later' }]);
+  assert.deepEqual(ticks(api), []);
+});
+
+test('the open preview is asked with the ticks', async () => {
+  const { bar, calls, key, timers } = load({ card: SEVERAL });
+  key(bar, '2');
+  key(bar, 'w');
+  await timers.at(-1).fn();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.filter((c) => c[0] === 'preview').at(-1)[1])),
+    { card_id: 'm1', verb: 'accept', options: [2] });
+});
+
+test('ticking an option that asks for a note sends the keyboard to the note box; unticking does not', async () => {
+  const card = { ...SEVERAL, options: ['CSV', 'Other, say which in the note box'] };
+  const { api, pick } = load({ card });
+  pick(1);
+  assert.equal(api.barState.noteFocus, false);
+  pick(2);
+  assert.equal(api.barState.noteFocus, true, 'the keyboard did not go to the note box');
+  api.barState.noteFocus = false;
+  pick(2);
+  assert.equal(api.barState.noteFocus, false, 'unticking sent the keyboard to the note box');
 });

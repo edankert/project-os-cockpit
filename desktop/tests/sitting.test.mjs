@@ -249,3 +249,12 @@ test('the next row\'s card is asked for only once the withdrawal has been answer
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(seen, [true], 'the next row\'s card was asked for before the withdrawal was answered');
 });
+
+test('the sentence after sending names every ticked option (FEAT-0190)', async () => {
+  const src = await fs.readFile(path.join(dist, 'overview-queue.js'), 'utf-8');
+  const said = new Function('barRegisterKind', `${src}\nreturn queueSaidText;`)(() => {});
+  const card = { card_id: 'm1', note_id: 'REQ-0109', options: ['CSV: c', 'JSON'] };
+  const answers = [{ verb: 'accept', label: 'Accept', key: 'a' }];
+  assert.equal(said(card, 'accept', null, answers, ['CSV', 'JSON']), 'Done: REQ-0109, CSV, JSON.');
+  assert.equal(said(card, 'accept', 2, answers), 'Done: REQ-0109, JSON.');
+});

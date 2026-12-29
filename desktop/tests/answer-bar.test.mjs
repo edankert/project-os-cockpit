@@ -33,7 +33,7 @@ let bar;
 before(async () => {
   const src = await fs.readFile(path.join(dist, 'answer-bar.js'), 'utf-8');   // fail loudly rather than skip
   bar = new Function(`${src}\nreturn { barSplitOption, barSetNote, barGoPart, barNotesOwed, barIsQuestion, barQuietHtml, barPromptHtml, barCardHtml, barAnswerBody, barPick, barStarts, barEmptyDraft, barWhere, barRegisterKind, barKind, barLapsedView,
-    barPromptStep, barAnswerEnabled, barOffered, barDueDelay, barQuoteSpans, barAnsweredStatus };`)();
+    barPromptStep, barAnswerEnabled, barOffered, barDueDelay, barQuoteSpans, barAnsweredStatus, barTickedNames, barCurrentAnswer };`)();
 });
 
 const card = {
@@ -379,4 +379,88 @@ test('the quiet bar never grows into the terminal\'s height', async () => {
   const css = await fs.readFile(new URL('../src/renderer/renderer.css', import.meta.url), 'utf8');
   assert.match(css, /\.answer-bar\.bar-quiet \{ flex: 0 0 auto; \}/);
   assert.doesNotMatch(css, /^\.bar-quiet \{[^}]*flex: 1/m, 'the bar element itself grows again');
+});
+
+// ---- a question that takes several options (FEAT-0190, TASK-0857) ----------
+
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const formats = { card_id: 'm1', kind: 'question', note_id: 'REQ-0109', note_rel: 'r.md', title: 'Which formats?',
+  options: ['CSV: comma separated', 'JSON', 'Other: say in the note field'], several: true, asked_by: 'agent' };
+const mixed = { card_id: 'm2', kind: 'question', note_id: 'REQ-0109', note_rel: 'r.md', title: '2 questions', asked_by: 'agent',
+  parts: [{ title: 'How big?', options: ['Small', 'Large'] }, { title: 'Which formats?', options: formats.options, several: true }] };
+const draw = (c, draft) => bar.barCardHtml(c, 0, 1, draft);
+const picks = (c, ...ns) => ns.reduce((d, n) => bar.barPick(c, d, n), bar.barEmptyDraft(c));
+const tag = (html, n) => html.match(new RegExp(`<button[^>]*data-bar-option="${n}"[^>]*>.*?</button>`))[0];
+
+test('a question that takes several options is drawn with tick boxes; one that takes one is not', () => {
+  const html = draw(formats, picks(formats, 2));
+  assert.match(html, /role="group" aria-label="Options, any number"/);
+  assert.match(tag(html, 1), /role="checkbox" aria-checked="false".*<span class="bar-qbox" aria-hidden="true"><\/span>/);
+  assert.match(tag(html, 2), /role="checkbox" aria-checked="true".*<span class="bar-qbox" aria-hidden="true">✓<\/span>/);
+  assert.match(html, /<kbd>1<\/kbd>–<kbd>3<\/kbd> tick, any number/);
+  const one = draw(card, bar.barEmptyDraft(card));
+  assert.match(one, /role="radiogroup"/);
+  assert.match(one, /role="radio"/);
+  assert.doesNotMatch(one, /checkbox|bar-qbox|tick, any number/);
+});
+
+test('each pick ticks or unticks one option, in rising order, and a number past the end does nothing', () => {
+  assert.deepEqual(plain(picks(formats, 3, 1).options), [1, 3]);
+  assert.deepEqual(plain(picks(formats, 3, 1, 3).options), [1]);
+  assert.equal(picks(formats, 1, 1).options, undefined);
+  assert.equal(picks(formats, 4).options, undefined);
+  assert.equal(picks(formats, 1).option, null);
+});
+
+test('the answer carries options for a several question and option for the others, on one card', () => {
+  assert.deepEqual(plain(bar.barAnswerBody(formats, picks(formats, 2, 1), 'accept')),
+    { card_id: 'm1', verb: 'accept', options: [1, 2] });
+  let draft = picks(mixed, 2);
+  draft = bar.barGoPart(mixed, draft, 1);
+  draft = bar.barPick(mixed, bar.barPick(mixed, draft, 3), 1);
+  draft = bar.barSetNote(mixed, draft, 'xlsx too');
+  assert.deepEqual(plain(bar.barAnswerBody(mixed, draft, 'accept')).parts,
+    [{ option: 2, text: '' }, { option: null, options: [1, 3], text: 'xlsx too' }]);
+  // The ticks and the note stay while the other question is on screen.
+  const back = bar.barGoPart(mixed, bar.barGoPart(mixed, draft, 0), 1);
+  assert.deepEqual(plain(bar.barCurrentAnswer(mixed, back)), { option: null, options: [1, 3], text: 'xlsx too' });
+  const html = draw(mixed, draft);
+  assert.match(html, /<span class="bar-qsaid">CSV, Other \+ note<\/span>/);
+  // Decline sends the notes and no ticks.
+  assert.deepEqual(plain(bar.barAnswerBody(mixed, draft, 'decline')).parts,
+    [{ option: 2, text: '' }, { option: null, text: 'xlsx too' }]);
+  assert.deepEqual(plain(bar.barAnswerBody(mixed, bar.barPick(mixed, bar.barGoPart(mixed, picks(mixed, 1), 1), 1), 'decline')),
+    { card_id: 'm2', verb: 'decline' }, 'a Decline sent a tick');
+  assert.deepEqual(plain(bar.barAnswerBody(formats, picks(formats, 1), 'decline')), { card_id: 'm1', verb: 'decline' });
+  assert.deepEqual(plain(bar.barAnswerBody(formats, picks(formats, 1), 'later')), { card_id: 'm1', verb: 'later' });
+});
+
+test('Accept waits for a tick or a note on a several question, also on a one-question card', () => {
+  const none = bar.barEmptyDraft(formats);
+  assert.equal(bar.barAnswerEnabled(formats, none, 'accept'), false);
+  assert.match(draw(formats, none), /data-bar-answer="accept" disabled/);
+  assert.equal(bar.barAnswerEnabled(formats, none, 'decline'), true);
+  assert.equal(bar.barAnswerEnabled(formats, none, 'later'), true);
+  assert.equal(bar.barAnswerEnabled(formats, picks(formats, 1), 'accept'), true);
+  assert.equal(bar.barAnswerEnabled(formats, bar.barSetNote(formats, none, 'none of these'), 'accept'), true);
+  assert.equal(bar.barAnswerEnabled(card, bar.barEmptyDraft(card), 'accept'), true, 'a one-option card changed');
+  // On several questions, an unticked several question is not answered.
+  assert.equal(bar.barAnswerEnabled(mixed, picks(mixed, 1), 'accept'), false);
+  const both = bar.barPick(mixed, bar.barGoPart(mixed, picks(mixed, 1), 1), 2);
+  assert.equal(bar.barAnswerEnabled(mixed, both, 'accept'), true);
+  assert.equal(bar.barAnswerEnabled(mixed, bar.barPick(mixed, both, 2), 'accept'), false);
+});
+
+test('a ticked option that asks for a note turns the box amber until it is unticked', () => {
+  const owing = picks(formats, 1, 3);
+  const html = draw(formats, owing);
+  assert.match(html, /bar-notebox owes/);
+  assert.match(html, /“Other” asks you to say more/);
+  assert.match(html, /A ticked option asks for a note that is still empty/);
+  assert.doesNotMatch(draw(formats, bar.barPick(formats, owing, 3)), /owes|bar-owed/);
+});
+
+test('the names of every ticked option are those the sentence after sending uses', () => {
+  assert.deepEqual(plain(bar.barTickedNames(formats, picks(formats, 2, 1))), ['CSV', 'JSON']);
+  assert.deepEqual(plain(bar.barTickedNames(mixed, bar.barPick(mixed, bar.barGoPart(mixed, picks(mixed, 1), 1), 2))), ['JSON']);
 });

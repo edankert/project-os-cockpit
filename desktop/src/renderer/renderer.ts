@@ -307,6 +307,9 @@ const barState = {
   /** Put the keyboard in the note box at the next paint: after `n`, or a
    *  pick whose option asks for a note. */
   noteFocus: false,
+  /** The card and question last painted: the keyboard goes back to a tick
+   *  box only while the same question is on screen. */
+  paintedFor: '',
 };
 
 /** Pick option `n` on the card on screen; an option that asks for a note
@@ -314,8 +317,10 @@ const barState = {
 function barPickOption(card: BarCard, n: number): void {
   barState.draft = barPick(card, barState.draft, n);
   const now = barCurrentAnswer(card, barState.draft);
-  const chosen = (card.parts ?? []).length ? (card.parts ?? [])[barState.draft.part]?.options?.[n - 1] : card.options?.[n - 1];
-  if (barIsQuestion(card) && now.option === n && !now.text.trim() && barOptionAsksForNote(chosen)) barState.noteFocus = true;
+  const part = (card.parts ?? []).length ? (card.parts ?? [])[barState.draft.part] : undefined;
+  const chosen = part ? part.options?.[n - 1] : card.options?.[n - 1];
+  const picked = barChosenNumbers(part ? part.several : card.several, now).includes(n);
+  if (barIsQuestion(card) && picked && !now.text.trim() && barOptionAsksForNote(chosen)) barState.noteFocus = true;
   paintBar();
   barMarkPassage();
 }
@@ -447,6 +452,13 @@ function paintBar(): void {
   const active = document.activeElement as HTMLTextAreaElement | null;
   const noteWas = active?.matches?.('textarea[data-bar-note]')
     ? { from: active.selectionStart, to: active.selectionEnd } : null;
+  // Nor may it take the keyboard from a tick box between two ticks
+  // (FEAT-0190): Space then ticks the same option.
+  const tickWas = active?.matches?.('[data-bar-option][role="checkbox"]')
+    ? (active as HTMLElement).dataset.barOption : undefined;
+  const painting = mode === 'card' ? `${barCurrent()?.card_id ?? ''}:${barState.draft.part}` : mode;
+  const sameQuestion = painting === barState.paintedFor;
+  barState.paintedFor = painting;
   el.className = `answer-bar bar-${mode}`;
   // The same widget card keeps its frame, so a note changing does not reload
   // the widget (FEAT-0176). The `typeof` is for tests that load the bar
@@ -463,7 +475,8 @@ function paintBar(): void {
     note.setSelectionRange(Math.min(noteWas?.from ?? end, end), Math.min(noteWas?.to ?? end, end));
     barState.noteFocus = false;
   } else if (hadFocus) {
-    el.focus();
+    const tick = tickWas && sameQuestion ? el.querySelector<HTMLElement>(`[data-bar-option="${tickWas}"]`) : null;
+    (tick ?? el).focus();
   }
   const shown = mode === 'card' ? barCurrent() : null;
   if (shown) barKind(shown).mounted?.(el, shown, barState.draft);
@@ -596,7 +609,8 @@ async function barAnswer(verb: string): Promise<void> {
     if (!r.ok || data.ok === false) {
       showStatus(data.error || `The answer was not sent: HTTP ${r.status}`, 'error');
     } else {
-      said = queueSaidText(card, verb, barState.draft.option, barState.answers);
+      said = queueSaidText(card, verb, barState.draft.option, barState.answers,
+        verb === 'accept' ? barTickedNames(card, barState.draft) : []);
       showStatus(barAnsweredStatus(card.note_id, verb, data.card));
       scheduleHide(3000);
       barState.draft = barEmptyDraft(null);

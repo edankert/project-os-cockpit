@@ -92,6 +92,8 @@ describe('the dialog becomes a card', () => {
     // How to take the card back once it is out of date (TASK-0816), and the
     // sentence TASK-0765's live test needed still comes last.
     expect(reason).toContain('cockpit withdraw c-7 --reason')
+    // What to do when the question wanted more than a card holds (FEAT-0190).
+    expect(reason).toContain('cockpit ask --wanted')
     expect(String(reason).trim().endsWith('then end your turn.')).toBe(true)
     const [filed] = cardsFiled(s)
     expect(filed?.body).toEqual(expect.objectContaining({
@@ -119,8 +121,38 @@ describe('the dialog becomes a card', () => {
     ] })
     expect(card).toEqual({ parts: [
       { title: 'Format?', options: ['CSV', 'JSON: One object per row'], header: 'Format' },
-      { title: 'Which columns? (any number may be chosen)', options: ['Title', 'Due date'] },
+      { title: 'Which columns? (any number may be chosen)', options: ['Title', 'Due date'], several: true },
     ] })
+  })
+
+  // The expected value is copied into tests/test_cards.py (PLUGIN_CARD), which
+  // feeds it to the sidecar's store.
+  test('one question that allows several goes with several and the old words', () => {
+    const card = dialogCard({ questions: [{
+      question: 'Which columns?', multiSelect: true,
+      options: [{ label: 'Title', description: "the note's title" }, { label: 'Due date' }],
+    }] })
+    expect(card).toEqual({
+      title: 'Which columns? (any number may be chosen)',
+      options: ["Title: the note's title", 'Due date'],
+      several: true,
+    })
+  })
+
+  test('a question that takes one option, or says nothing of it, sends no several field', () => {
+    for (const multiSelect of [false, undefined, 'true', 1]) {
+      const card = dialogCard({ questions: [{ question: 'Which?', options: ['A', 'B'], multiSelect }] })
+      expect(card).toEqual({ title: 'Which?', options: ['A', 'B'] })
+    }
+  })
+
+  test('a filed multi-select card says several, and the refusal does not say only one can be chosen', async ($, on) => {
+    mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+    const s = world(on)
+    const reason = await askWith($, { questions: [{ question: 'Which?', options: ['A', 'B'], multiSelect: true }] })
+    expect(cardsFiled(s)[0]?.body).toEqual(expect.objectContaining({ several: true,
+      payload: expect.objectContaining({ asked_with: 'AskUserQuestion' }) }))
+    expect(String(reason)).not.toMatch(/only one|one option|single/i)
   })
 })
 

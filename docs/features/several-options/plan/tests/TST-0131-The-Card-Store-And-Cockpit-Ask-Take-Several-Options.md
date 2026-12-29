@@ -44,3 +44,4 @@ This test proves that a stored card, its answer, the line in the note and the me
 ## Adequacy (who verifies this test?)
 
 - The implementer breaks each rule once, on purpose, and notes here that a test failed.
+- Implementer, 2026-12-29: each rule in `cards.py` and `cli.py` was removed once and a case failed; TASK-0856 and TASK-0859 list them.

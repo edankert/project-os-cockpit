@@ -7021,6 +7021,13 @@ mark.bar-passage.bar-edit-old[data-bar-edit-new]::after {
   padding: 0 6px; margin-left: 6px; }
 .bar-qwants { font-size: 10.5px; color: var(--severity-medium); white-space: nowrap; }
 .bar-qdesc { grid-column: 2 / -1; color: var(--text-muted); }
+/* A question that takes several options (FEAT-0190): a box beside each, with
+   its own mark, so a tick does not rest on colour alone. */
+.bar-qopt.several { grid-template-columns: 20px 14px minmax(0, 1fr) auto; }
+.bar-qopt.several .bar-qdesc { grid-column: 3 / -1; }
+.bar-qbox { box-sizing: border-box; align-self: center; width: 13px; height: 13px; border: 1.5px solid var(--text-muted); border-radius: 3px;
+  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; line-height: 1; }
+.bar-qopt.several.sel .bar-qbox { border-color: var(--accent-link); background: var(--accent-link); color: var(--surface); }
 .bar-qfoot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 12px;
   border-top: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 55%, var(--bg-elevated)); }
 .bar-qfoot .bar-ans { margin: 0; }

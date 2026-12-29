@@ -16,6 +16,9 @@ Example::
 terminal (FEAT-0173)::
 
     cockpit ask --note REQ-0109 --quote "..." --option A --option "*B" "Which entitlement?"
+
+``--several`` lets him tick more than one option, and ``--wanted`` says what the
+card could not hold (FEAT-0190).
 """
 
 from __future__ import annotations
@@ -267,6 +270,14 @@ def _ask_parser(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> a
             "His answer is written into that note under 'Decision record' and arrives as your "
             "next prompt, so end your turn after asking (or use --wait)."
         ),
+        epilog=(
+            "examples:\n"
+            "  cockpit ask --note REL-0001 --several --option CSV --option JSON --option XML \\\n"
+            "      \"Which export formats?\"\n"
+            "  cockpit ask --note REL-0001 --option \"This week\" --option \"Next week\" --wanted \"a date\" \\\n"
+            "      \"When do you want to do the release test?\""
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("question", nargs="?", default=None,
                    help="The request in one line. Optional with --json.")
@@ -275,6 +286,13 @@ def _ask_parser(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> a
     p.add_argument("--heading", default=None, help="The heading in the note, in place of a quote.")
     p.add_argument("--option", action="append", default=None, dest="options",
                    help="One option, repeated. A leading '*' marks your proposal: --option '*Keep it'.")
+    p.add_argument("--several", action="store_true",
+                   help="The owner may tick any number of the options, not one (2 to 9 options). With several "
+                        "questions in --json, set \"several\": true on each question instead.")
+    p.add_argument("--wanted", default=None, metavar="WHAT",
+                   help="What you wanted to ask and the card cannot hold, such as a number, a date or a form "
+                        "(up to 200 characters). File the nearest question and say it here. It is only counted: "
+                        "the bar and the note do not show it.")
     p.add_argument("--body", default=None, help="More context, under the request.")
     p.add_argument("--assume", default=None, dest="assumption",
                    help="What you will assume if Edwin does not answer in 24 hours (FEAT-0178). "
@@ -341,9 +359,16 @@ def _ask_body(args: argparse.Namespace) -> tuple[dict[str, Any] | None, str]:
     if isinstance(body.get("parts"), list):
         body["parts"] = [{**p, "options": _mark_proposed(p.get("options") or [])} if isinstance(p, dict) else p
                          for p in body["parts"]]
-    for key in ("body", "assumption", "kind"):
+    if args.several:
+        if body.get("parts"):
+            return None, ('--several is for a card with one question: set "several": true on each question '
+                          'in parts that takes several options')
+        body["several"] = True
+    for key in ("body", "assumption", "kind", "wanted"):
         if getattr(args, key):
             body[key] = getattr(args, key)
+    if isinstance(body.get("wanted"), str) and not body["wanted"].strip():
+        del body["wanted"]
     if args.reserved:
         body["reserved"] = True
     if args.destructive:
@@ -366,6 +391,19 @@ def _ask_body(args: argparse.Namespace) -> tuple[dict[str, Any] | None, str]:
     return body, ""
 
 
+def _not_kept(body: dict[str, Any], card: dict[str, Any]) -> list[str]:
+    """The fields sent that the stored card lacks: a sidecar started before
+    FEAT-0190 ignores them and files the card without."""
+    lost = []
+    sent = [p for p in (body.get("parts") or []) if isinstance(p, dict) and p.get("several") is True]
+    kept = [p for p in (card.get("parts") or []) if isinstance(p, dict) and p.get("several") is True]
+    if (body.get("several") is True and card.get("several") is not True) or len(kept) < len(sent):
+        lost.append("several")
+    if body.get("wanted") and not card.get("wanted"):
+        lost.append("wanted")
+    return lost
+
+
 def cmd_ask(args: argparse.Namespace) -> int:
     """``cockpit ask --note ID [--quote …] [--option …] "question"``: file a
     card for Edwin to answer in the bar (FEAT-0173, DES-0018)."""
@@ -383,6 +421,10 @@ def cmd_ask(args: argparse.Namespace) -> int:
     card = reply.get("card") or {}
     card_id = str(card.get("card_id") or "")
     print(f"cockpit ask: card {card_id} about {card.get('note_id')} is in the bar above the terminal.")
+    for field in _not_kept(body, card):
+        print(f"cockpit ask: card {card_id} was stored without '{field}'. Either this question was already filed "
+              f"without it (take it back with `cockpit withdraw {card_id} --reason \"asked again\"` and ask again), "
+              "or the cockpit runs an older version and must be restarted.", file=sys.stderr)
     if not args.wait:
         print("Edwin's answer will arrive as your next prompt and is written into the note. End your turn now.")
         print(f"If the question goes out of date before he answers, take it back: "

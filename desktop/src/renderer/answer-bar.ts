@@ -18,6 +18,8 @@ interface BarPart {
   title: string; passage?: { quote?: string; heading?: string }; options?: string[];
   /** The question's short name, from Claude Code's dialog ("Horns"). */
   header?: string;
+  /** This question takes any number of its options (FEAT-0190). */
+  several?: boolean;
 }
 interface BarCard {
   card_id: string;
@@ -28,6 +30,8 @@ interface BarCard {
   title: string;
   body?: string;
   options?: string[];
+  /** As on a part, for a card with one question. */
+  several?: boolean;
   parts?: BarPart[];
   asked_by?: string;
   assumption?: string;
@@ -53,9 +57,13 @@ interface BarPrompt {
  *  `focus` when it is only the snapshot's focus. */
 interface BarNow { source?: string; item?: { id: string; title: string } | null }
 interface BarStart { verb: string; count: number }
+/** What the person has chosen so far for one question. `option` is the choice
+ *  of a question that takes one; `options` the ticks of one that takes
+ *  several, in rising order, and absent when nothing is ticked. */
+interface BarChoice { option: number | null; options?: number[]; text: string }
 /** What the person has chosen so far on the card on screen. */
 interface BarDraft {
-  option: number | null; parts: ({ option: number | null; text: string } | null)[]; part: number; mode: '' | 'change' | 'reply'; text: string;
+  option: number | null; options?: number[]; parts: (BarChoice | null)[]; part: number; mode: '' | 'change' | 'reply'; text: string;
   /** A kind's own state while the card is on screen: a step's result, a
    *  chosen board (TASK-0761). Sent as the answer's `payload`. */
   extra: Record<string, unknown>;
@@ -123,9 +131,30 @@ function barOptionAsksForNote(option: string | undefined): boolean {
 
 /** The current question's option number and note, on a card with several
  *  questions or with one. */
-function barCurrentAnswer(card: BarCard, draft: BarDraft): { option: number | null; text: string } {
+function barCurrentAnswer(card: BarCard, draft: BarDraft): BarChoice {
   if ((card.parts ?? []).length) return draft.parts[draft.part] ?? { option: null, text: '' };
-  return { option: draft.option, text: draft.text };
+  return { option: draft.option, ...(draft.options ? { options: draft.options } : {}), text: draft.text };
+}
+
+/** The numbers chosen for a question: its ticks, or its one option. */
+function barChosenNumbers(several: boolean | undefined, a: { option: number | null; options?: number[] } | null | undefined): number[] {
+  if (!a) return [];
+  if (several) return a.options ?? [];
+  return a.option ? [a.option] : [];
+}
+
+/** The chosen options that ask for words in the note box. */
+function barAskingForNote(several: boolean | undefined, a: BarChoice | null | undefined, options: string[] | undefined): string[] {
+  return barChosenNumbers(several, a).map((n) => (options ?? [])[n - 1]).filter((o) => barOptionAsksForNote(o));
+}
+
+/** The labels of every ticked option on the card, for the sentence shown
+ *  after sending (FEAT-0190). */
+function barTickedNames(card: BarCard, draft: BarDraft): string[] {
+  const parts = card.parts ?? [];
+  const name = (options: string[] | undefined, n: number): string => barSplitOption((options ?? [])[n - 1] ?? '').label;
+  if (!parts.length) return card.several ? (draft.options ?? []).map((n) => name(card.options, n)) : [];
+  return parts.flatMap((p, k) => (p.several ? (draft.parts[k]?.options ?? []).map((n) => name(p.options, n)) : []));
 }
 
 /** The questions whose chosen option asks for a note that is still empty,
@@ -133,13 +162,12 @@ function barCurrentAnswer(card: BarCard, draft: BarDraft): { option: number | nu
 function barNotesOwed(card: BarCard, draft: BarDraft): number[] {
   const parts = card.parts ?? [];
   if (!parts.length) {
-    const said = draft.option ? (card.options ?? [])[draft.option - 1] : undefined;
-    return barOptionAsksForNote(said) && !draft.text.trim() ? [1] : [];
+    return barAskingForNote(card.several, barCurrentAnswer(card, draft), card.options).length && !draft.text.trim() ? [1] : [];
   }
   const out: number[] = [];
   parts.forEach((p, k) => {
     const a = draft.parts[k];
-    if (a?.option && barOptionAsksForNote((p.options ?? [])[a.option - 1]) && !a.text.trim()) out.push(k + 1);
+    if (a && barAskingForNote(p.several, a, p.options).length && !a.text.trim()) out.push(k + 1);
   });
   return out;
 }
@@ -150,9 +178,16 @@ function barSetNote(card: BarCard, draft: BarDraft, text: string): BarDraft {
   const parts = card.parts ?? [];
   if (!parts.length) return { ...draft, text };
   const answered = draft.parts.slice();
-  const option = answered[draft.part]?.option ?? null;
-  answered[draft.part] = option === null && !text.trim() ? null : { option, text };
+  const was = answered[draft.part];
+  answered[draft.part] = barChoice(was?.option ?? null, was?.options ?? [], text);
   return { ...draft, parts: answered };
+}
+
+/** One question's choice on a card with several, or null when there is
+ *  nothing in it. */
+function barChoice(option: number | null, options: number[], text: string): BarChoice | null {
+  if (option === null && !options.length && !text.trim()) return null;
+  return { option, ...(options.length ? { options } : {}), text };
 }
 
 /** The draft showing question `k` (from 0), kept within the card. */
@@ -281,11 +316,12 @@ function barAnswerEnabled(card: BarCard, draft: BarDraft, verb: string): boolean
   const parts = card.parts ?? [];
   if (verb === 'later' || verb === 'decline') return true;
   // A card with one question can be accepted as it stands: with no options
-  // it is a yes-or-no question, and Accept is the yes.
-  if (!parts.length) return true;
+  // it is a yes-or-no question, and Accept is the yes. One that takes several
+  // options needs a tick or a note, or the record would not say which.
+  if (!parts.length) return !card.several || !!draft.options?.length || !!draft.text.trim();
   // A question with a note and no option counts as answered.
   return draft.parts.length === parts.length
-    && draft.parts.every((p) => p !== null && (p.option !== null || !!p.text.trim()));
+    && draft.parts.every((p, k) => p !== null && (barChosenNumbers(parts[k].several, p).length > 0 || !!p.text.trim()));
 }
 
 /** The status line after an answer the sidecar took. `after` is the card
@@ -441,6 +477,8 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
   const options = part ? part.options ?? [] : card.options ?? [];
   const now = barCurrentAnswer(card, draft);
   const owed = barNotesOwed(card, draft);
+  const several = part ? !!part.several : !!card.several;
+  const ticked = barChosenNumbers(several, now);
 
   const asks = many ? `asks you ${parts.length} questions` : 'asks';
   const p = part?.passage && (part.passage.quote || part.passage.heading) ? part.passage : card.passage;
@@ -451,7 +489,7 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
     + (card.changed_since_asked ? '<span class="bar-changed" title="The note was edited after this was asked">changed since asked</span>' : '')
     + (total > 1 ? `<span class="bar-count">card ${index + 1} of ${total}</span>` : '')
     + '<span class="bar-grow"></span>'
-    + `<span class="bar-keys">${options.length ? `<kbd>1</kbd>–<kbd>${options.length}</kbd> choose · ` : ''}<kbd>n</kbd> note`
+    + `<span class="bar-keys">${options.length ? `<kbd>1</kbd>–<kbd>${options.length}</kbd> ${several ? 'tick, any number' : 'choose'} · ` : ''}<kbd>n</kbd> note`
     + `${many ? ' · <kbd>↑</kbd><kbd>↓</kbd> question' : ''}${total > 1 ? ' · <kbd>j</kbd><kbd>k</kbd> card' : ''} · <kbd>⌘⏎</kbd> accept</span></div>`;
 
   const assume = card.lapse
@@ -461,7 +499,9 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
   const list = many ? `<nav class="bar-qlist" aria-label="Questions">${parts.map((q, k) => {
     const a = draft.parts[k];
     const owes = owed.includes(k + 1);
-    const label = a?.option ? barSplitOption((q.options ?? [])[a.option - 1] ?? '').label : '';
+    const names = barChosenNumbers(q.several, a).map((n) => barSplitOption((q.options ?? [])[n - 1] ?? '').label).join(', ');
+    // Several ticked labels are shortened so the row stays one row.
+    const label = q.several && names ? barFirstWords(names) : names;
     const said = owes ? `note owed · ${label}` : [label, a?.text.trim() ? (label ? '+ note' : 'note') : ''].filter(Boolean).join(' ');
     const state = owes ? 'owes' : a ? 'done' : '';
     // The dialog's short name, or the question's first words.
@@ -477,17 +517,19 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
   const body = !many && card.body ? `<div class="bar-body">${barEsc(card.body)}</div>` : '';
   const opts = options.map((o, k) => {
     const sp = barSplitOption(o);
-    const sel = now.option === k + 1;
-    return `<button type="button" class="bar-qopt${sel ? ' sel' : ''}" role="radio" aria-checked="${sel}" data-bar-option="${k + 1}">`
-      + `<kbd>${k + 1}</kbd><span class="bar-qlab">${barEsc(sp.label)}${sp.mark ? `<span class="bar-qmark">${sp.mark}</span>` : ''}</span>`
+    const sel = ticked.includes(k + 1);
+    return `<button type="button" class="bar-qopt${several ? ' several' : ''}${sel ? ' sel' : ''}" role="${several ? 'checkbox' : 'radio'}" aria-checked="${sel}" data-bar-option="${k + 1}">`
+      + `<kbd>${k + 1}</kbd>`
+      + (several ? `<span class="bar-qbox" aria-hidden="true">${sel ? '✓' : ''}</span>` : '')
+      + `<span class="bar-qlab">${barEsc(sp.label)}${sp.mark ? `<span class="bar-qmark">${sp.mark}</span>` : ''}</span>`
       + (barOptionAsksForNote(o) ? '<span class="bar-qwants">asks for a note</span>' : '')
       + (sp.desc ? `<span class="bar-qdesc">${barEsc(sp.desc)}</span>` : '') + '</button>';
   }).join('');
   const main = `<div class="bar-qmain">${body}<div class="bar-q">${barEsc(part ? part.title : card.title)}</div>`
     + (where ? `<a class="bar-qwhere" href="#" data-bar-act="open-note">${barEsc(card.note_id)} › ${barEsc(where)}</a>` : '')
     + (pictures ? `<div class="bar-pics">${pictures}</div>` : '')
-    + (opts ? `<div class="bar-qopts" role="radiogroup">${opts}</div>` : '')
-    + `${barNoteHtml(card, draft, part ? draft.part : null, options, busy)}</div>`;
+    + (opts ? `<div class="bar-qopts" role="${several ? 'group' : 'radiogroup'}"${several ? ' aria-label="Options, any number"' : ''}>${opts}</div>` : '')
+    + `${barNoteHtml(card, draft, part ? draft.part : null, options, busy, several)}</div>`;
 
   // The answers, Accept last and strongest. On a card with several
   // questions it says how far you are.
@@ -503,7 +545,7 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
     ? `<button type="button" class="bar-ans bar-quiet-btn" data-bar-act="part-prev"${draft.part === 0 ? ' disabled' : ''}><kbd>↑</kbd>Previous</button>`
       + `<button type="button" class="bar-ans bar-quiet-btn" data-bar-act="part-next"${draft.part >= parts.length - 1 ? ' disabled' : ''}><kbd>↓</kbd>Next question</button>` : '';
   const status = owed.length
-    ? `<span class="bar-owed">${many ? `Question ${owed.join(' and ')} asks` : 'The option you chose asks'} for a note that is still empty</span>`
+    ? `<span class="bar-owed">${many ? `Question ${owed.join(' and ')} asks` : several ? 'A ticked option asks' : 'The option you chose asks'} for a note that is still empty</span>`
     : !card.lapse && lapsedCount > 0
       ? `<span class="bar-lapsed-count" title="They open from this bar once nothing else waits">${lapsedCount} more lapsed into the agent's assumption</span>` : '';
   const back = card.lapse ? '<button type="button" class="bar-ans bar-ans-back" data-bar-act="leave-lapsed"><kbd>Esc</kbd>Back</button>' : '';
@@ -532,12 +574,13 @@ function barFirstWords(title: string, max = 32): string {
 /** The note box under a question card's question. It turns amber when the chosen option asks for a
  *  note and none is written. `k` is the question's index, or null on a card
  *  with one question. */
-function barNoteHtml(card: BarCard, draft: BarDraft, k: number | null, options: string[], busy: boolean): string {
+function barNoteHtml(card: BarCard, draft: BarDraft, k: number | null, options: string[], busy: boolean,
+  several = false): string {
   const a = barCurrentAnswer(card, draft);
-  const chosen = a.option ? options[a.option - 1] : undefined;
-  const owes = barOptionAsksForNote(chosen) && !a.text.trim();
-  const label = chosen ? barSplitOption(chosen).label : '';
-  const what = owes ? `“${label}” asks you to say more. Write it here.`
+  const asking = barAskingForNote(several, a, options);
+  const owes = asking.length > 0 && !a.text.trim();
+  const labels = asking.map((o) => `“${barSplitOption(o).label}”`).join(' and ');
+  const what = owes ? `${labels} ${asking.length > 1 ? 'ask' : 'asks'} you to say more. Write it here.`
     : options.length
       ? `Note${k !== null ? ` on question ${k + 1}` : ''} (optional). It goes to the agent with your choice.`
       : 'Note (optional). It goes to the agent with your answer.';
@@ -558,11 +601,17 @@ function barLapsedView(showLapsed: boolean, lapsed: BarCard[], open: BarCard[]):
 /** The body a card's answer is sent with, from the draft and the verb. */
 function barAnswerBody(card: BarCard, draft: BarDraft, verb: string): Record<string, unknown> {
   const body: Record<string, unknown> = { card_id: card.card_id, verb };
-  if ((card.parts ?? []).length) {
-    if (verb !== 'later' && verb !== 'decline') {
-      body.parts = draft.parts.map((p) => p ?? { option: null, text: '' });
-    } else if (draft.parts.every((p) => p !== null)) {
-      body.parts = draft.parts;
+  const parts = card.parts ?? [];
+  const sends = verb !== 'later' && verb !== 'decline';
+  if (parts.length) {
+    // Decline and Later send the typed notes and no ticks (FEAT-0190).
+    const kept = sends ? draft.parts
+      : draft.parts.map((p, k) => (p && parts[k]?.several ? barChoice(null, [], p.text) : p));
+    if (sends) {
+      body.parts = kept.map((p, k) => (parts[k]?.several
+        ? { option: null, options: p?.options ?? [], text: p?.text ?? '' } : p ?? { option: null, text: '' }));
+    } else if (kept.every((p) => p !== null)) {
+      body.parts = kept;
     } else if (verb === 'decline' && !draft.text.trim()) {
       // A Decline before every question is answered goes as one answer for
       // the whole card, so the notes typed so far travel as its words.
@@ -571,6 +620,8 @@ function barAnswerBody(card: BarCard, draft: BarDraft, verb: string): Record<str
         .filter(Boolean);
       if (notes.length) body.text = notes.join('\n');
     }
+  } else if (card.several) {
+    if (sends && draft.options?.length) body.options = draft.options;
   } else if (draft.option) {
     body.option = draft.option;
   }
@@ -586,9 +637,16 @@ function barAnswerBody(card: BarCard, draft: BarDraft, verb: string): Record<str
  *  list moves on (2026-11-20). */
 function barPick(card: BarCard, draft: BarDraft, n: number): BarDraft {
   const parts = card.parts ?? [];
+  // A question that takes several options: this one is ticked or unticked and
+  // the others are left alone (FEAT-0190).
+  const toggled = (was: number[]): number[] => (was.includes(n) ? was.filter((x) => x !== n) : [...was, n].sort((a, b) => a - b));
   if (!parts.length) {
     const max = (card.options ?? []).length;
-    return n >= 1 && n <= max ? { ...draft, option: draft.option === n ? null : n } : draft;
+    if (n < 1 || n > max) return draft;
+    if (!card.several) return { ...draft, option: draft.option === n ? null : n };
+    const { options: was = [], ...rest } = draft;
+    const ticks = toggled(was);
+    return { ...rest, ...(ticks.length ? { options: ticks } : {}) };
   }
   const part = parts[draft.part];
   if (!part || n < 1 || n > (part.options ?? []).length) return draft;
@@ -597,8 +655,8 @@ function barPick(card: BarCard, draft: BarDraft, n: number): BarDraft {
   const answered = draft.parts.slice();
   const was = answered[draft.part];
   const text = was?.text ?? '';
-  const option = was?.option === n ? null : n;
-  answered[draft.part] = option === null && !text.trim() ? null : { option, text };
+  answered[draft.part] = part.several ? barChoice(null, toggled(was?.options ?? []), text)
+    : barChoice(was?.option === n ? null : n, [], text);
   return { ...draft, parts: answered };
 }
 

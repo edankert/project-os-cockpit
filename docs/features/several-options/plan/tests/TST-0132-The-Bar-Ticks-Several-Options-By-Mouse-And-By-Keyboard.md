@@ -44,3 +44,4 @@ This test proves that the bar ticks, unticks and sends several options, by mouse
 ## Adequacy (who verifies this test?)
 
 - The implementer breaks each rule once, on purpose, and notes here that a test failed.
+- Implementer, 2026-12-29: each rule in the bar was removed once and a case failed; TASK-0857 names the one removal that changes no behaviour.

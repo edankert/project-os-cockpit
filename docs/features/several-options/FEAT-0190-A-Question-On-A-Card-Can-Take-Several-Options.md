@@ -173,6 +173,15 @@ EOF
 - [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]] is Edwin's own check, in the app.
 - [[TST-0131-The-Card-Store-And-Cockpit-Ask-Take-Several-Options|TST-0131]], [[TST-0132-The-Bar-Ticks-Several-Options-By-Mouse-And-By-Keyboard|TST-0132]] and [[TST-0133-The-Question-Dialogs-Multi-Select-Reaches-The-Card|TST-0133]] are the automated tests: the sidecar and command, the bar, and the plugin.
 
+**Run on 2026-12-29, with no failures.**
+
+- Python suite (`.venv/bin/pytest -q`): 2937 passed, 17 skipped.
+- Desktop suite (`node --test tests/*.test.mjs` on the built `desktop/dist`): 615 passed.
+- Cockpit plugin tests (`command claude plugin test plugin/claude-code`): 87 passed.
+- An agent looked at the drawn cards in a harness and found no defect in this feature's code. What it saw is in [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]], "Agent pre-walk".
+
+**Still owed.** Edwin's TST-0130, after a restart of the cockpit, and the independent review. The feature stays `doing` until both are done.
+
 ## Assumptions
 
 Edwin did not say these. Each takes the reading his answer supports most directly.

@@ -145,10 +145,11 @@ function queueRowAfter(rows: readonly string[], id: string): string {
 }
 
 /** What the bar says was sent: "Done: ISS-0131, Defer." */
-function queueSaidText(card: BarCard, verb: string, option: number | null, answers: BarAnswer[]): string {
+function queueSaidText(card: BarCard, verb: string, option: number | null, answers: BarAnswer[], ticked: string[] = []): string {
   if (verb === 'later') return `Later: ${card.note_id} is put off.`;
   const label = answers.find((a) => a.verb === verb)?.label ?? verb;
-  const chosen = option ? (card.options ?? [])[option - 1] ?? '' : '';
+  // Every ticked option of a question that takes several (FEAT-0190).
+  const chosen = ticked.length ? ticked.join(', ') : option ? (card.options ?? [])[option - 1] ?? '' : '';
   return `Done: ${card.note_id}, ${chosen || label}.`;
 }
 
