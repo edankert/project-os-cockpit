@@ -261,3 +261,7 @@ One trigger applies: the card's contract changes. The change only adds fields, a
 > [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
 > Test: which columns should an export have?
 > → Accept — options 1, 2, 3: Name, Date, Status
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
+> What may I do now?
+> → Accept — options 1, 2: Restart the cockpit, Push the cockpit project to GitHub
