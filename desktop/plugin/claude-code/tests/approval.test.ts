@@ -261,7 +261,8 @@ describe('an ask with no limit on the wait (TASK-0752)', () => {
     await inMode($, 'default')
     let settled = false
     const result = $.tool.check(call).finally(() => { settled = true })
-    for (let t = 0; t < 120_000; t += 250) await clock.advance(250)
+    // One second per step: 480 steps of 250 ms ran past the 5 s test limit on GitHub's Mac (TASK-0863).
+    for (let t = 0; t < 120_000; t += 1000) await clock.advance(1000)
     expect(settled).toBe(false)
     expect(posted(s, '/api/cockpit/approvals/handed-back')).toEqual([])
     s.status = 'granted'

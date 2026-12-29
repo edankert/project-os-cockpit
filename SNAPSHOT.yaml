@@ -79,7 +79,7 @@ counters:
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 862
+  TASK: 863
   TST: 133
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -432,7 +432,7 @@ items:
       status: doing
       owner: user:edwin
       phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
-      tasks: [TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0677, TASK-0680, TASK-0688, TASK-0752]
+      tasks: [TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0677, TASK-0680, TASK-0688, TASK-0752, TASK-0863]
       note: "STARTED 2026-10-14. Four tasks: TASK-0664 the shell's secret (stdin at spawn, required on /api/cockpit/approve and /api/cockpit/deliveries), TASK-0665 the plugin's tool.check hook and the sidecar's ask and hand-back routes, TASK-0666 the Needs you card's Approve and Deny buttons through IPC to the main process, TASK-0667 the guarantee tests, register rows and change note. Acceptance TST-0096. Edwin's decisions 2026-10-14: secret on two routes only; agent:principal keeps its acceptance in approvals.answer, but the route needs the secret and no delegated path holds it; the wait is 5 s, per workspace. Nothing recorded an approval before this feature: the store existed and no client called it. Risks: RISK-0013 new, RISK-0012 extended."
     FEAT-0155:
       file: "docs/features/release-test/FEAT-0155-The-Release-Test-Goes-Section-By-Section.md"
@@ -1223,6 +1223,11 @@ items:
       file: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0863:
+      file: docs/features/answerable-approvals/plan/tasks/TASK-0863-The-Two-Minute-Wait-Test-Passes-On-A-Slower-Machine.md
+      status: done
+      parent: FEAT-0159
+      phase: "[[PHASE-046]]"
     TASK-0856:
       file: docs/features/several-options/plan/tasks/TASK-0856-The-Card-Store-Takes-Several-Options-And-The-Record-Names-Each-One.md
       status: done
@@ -3731,7 +3736,7 @@ items:
       owner: user:edwin
       goal: "A Claude Code session started from the cockpit is connected to it through Claude Code's mod interface, so everything the cockpit learns from the session, shows in it or sends to it travels over a supported channel, while Codex sessions keep working exactly as they do today."
       features: ["FEAT-0156", "FEAT-0157", "FEAT-0158", "FEAT-0159", "FEAT-0162", "FEAT-0163", "FEAT-0185", "FEAT-0186", "FEAT-0187"]
-      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701, TASK-0752, TASK-0824, TASK-0828, TASK-0829, TASK-0830, TASK-0831, TASK-0832, TASK-0833, TASK-0834, TASK-0835, TASK-0836, TASK-0837, TASK-0838, TASK-0839]
+      tasks: [TASK-0649, TASK-0650, TASK-0651, TASK-0652, TASK-0653, TASK-0654, TASK-0655, TASK-0656, TASK-0657, TASK-0658, TASK-0659, TASK-0660, TASK-0661, TASK-0662, TASK-0664, TASK-0665, TASK-0666, TASK-0667, TASK-0670, TASK-0671, TASK-0672, TASK-0673, TASK-0674, TASK-0675, TASK-0676, TASK-0677, TASK-0679, TASK-0680, TASK-0682, TASK-0683, TASK-0684, TASK-0685, TASK-0686, TASK-0687, TASK-0688, TASK-0689, TASK-0690, TASK-0691, TASK-0692, TASK-0693, TASK-0700, TASK-0701, TASK-0752, TASK-0824, TASK-0828, TASK-0829, TASK-0830, TASK-0831, TASK-0832, TASK-0833, TASK-0834, TASK-0835, TASK-0836, TASK-0837, TASK-0838, TASK-0839, TASK-0863]
       note: "OPENED 2026-10-08 as PLANNED on Edwin's 'Plan the implementation in a new phase', after Claude Code mods shipped in v2.1.287 (installed 2.1.292) and the 2026-09-04 function-hooks review came due. Four features at backlog, feature notes only (feature-scaffold short path): FEAT-0156 plugin and telemetry first, then FEAT-0157 band and commands and FEAT-0158 submitted dispatch in either order, FEAT-0159 answerable approvals last and blocked on ISS-0301's secret. Risk notes are filed when the phase starts; the scan's findings are in the note. Leg 5 (porting project-os gates to a mod) and leg 6 (project-os as a plugin marketplace) are OUT: both are upstream-owned and recorded as follow-ups for project-os. Not active, no focus set; note writes need none (HC-001 exempts docs/)."
     PHASE-045:
       file: "docs/phases/PHASE-045-The-Cockpit-In-Layers.md"
@@ -4986,8 +4991,8 @@ metrics:
     # lands with that phase's own close-out.
     features_total: 189
     features_done: 147
-    tasks_total: 854
-    tasks_done: 802
+    tasks_total: 855
+    tasks_done: 803
     tests_total: 64
     tests_passing: 0
     test_cases_total: 182

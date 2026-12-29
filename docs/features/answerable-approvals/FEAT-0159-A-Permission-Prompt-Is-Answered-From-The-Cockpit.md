@@ -24,6 +24,7 @@ tasks:
   - "[[TASK-0680-FEAT-0159-Review-Round-1-Fixes]]"
   - "[[TASK-0688-The-Hosted-Ask-Test-Checks-The-Plugins-Rule-Directly]]"
   - "[[TASK-0752-A-Permission-Prompt-Waits-For-The-Cockpit-Until-It-Is-Answered]]"
+  - "[[TASK-0863-The-Two-Minute-Wait-Test-Passes-On-A-Slower-Machine]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0096-A-Permission-Prompt-Is-Answered-From-The-Needs-You-Card]]"
