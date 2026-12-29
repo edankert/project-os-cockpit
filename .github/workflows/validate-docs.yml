@@ -123,10 +123,10 @@ jobs:
       - uses: actions/setup-node@v4
         if: github.repository == 'edankert/project-os'
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Validate and test the project-os plugin on the version it declares (the template repository only)
         if: github.repository == 'edankert/project-os'
         run: |
-          npm install -g @anthropic-ai/claude-code@2.1.330
+          npm install -g @anthropic-ai/claude-code@2.1.358
           claude plugin validate tools/adapters/claude-code/plugin
           claude plugin test tools/adapters/claude-code/plugin
