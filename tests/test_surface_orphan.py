@@ -32,11 +32,22 @@ TITLE = "Riding — routes"
 
 
 def _repo(tmp: Path, *, surface_title: str | None = TITLE,
-          areas: list[str] | None = None) -> Path:
+          areas: list[str] | None = None, old: list[str] = ()) -> Path:
+    """`old` is the repo's list of SURFACE-ORPHAN findings it already had
+    when the rule's date passed. Each one warns and any other finding is an
+    error. The list is written even when empty: without it, a rule past its
+    date warns for everything, and the validator prints a notice naming the
+    rule, which is one more line holding "SURFACE-ORPHAN" (project-os-dev
+    TASK-0234; tools/instructions/STATUSES.md, "Grandfathering")."""
     docs = tmp / "docs"
     (docs / "surfaces").mkdir(parents=True, exist_ok=True)
     (docs / "tests" / "acceptance").mkdir(parents=True, exist_ok=True)
     (tmp / "SNAPSHOT.yaml").write_text(SNAPSHOT, encoding="utf-8")
+    (tmp / "tools").mkdir(parents=True, exist_ok=True)
+    (tmp / "tools" / "GRANDFATHERED.yaml").write_text(
+        "version: 1\nold:\n  SURFACE-ORPHAN:"
+        + "".join(f'\n    - "{key}"' for key in old) + (" []" if not old else "")
+        + "\n", encoding="utf-8")
     if surface_title is not None:
         (docs / "surfaces" / "SUR-0001-Riding.md").write_text(
             f'---\ntype: "[[surface]]"\nid: SUR-0001\n'
@@ -173,8 +184,11 @@ def test_it_warns_rather_than_erroring_on_day_one(tmp_path: Path) -> None:
     """21 distinct names over 34 checks in this repo at introduction, because
     only `SUR-0001` was ever written. That is one `SUR-*` note per surface to
     clear — TASK-0515's shape, a body of work rather than a line edit — so
-    ADR-0011 clause 3 forbids erroring over it."""
-    _repo(tmp_path, surface_title="Something else")
+    ADR-0011 clause 3 forbids erroring over it.
+
+    Since the rule's date passed, that day-one debt is the repo's list of old
+    findings, so the orphaned name is on it here; a name not on it errors."""
+    _repo(tmp_path, surface_title="Something else", old=[TITLE])
     found = _findings(tmp_path)
     assert found and all(ln.startswith("WARN") for ln in found), found
 
