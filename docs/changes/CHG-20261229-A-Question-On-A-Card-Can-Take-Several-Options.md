@@ -50,7 +50,7 @@ No surface note covers the answer bar.
 
 ## Verification
 
-The counts are in FEAT-0190, "Verification". Edwin's check [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]] passed on 2026-12-29. The independent review's first round asked for changes; they are made, and the second round is owed.
+The counts are in FEAT-0190, "Verification". Edwin's check [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]] passed on 2026-12-29. The independent review asked for changes in its first round and approved them in its second, the same day.
 
 ## Documentation Coverage (All Types Considered)
 
@@ -67,5 +67,5 @@ The counts are in FEAT-0190, "Verification". Edwin's check [[TST-0130-Several-Op
 
 ## Follow-ups
 - [x] Edwin restarts the cockpit and runs TST-0130.
-- [ ] The second round of the independent review of FEAT-0190.
+- [x] The second round of the independent review of FEAT-0190: approved on 2026-12-29.
 - [ ] Propose the two sentences in TASK-0859 to project-os.

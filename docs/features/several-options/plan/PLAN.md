@@ -1,7 +1,7 @@
 ---
 type: "[[plan]]"
 title: "Delivery plan: a question on a card can take several options"
-status: active
+status: done
 owner: user:edwin
 created: 2026-12-29
 updated: 2026-12-29

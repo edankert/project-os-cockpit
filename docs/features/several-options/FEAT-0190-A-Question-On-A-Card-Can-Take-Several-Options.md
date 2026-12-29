@@ -3,7 +3,7 @@ type: "[[feature]]"
 id: FEAT-0190
 aliases: ["FEAT-0190"]
 title: "A question on a card can take several options, and the record names each one Edwin ticked"
-status: doing
+status: done
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-12-29
@@ -24,10 +24,10 @@ release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ["model:claude-opus-5-6 (independent-reviewer, round 1, A)", "model:claude-opus-5-6 (independent-reviewer, round 1, B)"]
+reviewed_by: ["model:claude-opus-5-6 (independent-reviewer, round 1, A)", "model:claude-opus-5-6 (independent-reviewer, round 1, B)", "model:claude-opus-5-6 (independent-reviewer, round 2)"]
 review_date: 2026-12-29
-review_verdict: changes-requested
-review_round: 1
+review_verdict: approved
+review_round: 2
 related:
   - "[[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI]]"
   - "[[DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar]]"
@@ -186,7 +186,7 @@ EOF
 
 **Edwin's check.** TST-0130 passed on 2026-12-29 in the running app (the macOS release ledger holds the result). No note was typed on the two cards, so that part rests on the agent's look.
 
-**Still owed.** The second round of the review below. Its round 1 findings are fixed in [[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label|TASK-0861]] and [[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard|TASK-0862]]. The feature stays `doing` until that round is done.
+**Review.** Approved in round two on 2026-12-29. Not looked at in a drawn bar: the option names after [[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label|TASK-0861]] and ⌘⏎ after [[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard|TASK-0862]]. Both have automated tests.
 
 ## Review
 
@@ -215,6 +215,15 @@ What else they noticed, and what was done:
 3. **The test notes still say their cases do not exist.** Fixed in TASK-0861.
 4. **"⌘⏎ accept" does nothing outside a text box.** It is older than this feature. Fixed in [[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard|TASK-0862]].
 5. **Edwin's try differs from TST-0130's steps:** CSV was the default, and no note was typed. The result in the ledger says so.
+
+Round 2, 2026-12-29. One reviewer in a clean context, Opus 5.6, read the code changes from `2ef5f56e` to `7977e9c3` and returned **approved**.
+
+| Refuted in round 1 | Verdict | Evidence |
+|---|---|---|
+| The Decision record, the message and the preview name every ticked option | fixed | `test_two_ticked_options_are_each_named_whole`, in a run of the two card test files: 133 passed. |
+| The answer names the dialog's own labels | fixed | The same test's "a colon" and "over 60" cases, for the sidecar. The plugin and bar parts were read, not run. |
+
+Notes 1 and 2 above were confirmed fixed. The reviewer broke no guard and did not check notes 3 and 4. The author's session then ran the desktop suite (624 passed) and the plugin suite three times (88 passed each time).
 
 ## Assumptions
 

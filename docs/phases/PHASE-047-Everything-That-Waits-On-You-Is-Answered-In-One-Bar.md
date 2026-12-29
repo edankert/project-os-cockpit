@@ -96,7 +96,7 @@ Nine features, prerequisites first. Every feature has tasks: FEAT-0170 and FEAT-
 - [x] An item opened from an overview row returns Edwin to that list once answered, with its row gone and the next row selected; Esc returns without answering.
 - [x] An agent's question left unanswered for 24 hours proceeds on the assumption it stated, written where the answer would have gone. A permission prompt, a destructive action and a judgment reserved for Edwin never lapse.
 - [ ] On a card with several questions, Edwin can write his own words under each question, and they reach the agent beside the option he chose. An option that asks for a note shows that it does ([[FEAT-0184-Every-Question-On-A-Card-Has-A-Note-Box|FEAT-0184]], added 2026-11-20).
-- [ ] A question that allows several options is answered by ticking them, and the note and the agent get exactly the ticked ones ([[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]], added 2026-12-29).
+- [x] A question that allows several options is answered by ticking them, and the note and the agent get exactly the ticked ones ([[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]], added 2026-12-29; TST-0130 passed and the review approved the same day).
 
 All nine features are done (FEAT-0170 to FEAT-0178), and each criterion above is covered by their automated tests. Edwin's own walks of TST-0106 to TST-0114 are still owed: he closed FEAT-0172 without them on 2026-10-30 ("1 close"), and the checks stay `active`. ISS-0330, found on the day the phase closed, is at triage with no phase.
 

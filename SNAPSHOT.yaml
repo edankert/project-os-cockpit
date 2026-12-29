@@ -143,8 +143,9 @@ focus:
   # 2026-12-29: Edwin asked to see on the worker card and the project card when each project's agent will need him again. FEAT-0189 is in PHASE-045: TASK-0847 and TASK-0848 are done. It waits on his TST-0125 and the independent review. It depends on project-os-dev FEAT-0045.
   # 2026-12-29, later: Edwin accepted ADR-0048 option 2 (card 537c51a54737): a question card can take several options now, and A2UI waits. FEAT-0190 is planned in PHASE-047 with TASK-0856 to TASK-0860, and focus moves to its first task. FEAT-0189 stays doing.
   # 2026-12-29, evening: Edwin passed TST-0130. FEAT-0190's review, round 1, asked for changes: a ticked option was named only up to its first colon. TASK-0861 fixes it; TASK-0862 (FEAT-0184) makes ⌘⏎ accept when the keyboard is on the bar.
-  feature: "FEAT-0190"
-  phase: "PHASE-047"
+  # 2026-12-29, close: FEAT-0190 is done: TST-0130 passed and the review approved it in round 2. Focus returns to FEAT-0189, which waits on Edwin's TST-0125 mark and its independent review.
+  feature: "FEAT-0189"
+  phase: "PHASE-045"
   issue: ""
   # 2026-10-29: Edwin set the goal "implement and test" PHASE-047 (DES-0018) fully. Focus moves to FEAT-0170 / TASK-0753; FEAT-0167 stays doing.
   # 2026-10-29, later: FEAT-0170 is built and FEAT-0171 waits on its TST-0107 walk. Focus moves to FEAT-0172 / TASK-0756: the bar's card store and the bar itself were written before they had a task. TASK-0756 to TASK-0759 record what is built (doing); TASK-0760 to TASK-0762 are what remains. FEAT-0173 to FEAT-0178 are broken into TASK-0763 to TASK-0783 (backlog).
@@ -156,7 +157,7 @@ items:
     FEAT-0190:
       file: "docs/features/several-options/FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options.md"
       title: "A question on a card can take several options, and the record names each one Edwin ticked"
-      status: doing
+      status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
       tasks: [TASK-0856, TASK-0857, TASK-0858, TASK-0859, TASK-0860, TASK-0861]
@@ -4984,7 +4985,7 @@ metrics:
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
     features_total: 189
-    features_done: 146
+    features_done: 147
     tasks_total: 854
     tasks_done: 802
     tests_total: 64
