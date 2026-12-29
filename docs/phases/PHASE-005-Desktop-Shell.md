@@ -3,14 +3,15 @@ type: "[[phase]]"
 id: PHASE-005
 aliases: ["PHASE-005"]
 title: "Desktop shell (Electron + Python sidecar)"
-status: done
+status: active
 order: 5
 owner: user:edwin
 created: 2026-05-24
-updated: 2026-09-12
+updated: 2026-12-08
 features:
   - "[[FEAT-0007-Desktop-Shell]]"
   - "[[FEAT-0146-A-Link-That-Names-A-Design-Opens-The-Design-Bench]]"
+  - "[[FEAT-0188-The-Cockpit-Shows-A-Projects-Own-Local-Tool-Page-In-Its-Centre-Pane]]"
 issues:
   - "[[ISS-0296-A-Link-That-Switches-Project-In-Overview-Leaves-The-Left-Pane-Unloaded]]"
   - "[[ISS-0297-After-A-Project-Switch-A-Design-Note-Loses-Its-Banner]]"
@@ -65,6 +66,7 @@ project-os-adapter logic stays in one place and is not re-implemented.
 - An agent running `cockpit focus <id>` from any terminal — including the desktop
   app's own terminal — drives the desktop app's view.
 - [x] Reopened 2026-09-11: a link that names a design's ID opens that design in the design bench, and opens the design's note only when the design has nothing to show ([[FEAT-0146-A-Link-That-Names-A-Design-Opens-The-Design-Bench]], [[REQ-0062-A-Link-That-Names-A-Design-Opens-The-Design-Bench]]). — evidence: REQ-0062 `implemented` on 2026-09-12 with all six criteria ticked; [[TST-0085-A-Link-To-A-Design-Shows-The-Design]] walked, 10 steps; [[CHG-20260911-A-Link-That-Names-A-Design-Opens-The-Design-Bench]]. The bullets above are the original criteria, met at the 2026-07-20 close and written before this repo used checkboxes for exit criteria.
+- [ ] Reopened 2026-12-08: a page a project's own program serves on this Mac, declared by that project, shows in the cockpit's centre pane instead of the browser, and the cockpit says so when it does not answer ([[FEAT-0188-The-Cockpit-Shows-A-Projects-Own-Local-Tool-Page-In-Its-Centre-Pane]], [[ADR-0047-How-The-Cockpit-Frames-A-Projects-Own-Local-Tool-Page]]). — evidence: owed; Edwin's walk [[TST-0124-The-System-Console-Opens-Inside-The-Cockpit-And-Says-So-When-It-Is-Stopped]] and the feature's independent review.
 
 ## Dependencies
 - PHASE-002 (project-os adapter / cockpit layout) — the sidecar is what PHASE-002
@@ -106,3 +108,9 @@ This repo's CLAUDE.md says a single request joins the standing phase for the sur
 Four issues were resolved in this reopening, and only the first was known when it started: [[ISS-0293-A-Cockpit-Link-Opens-The-Project-But-Not-The-Page]] (with [[ISS-0294-Images-In-A-Note-Are-Broken-In-The-Desktop-App]] and [[ISS-0295-A-File-Change-Moves-The-Reader-Off-The-Open-Note]], all 2026-09-10), then [[ISS-0296-A-Link-That-Switches-Project-In-Overview-Leaves-The-Left-Pane-Unloaded]] and [[ISS-0297-After-A-Project-Switch-A-Design-Note-Loses-Its-Banner]], found by walking [[TST-0085-A-Link-To-A-Design-Shows-The-Design]], and [[ISS-0298-A-Parked-Link-Opens-In-Whichever-Project-Arrives-First]], found by the independent review. Each was older than the feature that surfaced it.
 
 One question is left open and is not this phase's to answer: whether an in-repo `[[DES-####]]` wikilink should open the design bench. It is recorded in FEAT-0146. If Edwin says yes, this phase reopens for it — which is what a standing phase is for.
+
+## Reopened 2026-12-08
+
+This phase is open again as the home for [[FEAT-0188-The-Cockpit-Shows-A-Projects-Own-Local-Tool-Page-In-Its-Centre-Pane]]: the cockpit shows a project's own local tool page, such as the system console, in its centre pane. Edwin asked for it on card 82378e177e87. Most of the work is in the shell: the frame, the origin lock in the main process, the navigator entry and the link routing. The sidecar's part, reading each project's declaration, is small.
+
+The repo's CLAUDE.md says one request joins the standing phase for the surface it touches. Close this phase again when FEAT-0188 is done, after ticking the criterion added above.

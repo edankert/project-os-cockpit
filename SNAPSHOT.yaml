@@ -55,7 +55,7 @@ docs_system:
   # fix, every run, forever. Proposed upstream instead.
 
 counters:
-  ADR: 46
+  ADR: 47
   # ADR-0030: one note per acceptance check. Raised by sync-snapshot.py like any
   # other counter — the checks themselves are deliberately NOT snapshot items
   # (a repo can hold hundreds; the snapshot is active-and-recent context).
@@ -75,11 +75,11 @@ counters:
   ISS: 333
   PHASE: 48
   REQ: 72
-  RISK: 22
+  RISK: 23
   # A place in the product a check's area: names (TASK-0514).
   SUR: 6
   REL: 1
-  TASK: 852
+  TASK: 855
   TST: 129
   WF: 3 # WF-0001..0003 ship with the template under docs/workflows/
 
@@ -125,6 +125,7 @@ focus:
   # 2026-11-20, close: TASK-0825 is done and ISS-0324 fixed (CHG-20261120-Decide-And-Mark-Check-Refuse-An-Agent-That-Names-No-Charter). Focus returns to where it was.
   # 2026-11-20, evening: Edwin accepted set-up C on card f6fba29daa23 (REFERENCE-MODEL-ROUTING-BENCHMARK-20261120): Fable in front, with implementer, closer and scout sub-agents built upstream, and the main versus sub-agent cost share on the worker cards. FEAT-0186 (PHASE-046) holds the six tasks; TASK-0828 (upstream sub-agents and hint) starts now. TASK-0822 stays doing, waiting on Edwin's walk.
   # 2026-11-21: Edwin answered card fb04d84b5625 on TASK-0835: "Build the switch; with Opus in front the implementer runs on Sonnet 5.5". FEAT-0187 is scaffolded in PHASE-046. TASK-0836 (upstream in project-os: the routing table, the pin hook rewrites the model, the wrong-model warning) comes first, then TASK-0837 (the cockpit setting, the shell, the strip, CLAUDE.md).
+  # 2026-12-08: Edwin answered card 82378e177e87 (system-console FEAT-0003): the cockpit frames a project's own local tool page, such as the system console, in its centre pane. FEAT-0188 is planned in PHASE-005, reopened for it. Its five tasks wait on ADR-0047 (proposed: how a project declares the page, the frame's sandbox, where it appears, what shows when it does not answer). FEAT-0187 still waits on Edwin's walk of TST-0123.
   task: ""
   # 2026-10-30, close: Edwin answered "1 close, 2 accept". FEAT-0172 and FEAT-0176 are done, ADR-0046 is accepted, and PHASE-047 is done. TST-0106 to TST-0114 stay active for his walks. Focus stays on PHASE-047 until Edwin names the next phase.
   # TASK-0631 ran the actual walk in isolated Electron on copied Your Trainer docs and ledgers: Android survey, step advance, reload, blocked action, interrupted timer and uploaded PNG comparison worked. Review results now lists all 39 owed Android checks instead of hiding ten expired prior-release excuses. The iOS route loads 327 owed rows but has no open release id. Eighty focused renderer tests, the full desktop suite, 47 Python walk tests and docs gates pass; human and full iOS walks remain open.
@@ -157,8 +158,16 @@ items:
       status: doing
       owner: user:edwin
       phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
-      tasks: [TASK-0847, TASK-0848, TASK-0850, TASK-0851, TASK-0852]
+      tasks: [TASK-0847, TASK-0848, TASK-0850, TASK-0851, TASK-0852, TASK-0855]
       note: "PLANNED 2026-12-29 on Edwin's request ('file it and build the first version'). Depends on project-os-dev FEAT-0045, which defines the file the sidecar reads. Acceptance check TST-0125."
+    FEAT-0188:
+      file: "docs/features/local-tool-page/FEAT-0188-The-Cockpit-Shows-A-Projects-Own-Local-Tool-Page-In-Its-Centre-Pane.md"
+      title: "The cockpit shows a project's own local tool page in its centre pane, instead of opening it in the browser"
+      status: planned
+      owner: user:edwin
+      phase: "[[PHASE-005-Desktop-Shell]]"
+      tasks: [TASK-0840, TASK-0841, TASK-0842, TASK-0843, TASK-0844]
+      note: "PLANNED 2026-12-08. Edwin, card 82378e177e87 on system-console FEAT-0003: 'Yes, plan it in the cockpit (Recommended)'. Generic: any project may declare a page its own program serves on 127.0.0.1; system-console's console on port 8790 is the first. Nothing is built until Edwin decides ADR-0047 (four choices). Amends ADR-0042's frame rule for one new kind of frame; the /framed/ route and its sandbox are untouched. RISK-0023 records the frame's new boundary. Acceptance walk TST-0124. system-console must add its own declaration (a task in that repository)."
     FEAT-0187:
       file: "docs/features/main-model-switch/FEAT-0187-One-Cockpit-Setting-Chooses-Whether-Fable-Or-Opus-Is-The-Model-Edwin-Talks-To.md"
       title: "One cockpit setting chooses whether Fable or Opus is the model Edwin talks to"
@@ -245,7 +254,7 @@ items:
       status: done
       owner: user:edwin
       phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
-      tasks: [TASK-0755, TASK-0784, TASK-0786, TASK-0802]
+      tasks: [TASK-0755, TASK-0784, TASK-0786, TASK-0802, TASK-0853]
       note: "PLANNED 2026-10-29 from DES-0018 D9 (Edwin agreed). Prerequisite 2 of PHASE-047. After a restart a project not yet opened has no sidecar, so its prompts go straight to its terminal. RISK-0016 (more processes at start-up). Acceptance TST-0107."
     FEAT-0172:
       file: "docs/features/the-bar/FEAT-0172-The-Bar-Above-The-Terminal-Is-Where-You-Answer.md"
@@ -1065,7 +1074,7 @@ items:
       title: "Close-out commits its own work, and being behind a remote is visible"
       status: done
       phase: "[[PHASE-021-Git-Is-Not-The-Users-Job]]"
-      tasks: [TASK-0264, TASK-0265, TASK-0266]
+      tasks: [TASK-0264, TASK-0265, TASK-0266, TASK-0854]
       note: "Assisted, not automatic (Edwin). The push does not fail because it is hard — it fails because it is invisible: 312 commits and six days behind across eight repos on 2026-07-30, with nothing anywhere mentioning it. A commit is local and reversible; a push is publishing."
     FEAT-0054:
       file: "docs/features/clipboard/FEAT-0054-Clipboard-That-Works.md"
@@ -1204,6 +1213,11 @@ items:
       file: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0855:
+      file: docs/features/time-until-needed/plan/tasks/TASK-0855-Both-Cards-Draw-The-Estimate-As-A-Time-Bar-With-A-Soft-End.md
+      status: done
+      parent: FEAT-0189
+      phase: "[[PHASE-045]]"
     TASK-0850:
       file: docs/features/time-until-needed/plan/tasks/TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed.md
       status: done
@@ -1229,6 +1243,31 @@ items:
       status: done
       parent: FEAT-0189
       phase: "[[PHASE-045]]"
+    TASK-0840:
+      file: docs/features/local-tool-page/plan/tasks/TASK-0840-A-Project-Declares-Its-Local-Tool-Page-And-The-Sidecar-Reads-It.md
+      status: backlog
+      parent: FEAT-0188
+      phase: "[[PHASE-005]]"
+    TASK-0841:
+      file: docs/features/local-tool-page/plan/tasks/TASK-0841-The-Centre-Pane-Frames-A-Declared-Local-Tool-Page-And-Nothing-Else.md
+      status: backlog
+      parent: FEAT-0188
+      phase: "[[PHASE-005]]"
+    TASK-0842:
+      file: docs/features/local-tool-page/plan/tasks/TASK-0842-The-Centre-Pane-Says-So-When-A-Local-Tool-Page-Does-Not-Answer.md
+      status: backlog
+      parent: FEAT-0188
+      phase: "[[PHASE-005]]"
+    TASK-0843:
+      file: docs/features/local-tool-page/plan/tasks/TASK-0843-A-Link-Or-A-Navigator-Entry-Opens-The-Local-Tool-Page-In-The-Centre-Pane.md
+      status: backlog
+      parent: FEAT-0188
+      phase: "[[PHASE-005]]"
+    TASK-0844:
+      file: docs/features/local-tool-page/plan/tasks/TASK-0844-The-Register-Row-And-Change-Note-For-The-Local-Tool-Page.md
+      status: backlog
+      parent: FEAT-0188
+      phase: "[[PHASE-005]]"
     TASK-0845:
       file: docs/features/checks-in-the-bar/plan/tasks/TASK-0845-The-Steps-A-Person-Runs-Are-Counted-Once-From-Command-And-Hand-Steps.md
       status: done
@@ -1317,11 +1356,6 @@ items:
     TASK-0822:
       file: docs/features/question-notes/plan/tasks/TASK-0822-The-Register-Rows-And-The-Tests-For-The-Redesigned-Bar.md
       status: doing
-      parent: FEAT-0184
-      phase: "[[PHASE-047]]"
-    TASK-0823:
-      file: docs/features/question-notes/plan/tasks/TASK-0823-Cockpit-Withdraw-Says-Why-It-Was-Refused.md
-      status: done
       parent: FEAT-0184
       phase: "[[PHASE-047]]"
     TASK-0816:
@@ -3645,7 +3679,7 @@ items:
       owner: user:edwin
       goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
       features: ["FEAT-0170", "FEAT-0171", "FEAT-0172", "FEAT-0173", "FEAT-0174", "FEAT-0175", "FEAT-0176", "FEAT-0177", "FEAT-0178", "FEAT-0184"]
-      tasks: [TASK-0753, TASK-0754, TASK-0755, TASK-0756, TASK-0757, TASK-0758, TASK-0759, TASK-0760, TASK-0761, TASK-0762, TASK-0763, TASK-0764, TASK-0765, TASK-0766, TASK-0767, TASK-0768, TASK-0769, TASK-0770, TASK-0771, TASK-0772, TASK-0773, TASK-0774, TASK-0775, TASK-0776, TASK-0777, TASK-0778, TASK-0779, TASK-0780, TASK-0781, TASK-0782, TASK-0783, TASK-0784, TASK-0790, TASK-0788, TASK-0792, TASK-0793, TASK-0787, TASK-0789, TASK-0791, TASK-0785, TASK-0786, TASK-0794, TASK-0795, TASK-0796, TASK-0797, TASK-0802, TASK-0803, TASK-0804, TASK-0798, TASK-0799, TASK-0805, TASK-0807, TASK-0816, TASK-0817, TASK-0818, TASK-0819, TASK-0820, TASK-0821, TASK-0822, TASK-0823, TASK-0845]
+      tasks: [TASK-0753, TASK-0754, TASK-0755, TASK-0756, TASK-0757, TASK-0758, TASK-0759, TASK-0760, TASK-0761, TASK-0762, TASK-0763, TASK-0764, TASK-0765, TASK-0766, TASK-0767, TASK-0768, TASK-0769, TASK-0770, TASK-0771, TASK-0772, TASK-0773, TASK-0774, TASK-0775, TASK-0776, TASK-0777, TASK-0778, TASK-0779, TASK-0780, TASK-0781, TASK-0782, TASK-0783, TASK-0784, TASK-0790, TASK-0788, TASK-0792, TASK-0793, TASK-0787, TASK-0789, TASK-0791, TASK-0785, TASK-0786, TASK-0794, TASK-0795, TASK-0796, TASK-0797, TASK-0802, TASK-0803, TASK-0804, TASK-0798, TASK-0799, TASK-0805, TASK-0807, TASK-0816, TASK-0817, TASK-0818, TASK-0819, TASK-0820, TASK-0821, TASK-0822, TASK-0823, TASK-0845, TASK-0853]
       note: "REOPENED 2026-11-20 as the bar's home for FEAT-0184 (a note box under every question, and the redesigned question card and quiet bar); closes again when FEAT-0184 is done. OPENED 2026-10-29 as ACTIVE when Edwin accepted DES-0018 round 3 ('I accept, please restart.'). Nine features, prerequisites first: FEAT-0170 (a framed page cannot change a note, ISS-0301, and the record says who answered) and FEAT-0171 (a sidecar for every live Claude session, D9) are planned with tasks; FEAT-0172 to FEAT-0178 are backlog, feature notes only. D3 and D7 change nothing: the status row, the review desk and the views stay. focus.phase stays PHASE-045 because FEAT-0167 is still doing; the main loop moves focus when it starts TASK-0753."
     PHASE-016:
       file: "docs/phases/PHASE-016-The-Overview-Answers-Questions.md"
@@ -3671,7 +3705,7 @@ items:
       owner: user:edwin
       goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
       features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169", "FEAT-0189"]
-      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750", "TASK-0751", "TASK-0808", "TASK-0809", "TASK-0810", "TASK-0811", "TASK-0812", "TASK-0813", "TASK-0814", "TASK-0815", "TASK-0847", "TASK-0848", "TASK-0850", "TASK-0851", "TASK-0852"]
+      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750", "TASK-0751", "TASK-0808", "TASK-0809", "TASK-0810", "TASK-0811", "TASK-0812", "TASK-0813", "TASK-0814", "TASK-0815", "TASK-0847", "TASK-0848", "TASK-0850", "TASK-0851", "TASK-0852", "TASK-0855"]
       note: "2026-10-26: home of DES-0017 (accepted), built by FEAT-0166 to FEAT-0169 and FEAT-0165 in that design's order, TASK-0702 first. DES-0017 decides none of D1 to D16. ---- ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
     PHASE-044:
       file: "docs/phases/PHASE-044-The-Walk-Page-Reads-As-A-Script.md"
@@ -3897,10 +3931,10 @@ items:
       file: "docs/phases/PHASE-004-Embedded-Terminal.md"
     PHASE-005:
       title: "Desktop shell (Electron + Python sidecar)"
-      status: done
+      status: active
       file: "docs/phases/PHASE-005-Desktop-Shell.md"
-      features: ["FEAT-0007", "FEAT-0146"]
-      note: "REOPENED 2026-09-11 for FEAT-0146 (a link that names a design's ID opens the design bench). This phase is the desktop shell's home, and cockpit:// links are in FEAT-0007's scope; TASK-0605 (2026-09-10) already lives here. Close it again when FEAT-0146 is done (CLAUDE.md, reopen-and-close rule)."
+      features: ["FEAT-0007", "FEAT-0146", "FEAT-0188"]
+      note: "REOPENED 2026-12-08 for FEAT-0188 (the centre pane frames a project's own local tool page; Edwin, card 82378e177e87). Close it again when FEAT-0188 is done. ---- REOPENED 2026-09-11 for FEAT-0146 (a link that names a design's ID opens the design bench). This phase is the desktop shell's home, and cockpit:// links are in FEAT-0007's scope; TASK-0605 (2026-09-10) already lives here. Close it again when FEAT-0146 is done (CLAUDE.md, reopen-and-close rule)."
     PHASE-006:
       title: "Native cockpit UI (TypeScript rewrite)"
       status: done
@@ -3925,6 +3959,10 @@ items:
       # Sentinel parking-lot — does NOT advance the PHASE counter above.
 
   risks:
+    RISK-0023:
+      title: "A local tool page framed with its own origin must never be steered to a sidecar's or the shell's address"
+      status: open
+      file: "docs/risks/RISK-0023-A-Local-Tool-Page-Framed-With-Its-Own-Origin-Must-Never-Be-Steered-To-A-Sidecar.md"
     RISK-0022:
       title: "Five fleet repositories do not get the routing table until their own validators pass"
       status: open
@@ -4049,6 +4087,15 @@ items:
       scope: feature
       level: acceptance
       features: [FEAT-0189]
+    TST-0124:
+      file: "docs/tests/acceptance/TST-0124-The-System-Console-Opens-Inside-The-Cockpit-And-Says-So-When-It-Is-Stopped.md"
+      title: "The system console opens inside the cockpit's centre pane, works there, and the cockpit says so when the console is stopped"
+      status: active
+      owner: user:edwin
+      phase: "[[PHASE-005-Desktop-Shell]]"
+      scope: feature
+      level: acceptance
+      features: [FEAT-0188]
     TST-0123:
       file: "docs/tests/acceptance/TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus.md"
       title: "Switching the cockpit to Opus puts the implementer on Sonnet, and switching back to Fable puts it on Opus"
@@ -4676,6 +4723,15 @@ items:
       phase: "[[PHASE-008-State-And-Review-Surfaces]]"
       note: "Migrated from REF-0001 when the design type landed (project-os-dev FEAT-0019). implemented, not accepted: PHASE-008 shipped from it."
   decisions:
+    ADR-0047:
+      file: "docs/decisions/ADR-0047-How-The-Cockpit-Frames-A-Projects-Own-Local-Tool-Page.md"
+      title: "How the cockpit frames a project's own local tool page: who declares it, which sandbox it gets, where it appears, and what shows when it does not answer"
+      status: proposed
+      owner: user:edwin
+      phase: "[[PHASE-005-Desktop-Shell]]"
+      supersedes: ""
+      amends: "[[ADR-0042-What-May-Be-Framed]]"
+      note: "PROPOSED 2026-12-08 for FEAT-0188; Edwin decides. Recommended: (1) a list under project.local_pages in the project's SNAPSHOT.yaml; (2) sandbox allow-scripts allow-same-origin allow-modals, no other flag, the frame locked to the declared origin by the main process, a sidecar's port refused, no preload in the frame; (3) both a navigator entry and link routing; (4) the shell asks the address before framing and shows a plain panel with the address, the project's start hint, Retry and Open in browser. Amends ADR-0042 only to add this second kind of frame; the /framed/ route and its sandbox stay as they are."
     ADR-0045:
       file: "docs/decisions/ADR-0045-Commits-Not-Pushed-Do-Not-Count-As-Waiting-On-You.md"
       title: "Commits not pushed are shown on the project card and the overview's commits section, and no longer count as waiting on you"
@@ -4831,10 +4887,10 @@ metrics:
     # 2026-07-17: deltas applied for FEAT-0018 close-out + FEAT-0028/0029
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
-    features_total: 187
+    features_total: 188
     features_done: 146
-    tasks_total: 838
-    tasks_done: 791
+    tasks_total: 846
+    tasks_done: 794
     tests_total: 61
     tests_passing: 0
     test_cases_total: 182
@@ -4842,6 +4898,6 @@ metrics:
     tests_failing: 0
     issues_open: 18
     issues_triage: 4
-    risks_open: 19
+    risks_open: 20
     releases_total: 1
-    decisions_total: 37
+    decisions_total: 38
