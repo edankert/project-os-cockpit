@@ -66,11 +66,15 @@ def _clone_repo(tmp_path: Path) -> Path:
 
     Tracked files only, which is the point: a file present on disk but absent
     from the commit is exactly what this must not see.
+
+    The whole commit, not only `SNAPSHOT.yaml`, `docs` and `tools`: files under
+    `tools/` name files at the repo root, and the validator reports each one
+    that is missing from the copy (TASK-0849).
     """
     dst = tmp_path / "clone"
     dst.mkdir()
     proc = subprocess.run(
-        ["git", "archive", "HEAD", "SNAPSHOT.yaml", "docs", "tools"],
+        ["git", "archive", "HEAD"],
         cwd=str(REPO_ROOT), capture_output=True, timeout=120,
     )
     assert proc.returncode == 0, proc.stderr.decode(errors="replace")
