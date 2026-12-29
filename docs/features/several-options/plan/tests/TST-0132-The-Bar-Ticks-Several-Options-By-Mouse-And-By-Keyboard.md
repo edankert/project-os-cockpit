@@ -1,0 +1,46 @@
+---
+type: "[[test]]"
+id: TST-0132
+aliases: ["TST-0132"]
+title: "The bar ticks several options by mouse and by keyboard, and keeps them through a repaint"
+status: active
+phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
+owner: user:edwin
+created: 2026-12-29
+updated: 2026-12-29
+source: ["[[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options]]"]
+scope: feature
+level: unit
+entrypoint: "cd desktop && npm run build && node --test tests/answer-bar.test.mjs tests/answer-bar-wiring.test.mjs tests/sitting.test.mjs"
+command: "cd desktop && npm run build && node --test tests/answer-bar.test.mjs tests/answer-bar-wiring.test.mjs tests/sitting.test.mjs"
+last_verified: ""
+covers: ["[[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options]]"]
+issues: []
+tasks: ["[[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options]]", "[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]"]
+artifacts: []
+adequacy: ""
+mutation_score: ""
+reviewed_by: ""
+review_date: ""
+review_verdict: ""
+review_round: ""
+related: []
+---
+
+# The bar ticks several options
+
+## Purpose
+
+This test proves that the bar ticks, unticks and sends several options, by mouse and by keyboard. It also proves that a repaint loses nothing, and that a question with one option is unchanged.
+
+## Procedure
+
+- Run the `command:` above from the repository root.
+
+## Expected results
+
+- Every case passes. The cases for this feature are listed in [[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options|TASK-0857]], "Definition of Done". They do not exist until those tasks are built; the files do.
+
+## Adequacy (who verifies this test?)
+
+- The implementer breaks each rule once, on purpose, and notes here that a test failed.

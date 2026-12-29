@@ -3,16 +3,17 @@ type: "[[adr]]"
 id: ADR-0048
 aliases: ["ADR-0048"]
 title: "Tick several options now, and wait with A2UI forms"
-status: proposed
+status: accepted
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-12-29
-updated: 2026-12-29
+updated: "2026-12-29"
 source:
+  - "Edwin, 2026-12-29, in the bar on card 537c51a54737: 'Accept — option 1: Tick several options now (option 2): a question card can take more than one option, and A2UI waits until two real questions do not fit such a card'. His remark: 'I think the reason none of the agents have asked for these type of questions is because they could not show these type of questions, if the agent has more possibilities I assume it would use them.'"
   - "Edwin, 2026-11-26, on card 3c1a5d5e52fd ('Should the A2UI card for the bar get a design note and an ADR in PHASE-047 now?'), chose: 'Scaffold it: The planner writes a design note and a proposed ADR beside ADR-0046. No code is built until you accept the ADR.'"
   - "Edwin, 2026-12-29, in the terminal: 'yes, write the A2UI design note and draft decision'"
   - "[[DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar]]: the count of real questions, the checked A2UI facts and the worked example"
-decision: "Proposed, not decided. Recommended: option 2. A question card learns to take several options, and a typed field when a real question needs one. The A2UI card waits until two real questions do not fit such a card. If it is built, it is one new kind of card in the bar with the cockpit's own component list, and the safety rules in this note apply."
+decision: "Option 2. A question card learns to take several options, and a typed field when a real question needs one. The A2UI card waits until two real questions do not fit such a card. A question counts when it was asked, and also when an agent or Edwin says the card could not hold it. If the A2UI card is built, it is one new kind of card in the bar with the cockpit's own component list, and the safety rules in this note apply."
 context: "An agent cannot put a form with typed fields in the bar. A2UI, Google's format for describing a screen in JSON, could fill that gap. In 537 real questions none was found that needed a form, while 18 asked for several options and the bar could take only one."
 alternatives:
   - "Do nothing yet"
@@ -22,7 +23,8 @@ alternatives:
 consequences:
   - "Edwin can tick several options in the bar, and the note records exactly which."
   - "An agent still cannot send a form. It asks separate questions or files a widget."
-  - "A2UI stays available, with its safety rules already settled, and is reopened by a count of real questions."
+  - "A2UI stays available, with its safety rules already settled, and is reopened when two real questions did not fit, including questions an agent says it could not ask."
+decided_option: "2"
 supersedes: ""
 superseded: ""
 amends: ""
@@ -47,7 +49,7 @@ An agent cannot put a form in the bar above the terminal. A form here means seve
 
 **A2UI** is Google's format for this. An agent sends JSON that names components from a fixed list, called a **catalog**, and the app draws them with its own code. [[DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar|DES-0019]] shows a card, checks the facts and lists the sources.
 
-**The evidence that a form is needed is weak.** In 19 projects and two months, Edwin was asked 537 questions in the bar. No question was found that needed a form, and no agent filed a widget. The count has a blind spot: agents ask in the shapes they are given.
+**The evidence that a form is needed is weak.** In 19 projects and two months, Edwin was asked 537 questions in the bar. No question was found that needed a form, and no agent filed a widget. The count has a blind spot: agents ask in the shapes they are given. Edwin said so when he decided: "I think the reason none of the agents have asked for these type of questions is because they could not show these type of questions, if the agent has more possibilities I assume it would use them." So the count shows that ticking several options is needed. It does not show that a form is not.
 
 **The evidence for ticking several options is real but small.** 18 questions, in 10 projects, said any number of options may be chosen. The bar takes one. Six times Edwin typed the list by hand. Four times he picked one option, and the record cannot say whether he wanted more.
 
@@ -59,13 +61,23 @@ An agent cannot put a form in the bar above the terminal. A form here means seve
 
 ## Decision
 
-**Proposed: Option 2.** Edwin decides, and nothing is built before he does.
+**Option 2.** A question card can take more than one option, and A2UI waits. Edwin decided this on 2026-12-29. [[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]] builds it.
 
-A2UI is looked at again when **two real questions do not fit** the extended question card. A question does not fit when its answer needs something the card cannot hold, such as fields that depend on each other or text and fields mixed in an order that matters. Each one is added to DES-0019 with its card ID. Two is the number at which project-os treats a problem as a pattern (`tools/instructions/DECISIONS.md`, "Provenance").
+A2UI is looked at again when **two real questions do not fit** the extended question card. A question does not fit when its answer needs something the card cannot hold, such as fields that depend on each other or text and fields mixed in an order that matters.
 
-If A2UI is built then, or now under option 3, these choices and the safety rules below hold:
+**A question does not have to be filed in that shape to count.** Agents never file a shape they cannot show, so waiting for one would wait forever. Any of these is one real question:
 
-| Choice | Proposed | The alternative, and why not |
+- An agent files the nearest question it can and says what it wanted. `cockpit ask --wanted` is for this, and [[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]] adds it.
+- Edwin has to type an answer by hand because the card could not hold it.
+- Edwin says that a question should have been a form.
+
+A missing number or date alone does not count towards A2UI. It is the reason to add that typed field to the question card. No cases on the list means that nobody reported one. It does not prove that nothing is needed.
+
+Each case is added to DES-0019 with its card ID. Two is the number at which project-os treats a problem as a pattern (`tools/instructions/DECISIONS.md`, "Provenance").
+
+If A2UI is built then, these choices and the safety rules below hold:
+
+| Choice | Decided | The alternative, and why not |
 |---|---|---|
 | Where | One new kind of card in the bar | Also on worker cards or in the overview: nobody has asked for it |
 | Format | A2UI 1.0 | MCP elicitation, the form format of the Model Context Protocol: it is simpler and has text, numbers, dates and choices, but no quoted passage or note link between the fields. A format of our own: shorter, but undocumented outside this project |
@@ -95,20 +107,18 @@ These rules hold for any card whose fields an agent describes. They become a req
 
 ## Alternatives
 
-- **Option 1, not proposed.** It is a fair choice, since the harm is small. Option 2 is better because the missing ticks already made four records unclear.
-- **Option 3, not proposed now.** The design is sound, but its first user does not exist. Building it now means guessing which components are needed, on a format that still moves.
+- **Option 1, not taken.** It is a fair choice, since the harm is small. Option 2 is better because the missing ticks already made four records unclear.
+- **Option 3, not taken now.** The design is sound, but its first user does not exist. Building it now means guessing which components are needed, on a format that still moves.
 - **A widget as the form, rejected.** It can draw one today, but its answer is a line of text the cockpit cannot check. The page also belongs to the agent.
 
 ## Consequences
 
-If Edwin takes option 2:
-
-- He can tick several options. The note and the agent get exactly the ones he ticked.
-- One feature in PHASE-047 follows, with three tasks (DES-0019, "What would be built after a decision"). It adds no dependency.
+- Edwin can tick several options. The note and the agent get exactly the ones he ticked.
+- [[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]] in PHASE-047 builds it, with five tasks. It adds no dependency.
 - An agent that wants a form still has to split it into questions or file a widget.
-- Somebody has to notice the questions that do not fit. The agent that asks one adds it to DES-0019.
+- Agents can say what they wanted and could not ask. `--wanted` stores it, and somebody still has to count it and add the real cases to DES-0019. Claude Code's own question dialog has no field for it, and most cards come from that dialog.
 
-If he takes option 3 instead:
+If the A2UI card is built later:
 
 - [[DES-0018-One-Way-To-Answer-What-Waits-On-You|DES-0018]] gets an eighth kind of card. Its five answers stay, with Send as Accept.
 - ADR-0046 and [[ADR-0042-What-May-Be-Framed|ADR-0042]] stay as they are, because no frame is involved. The keyboard stays in the bar.
@@ -116,3 +126,9 @@ If he takes option 3 instead:
 - A new risk note is needed for the copied format, and a requirement for the safety rules.
 
 No conflict was found with [[REQ-0026-Only-Human-Owned-Transitions|REQ-0026]] (only a person makes a person's decision) or [[REQ-0027-Every-Write-Guarded|REQ-0027]] (every write is guarded). Rules 1, 3 and 9 apply them to a form.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
+> What should the cockpit get for questions that one option cannot answer?
+> → Accept — option 1: Tick several options now (option 2): a question card can take more than one option, and A2UI waits until two real questions do not fit such a card (proposed); I think the reason none of the agents have asked for these type of questions is because they could not show these type of questions, if the agent has more possibilities I assume it would use them.

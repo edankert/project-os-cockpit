@@ -21,6 +21,7 @@ review_date: ""
 review_verdict: ""
 related:
   - "[[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI]]"
+  - "[[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options]]"
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[ADR-0042-What-May-Be-Framed]]"
   - "[[ADR-0046-A-Framed-Widget-May-Only-Propose-An-Answer]]"
@@ -35,7 +36,7 @@ tags: [design, bar, cards, agents, a2ui]
 
 # A form an agent describes in A2UI, drawn in the bar
 
-This note shows what an A2UI card would look like in the bar above the terminal, what it would cost, and whether anything has needed one. Nothing is built. Edwin decides in [[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI|ADR-0048]], which recommends a smaller step first.
+This note shows what an A2UI card would look like in the bar above the terminal, what it would cost, and whether anything has needed one. The A2UI card is not built. On 2026-12-29 Edwin chose a smaller step first in [[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI|ADR-0048]]: a question card can take several options ([[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]]). A2UI waits, so this note stays a draft.
 
 **A2UI** is a format from Google. An agent sends JSON that names components from a fixed list, and the app draws them with its own code. A **catalog** is that fixed list.
 
@@ -68,7 +69,15 @@ Counted on 2026-12-29 in `.cockpit/cards.json` of all 19 projects under `~/Dev/r
 - **The decision records.** The answers recorded in `docs/` since 2026-10-29 are options, yes or no, or a remark. None is a set of typed values.
 - **Widgets.** No card in any project is a widget. Under `docs/`, only the notes that define or test the widget's proposal message mention it.
 
-**This count has a blind spot.** Agents ask in the shapes they are given. A question that wanted a form was probably split into options before anyone saw it, so the count can miss a need. It cannot show one either.
+**This count has a blind spot.** Agents ask in the shapes they are given. A question that wanted a form was probably split into options before anyone saw it, so the count can miss a need. Edwin said the same when he decided: "I think the reason none of the agents have asked for these type of questions is because they could not show these type of questions, if the agent has more possibilities I assume it would use them."
+
+So zero filed questions of a kind is not evidence that nobody needs it. [[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]] gives agents a way to say it: `cockpit ask --wanted "a date"` stores on the card what it could not hold. The feature note has the command that counts them. Questions from Claude Code's own dialog, 266 of 301 question cards on 2026-12-29, have no field for it.
+
+### Questions that did not fit
+
+ADR-0048 reopens A2UI at two real questions. Its "Decision" says what counts. Add each one here with its date, project, card ID and what was missing. A lone number or date is noted too, but leads to a typed field on the question card.
+
+None yet.
 
 ## What the card would be
 
@@ -216,19 +225,16 @@ These parts held: the release date, the licence, the break from 0.9, the 500 cha
 
 ## What would be built after a decision
 
-No feature, task or requirement exists yet.
+Edwin took option 2 of ADR-0048. Nothing is planned for the A2UI card.
 
-- **If Edwin takes option 2** (the recommendation), one feature with three tasks: a question can take several options in the store, the note and the message; the bar draws ticks; and the question dialog and `cockpit ask` pass the choice on. One acceptance check.
-- **If Edwin takes option 3** (A2UI now), one requirement with the safety rules of ADR-0048, and one feature with five tasks: the catalog and the checker; the fields in the bar with typing and repainting; the answer in the note and in the message; the skill; and tests with hostile cards. One acceptance check and an independent review.
+- **Now, option 2:** [[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options|FEAT-0190]], with five tasks and one acceptance check. A question can take several options in the store, the bar, the question dialog and `cockpit ask`, and an agent can say what the card could not hold.
+- **Later, if A2UI is reopened:** one requirement with the safety rules of ADR-0048, and one feature with five tasks: the catalog and the checker; the fields in the bar with typing and repainting; the answer in the note and in the message; the skill; and tests with hostile cards. One acceptance check and an independent review.
 
-Either one adds a row to [[cockpit-capability-register]].
+Either one updates [[cockpit-capability-register]].
 
 ## Open questions
 
-These are for Edwin, and ADR-0048 asks them:
-
-1. Does ticking several options come first, with A2UI waiting for a real need?
-2. Are two real questions that do not fit enough to reopen A2UI?
+None. Edwin answered both on 2026-12-29: ticking several options comes first, and two real questions that do not fit reopen A2UI.
 
 ## Sources
 
@@ -249,3 +255,4 @@ All read on 2026-12-29.
 ## Revisions
 
 - 2026-12-29 — First version, written with ADR-0048.
+- 2026-12-29 — Edwin chose option 2. A question an agent says it could not ask now counts, and a list for such questions was added.
