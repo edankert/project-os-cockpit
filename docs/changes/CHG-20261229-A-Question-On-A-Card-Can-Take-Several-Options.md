@@ -16,7 +16,7 @@ features: ["[[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options]]"]
 reviewed_by: ""
 review_date: ""
 review_verdict: ""
-related: ["[[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI]]","[[TASK-0856-The-Card-Store-Takes-Several-Options-And-The-Record-Names-Each-One]]","[[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options]]","[[TASK-0858-The-Question-Dialogs-Multi-Select-Becomes-A-Question-With-Ticks]]","[[TASK-0859-Cockpit-Ask-Can-Ask-For-Several-Options-And-Say-What-The-Card-Could-Not-Hold]]","[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]","[[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those]]","[[DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar]]"]
+related: ["[[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI]]","[[TASK-0856-The-Card-Store-Takes-Several-Options-And-The-Record-Names-Each-One]]","[[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options]]","[[TASK-0858-The-Question-Dialogs-Multi-Select-Becomes-A-Question-With-Ticks]]","[[TASK-0859-Cockpit-Ask-Can-Ask-For-Several-Options-And-Say-What-The-Card-Could-Not-Hold]]","[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]","[[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label]]","[[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those]]","[[DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar]]"]
 ---
 
 # A question on a card can take several options
@@ -32,6 +32,9 @@ When a question allows several options, the bar above the terminal now shows a t
 - **`cockpit ask`.** `--several`, or `"several": true` on a question in `--json`, asks for ticks (2 to 9 options). `--wanted "a date"` records what you wanted to ask and the card could not hold, up to 200 characters. The bar and the note do not show it.
 - **The card and the answer.** A card or a part gains `several`, and a card gains `wanted`. An answer to a several-option question carries `options` (numbers, rising) and `option` is null. The sidecar refuses a card or an answer that does not fit these rules.
 - **The record.** The line reads, for example, "Accept — options 1, 3: CSV, PDF".
+- **Names.** Each ticked option is named whole. A dialog card carries the dialog's own labels in `labels`, beside `options`, so "Python: 3.11" and "Python: 3.12" are not both recorded as "Python". Without `labels`, when two options would get the same name, all options of the question are named by their full text. The bar uses the same names.
+- **Asking again.** A question asked again in the same session with other options, or with `several` changed, replaces the waiting card. The first card is withdrawn with the reason "asked again".
+- **Option numbers.** `true` and `1.7` are refused, where they were read as 1.
 
 ## What you may notice
 
@@ -47,7 +50,7 @@ No surface note covers the answer bar.
 
 ## Verification
 
-The counts are in FEAT-0190, "Verification". Edwin's check [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]] has not been run, and the independent review is owed.
+The counts are in FEAT-0190, "Verification". Edwin's check [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]] passed on 2026-12-29. The independent review's first round asked for changes; they are made, and the second round is owed.
 
 ## Documentation Coverage (All Types Considered)
 
@@ -63,6 +66,6 @@ The counts are in FEAT-0190, "Verification". Edwin's check [[TST-0130-Several-Op
 - snapshot: updated
 
 ## Follow-ups
-- [ ] Edwin restarts the cockpit and runs TST-0130.
-- [ ] The independent review of FEAT-0190.
+- [x] Edwin restarts the cockpit and runs TST-0130.
+- [ ] The second round of the independent review of FEAT-0190.
 - [ ] Propose the two sentences in TASK-0859 to project-os.

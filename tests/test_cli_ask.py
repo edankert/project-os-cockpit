@@ -618,6 +618,7 @@ def test_an_older_sidecar_that_drops_a_field_is_named_and_the_card_is_filed(monk
     assert _ask(1, "--note", "REQ-0109", *argv, "Q?") == 0
     err = capsys.readouterr().err
     assert f"was stored without '{lost}'" in err and "must be restarted" in err and "cockpit withdraw" in err
+    assert "already filed" not in err
 
 
 def test_an_older_sidecar_that_drops_several_from_a_question_is_named(monkeypatch, capsys, tmp_path: Path) -> None:
@@ -628,6 +629,51 @@ def test_an_older_sidecar_that_drops_several_from_a_question_is_named(monkeypatc
                                                               "several": True}]}), encoding="utf-8")
     assert _ask(1, "--json", str(spec)) == 0
     assert "was stored without 'several'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("many", [False, True], ids=["one question", "several questions"])
+def test_two_options_with_the_same_words_before_the_colon_are_named_whole(sidecar, tmp_path: Path,
+                                                                          many) -> None:
+    port = sidecar
+    if many:
+        spec = tmp_path / "card.json"
+        spec.write_text(json.dumps({"note": "REQ-0109", "parts": [
+            {"title": "Which?", "options": ["Phase 1: bar", "Phase 1: store"], "several": True},
+            {"title": "B?", "options": ["a"]}]}), encoding="utf-8")
+        assert _ask(port, "--json", str(spec)) == 0
+        answer = {"parts": [{"options": [1, 2]}, {"option": 1}]}
+    else:
+        assert _ask(port, "--note", "REQ-0109", "--several", "--option", "Phase 1: bar",
+                    "--option", "Phase 1: store", "Which?") == 0
+        answer = {"options": [1, 2]}
+    [card] = _cards(port)
+    draft = {"card_id": card["card_id"], "verb": "accept", **answer}
+    preview = _post(port, "/api/cockpit/cards/preview", draft, SECRET)[1]["text"]
+    status, body = _post(port, "/api/cockpit/cards/answer", draft, SECRET)
+    assert status == 200, body
+    note = next(tmp_path.rglob("REQ-0109-*.md")).read_text(encoding="utf-8")
+    for text in (preview, cards_mod.delivery_text(body["card"]), note):
+        assert "Phase 1: bar, Phase 1: store" in text, text
+
+
+@pytest.mark.parametrize("first,second", [
+    (["--option", "A", "--option", "B"], ["--option", "A", "--option", "C"]),
+    (["--option", "A", "--option", "B"], ["--several", "--option", "A", "--option", "B"]),
+    (["--several", "--option", "A", "--option", "B"], ["--option", "A", "--option", "B"]),
+])
+def test_asking_again_with_other_choices_replaces_the_card(sidecar, monkeypatch, capsys, first, second) -> None:
+    port = sidecar
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s-1")
+    ask = ["--note", "REQ-0109", "Which?"]
+    assert _ask(port, *ask, *first) == 0 and _ask(port, *ask, *first) == 0
+    [before] = _get(port, "/api/cockpit/cards")["cards"]
+    assert _ask(port, *ask, *second) == 0
+    [after] = _get(port, "/api/cockpit/cards")["cards"]
+    assert after["card_id"] != before["card_id"]
+    assert after.get("several", False) == ("--several" in second)
+    old = _card(port, before["card_id"])
+    assert old["status"] == "withdrawn" and old["withdrawal"]["reason"] == "asked again"
+    assert "was stored without" not in capsys.readouterr().err
 
 
 def test_the_help_explains_both_flags_with_an_example_of_each(capsys) -> None:

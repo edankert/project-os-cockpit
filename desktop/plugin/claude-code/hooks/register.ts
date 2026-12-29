@@ -307,9 +307,12 @@ export type DialogCard = {
   options?: string[]
   /** The question takes any number of its options (FEAT-0190). */
   several?: true
+  /** With `several`: the dialog's own labels, in the order of `options`. The
+   *  sidecar names a ticked option by them (TASK-0861). */
+  labels?: string[]
   /** `header` is the dialog's short name for the question ("Horns"), which
    *  the bar shows in its list of questions. */
-  parts?: { title: string; options: string[]; header?: string; several?: true }[]
+  parts?: { title: string; options: string[]; header?: string; several?: true; labels?: string[] }[]
 }
 
 /** One option as the card shows it: its label, then its description. */
@@ -319,6 +322,12 @@ function optionText(o: unknown): string {
   const label = typeof r.label === 'string' ? r.label.trim() : ''
   const description = typeof r.description === 'string' ? r.description.trim() : ''
   return label && description ? `${label}: ${description}` : label || description
+}
+
+/** The option's own name, which begins `optionText`'s text. */
+function optionLabel(o: unknown): string {
+  const r = (o ?? {}) as { label?: unknown }
+  return (typeof r.label === 'string' ? r.label.trim() : '') || optionText(o)
 }
 
 /** The dialog's questions as a card: one question with its options, or
@@ -331,19 +340,21 @@ export function dialogCard(input: unknown): DialogCard | undefined {
     const r = (q ?? {}) as { question?: unknown; options?: unknown; multiSelect?: unknown; header?: unknown }
     const question = typeof r.question === 'string' ? r.question.trim() : ''
     if (!question) continue
-    const options = Array.isArray(r.options) ? r.options.map(optionText).filter(Boolean) : []
+    const offered: unknown[] = Array.isArray(r.options) ? r.options.filter((o) => optionText(o)) : []
+    const options = offered.map(optionText)
     const header = typeof r.header === 'string' ? r.header.trim() : ''
     const several = r.multiSelect === true
     // The words stay in the title beside `several`: a sidecar older than the
     // field ignores it, and then the words are all Edwin sees. A current one
     // takes them out again (FEAT-0190).
     parts.push({ title: several ? `${question} (any number may be chosen)` : question, options,
-      ...(header ? { header } : {}), ...(several ? { several: true as const } : {}) })
+      ...(header ? { header } : {}),
+      ...(several ? { several: true as const, labels: offered.map(optionLabel) } : {}) })
   }
   if (!parts.length) return undefined
   if (parts.length > 1) return { parts }
-  const [{ title, options, several }] = parts
-  return { title, options, ...(several ? { several } : {}) }
+  const [{ title, options, several, labels }] = parts
+  return { title, options, ...(several ? { several, labels } : {}) }
 }
 
 /** Where an inferred note came from, in the words the card and the agent read. */

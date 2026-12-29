@@ -706,7 +706,9 @@ def test_ticks_on_a_card_with_several_questions_are_named_per_question(sidecar) 
 
 
 def test_labels_are_split_as_the_bar_splits_them() -> None:
-    label = cards_mod.option_label
+    def label(option: str) -> str:
+        return cards_mod.option_names([option])[0]
+
     assert label("CSV: comma separated") == "CSV"
     assert label("Option B: strict (Recommended): Turns on the strict parser") == "Option B: strict (Recommended)"
     assert label('Keep: the dialog marks one "(Recommended)" option and this quotes it') == "Keep"
@@ -741,6 +743,7 @@ PLUGIN_CARD = {
     "title": "Which columns? (any number may be chosen)",
     "options": ["Title: the note's title", "Due date"],
     "several": True,
+    "labels": ["Title", "Due date"],
 }
 DIALOG = {"asked_with": "AskUserQuestion", "note_inferred_from": "snapshot"}
 
@@ -801,3 +804,140 @@ def test_a_line_too_long_for_the_note_leaves_the_card_open(sidecar) -> None:
     status, body = _send(port, card, options=[1, 2], text="t" * 2500)
     assert status == 409 and "not written" in body["error"], body
     assert [c["card_id"] for c in _showing(port)] == [card["card_id"]]
+
+
+# ---- the record names each ticked option by its whole label (TASK-0861) -----
+
+LONG = "Keep the old export and add the new one beside it until the release after this one"
+NAMED = {
+    # The dialog's own labels, which have a colon or are over 60 characters.
+    "a colon": ({"options": ["Python: 3.11: the older one", "Python: 3.12"],
+                 "labels": ["Python: 3.11", "Python: 3.12"]}, "Python: 3.11, Python: 3.12"),
+    "over 60": ({"options": [f"{LONG}: two files", "Drop it"], "labels": [LONG, "Drop it"]}, f"{LONG}, Drop it"),
+    # No labels: two options that would get the same name keep their text.
+    "no labels": ({"options": ["Python: 3.11", "Python: 3.12"]}, "Python: 3.11, Python: 3.12"),
+}
+
+
+@pytest.mark.parametrize("case", list(NAMED))
+@pytest.mark.parametrize("many", [False, True], ids=["one question", "several questions"])
+def test_two_ticked_options_are_each_named_whole(sidecar, many, case) -> None:
+    port, note, _ = sidecar
+    fields, names = NAMED[case]
+    question = {"title": "Which?", "several": True, **fields}
+    if many:
+        card = _file(port, title="Two", options=[], parts=[question, {"title": "B?", "options": ["a"]}])[1]["card"]
+        answer = {"parts": [{"options": [1, 2]}, {"option": 1}]}
+        line = f"1. Which? → {names}"
+    else:
+        card = _file(port, **question)[1]["card"]
+        answer = {"options": [1, 2]}
+        line = f"Accept — options 1, 2: {names}"
+    preview = _post(port, "/api/cockpit/cards/preview",
+                    {"card_id": card["card_id"], "verb": "accept", **answer}, SECRET)[1]["text"]
+    status, body = _send(port, card, **answer)
+    assert status == 200, body
+    for text in (preview, cards_mod.delivery_text(body["card"]), note.read_text(encoding="utf-8")):
+        assert line in text, text
+
+
+def test_names_keep_quotes_for_a_comma_and_the_cut_without_a_description() -> None:
+    names = cards_mod.option_names
+    assert names(["Yes, please: and more", "No"], ["Yes, please", "No"]) == ['"Yes, please"', "No"]
+    assert names(["x" * 130, "y"], ["x" * 130, "y"]) == ["x" * 119 + "…", "y"]
+    assert names(["x" * 130 + ": why", "y"], ["x" * 130, "y"]) == ["x" * 130, "y"]
+    # The rule against equal names comes after the cut.
+    alike = ["x" * 130 + "a", "x" * 130 + "b"]
+    assert names(alike) == alike
+    assert names(["Keep: one, two", "Keep: three"]) == ['"Keep: one, two"', "Keep: three"]
+
+
+@pytest.mark.parametrize("labels", [
+    "CSV", ["CSV", "JSON"], ["CSV", "JSON", "YAML"], ["CSV", "JSON", ""], ["CSV", "JSON", 3], None,
+])
+def test_labels_that_do_not_fit_are_dropped_and_the_card_is_filed(sidecar, labels) -> None:
+    port, _note, _ = sidecar
+    card = _several(port, labels=labels)
+    assert "labels" not in card
+    status, body = _file(port, title="Two", options=[], parts=[
+        {"title": "A?", "options": FORMATS, "several": True, "labels": labels}])
+    assert status == 200 and "labels" not in body["card"]["parts"][0], body
+
+
+def test_labels_are_stored_only_for_a_question_that_takes_several(sidecar) -> None:
+    port, _note, _ = sidecar
+    labels = ["CSV", "JSON", "XML"]
+    assert _several(port, labels=labels)["labels"] == labels
+    assert "labels" not in _file(port, title="One?", options=FORMATS, labels=labels)[1]["card"]
+
+
+@pytest.mark.parametrize("bad", [True, 1.7])
+def test_an_option_number_that_is_not_a_whole_number_is_refused(sidecar, bad) -> None:
+    port, note, _ = sidecar
+    one = _file(port)[1]["card"]
+    several = _several(port)
+    parts = _file(port, title="Two", options=[], parts=[
+        {"title": "A?", "options": ["a", "b"]}, {"title": "B?", "options": ["a", "b"], "several": True}])[1]["card"]
+    for card, answer in [
+        (one, {"option": bad}), (several, {"options": [bad]}), (several, {"option": bad}),
+        (parts, {"parts": [{"option": bad}, {"options": [1]}]}),
+        (parts, {"parts": [{"option": 1}, {"options": [bad]}]}),
+    ]:
+        status, body = _send(port, card, **answer)
+        assert status == 400 and "is not a number" in body["error"], (answer, body)
+    preview = _post(port, "/api/cockpit/cards/preview",
+                    {"card_id": one["card_id"], "verb": "accept", "option": bad}, SECRET)[1]["text"]
+    assert "option 1" not in preview
+    assert "Decision record" not in note.read_text(encoding="utf-8")
+
+
+def _dialog(port: int, options: list[str], **more) -> dict:
+    status, body = _file(port, title="Which columns?", options=options, payload=DIALOG, **more)
+    assert status == 200, body
+    return body["card"]
+
+
+@pytest.mark.parametrize("again", [{"options": ["a", "c"]}, {"several": True}])
+def test_the_dialog_asking_again_with_other_choices_replaces_the_card(sidecar, again) -> None:
+    port, _note, _ = sidecar
+    first = _dialog(port, ["a", "b"])
+    assert _dialog(port, ["a", "b"])["card_id"] == first["card_id"]
+    second = _dialog(port, again.pop("options", ["a", "b"]), **again)
+    assert [c["card_id"] for c in _showing(port)] == [second["card_id"]] != [first["card_id"]]
+    old = _get(port, f"/api/cockpit/cards?card_id={first['card_id']}")["card"]
+    assert old["status"] == "withdrawn" and old["withdrawal"]["reason"] == "asked again"
+
+
+def test_a_card_put_off_with_later_is_replaced_too_and_other_sessions_keep_theirs(sidecar) -> None:
+    port, _note, _ = sidecar
+    mine, other, nobody = _file(port)[1]["card"], _file(port, session_id="s-2")[1]["card"], \
+        _file(port, session_id="")[1]["card"]
+    status, body = _post(port, "/api/cockpit/cards/answer", {"card_id": mine["card_id"], "verb": "later"}, SECRET)
+    assert status == 200, body
+    changed = _file(port, options=["Yes", "No"])[1]["card"]
+    unsigned = _file(port, options=["Yes", "No"], session_id="")[1]["card"]
+    assert {c["card_id"] for c in _showing(port)} == {other["card_id"], nobody["card_id"], changed["card_id"],
+                                                     unsigned["card_id"]}
+
+
+def test_a_card_with_several_questions_is_replaced_only_by_the_same_questions(sidecar) -> None:
+    port, _note, _ = sidecar
+
+    def two(a: str, b: str, **change) -> dict:
+        parts = [{"title": a, "options": ["1", "2"], **change}, {"title": b, "options": ["1", "2"]}]
+        return _file(port, title="2 questions", options=[], parts=parts)[1]["card"]
+
+    first = two("A?", "B?")
+    assert two("A?", "B?")["card_id"] == first["card_id"]
+    other = two("C?", "D?")
+    changed = two("A?", "B?", several=True)
+    assert {c["card_id"] for c in _showing(port)} == {other["card_id"], changed["card_id"]}
+    assert len({first["card_id"], other["card_id"], changed["card_id"]}) == 3
+
+
+def test_replacing_a_card_works_when_the_project_is_full(sidecar, monkeypatch: pytest.MonkeyPatch) -> None:
+    port, _note, _ = sidecar
+    monkeypatch.setattr(cards_mod, "MAX_OPEN", 1)
+    _file(port)
+    status, body = _file(port, options=["Yes", "No"])
+    assert status == 200, body

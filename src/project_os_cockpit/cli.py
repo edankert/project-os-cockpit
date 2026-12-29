@@ -422,9 +422,9 @@ def cmd_ask(args: argparse.Namespace) -> int:
     card_id = str(card.get("card_id") or "")
     print(f"cockpit ask: card {card_id} about {card.get('note_id')} is in the bar above the terminal.")
     for field in _not_kept(body, card):
-        print(f"cockpit ask: card {card_id} was stored without '{field}'. Either this question was already filed "
-              f"without it (take it back with `cockpit withdraw {card_id} --reason \"asked again\"` and ask again), "
-              "or the cockpit runs an older version and must be restarted.", file=sys.stderr)
+        print(f"cockpit ask: card {card_id} was stored without '{field}': the cockpit runs an older version and "
+              f"must be restarted. Then take the card back with `cockpit withdraw {card_id} --reason "
+              "\"asked again\"` and ask again.", file=sys.stderr)
     if not args.wait:
         print("Edwin's answer will arrive as your next prompt and is written into the note. End your turn now.")
         print(f"If the question goes out of date before he answers, take it back: "

@@ -464,3 +464,50 @@ test('the names of every ticked option are those the sentence after sending uses
   assert.deepEqual(plain(bar.barTickedNames(formats, picks(formats, 2, 1))), ['CSV', 'JSON']);
   assert.deepEqual(plain(bar.barTickedNames(mixed, bar.barPick(mixed, bar.barGoPart(mixed, picks(mixed, 1), 1), 2))), ['JSON']);
 });
+
+// ---- the bar names ticked options as the record does (TASK-0861) -----------
+
+const LONG = 'Keep the old export and add the new one beside it until the release after this one';
+const labelled = (options, labels) => ({ ...card, card_id: 'n1', options, ...(labels ? { labels } : {}), several: true });
+const ticked = (c, ...options) => ({ ...bar.barEmptyDraft(c), options });
+const sentNames = (c, d) => JSON.parse(JSON.stringify(bar.barTickedNames(c, d)));
+const rows = (html) => [...html.matchAll(/<span class="bar-qlab">(.*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]*>/g, '|'));
+
+test('a dialog label with a colon or over 60 characters is named whole, on the row and after sending', () => {
+  const c = labelled(['Python: 3.11: the older one', 'Python: 3.12', `${LONG}: two files`],
+    ['Python: 3.11', 'Python: 3.12', LONG]);
+  assert.deepEqual(sentNames(c, ticked(c, 1, 2, 3)), ['Python: 3.11', 'Python: 3.12', LONG]);
+  const shown = rows(bar.barCardHtml(c, 0, 1, ticked(c, 1)));
+  assert.match(shown[0], /^Python: 3\.11\|.*the older one/);
+  assert.match(shown[2], new RegExp(`^${LONG}\\|.*two files`));
+});
+
+test('without labels, two options that would get the same name are named by their full text', () => {
+  const c = labelled(['Phase 1: bar', 'Phase 1: store', 'Neither']);
+  assert.deepEqual(sentNames(c, ticked(c, 1, 2)), ['Phase 1: bar', 'Phase 1: store']);
+  assert.match(rows(bar.barCardHtml(c, 0, 1, ticked(c)))[1], /^Phase 1: store/);
+});
+
+test('the list of questions and the owed note use the same names, on a card with several questions', () => {
+  const parts = [
+    { title: 'Which versions?', several: true, options: ['Python: 3.11: say in the note field', 'Python: 3.12'],
+      labels: ['Python: 3.11', 'Python: 3.12'] },
+    { title: 'B?', options: ['c', 'd'] },
+  ];
+  const c = { ...card, card_id: 'n2', options: [], parts };
+  let d = bar.barPick(c, bar.barPick(c, bar.barEmptyDraft(c), 1), 2);
+  const html = bar.barCardHtml(c, 0, 1, d);
+  assert.match(html, /“Python: 3\.11” asks you to say more/);
+  assert.match(html, /note owed · Python: 3\.11, Python: 3\.12/);
+  assert.deepEqual(sentNames(c, d), ['Python: 3.11', 'Python: 3.12']);
+});
+
+test('a comma is quoted, a long label with no description is cut in a list and not on its row', () => {
+  const long = 'x'.repeat(130);
+  const c = labelled(['Yes, please: and more', long, 'Keep (Recommended): as it is'],
+    ['Yes, please', long, 'Keep (Recommended)']);
+  assert.deepEqual(sentNames(c, ticked(c, 1, 2, 3)), ['"Yes, please"', `${'x'.repeat(119)}…`, 'Keep (Recommended)']);
+  const shown = rows(bar.barCardHtml(c, 0, 1, ticked(c)));
+  assert.ok(shown[1].startsWith(long));
+  assert.match(shown[2], /^Keep\|recommended\|.*as it is/);
+});

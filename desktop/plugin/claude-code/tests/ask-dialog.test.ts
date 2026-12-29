@@ -121,7 +121,8 @@ describe('the dialog becomes a card', () => {
     ] })
     expect(card).toEqual({ parts: [
       { title: 'Format?', options: ['CSV', 'JSON: One object per row'], header: 'Format' },
-      { title: 'Which columns? (any number may be chosen)', options: ['Title', 'Due date'], several: true },
+      { title: 'Which columns? (any number may be chosen)', options: ['Title', 'Due date'], several: true,
+        labels: ['Title', 'Due date'] },
     ] })
   })
 
@@ -136,7 +137,19 @@ describe('the dialog becomes a card', () => {
       title: 'Which columns? (any number may be chosen)',
       options: ["Title: the note's title", 'Due date'],
       several: true,
+      labels: ['Title', 'Due date'],
     })
+  })
+
+  // TASK-0861: the sidecar cannot tell where a label with a colon stops.
+  test("a multi-select question sends the dialog's own labels, in the order of the options", () => {
+    const long = 'A label that says in more than sixty characters what choosing it does here'
+    const card = dialogCard({ questions: [{ question: 'Which versions?', multiSelect: true, options: [
+      { label: 'Python: 3.11', description: 'The older one.' }, { label: ' ' }, { label: 'Python: 3.12' },
+      { label: long, description: 'Both.' },
+    ] }] })
+    expect(card?.labels).toEqual(['Python: 3.11', 'Python: 3.12', long])
+    expect(card?.options).toEqual(['Python: 3.11: The older one.', 'Python: 3.12', long + ': Both.'])
   })
 
   test('a question that takes one option, or says nothing of it, sends no several field', () => {

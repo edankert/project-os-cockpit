@@ -16,7 +16,7 @@ command: "cd desktop && npm run build && node --test tests/answer-bar.test.mjs t
 last_verified: ""
 covers: ["[[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options]]"]
 issues: []
-tasks: ["[[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options]]", "[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]", "[[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard]]"]
+tasks: ["[[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options]]", "[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]", "[[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard]]", "[[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label]]"]
 artifacts: []
 adequacy: ""
 mutation_score: ""
@@ -39,11 +39,14 @@ This test proves that the bar ticks, unticks and sends several options, by mouse
 
 ## Expected results
 
-- Every case passes. The cases for this feature are listed in [[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options|TASK-0857]], "Definition of Done". They do not exist until those tasks are built; the files do.
+- Every case passes. The cases for this feature are listed in [[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options|TASK-0857]], "Definition of Done". The later cases are listed below and in [[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label|TASK-0861]].
 
 - ⌘⏎ and Ctrl+⏎ (TASK-0862), in `answer-bar-wiring.test.mjs`: they accept once from the bar or an option, do nothing while Accept is off or a key is held, leave a lapsed card, another kind of card, a permission prompt and a quiet bar alone, and let other ⌘ keys pass.
+
+- TASK-0861, in `answer-bar.test.mjs`: the option rows, the list of questions, the owed line and the sentence after sending name a ticked option as the record does.
 
 ## Adequacy (who verifies this test?)
 
 - The implementer breaks each rule once, on purpose, and notes here that a test failed.
 - Implementer, 2026-12-29: each rule in the bar was removed once and a case failed; TASK-0857 names the one removal that changes no behaviour.
+- Implementer, 2026-12-29 (TASK-0861): without the new naming in the bar, 3 cases failed.

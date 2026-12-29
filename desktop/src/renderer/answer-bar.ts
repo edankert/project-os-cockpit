@@ -20,6 +20,8 @@ interface BarPart {
   header?: string;
   /** This question takes any number of its options (FEAT-0190). */
   several?: boolean;
+  /** The dialog's own names for the options (TASK-0861). */
+  labels?: string[];
 }
 interface BarCard {
   card_id: string;
@@ -32,6 +34,7 @@ interface BarCard {
   options?: string[];
   /** As on a part, for a card with one question. */
   several?: boolean;
+  labels?: string[];
   parts?: BarPart[];
   asked_by?: string;
   assumption?: string;
@@ -152,9 +155,8 @@ function barAskingForNote(several: boolean | undefined, a: BarChoice | null | un
  *  after sending (FEAT-0190). */
 function barTickedNames(card: BarCard, draft: BarDraft): string[] {
   const parts = card.parts ?? [];
-  const name = (options: string[] | undefined, n: number): string => barSplitOption((options ?? [])[n - 1] ?? '').label;
-  if (!parts.length) return card.several ? (draft.options ?? []).map((n) => name(card.options, n)) : [];
-  return parts.flatMap((p, k) => (p.several ? (draft.parts[k]?.options ?? []).map((n) => name(p.options, n)) : []));
+  if (!parts.length) return card.several ? barListNames(card, draft.options ?? []) : [];
+  return parts.flatMap((p, k) => (p.several ? barListNames(p, draft.parts[k]?.options ?? []) : []));
 }
 
 /** The questions whose chosen option asks for a note that is still empty,
@@ -465,6 +467,51 @@ function barSplitOption(o: string): { label: string; desc: string; mark: string 
   return { label: text.trim(), desc: '', mark };
 }
 
+/** How long an option with no description may be in a list of names;
+ *  `LABEL_LIMIT` in `cards.py`. */
+const BAR_NAME_LIMIT = 120;
+
+/** An option as the bar shows it: the label and description on its row, and
+ *  `name`, which lists and sentences use. */
+interface BarOption { name: string; label: string; desc: string; mark: string }
+
+/** The options of a question. One that takes several names them as the
+ *  sidecar's record does (`option_names` in `cards.py`, TASK-0861): by the
+ *  dialog's own labels when the card has them, and all of them by their full
+ *  text when two would get the same name. */
+function barOptions(q: { options?: string[]; labels?: string[]; several?: boolean }): BarOption[] {
+  const options = q.options ?? [];
+  if (!q.several) return options.map((o) => { const sp = barSplitOption(o); return { name: sp.label, ...sp }; });
+  const given = q.labels?.length === options.length ? q.labels : null;
+  const named = options.map((o, i) => {
+    let base = given?.[i] ?? '';
+    let described = base !== o;
+    if (!given) {
+      const marked = /\s*\((?:recommended|proposed)\)(?=: |$)/i.exec(o);
+      const at = o.indexOf(': ');
+      const end = marked ? marked.index + marked[0].length : at > 0 && at <= 60 ? at : o.length;
+      base = o.slice(0, end).trim();
+      described = !!o.slice(end + 2).trim();
+    }
+    const mark = /\s*\((recommended|proposed)\)$/i.exec(base);
+    return {
+      name: described || base.length <= BAR_NAME_LIMIT ? base : `${base.slice(0, BAR_NAME_LIMIT - 1).trimEnd()}…`,
+      label: mark ? base.slice(0, mark.index).trim() : base,
+      desc: described ? o.slice(base.length).replace(/^:/, '').trim() : '',
+      mark: mark ? mark[1].toLowerCase() : '',
+    };
+  });
+  if (new Set(named.map((n) => n.name)).size === named.length) return named;
+  return options.map((o) => ({ name: o, label: o, desc: '', mark: '' }));
+}
+
+/** The names of the chosen options, for a list: a name with a comma is
+ *  quoted, as in the record, when the question takes several. */
+function barListNames(q: { options?: string[]; labels?: string[]; several?: boolean }, numbers: number[]): string[] {
+  const all = barOptions(q);
+  return numbers.map((n) => all[n - 1]?.name ?? '').map((name) => (q.several && name.includes(',') ? `"${name}"` : name));
+}
+
 /** A question card (the bar's redesign, 2026-11-20): a header naming who
  *  asks and the note, a list of the questions on the left when there are
  *  several, the question on screen with the note's pictures, its options
@@ -499,7 +546,7 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
   const list = many ? `<nav class="bar-qlist" aria-label="Questions">${parts.map((q, k) => {
     const a = draft.parts[k];
     const owes = owed.includes(k + 1);
-    const names = barChosenNumbers(q.several, a).map((n) => barSplitOption((q.options ?? [])[n - 1] ?? '').label).join(', ');
+    const names = barListNames(q, barChosenNumbers(q.several, a)).join(', ');
     // Several ticked labels are shortened so the row stays one row.
     const label = q.several && names ? barFirstWords(names) : names;
     const said = owes ? `note owed · ${label}` : [label, a?.text.trim() ? (label ? '+ note' : 'note') : ''].filter(Boolean).join(' ');
@@ -515,8 +562,9 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
     `<a class="bar-pic" href="#" data-bar-act="open-note" title="${barEsc(pic.name)}: opens ${barEsc(card.note_id)} in the centre pane">`
     + `<img src="${barEsc(base + pic.url)}" alt="${barEsc(pic.name)}" loading="lazy"></a>`).join('');
   const body = !many && card.body ? `<div class="bar-body">${barEsc(card.body)}</div>` : '';
+  const shownOptions = barOptions(part ?? card);
   const opts = options.map((o, k) => {
-    const sp = barSplitOption(o);
+    const sp = shownOptions[k];
     const sel = ticked.includes(k + 1);
     return `<button type="button" class="bar-qopt${several ? ' several' : ''}${sel ? ' sel' : ''}" role="${several ? 'checkbox' : 'radio'}" aria-checked="${sel}" data-bar-option="${k + 1}">`
       + `<kbd>${k + 1}</kbd>`
@@ -529,7 +577,7 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
     + (where ? `<a class="bar-qwhere" href="#" data-bar-act="open-note">${barEsc(card.note_id)} › ${barEsc(where)}</a>` : '')
     + (pictures ? `<div class="bar-pics">${pictures}</div>` : '')
     + (opts ? `<div class="bar-qopts" role="${several ? 'group' : 'radiogroup'}"${several ? ' aria-label="Options, any number"' : ''}>${opts}</div>` : '')
-    + `${barNoteHtml(card, draft, part ? draft.part : null, options, busy, several)}</div>`;
+    + `${barNoteHtml(card, draft, part ? draft.part : null, options, busy, several, shownOptions)}</div>`;
 
   // The answers, Accept last and strongest. On a card with several
   // questions it says how far you are.
@@ -575,11 +623,12 @@ function barFirstWords(title: string, max = 32): string {
  *  note and none is written. `k` is the question's index, or null on a card
  *  with one question. */
 function barNoteHtml(card: BarCard, draft: BarDraft, k: number | null, options: string[], busy: boolean,
-  several = false): string {
+  several = false, shown: BarOption[] = []): string {
   const a = barCurrentAnswer(card, draft);
   const asking = barAskingForNote(several, a, options);
   const owes = asking.length > 0 && !a.text.trim();
-  const labels = asking.map((o) => `“${barSplitOption(o).label}”`).join(' and ');
+  const labels = barChosenNumbers(several, a).filter((n) => barOptionAsksForNote(options[n - 1]))
+    .map((n) => `“${shown[n - 1]?.name ?? ''}”`).join(' and ');
   const what = owes ? `${labels} ${asking.length > 1 ? 'ask' : 'asks'} you to say more. Write it here.`
     : options.length
       ? `Note${k !== null ? ` on question ${k + 1}` : ''} (optional). It goes to the agent with your choice.`

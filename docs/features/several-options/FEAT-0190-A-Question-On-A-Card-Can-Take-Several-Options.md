@@ -177,16 +177,16 @@ EOF
 - [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]] is Edwin's own check, in the app.
 - [[TST-0131-The-Card-Store-And-Cockpit-Ask-Take-Several-Options|TST-0131]], [[TST-0132-The-Bar-Ticks-Several-Options-By-Mouse-And-By-Keyboard|TST-0132]] and [[TST-0133-The-Question-Dialogs-Multi-Select-Reaches-The-Card|TST-0133]] are the automated tests: the sidecar and command, the bar, and the plugin.
 
-**Run on 2026-12-29, with no failures.**
+**Run on 2026-12-29, after the review's fixes.**
 
-- Python suite (`.venv/bin/pytest -q`): 2937 passed, 17 skipped.
-- Desktop suite (`node --test tests/*.test.mjs` on the built `desktop/dist`): 615 passed.
-- Cockpit plugin tests (`command claude plugin test plugin/claude-code`): 87 passed.
-- An agent looked at the drawn cards in a harness and found no defect in this feature's code. What it saw is in [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]], "Agent pre-walk".
+- Python suite (`.venv/bin/pytest -q`): 2963 passed, 17 skipped, in 10 minutes 19 seconds.
+- Desktop suite (`cd desktop && npm run build && node --test tests/*.test.mjs`): 624 passed.
+- Cockpit plugin tests (`cd desktop && command claude plugin test plugin/claude-code`): 88 passed. The first run had one failure; the six runs after it had none, and the failing test was not identified.
+- Before the review's fixes, an agent looked at the drawn cards in a harness and found no defect in this feature's code. What it saw is in [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]], "Agent pre-walk".
 
 **Edwin's check.** TST-0130 passed on 2026-12-29 in the running app (the macOS release ledger holds the result). No note was typed on the two cards, so that part rests on the agent's look.
 
-**Still owed.** The fixes from the review below, in [[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label|TASK-0861]], and its second round. The feature stays `doing` until both are done.
+**Still owed.** The second round of the review below. Its round 1 findings are fixed in [[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label|TASK-0861]] and [[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard|TASK-0862]]. The feature stays `doing` until that round is done.
 
 ## Review
 
