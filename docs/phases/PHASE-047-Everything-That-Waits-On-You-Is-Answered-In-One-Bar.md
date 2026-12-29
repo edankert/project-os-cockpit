@@ -7,7 +7,7 @@ status: active
 order: 47
 owner: user:edwin
 created: 2026-10-29
-updated: 2026-11-20
+updated: 2026-12-29
 goal: "Everything that waits on Edwin is answered in one bar above the terminal, with the note it is about open above it and the passage highlighted. The answer is written into the note and goes back to whoever asked, and nothing he answers needs a web browser."
 features:
   - "[[FEAT-0170-A-Framed-Page-Cannot-Change-A-Note-And-The-Record-Says-Who-Answered]]"
@@ -25,6 +25,8 @@ tasks: ["[[TASK-0753]]", "[[TASK-0754]]", "[[TASK-0755]]", "[[TASK-0756]]", "[[T
 issues: ["[[ISS-0301]]", "[[ISS-0331]]", "[[ISS-0332]]"]
 design: ["[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"]
 related:
+  - "[[DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar]]"
+  - "[[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI]]"
   - "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
   - "[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"
   - "[[PHASE-045-The-Cockpit-In-Layers]]"

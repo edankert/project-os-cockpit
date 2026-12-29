@@ -55,7 +55,7 @@ docs_system:
   # fix, every run, forever. Proposed upstream instead.
 
 counters:
-  ADR: 47
+  ADR: 48
   # ADR-0030: one note per acceptance check. Raised by sync-snapshot.py like any
   # other counter — the checks themselves are deliberately NOT snapshot items
   # (a repo can hold hundreds; the snapshot is active-and-recent context).
@@ -67,7 +67,7 @@ counters:
   # DES was absent until 2026-07-30 despite DES-0001..0003 existing (ISS-0068):
   # nothing guarded design ID allocation and the validator does not check for a
   # missing counter. Upstream ships `DES: 0`.
-  DES: 18
+  DES: 19
   CHG:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
@@ -4674,6 +4674,13 @@ items:
   releases: {}
 
   designs:
+    DES-0019:
+      file: "docs/designs/DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar.md"
+      title: "A form an agent describes in A2UI, drawn in the bar"
+      status: draft
+      phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
+      owner: user:edwin
+      note: "DRAFT 2026-12-29, nothing built; Edwin decides in ADR-0048. In 537 real questions none was found that needed a form, while 18 asked for several options and the bar takes one."
     DES-0018:
       file: "docs/designs/DES-0018-One-Way-To-Answer-What-Waits-On-You.md"
       title: "One way to answer what waits on you: a bar above the terminal that agents and you both use, with the passage it is about highlighted in the note above it"
@@ -4728,6 +4735,15 @@ items:
       phase: "[[PHASE-008-State-And-Review-Surfaces]]"
       note: "Migrated from REF-0001 when the design type landed (project-os-dev FEAT-0019). implemented, not accepted: PHASE-008 shipped from it."
   decisions:
+    ADR-0048:
+      file: "docs/decisions/ADR-0048-Tick-Several-Now-And-Wait-With-A2UI.md"
+      title: "Tick several options now, and wait with A2UI forms"
+      status: proposed
+      owner: user:edwin
+      phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
+      supersedes: ""
+      amends: ""
+      note: "PROPOSED 2026-12-29 with DES-0019; Edwin decides. Recommended: option 2, a question card takes several options now, and the A2UI card waits until two real questions do not fit."
     ADR-0047:
       file: "docs/decisions/ADR-0047-How-The-Cockpit-Frames-A-Projects-Own-Local-Tool-Page.md"
       title: "How the cockpit frames a project's own local tool page: who declares it, which sandbox it gets, where it appears, and what shows when it does not answer"
@@ -4905,4 +4921,4 @@ metrics:
     issues_triage: 4
     risks_open: 20
     releases_total: 1
-    decisions_total: 38
+    decisions_total: 39

@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-046-A-Claude-Session-Talks-To-The-Cockpit-Through-A-Plugin]]"
 owner: user:edwin
 created: 2026-11-21
-updated: 2026-11-21
+updated: "2026-12-29"
 source:
   - "[[FEAT-0186-Edwin-Talks-To-Fable-And-Sub-Agents-Do-The-Long-Runs]]"
   - "[[TASK-0835-The-Large-Benchmark-Task-Runs-Three-Times-With-Opus-In-Front]]"
@@ -230,3 +230,11 @@ State on 2026-11-21: the three tasks are done and committed here, and the indepe
 
 1. **Edwin's walk**, [[TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus|TST-0123]]: switch the setting to Opus in the running cockpit, start a Claude session in a cockpit terminal, and see the implementer run on Sonnet; then switch back. The cockpit app shows the new settings row after its next start, and a terminal opened before that needs one new shell. [[TST-0116-A-Cockpit-Terminal-Runs-Fable-And-Hands-Long-Work-To-Sub-Agents|TST-0116]] and TST-0094 are reopened with it, because the generated shell changed.
 2. **Five fleet repositories** do not have the table of models, because they refuse every commit ([[RISK-0022-Five-Fleet-Repositories-Do-Not-Get-The-Routing-Table-Until-Their-Validators-Pass|RISK-0022]], and TASK-0832 in FEAT-0186). There each sub-agent runs on the model its file pins.
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
+> 2 questions
+> → Accept:
+> 1. Five finished notes (FEAT-0019, FEAT-0027, TASK-0634, TASK-0635, ISS-0312) fail the docs check since yesterday: their exemption from a passing test expired on 2026-11-25. All five wait on one thing, your 13-step walk TST-0011 of live Claude and Codex sessions, which only you can do. You renewed these exemptions once before. What should happen now? → Renew for one week: I set the expiry on all five to 2026-12-03, with the reason that the TST-0011 walk is still owed, and commit. The check goes green and comes back in a week if the walk has not happened.
+> 2. Should the A2UI card for the bar get a design note and an ADR in PHASE-047 now? → Scaffold it: The planner writes a design note and a proposed ADR beside ADR-0046. No code is built until you accept the ADR.
