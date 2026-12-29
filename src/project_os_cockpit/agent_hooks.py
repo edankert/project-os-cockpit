@@ -44,7 +44,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
-from . import estimates
+from . import estimates, helpers, test_runs
 from . import session_cache
 from .events import relative_to_ci
 
@@ -358,6 +358,9 @@ class AgentSessionTracker:
         running: Callable[[], frozenset[str]] | None = None,
     ) -> None:
         self._lock = threading.Lock()
+        #: Whether a session filed a card at or after a time, set by the
+        #: server, which holds the cards (TASK-0850).
+        self.open_card: Callable[[str, float], bool] | None = None
         # The session ids whose Claude process is running (TASK-0732). A
         # session waiting for you sends no hooks; this says it is still there.
         # None, as in the tests, leaves only the ten-minute rule.
@@ -748,6 +751,9 @@ class AgentSessionTracker:
         state: str | None = None
         message: str | None = None
         ignored = False
+        ended_with_helper = (
+            event == "Stop" and helpers.helper_runs(body.get("background_tasks"))
+        )
 
         with self._lock:
             raw_child = body.get("agent_id")
@@ -1006,6 +1012,32 @@ class AgentSessionTracker:
 
             if not ignored:
                 self._track_work_locked(sess, event, body, ts)
+            # A helper that runs on after the turn (TASK-0850). The state
+            # stays `waiting`, so the prompt queue still delivers; this flag
+            # says that you are not needed.
+            from_child = isinstance(raw_child, str) and bool(raw_child)
+            if event == "Stop":
+                # A stop hook can send the turn on to a second stop, whose last
+                # words need not repeat what the first one asked of you.
+                sess["stop_needs_you"] = self._needed_now_locked(sess, sid, body) or (
+                    body.get("stop_hook_active") is True and bool(sess.get("stop_needs_you")))
+                sess["helper_running"] = ended_with_helper and not sess["stop_needs_you"]
+                sess["helper_seen"] = sess["last_stop"] = ts
+            elif not from_child and (
+                event in ("UserPromptSubmit", "Interrupt", "PreToolUse", "PostToolUse",
+                          "PostToolUseFailure", "PermissionRequest", "SessionEnd")
+            ):
+                sess["helper_running"] = False
+            if sess.get("helper_running"):
+                if from_child:
+                    sess["helper_seen"] = ts
+                    # A helper's own calls are not main at work. This also
+                    # takes the session out of `needs-input` once a helper's
+                    # permission prompt is answered.
+                    if state == "busy":
+                        state = "waiting"
+                if state == "waiting":
+                    message = None
             # Background tools can finish after Escape. Hold the interruption
             # until a new prompt or session exit, including a late Stop event.
             if sess.get("interrupted") and event != "SessionEnd":
@@ -1029,6 +1061,36 @@ class AgentSessionTracker:
             "activity": None if ignored else activity,
             "ignored": ignored,
         }
+
+    @staticmethod
+    def _quiet(sess: dict[str, Any]) -> bool:
+        """The turn ended while a helper works, nothing needs you, and the
+        helper has been heard from lately (TASK-0850)."""
+        if not sess.get("helper_running"):
+            return False
+        now = _dt.datetime.now(_dt.timezone.utc).timestamp()
+        return now - _parse_iso(sess.get("helper_seen") or "") <= helpers.QUIET_SECONDS
+
+    def helper_running(self, session_id: str) -> bool:
+        with self._lock:
+            return self._quiet(self._sessions.get(session_id) or {})
+
+    def _needed_now_locked(
+        self, sess: dict[str, Any], sid: str, body: dict[str, Any],
+    ) -> bool:
+        """Whether the turn that just ended needs you although a helper runs:
+        it ends in a question, it filed a card, or its estimate was finished
+        during the turn (`estimate.py --finish`, ESTIMATES.md)."""
+        if helpers.ends_with_question(body.get("last_assistant_message")):
+            return True
+        # Whole seconds: the estimate file and the cards write no fraction.
+        since = int(max(_parse_iso(sess.get("prompt_started") or ""),
+                        _parse_iso(sess.get("last_stop") or "")))
+        if self.open_card is not None and self.open_card(sid, since):
+            return True
+        estimate = estimates.read_estimate(self._docs_root.parent, sid)
+        finished = test_runs._parse_time(estimate["finished"]) if estimate else None
+        return finished is not None and finished.timestamp() >= since
 
     # ---- what a session is running (ISS-0327 / TASK-0689) ----
 
@@ -1649,11 +1711,13 @@ class AgentSessionTracker:
         ]
         if not candidates:
             return None
-        priority = {"needs-input": 3, "busy": 2, "waiting": 1}
+        # A session whose helper works does not wait for you, so one that
+        # does wait is the one shown (TASK-0850).
+        priority = {"needs-input": 4, "busy": 3, "waiting": 2}
         return max(
             candidates,
             key=lambda sess: (
-                priority.get(sess.get("state"), 0),
+                1 if self._quiet(sess) else priority.get(sess.get("state"), 0),
                 _parse_iso(sess["last_event"]),
             ),
         )
@@ -1689,6 +1753,8 @@ class AgentSessionTracker:
             # The agents it runs and the call it is running (TASK-0689).
             "agents": agents,
             "running": running,
+            # The turn is over and a helper still works (TASK-0850).
+            "helper_running": live and AgentSessionTracker._quiet(sess),
             # The tickets the main session itself read, wrote and created,
             # and the agents that stopped in the last minute (TASK-0690).
             # Each running agent carries its own in `agents`.

@@ -107,7 +107,7 @@ test('no sidecar, or one that does not answer, gives unknowns, never zeros', asy
 
   // The card says only what git said; nothing unknown is drawn as 0.
   const h = ph.projectHealth({ dirty: 0, ahead: 0, remoteKind: 'backup', facts: pf.unknownFacts(NOW) }, [], NOW);
-  assert.deepEqual(h, { workers: [], cost: '', sessionId: '', back: null, seen: '', heldBy: '', health: [], ciFailed: false });
+  assert.deepEqual(h, { workers: [], cost: '', sessionId: '', back: null, atWork: false, seen: '', heldBy: '', health: [], ciFailed: false });
   assert.deepEqual(ph.projectHealth(undefined, [], NOW).health, []);
 });
 

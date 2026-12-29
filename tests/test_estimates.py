@@ -61,7 +61,26 @@ def _served(tracker: AgentSessionTracker):
 def test_the_live_session_carries_the_estimate_and_unknown_keys_are_ignored(tmp_path: Path) -> None:
     tracker = _tracker(tmp_path)
     _put(tmp_path, _record(something_new={"a": 1}))
-    assert _served(tracker) == FIELDS
+    assert _served(tracker) == {**FIELDS, "first": None}
+
+
+@pytest.mark.parametrize("first, served", [
+    ({"back": "2026-12-29T13:20:00Z"}, "2026-12-29T13:20:00Z"),
+    ({"back": "soon"}, None), ({}, None), ("2026-12-29T13:20:00Z", None),
+])
+def test_the_first_expected_time_is_served(tmp_path: Path, first, served) -> None:
+    tracker = _tracker(tmp_path)
+    _put(tmp_path, _record(first=first))
+    assert _served(tracker)["first"] == served
+
+
+@pytest.mark.parametrize("over", [
+    {"earliest": "2026-12-29T13:41:00Z"}, {"latest": "2026-12-29T13:39:00Z"},
+], ids=["earliest-after-back", "latest-before-back"])
+def test_times_out_of_order_serve_null(tmp_path: Path, over) -> None:
+    tracker = _tracker(tmp_path)
+    _put(tmp_path, _record(**over))
+    assert _served(tracker) is None
 
 
 def test_a_waiting_session_still_carries_an_open_estimate(tmp_path: Path) -> None:
@@ -118,7 +137,7 @@ def test_a_pipe_in_the_files_place_does_not_hang_the_state(tmp_path: Path) -> No
 def test_optional_fields_may_be_null_and_finished_is_served(tmp_path: Path) -> None:
     tracker = _tracker(tmp_path)
     _put(tmp_path, _record(item=None, may_need=None, finished="2026-12-29T13:30:00Z"))
-    assert _served(tracker) == {**FIELDS, "item": None, "may_need": None,
+    assert _served(tracker) == {**FIELDS, "item": None, "may_need": None, "first": None,
                                 "finished": "2026-12-29T13:30:00Z"}
 
 

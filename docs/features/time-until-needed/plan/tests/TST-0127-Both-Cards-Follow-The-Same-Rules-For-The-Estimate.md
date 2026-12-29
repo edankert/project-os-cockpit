@@ -11,12 +11,12 @@ source: ["[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Nee
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 scope: feature
 level: unit
-entrypoint: "cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs"
-command: "cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs"
+entrypoint: "cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/free-line.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs"
+command: "cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/free-line.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs"
 last_verified: ""
 covers: ["[[FEAT-0189-The-Cockpit-Shows-When-Each-Project-Will-Need-You-Again]]"]
 issues: []
-tasks: ["[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]"]
+tasks: ["[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]", "[[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed]]", "[[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free]]"]
 artifacts: []
 adequacy: ""
 mutation_score: ""
@@ -30,15 +30,15 @@ related: []
 
 ## Purpose
 
-This test proves when a time shows on the worker card and the project card, what it says, when the cards redraw, and that a new time moves no project and brings back no dismissed card. The cases are in `desktop/tests/return-estimate.test.mjs`; the command builds the desktop first and also runs the two suites whose cards changed.
+This test proves when a time shows on the worker card and the project card, what it says, when the cards redraw, and that a new time moves no project and brings back no dismissed card, and the line above the projects (TASK-0852). The cases are in `desktop/tests/return-estimate.test.mjs` and `desktop/tests/free-line.test.mjs`; the command builds the desktop first and also runs the two suites whose cards changed.
 
 ## Procedure
 
-- Run `cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs` from the repo root.
+- Run `cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/free-line.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs` from the repo root.
 
 ## Expected results
 
-- Every case passes. The whole desktop suite had 562 passed and 0 failed on 2026-12-29.
+- Every case passes. The whole desktop suite had 589 passed and 0 failed on 2026-12-29.
 
 ## Adequacy (who verifies this test?)
 

@@ -294,6 +294,7 @@ class CockpitState:
     def record_agent_hook_state(
         self, state: str, *, session_id: str, agent: str,
         message: str | None = None, ended: bool = False,
+        helper_running: bool = False,
     ) -> dict[str, Any]:
         """Choose a workspace headline from recent hook sessions.
 
@@ -315,6 +316,8 @@ class CockpitState:
                 }
                 if message:
                     row["message"] = message
+                if helper_running and state == "waiting":
+                    row["helper_running"] = True
                 self._hook_states[session_id] = row
             # This is attention freshness, not a claim about any model's
             # prompt-cache TTL. The renderer applies its own age policy.
@@ -330,10 +333,13 @@ class CockpitState:
                     reverse=True,
                 )[:32]
                 self._hook_states = dict(newest)
-            priority = {"needs-input": 3, "busy": 2, "waiting": 1}
+            # A session whose helper works does not wait for you, so one
+            # that does wait outranks it (TASK-0850).
+            priority = {"needs-input": 4, "busy": 3, "waiting": 2}
             rows = sorted(
                 self._hook_states.values(),
-                key=lambda row: (priority.get(row["state"], 0),
+                key=lambda row: (1 if row.get("helper_running")
+                                 else priority.get(row["state"], 0),
                                  _parse_iso(row["ts"])),
                 reverse=True,
             )
@@ -344,6 +350,7 @@ class CockpitState:
             attention = [
                 dict(row)
                 for row in rows if row["state"] in ("waiting", "needs-input")
+                and not row.get("helper_running")
             ]
             payload: dict[str, Any] = {
                 "state": chosen["state"], "agent": chosen["agent"],
@@ -354,6 +361,8 @@ class CockpitState:
             }
             if chosen.get("message"):
                 payload["message"] = chosen["message"]
+            if chosen.get("helper_running"):
+                payload["helper_running"] = True
             self._agent_state = payload
             self._agent_state_decay_observed = False
             self._history.appendleft({
@@ -834,6 +843,17 @@ def _make_handler(
     #: The bar's cards (FEAT-0172). The store also keeps when a session last
     #: stopped: a card put away with Later comes back at the next pause.
     card_store = cards_mod.CardStore(project_root)
+
+    def _filed_a_card(sid: str, since: float) -> bool:
+        """Whether this session filed a card that is still open (TASK-0850)."""
+        for card in card_store.all():
+            filed = test_runs._parse_time(card.get("created"))
+            if (card.get("status") == "open" and card.get("session_id") == sid
+                    and filed is not None and filed.timestamp() >= since):
+                return True
+        return False
+
+    tracker.open_card = _filed_a_card
     #: Cards an agent is waiting on with `cockpit ask --wait`, by card ID, and
     #: when it last asked (FEAT-0173). Its answer reaches the agent through
     #: the command's output, so it is not also typed in as a prompt.
@@ -2394,6 +2414,8 @@ def _make_handler(
                     session_id=str(session_id) if session_id else "unknown",
                     agent=str(agent_name) if agent_name else "claude",
                     message=outcome.get("message"),
+                    helper_running=tracker.helper_running(
+                        str(session_id) if session_id else "unknown"),
                     ended=body.get("hook_event_name") == "SessionEnd",
                 )
                 bus.publish(ControlEvent("cockpit:agent-state", payload))

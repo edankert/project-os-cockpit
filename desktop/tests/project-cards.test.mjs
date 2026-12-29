@@ -122,6 +122,8 @@ before(async () => {
     + 'var projectChanges = new Map(); var saved = 0; function saveProjectChanges() { saved += 1; }\n'
     + 'var contextSelection = { worker: "main", note: null }; var workerPick = null;\n'
     + 'var attentionPanel = document.createElement("div");\n'
+    // The free line has its own tests (free-line.test.mjs, TASK-0852).
+    + 'function currentFreeLine() { return null; }\n'
     + ['sessionForCards', 'cardRow', 'cardHealth', 'cardPart', 'buildAttentionRow', 'approvalCardText', 'buildApprovalRow',
       'liveApprovalRows', 'paintAttention', 'attentionFingerprint', 'attentionEntries', 'noteProjectChanges'].map(fn).join('\n')
     + '\nglobalThis.__t = { buildAttentionRow, buildApprovalRow, paintAttention, attentionFingerprint, cardRow, attentionEntries };', ctx);

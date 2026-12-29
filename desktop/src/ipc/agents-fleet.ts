@@ -131,6 +131,8 @@ export async function buildRow(ws: { id: string; name: string; root: string }): 
     row.rateLimitsAt = topAt;
   }
   if (row.live && activity?.state) row.state = activity.state;
+  // Its turn is over and a helper works: at work, not waiting (TASK-0850).
+  if (row.live && liveSession?.helper_running && row.state === 'waiting') row.state = 'busy';
   return row;
 }
 

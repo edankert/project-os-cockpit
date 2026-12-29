@@ -16,7 +16,7 @@ command: ""
 last_verified: ""
 covers: ["[[FEAT-0189-The-Cockpit-Shows-When-Each-Project-Will-Need-You-Again]]"]
 issues: []
-tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]"]
+tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]", "[[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed]]", "[[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed]]", "[[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free]]"]
 artifacts: []
 adequacy: ""
 mutation_score: ""
@@ -33,7 +33,7 @@ after: []
 
 ## Setup
 
-The cockpit runs a build with TASK-0848: rebuild it and restart it once. The project you use has the template sync that carries [[project-os-dev#FEAT-0045-An-Agent-Says-When-It-Will-Need-You-Again]]. Have a job ready that takes about ten minutes and leaves nothing running in the background.
+The cockpit runs a build with TASK-0850, TASK-0851 and TASK-0852: rebuild it and restart it once. The project you use has the template sync that carries [[project-os-dev#FEAT-0045-An-Agent-Says-When-It-Will-Need-You-Again]]. Have a job ready that takes about ten minutes, hands part of it to a sub-agent that runs in the background, and leaves no command running at the end.
 
 ## Steps
 
@@ -41,16 +41,20 @@ The cockpit runs a build with TASK-0848: rebuild it and restart it once. The pro
 2. Look at main's card in the workers section, and hover over the time.
 3. Look at the project's card in the projects section.
 4. Open another project and look at the first project's card again.
-5. Wait until the turn ends.
+5. Look at the line above the projects, and hover over it.
+6. Wait until main ends its turn while the sub-agent still runs.
+7. Wait until the whole job is done.
 
 ## Expect
 
-- Step 2: the card shows a line such as "Back ~14:40 (14:25–15:10)". Hovering says what might need you sooner and when the time was last revised.
-- Step 3: the project's card shows the same time, "back ~14:40".
+- Step 2: the card shows a line such as "Needs you in ~10 min · 14:40 (14:35–14:50)". Hovering says what might need you sooner and when the time was last revised.
+- Step 3: the project's card shows the same time left, "~10 min".
 - Step 4: the time is still there.
-- Step 5: neither card shows a time.
+- Step 5: the line reads "Free for ~10 min · <project> is next", and hovering lists the project with its time and range.
+- Step 6: no macOS notification, the project's dot does not turn amber, and main's card reads "Working in the background".
+- Step 7: one notification, the dot turns amber, and neither card shows a time.
 
 ## Not this check
 
-- That the order of the projects stays the same, and the "later than expected" text: the automated tests of TASK-0848.
+- That the order of the projects stays the same, and the "any moment" and "min over" texts: the automated tests of TASK-0848 and TASK-0851.
 - What the agent says in the terminal: project-os-dev TST-0054.

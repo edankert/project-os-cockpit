@@ -11,7 +11,7 @@ updated: 2026-12-29
 source: ["Edwin, 2026-12-29: two prompts, verbatim under As requested"]
 goal: "Edwin sees on each project's cards when its agent will need him again, so he can plan his own time. The worker card and the project card show the same time by the same rules, and show nothing when he is needed now."
 requirements: []
-tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]"]
+tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]", "[[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed]]", "[[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed]]", "[[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free]]"]
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0125-Both-Cards-Show-When-You-Are-Needed-Again]]"
@@ -50,25 +50,39 @@ The one-main-agent mechanism in the second prompt is not filed here: it is being
 1. [[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate|TASK-0847]]: the sidecar adds `estimate` to the session object on `/api/cockpit/state`. That object already feeds both cards.
 2. [[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again|TASK-0848]]: both cards show the time, from one shared function.
 
-Out of scope: a list of sessions sorted by return time, estimates per sub-agent, notifications, Codex, and learning from past estimates.
+**Second round, after the review of 2026-12-29.** Edwin: "build the three fixes, new wording and the free-for line".
+
+3. [[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed|TASK-0850]]: a turn that ends while a helper works no longer turns the project amber or notifies Edwin.
+4. [[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed|TASK-0851]]: the cards lead with the time left, and never show a time that has passed.
+5. [[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free|TASK-0852]]: one line above the projects says how long Edwin is free and which project is next.
+
+The third fix, a history that can be learned from, is in the template: [[project-os-dev#TASK-0244-The-Estimate-History-Leaves-Out-Waiting-And-Marks-A-Stopped-Job]].
+
+Out of scope in the first round: a list of sessions sorted by return time, estimates per sub-agent, notifications, Codex, and learning from past estimates. The second round changes notifications (TASK-0850) and shows the time worked for Codex too (TASK-0851).
 
 ## When a time shows
 
 | The session | What the cards show |
 |---|---|
 | working | the time |
-| turn finished or idle, and the estimate is still open | the time: helpers are still working |
+| turn finished or idle, and the estimate is still open, or a helper still works | the time: helpers are still working |
 | waiting for a permission or an answer | nothing |
 | not live | nothing |
 | any state, and the estimate is finished | nothing |
-| any case that shows a time, past `latest` | that it is later than expected |
+| any case that shows a time, past the expected time and not past `latest` | that you are needed any moment, by `latest` |
+| any case that shows a time, past `latest` | how far over the expected time it is |
+| busy, or a helper works, for 5 minutes or more with no open estimate | how long it has worked, and that no time was given |
+
+While a helper works after the turn has ended, the project also does not turn amber and no notification is sent (TASK-0850).
 
 The second row needs care. After a turn ends the sidecar's state is `waiting`, not `idle` (`agent_hooks.py`, the Stop event). A rule that hid every `waiting` session would therefore hide the time while helpers still work. The agent's side finishes the estimate at the end of the turn when nothing runs in the background, so an open one is enough to go by. The state `needs-input` always hides the time.
 
 ## Acceptance
 
-- [ ] While an agent works with an open estimate, main's worker card shows a line such as "Back ~14:40 (14:25–15:10)". Hovering shows what might need Edwin sooner and when the time was last revised.
-- [ ] The project's card shows "back ~14:40" beside the current activity, for the open project and for the others.
+- [ ] While an agent works with an open estimate, main's worker card shows a line such as "Needs you in ~25 min · 14:40 (14:25–15:10)". Hovering shows what might need Edwin sooner and when the time was last revised.
+- [ ] The project's card shows "~25 min" beside the current activity, for the open project and for the others.
+- [ ] A turn that ends while a helper works neither turns the project amber nor notifies Edwin; a question, a permission prompt and a finished job still do.
+- [ ] One line above the projects says how long Edwin is free and which project is next, and never says "Free" while something waits.
 - [ ] Both cards follow the table above, from the same function.
 - [ ] A revised estimate redraws both cards without a click.
 - [ ] A new or revised estimate does not change the order of the projects and does not bring back a dismissed card.
@@ -87,7 +101,7 @@ No requirement is written: the criteria above are this feature's own.
 
 ## Risk scan
 
-No trigger applies in this repository: no new dependency, variable, path it writes, long-running step or credential. The sidecar reads one more small file from `.project-os/`, which it already reads for test runs. A wrong estimate can mislead, so the card shows the range and says when the time has passed.
+No new risk note is needed: no new dependency, variable, path it writes, long-running step or credential. The sidecar now reads `background_tasks` from Claude Code's Stop event; without the field it behaves as before. The existing `COCKPIT_AGENT_STATE_DECAY_SECONDS` now also sets how long a silent helper counts. The sidecar reads one more small file from `.project-os/`, which it already reads for test runs. A wrong estimate can mislead, so the card shows the range and says when the time has passed.
 
 ## Open questions
 
@@ -95,10 +109,10 @@ None that block the work.
 
 ## Verification
 
-Built and tested with automated tests on 2026-12-29 (TST-0126, TST-0127); the results are in [[CHG-20261229-Both-Cards-Show-When-You-Are-Needed-Again]]. The other acceptance boxes wait for Edwin's run of TST-0125 in a running window, and the independent review follows, so the feature stays `doing`.
+Built and tested with automated tests on 2026-12-29 (TST-0126, TST-0127, TST-0129); the results are in [[CHG-20261229-Both-Cards-Show-When-You-Are-Needed-Again]] and, for the second round, [[CHG-20261229-A-Running-Helper-No-Longer-Calls-You-And-The-Cards-Say-How-Long-You-Are-Free]]. Nobody has looked at it in a running window. The other acceptance boxes wait for Edwin's run of TST-0125 in a running window, and the independent review follows, so the feature stays `doing`.
 
 ## Links
 
-- Tasks: [[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate|TASK-0847]], [[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again|TASK-0848]]
+- Tasks: [[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate|TASK-0847]], [[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again|TASK-0848]], TASK-0850 to TASK-0852
 - Acceptance check: [[TST-0125-Both-Cards-Show-When-You-Are-Needed-Again|TST-0125]]
 - Depends on: [[project-os-dev#FEAT-0045-An-Agent-Says-When-It-Will-Need-You-Again]]

@@ -16,7 +16,8 @@ related: ["[[project-os-dev#FEAT-0045-An-Agent-Says-When-It-Will-Need-You-Again]
 
 1. [[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate|TASK-0847]]: the sidecar reads the estimate and serves it.
 2. [[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again|TASK-0848]]: both cards draw it; the register row and the change note.
-3. Edwin rebuilds and restarts the cockpit, then runs [[TST-0125-Both-Cards-Show-When-You-Are-Needed-Again|TST-0125]]. No agent stops or restarts the running cockpit. The independent review follows.
+3. [[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed|TASK-0850]], then [[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed|TASK-0851]], then [[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free|TASK-0852]], in that order: each uses the one before it. [[project-os-dev#TASK-0244-The-Estimate-History-Leaves-Out-Waiting-And-Marks-A-Stopped-Job]] runs beside them, in the template.
+4. Edwin rebuilds and restarts the cockpit, then runs [[TST-0125-Both-Cards-Show-When-You-Are-Needed-Again|TST-0125]]. No agent stops or restarts the running cockpit. The independent review follows.
 
 ## Dependencies
 

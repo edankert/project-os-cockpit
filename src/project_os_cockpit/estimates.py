@@ -59,10 +59,20 @@ def read_estimate(project_root: Path, session_id: Any) -> dict[str, Any] | None:
     if data.get("session") != session_id:
         return None
     out: dict[str, Any] = {}
+    times = {}
     for key in ("back", "earliest", "latest", "updated"):
-        if test_runs._parse_time(data.get(key)) is None:
+        times[key] = test_runs._parse_time(data.get(key))
+        if times[key] is None:
             return None
         out[key] = data[key]
+    # Times out of order say nothing a card can put in words (TASK-0851).
+    if not times["earliest"] <= times["back"] <= times["latest"]:
+        return None
+    # The first expected time, which `estimate.py` keeps under `first`, so a
+    # card can say how far the time has moved.
+    first = data.get("first")
+    first = first.get("back") if isinstance(first, dict) else None
+    out["first"] = first if test_runs._parse_time(first) is not None else None
     finished = data.get("finished")
     if finished is not None and test_runs._parse_time(finished) is None:
         return None

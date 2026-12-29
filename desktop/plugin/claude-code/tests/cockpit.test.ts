@@ -56,6 +56,15 @@ describe('lifecycle events', () => {
     }))
   })
 
+  test('a Stop carries its background tasks to the sidecar (TASK-0850)', async ($, on) => {
+    mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
+    const posts = sidecar(on)
+    const background_tasks = [{ id: 'a-1', type: 'subagent', status: 'running', description: 'build it' }]
+    await $.classic.Stop({ session_id: 's-12', stop_hook_active: false, background_tasks } as any)
+    await settle()
+    expect(posts[0]?.body.background_tasks).toEqual(background_tasks)
+  })
+
   test('a prompt and a session start are posted with what the sidecar reads', async ($, on) => {
     mock.env(on, { COCKPIT_INSTRUMENT_DIR: DIR })
     const posts = sidecar(on)

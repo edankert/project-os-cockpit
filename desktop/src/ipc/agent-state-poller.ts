@@ -20,6 +20,7 @@
 import { BrowserWindow, Notification } from 'electron';
 
 import { onAgentStateChanged } from './dispatch-queue';
+import { expireQuietHelpers, shownAgentState } from './shown-agent-state';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
@@ -34,6 +35,9 @@ interface AgentStatePayload {
   decayed_from?: string;
   session_id?: string;
   attention?: { state: string; ts: string; agent?: string; message?: string; session_id?: string }[];
+  /** The turn is over and a helper works (TASK-0850). */
+  helper_running?: boolean;
+  hook_sessions?: Record<string, { state: string; ts: string; session_id?: string; helper_running?: boolean }>;
 }
 
 type WorkspacesGetter = () => Workspace[];
@@ -132,13 +136,16 @@ async function tick(opts: { primer?: boolean } = {}): Promise<void> {
       payload = null;
     }
     payload = applyDecay(payload);
+    if (payload) payload = expireQuietHelpers(payload, Date.now(), DECAY_MS);
     // Diff against the last serialised form so unchanged files don't
     // spam IPC every 5 s.
     const serialised = payload ? JSON.stringify(payload) : '';
     const prev = lastSerialised.get(ws.id);
     if (prev === serialised) continue;
     lastSerialised.set(ws.id, serialised);
-    if (payload) lastPayload.set(ws.id, payload); else lastPayload.delete(ws.id);
+    // What a person is told: a session whose helper works is at work.
+    const shown = payload ? shownAgentState(payload) : null;
+    if (shown) lastPayload.set(ws.id, shown); else lastPayload.delete(ws.id);
     // Fan to every open window so all rails update.
     for (const w of liveWindows) {
       w.webContents.send('workspaces:agent-state', {
@@ -148,12 +155,13 @@ async function tick(opts: { primer?: boolean } = {}): Promise<void> {
     }
 
     // TASK-0087 — fire OS notification on transition INTO `waiting`.
-    const newState = payload?.state ?? '';
+    const newState = shown?.state ?? '';
     const prevState = lastState.get(ws.id) ?? '';
     lastState.set(ws.id, newState);
     // Feed the dispatch-queue runtime (FEAT-0025) — delivery happens
     // in main so background workspaces get their queued work too.
-    onAgentStateChanged(ws.id, newState, { deliver: !opts.primer });
+    // The queue reads the real state: main can take a prompt while helpers work.
+    onAgentStateChanged(ws.id, payload?.state ?? '', { deliver: !opts.primer });
     const notifiable = newState === 'waiting' || newState === 'needs-input';
     const wasNotifiable = prevState === 'waiting' || prevState === 'needs-input';
     if (!opts.primer && notifiable && !wasNotifiable) {

@@ -3975,9 +3975,10 @@ void cockpitApi.fleetHealth.get()
 
 cockpitApi.workspaces.onAgentState((ev) => {
   const prev = agentStates.get(ev.workspaceId)?.state;
-  noteFinish(ev.workspaceId, prev, ev.payload);
-  if (ev.payload) {
-    agentStates.set(ev.workspaceId, ev.payload);
+  const shown = ev.payload ? shownAgentState(ev.payload) : null;
+  noteFinish(ev.workspaceId, prev, shown);
+  if (shown) {
+    agentStates.set(ev.workspaceId, shown);
   } else {
     agentStates.delete(ev.workspaceId);
   }
@@ -16439,8 +16440,8 @@ function attachSidecarEventStream(baseUrl: string): void {
     try {
       const payload = JSON.parse((e as MessageEvent).data) as AgentStatePayload;
       if (activeId) {
-        noteFinish(activeId, agentStates.get(activeId)?.state, payload);
-        agentStates.set(activeId, payload);
+        noteFinish(activeId, agentStates.get(activeId)?.state, shownAgentState(payload));
+        agentStates.set(activeId, shownAgentState(payload));
         const li = listEl.querySelector<HTMLLIElement>(`li[data-id="${activeId}"]`);
         const ws = workspaces.find((w) => w.id === activeId);
         if (li && ws) applyAgentStateToSquare(li, ws);
@@ -18907,12 +18908,58 @@ void cockpitApi.approvals.list().then((all) => {
   for (const [wsId, list] of Object.entries(all)) setApprovals(wsId, list);
 }).catch(() => { /* an older main process: no approvals to show */ });
 
+/** The free line over every project, a dismissed card's too: its agent still
+ *  works. Waiting is the panel's own test, a finished turn or a question that
+ *  is still warm, or a held permission prompt (TASK-0852). */
+function currentFreeLine(): PhFree | null {
+  const now = Date.now();
+  const waiting = new Set(attentionIds(agentStates, now));
+  for (const { wsId } of liveApprovalRows()) waiting.add(wsId);
+  return freeLine(workspaces.map((ws) => {
+    const h = cardHealth(ws.id);
+    return { wsId: ws.id, name: effectiveName(ws), waits: waiting.has(ws.id), back: h.back, atWork: h.atWork };
+  }), now);
+}
+
+function buildFreeLine(free: PhFree): HTMLElement {
+  const line = document.createElement('div');
+  line.className = 'ws-free';
+  line.title = free.title;
+  const text = document.createElement('span');
+  text.className = 'ws-free-text';
+  for (const [cls, words] of [['head', free.head], ['name', free.name], ['tail', free.tail], ['more', free.more]]) {
+    if (!words) continue;
+    const part = document.createElement('span');
+    part.className = `ws-free-${cls}`;
+    part.textContent = words;
+    text.appendChild(part);
+  }
+  line.appendChild(text);
+  const next = free.wsId;
+  if (next) {
+    line.classList.add('is-link');
+    line.setAttribute('role', 'button');
+    line.tabIndex = 0;
+    const open = (): void => {
+      if (activeId !== next) void openWorkspace(next);
+    };
+    line.addEventListener('click', open);
+    line.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      open();
+    });
+  }
+  return line;
+}
+
 function paintAttention(entries: AttentionEntry[]): void {
   // Read again at the release: what was asked for may be stale by then.
   if (holdAttention(() => paintAttention(attentionEntries()))) return;
   const finished = finishedTodayCount();
   const asks = liveApprovalRows();
-  if (entries.length === 0 && asks.length === 0 && finished === 0) {
+  const free = currentFreeLine();
+  if (entries.length === 0 && asks.length === 0 && finished === 0 && !free) {
     attentionPanel.hidden = true;
     attentionPanel.replaceChildren();
     return;
@@ -18920,13 +18967,15 @@ function paintAttention(entries: AttentionEntry[]): void {
   attentionPanel.replaceChildren();
   const scroll = document.createElement('div');
   scroll.className = 'ws-attention-scroll';
-  if (entries.length > 0 || asks.length > 0) {
+  if (entries.length > 0 || asks.length > 0 || free) {
     const head = document.createElement('div');
     head.className = 'ws-attention-head';
     // Not "Needs you": that is the waiting list at the top of the left pane
     // (FEAT-0169, decision 3). DES-0017 calls this the projects panel.
     head.textContent = 'Projects';
     scroll.appendChild(head);
+    // How long you are free, above the projects (TASK-0852).
+    if (free) scroll.appendChild(buildFreeLine(free));
     // A prompt sits in its project's card (TASK-0739). One whose project has
     // no card keeps a row of its own, first: a prompt is the only thing on
     // this panel that stops waiting for you on its own.
@@ -21104,12 +21153,12 @@ window.setInterval(updateLiveDurations, 30_000);
 // read `cold`, the tick saw no change, and the dot stayed amber forever.
 // Reading the DOM makes the tick self-healing — it cannot disagree with
 // the screen about what is on the screen.
-/** A card says "later than expected" once the latest time has passed, which
- *  no event announces (TASK-0848). The open project's cards are also redrawn
+/** The time left counts down and passes, which no event announces
+ *  (TASK-0848, TASK-0851). The open project's cards are also redrawn
  *  by the worker clock; every other project's card needs this. */
 let estimatesDrawn = '';
 function tickEstimates(): void {
-  const key = workspaces.map((w) => projectBackKey(cardHealth(w.id))).join(';');
+  const key = JSON.stringify([workspaces.map((w) => projectBackKey(cardHealth(w.id))), currentFreeLine()]);
   if (key === estimatesDrawn) return;
   estimatesDrawn = key;
   paintAttention(attentionEntries());

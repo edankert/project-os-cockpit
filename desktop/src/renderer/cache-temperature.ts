@@ -66,6 +66,15 @@ function cacheTemperature(
   return now - started >= ttlMs ? 'cold' : 'warm';
 }
 
+/** An agent state as the window shows it: a session whose turn is over while
+ *  a helper works is at work, not waiting for you (TASK-0850). The raw state
+ *  stays `waiting`, which is what the prompt queue reads; the shell has the
+ *  same rule in `ipc/shown-agent-state.ts`, and a test holds them together. */
+function shownAgentState<T extends { state: string; message?: string; helper_running?: boolean; decayed_from?: unknown }>(payload: T): T {
+  if (!payload.helper_running || payload.state !== 'waiting' || payload.decayed_from) return payload;
+  return { ...payload, state: 'busy', message: undefined };
+}
+
 // ---- the decisions the DOM merely applies (ISS-0110) ------------------
 //
 // `cacheTemperature` guarded the DECISION; the fix was three call sites

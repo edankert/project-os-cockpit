@@ -83,6 +83,10 @@ interface WkSession {
   on?: WkOn | null; squares?: WkSquare[];
   /** Null with no estimate, and absent from a sidecar older than TASK-0847. */
   estimate?: WkEstimate | null;
+  /** The turn is over and a helper still works (TASK-0850). */
+  helper_running?: boolean;
+  /** When the prompt that started this turn arrived. */
+  prompt_started?: string | null;
   /** Absent from a sidecar older than the split, and before the first turn. */
   share?: WkShare | null;
 }
@@ -101,10 +105,19 @@ interface WkShare {
 interface WkEstimate {
   back: string; earliest: string; latest: string; updated: string;
   may_need?: string | null; finished?: string | null; item?: string | null;
+  /** The first expected time, to say how far it has moved; absent from a
+   *  sidecar older than TASK-0851. */
+  first?: string | null;
 }
 /** The estimate as a card says it: main's line, a project card's few words,
  *  and the hover. */
-interface WkBack { line: string; brief: string; title: string }
+interface WkBack {
+  line: string; brief: string; title: string;
+  /** The expected time and the range around it, ms since the epoch, with
+   *  what may need you sooner; null on a `Working for …` line, which has no
+   *  estimate behind it (TASK-0851). */
+  time: { back: number; earliest: number; latest: number; mayNeed: string } | null;
+}
 /** A permission prompt held for a worker (FEAT-0159). No `agent_id` is main's. */
 interface WkHeld { session_id?: string; agent_id?: string; tool: string }
 
@@ -284,6 +297,8 @@ function doingLine(
     state?: string | null; main: boolean; description?: string;
     /** An estimate is open, so a turn that is over left work running. */
     back?: boolean;
+    /** The sidecar says a helper still works (TASK-0850). */
+    helper?: boolean;
   },
   nowMs: number,
 ): { text: string; title: string; brief: string; held: boolean } {
@@ -307,7 +322,7 @@ function doingLine(
     // The turn is over and its estimate is still open: a helper or a command
     // runs on, so the card must not say it waits for you above the time
     // (TASK-0848).
-    if (opts.back && (opts.state === 'idle' || opts.state === 'waiting')) {
+    if ((opts.back || opts.helper) && (opts.state === 'idle' || opts.state === 'waiting')) {
       return { text: 'Working in the background', title: 'The turn is over, and a helper or a command still runs. You can type a prompt now.', brief: 'working in the background', held: false };
     }
     if (opts.state === 'idle') return { text: 'Waiting for your next prompt', title: 'The turn is over.', brief: 'ready for a prompt', held: false };
@@ -320,33 +335,81 @@ function doingLine(
   return { text: asked || 'Thinking', title: asked ? `Asked: ${asked}` : 'Between calls.', brief: 'thinking', held: false };
 }
 
-/** `14:40`, on this computer's clock. */
-function wkClock(ms: number): string {
+/** `14:40` on this computer's clock, and `Wed 02:10` on another day than
+ *  `nowMs`. */
+function wkClock(ms: number, nowMs: number): string {
   const at = new Date(ms);
-  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  if (at.toDateString() === new Date(nowMs).toDateString()) return time;
+  return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][at.getDay()]} ${time}`;
 }
 
-/** When you are needed again, or null when no time shows: the table in
- *  FEAT-0189, "When a time shows", for both cards. `held` is this session's
- *  open permission prompts. A `waiting` session keeps its time: the turn is
- *  over and helpers still work, or the agent would have finished the
- *  estimate. */
+/** `25 min`, `1 h 20 min`, `2 h`. */
+function wkMinutes(min: number): string {
+  if (min < 60) return `${min} min`;
+  return min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`;
+}
+
+/** The time left: to 5 minutes above 10, to the minute below, so the words do
+ *  not change all the time. */
+function wkLeft(ms: number): string {
+  const min = ms / 60_000;
+  return wkMinutes(min > 10 ? 5 * Math.round(min / 5) : Math.max(1, Math.round(min)));
+}
+
+/** Busy, or its turn is over and a helper works (TASK-0850). */
+function wkAtWork(session: WkSession): boolean {
+  return session.state === 'busy' || !!session.helper_running;
+}
+
+/** What both cards say about when you are needed again: the table in
+ *  TASK-0851, shown when the table in FEAT-0189, "When a time shows", allows
+ *  a time. Null for nothing to say. `held` is this session's open permission
+ *  prompts. A `waiting` session keeps its time: the turn is over and helpers
+ *  still work, or the agent would have finished the estimate. */
 function returnNotice(session: WkSession, held: WkHeld[], nowMs: number): WkBack | null {
   if (held.length || session.state === 'needs-input') return null;
   const e = session.estimate;
-  if (!e || e.finished) return null;
-  const [back, earliest, latest, updated] = [e.back, e.earliest, e.latest, e.updated].map((t) => Date.parse(t));
-  if (![back, earliest, latest, updated].every(Number.isFinite)) return null;
-  const late = nowMs > latest;
-  const range = `${wkClock(earliest)}–${wkClock(latest)}`;
-  const title = [
-    late ? `Expected between ${wkClock(earliest)} and ${wkClock(latest)}.` : '',
-    e.may_need ? `May need you sooner: ${e.may_need}` : '',
-    `Last revised ${wkClock(updated)}.`,
-  ].filter(Boolean).join('\n');
-  return late
-    ? { line: `Later than expected, was ~${wkClock(back)}`, brief: 'later than expected', title }
-    : { line: `Back ~${wkClock(back)} (${range})`, brief: `back ~${wkClock(back)}`, title };
+  const [back, earliest, latest, updated] = [e?.back, e?.earliest, e?.latest, e?.updated].map((t) => Date.parse(t ?? ''));
+  // Times out of order say nothing that can be put in words.
+  const usable = [back, earliest, latest, updated].every(Number.isFinite) && earliest <= back && back <= latest;
+  const clock = (ms: number): string => wkClock(ms, nowMs);
+  const started = Date.parse(session.prompt_started ?? '');
+  if (e && usable && e.finished) {
+    // The agent said it is done: during this turn that is the end of it. An
+    // older one belongs to an earlier job.
+    if (!(Date.parse(e.finished) < started - 1000)) return null;
+  } else if (e && usable) {
+    const range = `${clock(earliest)}–${clock(latest)}`;
+    let line: string;
+    let brief: string;
+    if (nowMs > latest) {
+      // Counted from the expected time, which the words name.
+      brief = `${wkMinutes(Math.max(1, Math.floor((nowMs - back) / 60_000)))} over`;
+      line = `${brief}, was ${clock(back)}`;
+    } else if (nowMs >= back) {
+      brief = 'any moment';
+      line = `Any moment, by ${clock(latest)}`;
+    } else {
+      brief = `~${wkLeft(back - nowMs)}`;
+      line = `Needs you in ${brief} · ${clock(back)} (${range})`;
+    }
+    const first = Date.parse(e.first ?? '');
+    const moved = Number.isFinite(first) ? Math.round((back - first) / 60_000) : 0;
+    if (Math.abs(moved) >= 5) line += ` · moved ${wkMinutes(Math.abs(moved))} ${moved > 0 ? 'later' : 'sooner'}`;
+    const mayNeed = e.may_need || '';
+    const title = [
+      line,
+      nowMs > latest ? `Expected between ${clock(earliest)} and ${clock(latest)}.` : '',
+      mayNeed ? `May need you sooner: ${mayNeed}` : '',
+      `Last revised ${clock(updated)}.`,
+    ].filter(Boolean).join('\n');
+    return { line, brief, title, time: { back, earliest, latest, mayNeed } };
+  }
+  const worked = Math.floor((nowMs - started) / 60_000);
+  if (!session.live || !wkAtWork(session) || !(worked >= 5)) return null;
+  const line = `Working for ${wkMinutes(worked)}, no time given`;
+  return { line, brief: `for ${wkMinutes(worked)}`, title: `${line}\nSince ${clock(started)}.`, time: null };
 }
 
 /** The agents that stopped, newest first. The sidecar serves each one until
@@ -529,7 +592,7 @@ function workerCards(
   const pct = typeof cost?.used_percentage === 'number' ? Math.round(cost.used_percentage) : null;
   const model = modelName(session.model);
   const back = returnNotice(session, mine, nowMs);
-  const doing = doingLine({ held: heldFor(null), done: false, running: session.running, state: session.state, main: true, back: !!back }, nowMs);
+  const doing = doingLine({ held: heldFor(null), done: false, running: session.running, state: session.state, main: true, back: !!back, helper: !!session.helper_running }, nowMs);
   const split = workerShareLine(session.share);
   const main: WkCard = {
     key: 'main', name: 'main', colour: 'main', main: true, done: false,

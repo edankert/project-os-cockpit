@@ -55,6 +55,9 @@ interface ProjectHealth {
   /** When you are needed again, beside main's activity; null for none, and
    *  for a session kept from the last reading (TASK-0848). */
   back: WkBack | null;
+  /** The session is busy or a helper works, and nothing holds it: what the
+   *  free line counts (TASK-0852). */
+  atWork: boolean;
   /** The session a click on the cost opens; '' with none. */
   sessionId: string;
   /** "seen 25 min ago" for a session kept from the last reading, with no
@@ -194,6 +197,7 @@ function projectHealth(
     })),
     cost,
     back: facts?.live ? working.find((c) => c.main)?.back ?? null : null,
+    atWork: !!(facts?.live && session?.live && wkAtWork(session) && session.state !== 'needs-input' && !heldCard),
     sessionId: session?.session_id ?? '',
     seen,
     heldBy: heldCard?.name ?? '',
@@ -206,6 +210,51 @@ function projectHealth(
  *  else has given it one: a worker at work, or a failed CI run. */
 function projectEarnsCard(h: ProjectHealth): boolean {
   return h.workers.length > 0 || h.ciFailed;
+}
+
+/** One project as the free line reads it. */
+interface PhFreeRow {
+  wsId: string; name: string;
+  /** Something of this project waits on you, by the panel's own test. */
+  waits: boolean;
+  back: WkBack | null;
+  atWork: boolean;
+}
+/** The line above the projects (TASK-0852): `head`, the next project's
+ *  `name`, `tail`, and `more`, apart so that a long name is cut before a time
+ *  is. `wsId` is the project a click opens, or ''. */
+interface PhFree { head: string; name: string; tail: string; more: string; title: string; wsId: string }
+
+/** How long you are free, or null when nothing works. */
+function freeLine(rows: PhFreeRow[], nowMs: number): PhFree | null {
+  const timed = rows.filter((r) => r.back?.time);
+  const free = rows.filter((r) => !r.waits);
+  // A project past its range comes first, then the earliest expected time.
+  const late = (r: PhFreeRow): number => (nowMs > r.back!.time!.latest ? 0 : 1);
+  const next = free.filter((r) => r.back?.time)
+    .sort((a, b) => late(a) - late(b) || a.back!.time!.back - b.back!.time!.back)[0];
+  const untimed = free.filter((r) => r.atWork && !r.back?.time).length;
+  if (!next && !untimed) return null;
+  const waiting = rows.length - free.length;
+  const waits = waiting ? `${waiting} ${waiting === 1 ? 'waits' : 'wait'} for you` : '';
+  const noTime = untimed ? `${untimed} working with no time given` : '';
+  const title = timed.map((r) => {
+    const t = r.back!.time!;
+    const range = nowMs > t.latest ? ` (${wkClock(t.earliest, nowMs)}–${wkClock(t.latest, nowMs)})` : '';
+    return [`${r.name}: ${r.back!.line}${range}`, t.mayNeed ? `  May need you sooner: ${t.mayNeed}` : '']
+      .filter(Boolean).join('\n');
+  }).join('\n');
+  if (!next) return { head: [waits, noTime].filter(Boolean).join(' · '), name: '', tail: '', more: '', title, wsId: '' };
+  const t = next.back!.time!;
+  const out = { name: next.name, more: noTime ? ` · ${noTime}` : '', title, wsId: next.wsId };
+  const over = nowMs > t.latest;
+  const due = !over && nowMs >= t.back;
+  const state = over ? `is ${next.back!.brief}` : 'needs you any moment';
+  if (waits) {
+    return { ...out, head: `${waits} · `, tail: over || due ? ` ${state}` : ` is next in ${next.back!.brief}` };
+  }
+  if (over || due) return { ...out, head: '', tail: ` ${state}` };
+  return { ...out, head: `Free for ${next.back!.brief} · `, tail: ' is next' };
 }
 
 /** What a card draws of the estimate, for the renderer to tell when a redraw
