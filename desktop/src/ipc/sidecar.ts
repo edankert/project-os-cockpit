@@ -247,7 +247,10 @@ async function spawnSidecar(
   let record: SidecarRecord | null = null;
   let outcome: 'ready' | 'exited' | 'timeout' = 'timeout';
   for (let attempt = 1; attempt <= SPAWN_TRIES; attempt++) {
-    port = await getPortPromise({ port: 8765, stopPort: 8865 });
+    // A retry looks from a random port on: others that lost the same port would
+    // all find the same next free one, and lose it to each other again (TASK-0853).
+    const from = attempt === 1 ? 8765 : 8766 + Math.floor(Math.random() * 90);
+    port = await getPortPromise({ port: from, stopPort: 8865 });
     const tail: string[] = [];
     stderrTail = tail;
     const proc = spawn(

@@ -83,6 +83,18 @@ def _register(repo: Path, item: str, rel: str) -> None:
                f'      status: active\n', encoding="utf-8")
 
 
+def test_the_report_is_printed_in_a_worktree_too(tmp_path: Path) -> None:
+    """There `.git` is a file, so nothing can be written under it (TASK-0854)."""
+    repo = _repo(tmp_path)
+    tree = tmp_path / "tree"
+    _git(repo, "worktree", "add", "-q", "-b", "side", str(tree))
+    _register(tree, "PHASE-040", "docs/phases/PHASE-040-Theirs.md")
+    done = _run(tree, "SNAPSHOT.yaml")
+    assert done.returncode == 0, done.stderr
+    assert "Not a directory" not in done.stderr
+    assert "PHASE-040" in done.stdout + done.stderr
+
+
 # ---- the collision, constructed ------------------------------------------
 
 def test_an_entry_whose_note_is_in_no_commit_is_named_as_dangling(

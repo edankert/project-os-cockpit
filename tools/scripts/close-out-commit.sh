@@ -45,7 +45,9 @@ fi
 if ! git symbolic-ref -q HEAD >/dev/null; then
   echo "close-out-commit: detached HEAD — refusing." >&2; exit 2
 fi
-if [[ -d .git/rebase-merge || -d .git/rebase-apply || -f .git/MERGE_HEAD ]]; then
+# In a git worktree `.git` is a file, so ask git where its files are (TASK-0854).
+GIT_DIR_PATH="$(git rev-parse --absolute-git-dir)"
+if [[ -d "$GIT_DIR_PATH/rebase-merge" || -d "$GIT_DIR_PATH/rebase-apply" || -f "$GIT_DIR_PATH/MERGE_HEAD" ]]; then
   echo "close-out-commit: a rebase or merge is in progress — refusing." >&2; exit 2
 fi
 
@@ -95,9 +97,9 @@ done <<<"$dirty_before"
 snapshot_report=""
 if grep -qxF "SNAPSHOT.yaml" <<<"$staged" && command -v python3 >/dev/null 2>&1; then
   snapshot_report="$(
-    git show HEAD:SNAPSHOT.yaml 2>/dev/null > "$ROOT/.git/close-out-head-snapshot.tmp"
-    git show :SNAPSHOT.yaml 2>/dev/null > "$ROOT/.git/close-out-index-snapshot.tmp"
-    python3 - "$ROOT/.git/close-out-head-snapshot.tmp" "$ROOT/.git/close-out-index-snapshot.tmp" <<'PY'
+    git show HEAD:SNAPSHOT.yaml 2>/dev/null > "$GIT_DIR_PATH/close-out-head-snapshot.tmp"
+    git show :SNAPSHOT.yaml 2>/dev/null > "$GIT_DIR_PATH/close-out-index-snapshot.tmp"
+    python3 - "$GIT_DIR_PATH/close-out-head-snapshot.tmp" "$GIT_DIR_PATH/close-out-index-snapshot.tmp" <<'PY'
 import re, subprocess, sys
 
 def members(path):
@@ -161,7 +163,7 @@ if dangling:
 print("\n".join(lines))
 PY
   )"
-  rm -f "$ROOT/.git/close-out-head-snapshot.tmp" "$ROOT/.git/close-out-index-snapshot.tmp"
+  rm -f "$GIT_DIR_PATH/close-out-head-snapshot.tmp" "$GIT_DIR_PATH/close-out-index-snapshot.tmp"
 fi
 
 # Message: the project-os IDs among the staged notes, so the commit says

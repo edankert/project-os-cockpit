@@ -18,6 +18,7 @@ tasks:
   - "[[TASK-0784-A-Sidecar-Started-Beside-Another-Never-Takes-Its-Port-Or-Its-Health-Check]]"
   - "[[TASK-0786-The-Reviews-Findings-Are-Fixed]]"
   - "[[TASK-0802-A-Sidecar-Started-In-The-Background-Leaves-The-Open-Projects-Focus-Alone]]"
+  - "[[TASK-0853-Sidecars-That-Lose-The-Same-Port-Do-Not-All-Try-The-Same-Next-One]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""

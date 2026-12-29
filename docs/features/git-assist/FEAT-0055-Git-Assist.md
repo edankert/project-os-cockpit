@@ -15,6 +15,7 @@ tasks:
   - "[[TASK-0264-Commit-At-Close-Out]]"
   - "[[TASK-0265-Unpushed-State-On-The-Fleet-Surface]]"
   - "[[TASK-0266-A-Deliberate-Push-Action]]"
+  - "[[TASK-0854-The-Close-Out-Commit-Script-Works-Inside-A-Git-Worktree]]"
 release: ""
 related: ["[[FEAT-0028-Fleet-Health-Surface]]"]
 

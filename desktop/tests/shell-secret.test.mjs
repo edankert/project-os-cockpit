@@ -162,7 +162,8 @@ test('a sidecar given a port another sidecar holds is not fooled by its health c
     const ready = await until(() => s.events.find((e) => e.kind === 'ready' || e.kind === 'failed'), 30000);
     assert.equal(ready.kind, 'ready', JSON.stringify(ready.payload));
     assert.notEqual(ready.payload.port, held, 'the shell took the other sidecar for its own');
-    assert.equal(s.spawned.length, 2, 'the child that lost the port was not started again');
+    // Two, or three when another process took the second port as well (TASK-0853).
+    assert.ok(s.spawned.length >= 2, 'the child that lost the port was not started again');
     assert.ok(s.spawned[0].args.includes(String(held)));
     // The sidecar it reports is the one it started: its secret is accepted.
     const answer = { approval_id: 'none', decision: 'granted', actor: 'user:edwin' };

@@ -134,6 +134,18 @@ def test_it_refuses_mid_merge(repo: Path) -> None:
     assert "merge is in progress" in res.stderr
 
 
+def test_it_refuses_mid_merge_in_a_worktree(repo: Path, tmp_path: Path) -> None:
+    """There `.git` is a file, and git's own files are elsewhere (TASK-0854)."""
+    tree = tmp_path / "tree"
+    _git(repo, "worktree", "add", "-q", "-b", "side", str(tree))
+    assert (tree / ".git").is_file()
+    Path(_git(tree, "rev-parse", "--absolute-git-dir"), "MERGE_HEAD").write_text(
+        "deadbeef\n", encoding="utf-8")
+    res = _run(tree, "README.md")
+    assert res.returncode == 2
+    assert "merge is in progress" in res.stderr
+
+
 def test_it_never_bypasses_the_hook() -> None:
     """The pre-commit hook syncs the snapshot and runs the validator.
 
