@@ -19,8 +19,9 @@ features:
   - "[[FEAT-0167-Each-Worker-Has-A-Card-In-The-Right-Pane]]"
   - "[[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre]]"
   - "[[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers]]"
+  - "[[FEAT-0189-The-Cockpit-Shows-When-Each-Project-Will-Need-You-Again]]"
 requirements: []
-tasks: ["[[TASK-0646]]", "[[TASK-0647]]", "[[TASK-0648]]", "[[TASK-0697]]", "[[TASK-0698]]", "[[TASK-0699]]", "[[TASK-0702]]", "[[TASK-0703]]", "[[TASK-0704]]", "[[TASK-0705]]", "[[TASK-0706]]", "[[TASK-0707]]", "[[TASK-0708]]", "[[TASK-0709]]", "[[TASK-0710]]", "[[TASK-0711]]", "[[TASK-0712]]", "[[TASK-0713]]", "[[TASK-0714]]", "[[TASK-0715]]", "[[TASK-0716]]", "[[TASK-0717]]", "[[TASK-0718]]", "[[TASK-0719]]", "[[TASK-0720]]", "[[TASK-0721]]", "[[TASK-0722]]", "[[TASK-0723]]", "[[TASK-0724]]", "[[TASK-0725]]", "[[TASK-0726]]", "[[TASK-0727]]", "[[TASK-0728]]", "[[TASK-0729]]", "[[TASK-0730]]", "[[TASK-0731]]", "[[TASK-0732]]", "[[TASK-0733]]", "[[TASK-0734]]", "[[TASK-0735]]", "[[TASK-0736]]", "[[TASK-0737]]", "[[TASK-0738]]", "[[TASK-0739]]", "[[TASK-0740]]", "[[TASK-0741]]", "[[TASK-0742]]", "[[TASK-0743]]", "[[TASK-0744]]", "[[TASK-0745]]", "[[TASK-0746]]", "[[TASK-0747]]", "[[TASK-0748]]", "[[TASK-0749]]", "[[TASK-0750]]", "[[TASK-0751]]", "[[TASK-0808]]", "[[TASK-0809]]", "[[TASK-0810]]", "[[TASK-0811]]", "[[TASK-0812]]", "[[TASK-0813]]", "[[TASK-0814]]", "[[TASK-0815]]"]
+tasks: ["[[TASK-0646]]", "[[TASK-0647]]", "[[TASK-0648]]", "[[TASK-0697]]", "[[TASK-0698]]", "[[TASK-0699]]", "[[TASK-0702]]", "[[TASK-0703]]", "[[TASK-0704]]", "[[TASK-0705]]", "[[TASK-0706]]", "[[TASK-0707]]", "[[TASK-0708]]", "[[TASK-0709]]", "[[TASK-0710]]", "[[TASK-0711]]", "[[TASK-0712]]", "[[TASK-0713]]", "[[TASK-0714]]", "[[TASK-0715]]", "[[TASK-0716]]", "[[TASK-0717]]", "[[TASK-0718]]", "[[TASK-0719]]", "[[TASK-0720]]", "[[TASK-0721]]", "[[TASK-0722]]", "[[TASK-0723]]", "[[TASK-0724]]", "[[TASK-0725]]", "[[TASK-0726]]", "[[TASK-0727]]", "[[TASK-0728]]", "[[TASK-0729]]", "[[TASK-0730]]", "[[TASK-0731]]", "[[TASK-0732]]", "[[TASK-0733]]", "[[TASK-0734]]", "[[TASK-0735]]", "[[TASK-0736]]", "[[TASK-0737]]", "[[TASK-0738]]", "[[TASK-0739]]", "[[TASK-0740]]", "[[TASK-0741]]", "[[TASK-0742]]", "[[TASK-0743]]", "[[TASK-0744]]", "[[TASK-0745]]", "[[TASK-0746]]", "[[TASK-0747]]", "[[TASK-0748]]", "[[TASK-0749]]", "[[TASK-0750]]", "[[TASK-0751]]", "[[TASK-0808]]", "[[TASK-0809]]", "[[TASK-0810]]", "[[TASK-0811]]", "[[TASK-0812]]", "[[TASK-0813]]", "[[TASK-0814]]", "[[TASK-0815]]", "[[TASK-0847]]", "[[TASK-0848]]"]
 issues: ["[[ISS-0328]]"]
 design: ["[[DES-0017-Every-Page-Shows-What-Each-Worker-Is-Doing]]"]
 related:
@@ -76,6 +77,8 @@ Three features, one per option in the design, in the order the design recommends
 - [[FEAT-0165-Needs-You-Says-Which-Phase-A-Decision-Is-For|FEAT-0165]]: what waits on Edwin sits under its phase, and a planned phase's items do not count. Moved here from [[PHASE-016-The-Overview-Answers-Questions|PHASE-016]] on 2026-10-26.
 - [[FEAT-0168-The-Overview-Shows-The-Phases-On-The-Left-And-The-Workers-In-The-Centre|FEAT-0168]]: the overview lists the phases on the left and shows the workers in the centre. Replaces the cancelled FEAT-0164.
 - [[FEAT-0169-Each-Project-Card-Carries-Its-Own-CI-And-Workers|FEAT-0169]]: the project cards, the top bar and the footer.
+
+Added 2026-12-29, after that build: [[FEAT-0189-The-Cockpit-Shows-When-Each-Project-Will-Need-You-Again|FEAT-0189]] shows on the worker card and the project card when each project's agent will need Edwin again.
 
 ### DES-0017's build order
 

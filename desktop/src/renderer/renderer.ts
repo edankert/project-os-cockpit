@@ -16425,6 +16425,9 @@ function attachSidecarEventStream(baseUrl: string): void {
     } catch { /* malformed — ignore */ }
   });
   // Hook-fed activity feed (FEAT-0019/0020): live strip + nav trail.
+  // An estimate file changed (TASK-0847). The end of a turn finishes one with
+  // no hook event, so this is what takes its time off the cards.
+  es.addEventListener('cockpit:estimate', () => { scheduleAgentSnapshotRefresh(); });
   es.addEventListener('cockpit:agent-activity', (e) => {
     try {
       handleAgentActivity(JSON.parse((e as MessageEvent).data) as AgentActivity);
@@ -16824,7 +16827,7 @@ function drawWorkerCards(): void {
   // only when what it shows changes.
   if (activeId) {
     const h = cardHealth(activeId);
-    const key = `${h.workers.map((w) => `${w.name}:${w.brief}`).join(',')}|${h.cost}|${h.seen}`;
+    const key = `${h.workers.map((w) => `${w.name}:${w.brief}`).join(',')}|${h.cost}|${h.seen}|${projectBackKey(h)}`;
     if (key !== activeCardKey) { activeCardKey = key; paintAttention(attentionEntries()); }
   }
   const dotsKey = phaseDotsKey(phaseListWorkers);
@@ -17123,7 +17126,14 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
   notes.className = 'wk-card-notes';
   for (const row of card.notes) notes.appendChild(buildWorkerNoteRow(row));
 
-  el.append(head, doing, check, share, todo, notes);
+  // Under line 2 on main's card: when you are needed again (TASK-0848).
+  const back = document.createElement('div');
+  back.className = 'wk-card-back';
+  back.textContent = card.back?.line ?? '';
+  back.title = card.back?.title ?? '';
+  back.hidden = !card.back;
+
+  el.append(head, doing, back, check, share, todo, notes);
   if (selectable) {
     el.classList.add('is-selectable');
     el.tabIndex = 0;
@@ -18274,6 +18284,15 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
       words.className = 'ws-card-worker-text';
       words.textContent = `${w.name} ${w.brief}`;
       el.append(d, words);
+      // "back ~14:40" beside main's activity, on its line, so the card keeps
+      // its size (TASK-0848).
+      if (w.main && h.back) {
+        const back = document.createElement('span');
+        back.className = 'ws-card-back';
+        back.textContent = h.back.brief;
+        back.title = h.back.title;
+        el.appendChild(back);
+      }
       cardPart(el, entry.workspaceId, `${w.title}\n${w.main ? 'Opens the terminal.' : 'Shows its note in the right pane.'}`, () => {
         if (w.main) {
           workerPick = null;
@@ -21085,6 +21104,17 @@ window.setInterval(updateLiveDurations, 30_000);
 // read `cold`, the tick saw no change, and the dot stayed amber forever.
 // Reading the DOM makes the tick self-healing — it cannot disagree with
 // the screen about what is on the screen.
+/** A card says "later than expected" once the latest time has passed, which
+ *  no event announces (TASK-0848). The open project's cards are also redrawn
+ *  by the worker clock; every other project's card needs this. */
+let estimatesDrawn = '';
+function tickEstimates(): void {
+  const key = workspaces.map((w) => projectBackKey(cardHealth(w.id))).join(';');
+  if (key === estimatesDrawn) return;
+  estimatesDrawn = key;
+  paintAttention(attentionEntries());
+}
+
 function tickTemperatures(): void {
   const now = Date.now();
   let listStale = false;
@@ -21116,6 +21146,7 @@ function tickTemperatures(): void {
 }
 
 window.setInterval(tickTemperatures, 30_000);
+window.setInterval(tickEstimates, 30_000);
 
 
 // ----------------------------------------------------------------------

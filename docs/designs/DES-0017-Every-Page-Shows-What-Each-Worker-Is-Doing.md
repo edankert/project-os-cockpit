@@ -8,7 +8,7 @@ status: accepted
 phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
 owner: user:edwin
 created: 2026-10-26
-updated: 2026-10-27
+updated: 2026-12-29
 source:
   - "Edwin 2026-10-26, opening the redesign: 'Not happy with the updates, I don't get the right information anymore, things need to be simpler as discussed there is too much information on the screen (text is not neccesarily the right way to present things). but I need to have more information about what is happening now, I mean really around what notes the agents are working on. I want to redesign this.'"
   - "Four rounds of mock-ups on a design canvas the same day, with Edwin's comments on each board: https://claude.ai/artifact/MeAaVioiCc7bWvhrp5TyMD (private to Edwin). Round 4 is the accepted one; rounds 1 to 3 stay on the canvas as history."
@@ -139,6 +139,8 @@ The projects panel sits at the bottom of the left pane on every page.
 - **Line 3:** today's since-line, for example "since you looked, 2 h: 3 tasks done · 1 needs you".
 - **Line 4, the health line:** CI, the live test run, files not committed, commits not pushed, and "restart to update" when the project's sidecar is older than the cockpit.
 
+**When you are needed again** (amended 2026-12-29, FEAT-0189). Main's line ends in "back ~14:40" while its session has an open estimate, with the range's reason on hover, and reads "later than expected" once the latest time has passed. It sits on that line, so the card keeps its size.
+
 A failed CI run gives the card a red left edge. The open project's card has a blue outline. Clicking a card opens that project at the right place, as today. Under the cards, "4 finished today · sessions ›" stays as it is.
 
 ### The centre, on the overview
@@ -190,6 +192,8 @@ Below the context, one card per worker, the same card on every page (plate 3).
    *(Amended 2026-10-27. Line 3 first showed the worker's to-do list from Claude Code's task tools. Edwin, 2026-10-27: "We don't want the claude todo list but can we create a to-do list ourselves either inferring it from the tasks in the feature and features in the phase or create a separate one?", then "yes, go ahead with A and the three steps". In Claude Code 2.1.311 those tools are off on current models, and turning them on costs context and keeps a plan outside the notes; FEAT-0167, open question 3.)*
 4. **Line 4:** the two or three notes it touched last, one row each. A row has an icon for read, edited or created, then the note's ID and title, and how long ago. Clicking a row opens the note.
 
+**Main's card has one more line, under line 2, when the agent has said when you are needed again** *(amended 2026-12-29, FEAT-0189)*: "Back ~14:40 (14:25–15:10)", in local time. Hovering shows what may need you sooner and when the time was last revised. Past the latest time it reads "Later than expected, was ~14:40". When the turn is over and the estimate is still open, line 2 reads "Working in the background" in place of "Waiting for you". It shows nothing while a permission prompt is held, while the session needs your input, when the session is not live, or once the estimate is finished. An agent's card has no such line.
+
 The workers are main first, then the agents in the order they started.
 
 - **A finished agent fades.** Its card stays until your next prompt.
@@ -229,6 +233,7 @@ The footer shows the sidecar's state and the page's route on the left. On the ri
 - 2026-10-26 — Written from round 4 of the design canvas after Edwin accepted it. The rounds before it are on the canvas.
 - 2026-10-27 — "The squares" reuses the overview's squares (DES-0004) in place of a second colour code, at Edwin's request.
 - 2026-10-27 — Line 3 and the "Now, in detail" checklist show the tasks of the worker's feature, read from the notes, in place of Claude Code's to-do list (Edwin chose option A). A square now has one meaning: a note's status.
+- 2026-12-29 — Main's worker card and the project card say when you are needed again (FEAT-0189, Edwin's request of that day).
 
 ## Review
 

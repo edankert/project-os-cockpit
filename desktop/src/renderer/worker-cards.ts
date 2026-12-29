@@ -81,6 +81,8 @@ interface WkSession {
   agents?: WkAgent[];
   agents_done?: WkAgent[];
   on?: WkOn | null; squares?: WkSquare[];
+  /** Null with no estimate, and absent from a sidecar older than TASK-0847. */
+  estimate?: WkEstimate | null;
   /** Absent from a sidecar older than the split, and before the first turn. */
   share?: WkShare | null;
 }
@@ -94,6 +96,15 @@ interface WkShare {
   main: { cost_usd: number; by_model: WkShareModel[] };
   agents: { count: number; cost_usd: number; by_model: WkShareModel[] };
 }
+/** When the agent says you are needed again, as the sidecar serves it from
+ *  the session's estimate file (TASK-0847). Times are UTC. */
+interface WkEstimate {
+  back: string; earliest: string; latest: string; updated: string;
+  may_need?: string | null; finished?: string | null; item?: string | null;
+}
+/** The estimate as a card says it: main's line, a project card's few words,
+ *  and the hover. */
+interface WkBack { line: string; brief: string; title: string }
 /** A permission prompt held for a worker (FEAT-0159). No `agent_id` is main's. */
 interface WkHeld { session_id?: string; agent_id?: string; tool: string }
 
@@ -133,6 +144,8 @@ interface WkCard {
    *  `running a command`, `waiting for you` (TASK-0737). */
   brief: string;
   held: boolean;
+  /** Main's card only: when you are needed again, or null (TASK-0848). */
+  back: WkBack | null;
   /** Line 3: the tasks of the feature the worker is on, in order; empty
    *  when the worker is on no note (TASK-0705). */
   squares: WkSquare[];
@@ -269,6 +282,8 @@ function doingLine(
   opts: {
     held: WkHeld | null; done: boolean; ended?: string; running?: WkCall | null;
     state?: string | null; main: boolean; description?: string;
+    /** An estimate is open, so a turn that is over left work running. */
+    back?: boolean;
   },
   nowMs: number,
 ): { text: string; title: string; brief: string; held: boolean } {
@@ -289,6 +304,12 @@ function doingLine(
     return { text, title: `${opts.running.tool}: ${opts.running.words}`, brief, held: false };
   }
   if (opts.main) {
+    // The turn is over and its estimate is still open: a helper or a command
+    // runs on, so the card must not say it waits for you above the time
+    // (TASK-0848).
+    if (opts.back && (opts.state === 'idle' || opts.state === 'waiting')) {
+      return { text: 'Working in the background', title: 'The turn is over, and a helper or a command still runs. You can type a prompt now.', brief: 'working in the background', held: false };
+    }
     if (opts.state === 'idle') return { text: 'Waiting for your next prompt', title: 'The turn is over.', brief: 'ready for a prompt', held: false };
     if (opts.state === 'needs-input' || opts.state === 'waiting') {
       return { text: 'Waiting for you', title: 'The session asked you something in the terminal.', brief: 'waiting for you', held: false };
@@ -297,6 +318,35 @@ function doingLine(
   }
   const asked = opts.description || '';
   return { text: asked || 'Thinking', title: asked ? `Asked: ${asked}` : 'Between calls.', brief: 'thinking', held: false };
+}
+
+/** `14:40`, on this computer's clock. */
+function wkClock(ms: number): string {
+  const at = new Date(ms);
+  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+}
+
+/** When you are needed again, or null when no time shows: the table in
+ *  FEAT-0189, "When a time shows", for both cards. `held` is this session's
+ *  open permission prompts. A `waiting` session keeps its time: the turn is
+ *  over and helpers still work, or the agent would have finished the
+ *  estimate. */
+function returnNotice(session: WkSession, held: WkHeld[], nowMs: number): WkBack | null {
+  if (held.length || session.state === 'needs-input') return null;
+  const e = session.estimate;
+  if (!e || e.finished) return null;
+  const [back, earliest, latest, updated] = [e.back, e.earliest, e.latest, e.updated].map((t) => Date.parse(t));
+  if (![back, earliest, latest, updated].every(Number.isFinite)) return null;
+  const late = nowMs > latest;
+  const range = `${wkClock(earliest)}–${wkClock(latest)}`;
+  const title = [
+    late ? `Expected between ${wkClock(earliest)} and ${wkClock(latest)}.` : '',
+    e.may_need ? `May need you sooner: ${e.may_need}` : '',
+    `Last revised ${wkClock(updated)}.`,
+  ].filter(Boolean).join('\n');
+  return late
+    ? { line: `Later than expected, was ~${wkClock(back)}`, brief: 'later than expected', title }
+    : { line: `Back ~${wkClock(back)} (${range})`, brief: `back ~${wkClock(back)}`, title };
 }
 
 /** The agents that stopped, newest first. The sidecar serves each one until
@@ -446,7 +496,7 @@ function agentCard(a: WkAgent, colour: string, done: boolean, held: WkHeld | nul
     cost: m ? `~$${m.cost_usd.toFixed(2)}` : '',
     costTitle: "This agent's cost so far, estimated from its transcript's token counts and a price table that drifts.",
     cache: m?.cache ?? null,
-    share: '', shareTitle: '',
+    share: '', shareTitle: '', back: null,
     doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: a.squares ?? [], on: a.on?.id ?? '', phase: a.on?.phase ?? '',
     onType: a.on?.type ?? '', onTitle: a.on?.title ?? '', onRel: a.on?.rel ?? null,
@@ -478,7 +528,8 @@ function workerCards(
   const cost = session.cost ?? null;
   const pct = typeof cost?.used_percentage === 'number' ? Math.round(cost.used_percentage) : null;
   const model = modelName(session.model);
-  const doing = doingLine({ held: heldFor(null), done: false, running: session.running, state: session.state, main: true }, nowMs);
+  const back = returnNotice(session, mine, nowMs);
+  const doing = doingLine({ held: heldFor(null), done: false, running: session.running, state: session.state, main: true, back: !!back }, nowMs);
   const split = workerShareLine(session.share);
   const main: WkCard = {
     key: 'main', name: 'main', colour: 'main', main: true, done: false,
@@ -491,6 +542,7 @@ function workerCards(
     costTitle: "The session's cost so far, as Claude Code's statusline reports it.",
     cache,
     share: split?.text ?? '', shareTitle: split?.title ?? '',
+    back,
     doing: doing.text, doingTitle: doing.title, brief: doing.brief, held: doing.held,
     squares: session.squares ?? [], on: session.on?.id ?? '', phase: session.on?.phase ?? '',
     onType: session.on?.type ?? '', onTitle: session.on?.title ?? '', onRel: session.on?.rel ?? null,

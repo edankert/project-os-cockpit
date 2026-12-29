@@ -3609,6 +3609,9 @@ a.ov-phase-title:hover {
 }
 .ws-card-worker { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .ws-card-worker-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* "back ~14:40" at the end of main's line: the activity is cut, never this
+   (TASK-0848). */
+.ws-card-back { margin-left: auto; flex: none; font-size: 11px; white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .ws-card-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--wc, var(--text-faint)); }
 .ws-card-cost {
   margin-left: auto;
@@ -6815,6 +6818,8 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 .wk-card-check[hidden] { display: none; }
 .wk-card-share { font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .wk-card-share[hidden] { display: none; }
+.wk-card-back { font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; }
+.wk-card-back[hidden] { display: none; }
 .nd-check { margin: 2px 0 4px; }
 
 /* ---- The bar above the terminal (FEAT-0172, DES-0018 round 3) ----

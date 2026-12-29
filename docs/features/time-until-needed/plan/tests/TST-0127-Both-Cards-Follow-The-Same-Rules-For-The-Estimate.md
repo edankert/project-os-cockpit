@@ -1,0 +1,45 @@
+---
+type: "[[test]]"
+id: TST-0127
+aliases: ["TST-0127"]
+title: "Both cards follow the same rules for the estimate"
+status: active
+owner: user:edwin
+created: 2026-12-29
+updated: 2026-12-29
+source: ["[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]"]
+phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+scope: feature
+level: unit
+entrypoint: "cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs"
+command: "cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs"
+last_verified: ""
+covers: ["[[FEAT-0189-The-Cockpit-Shows-When-Each-Project-Will-Need-You-Again]]"]
+issues: []
+tasks: ["[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]"]
+artifacts: []
+adequacy: ""
+mutation_score: ""
+reviewed_by: ""
+review_date: ""
+review_verdict: ""
+related: []
+---
+
+# Both cards follow the same rules for the estimate
+
+## Purpose
+
+This test proves when a time shows on the worker card and the project card, what it says, when the cards redraw, and that a new time moves no project and brings back no dismissed card. The cases are in `desktop/tests/return-estimate.test.mjs`; the command builds the desktop first and also runs the two suites whose cards changed.
+
+## Procedure
+
+- Run `cd desktop && npm run build && node --test tests/return-estimate.test.mjs tests/worker-cards.test.mjs tests/project-health.test.mjs` from the repo root.
+
+## Expected results
+
+- Every case passes. The whole desktop suite had 562 passed and 0 failed on 2026-12-29.
+
+## Adequacy (who verifies this test?)
+
+- The implementer removed each hiding, redraw, ordering and dismissal rule one at a time in a copy on 2026-12-29, and a test failed each time.

@@ -134,7 +134,7 @@ test('line 4 names the three notes touched last', () => {
     [['FEAT-0163', 'wrote'], ['TASK-0701', 'wrote'], ['CHG-20261026-A-Note', 'created']]);
   assert.match(main.notes[0].tip, /written 1×/);
   const card = fnBody('buildWorkerCard');
-  assert.match(card, /el\.append\(head, doing, check, share, todo, notes\)/);
+  assert.match(card, /el\.append\(head, doing, back, check, share, todo, notes\)/);
   const row = fnBody('buildWorkerNoteRow');
   assert.match(row, /navigateTo\(rel\)/, 'a row opens its note');
   assert.match(row, /relTime\(row\.last\)/, 'and says how long ago');
@@ -516,7 +516,7 @@ test("main's card splits the session's cost between main and its sub-agents", ()
   // The card draws it under line 2, the amounts on hover, hidden when empty.
   const card = fnBody('buildWorkerCard');
   assert.match(card, /share\.className = 'wk-card-share';\s*share\.textContent = card\.share;\s*share\.title = card\.shareTitle;\s*share\.hidden = !card\.share;/);
-  assert.match(card, /el\.append\(head, doing, check, share, todo, notes\);/);
+  assert.match(card, /el\.append\(head, doing, back, check, share, todo, notes\);/);
   assert.match(css, /\.wk-card-share\[hidden\] \{ display: none; \}/);
 });
 

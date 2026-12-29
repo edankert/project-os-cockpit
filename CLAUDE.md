@@ -33,6 +33,7 @@ These files contain detailed rules. Read them when performing the related operat
 - Hook contracts: tools/instructions/HOOKS.md
 - Cockpit driving (LLM in any terminal): tools/instructions/COCKPIT.md
 - Test runs and CI results you can watch: tools/instructions/TEST-RUNS.md
+- When the person is needed again (estimates): tools/instructions/ESTIMATES.md
 
 ## Skill playbooks (read before performing these operations)
 

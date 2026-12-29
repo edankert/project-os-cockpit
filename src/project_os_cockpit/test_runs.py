@@ -569,11 +569,13 @@ def payload(project_root: Path, **kwargs: Any) -> dict[str, Any]:
 
 
 class _LatestHandler(FileSystemEventHandler):
-    """One folder's ``latest.json``: created, replaced, changed or removed."""
+    """One folder's wanted files: created, replaced, changed or removed."""
 
-    def __init__(self, what: str, on_change: Callable[[str], None]) -> None:
+    def __init__(self, what: str, on_change: Callable[[str], None],
+                 wants: Callable[[str], bool]) -> None:
         self._what = what
         self._on_change = on_change
+        self._wants = wants
 
     def on_any_event(self, event: FileSystemEvent) -> None:
         if event.is_directory:
@@ -581,7 +583,7 @@ class _LatestHandler(FileSystemEventHandler):
         # The writers replace the file by renaming a temporary file over it,
         # so the name is often only on the move's destination.
         for raw in (event.src_path, getattr(event, "dest_path", None)):
-            if raw and Path(str(raw)).name == "latest.json":
+            if raw and self._wants(Path(str(raw)).name):
                 self._on_change(self._what)
                 return
 
@@ -605,6 +607,14 @@ class TestRunWatcher:
     """
 
     __test__ = False   # a class named Test* is not a pytest case
+
+    #: What a change publishes, and the file names it listens for. The
+    #: estimate watcher (`estimates.py`) changes both.
+    event = SSE_EVENT
+    thread_name = "cockpit-test-run"
+
+    def wants(self, name: str) -> bool:
+        return name == "latest.json"
 
     def __init__(
         self,
@@ -641,11 +651,12 @@ class TestRunWatcher:
         self._stop.clear()
         self.arm(announce=False)
         thread = threading.Thread(
-            target=self._rearm_loop, name="cockpit-test-run-rearm", daemon=True,
+            target=self._rearm_loop, name=f"{self.thread_name}-rearm", daemon=True,
         )
         thread.start()
         self._thread = thread
-        log.info("test runs: watching %s/.project-os/{runs,ci}", self.project_root)
+        log.info("%s: watching %s under %s/.project-os", self.thread_name,
+                 ", ".join(self._folders()), self.project_root)
 
     def stop(self) -> None:
         self._stop.set()
@@ -685,12 +696,12 @@ class TestRunWatcher:
             if watch is None and folder.is_dir():
                 try:
                     self._watches[what] = observer.schedule(
-                        _LatestHandler(what, self.changed), str(folder), recursive=False,
+                        _LatestHandler(what, self.changed, self.wants), str(folder), recursive=False,
                     )
                 except OSError:
                     log.exception("test runs: could not watch %s", folder)
                     continue
-                if announce and (folder / "latest.json").exists():
+                if announce and any(self.wants(p.name) for p in folder.iterdir()):
                     self.changed(what)
 
     def _rearm_loop(self) -> None:
@@ -723,4 +734,4 @@ class TestRunWatcher:
             self._pending.clear()
             self._timer = None
         if what:
-            self._bus.publish(ControlEvent(SSE_EVENT, {"what": what}))
+            self._bus.publish(ControlEvent(self.event, {"what": what}))

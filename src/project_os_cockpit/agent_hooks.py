@@ -44,6 +44,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
+from . import estimates
 from . import session_cache
 from .events import relative_to_ci
 
@@ -1772,7 +1773,12 @@ class AgentSessionTracker:
                 cache = session_cache.live_state(shown.get("transcript_path"))
                 if cache is not None:
                     out["cache"] = cache.as_dict()
-            return out
+        # When the live session says you are needed again (TASK-0847), read
+        # from its file each time, so a revision shows on the next read.
+        if out["session"] is not None:
+            out["session"]["estimate"] = estimates.read_estimate(
+                self._docs_root.parent, out["session"]["session_id"])
+        return out
 
     def cache_report(self) -> dict[str, Any]:
         """Retrospective prompt-cache accounting for this workspace

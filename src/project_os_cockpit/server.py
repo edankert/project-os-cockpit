@@ -67,6 +67,7 @@ from .review import ReviewStore
 from .terminal import TERMINAL_BASE_PATH, TerminalProcess
 from . import model_pin
 from . import project_row
+from . import estimates
 from . import test_runs
 from .validation import ValidationRunner
 from .watcher import Watcher
@@ -539,6 +540,11 @@ class DocsServer:
         self.test_runs: test_runs.TestRunWatcher = test_runs.TestRunWatcher(
             self.docs_root.parent, self.bus,
         )
+        # The sessions' estimates of when you are needed (TASK-0847); it
+        # publishes ``cockpit:estimate`` and starts in `run`.
+        self.estimate_watcher: estimates.EstimateWatcher = estimates.EstimateWatcher(
+            self.docs_root.parent, self.bus,
+        )
         # Status-diff layer (FEAT-0036 / TASK-0162): note saves become
         # cockpit:status-change events feeding the live-work views.
         # Seeded from the current index so the first scan is silent.
@@ -592,6 +598,7 @@ class DocsServer:
         # owns its own non-recursive observer for it (TASK-0111).
         self.validation.start()
         self.test_runs.start()
+        self.estimate_watcher.start()
         # Background decay thread for agent-state (FEAT-0013 / TASK-0077).
         # Wakes once a minute, asks the state for any aged-out
         # busy/waiting it should now consider idle, and publishes the
@@ -648,6 +655,7 @@ class DocsServer:
             lapse_thread.join(timeout=2)
             self.validation.stop()
             self.test_runs.stop()
+            self.estimate_watcher.stop()
             self.watcher.stop()
 
     def _agent_state_decay_loop(self) -> None:

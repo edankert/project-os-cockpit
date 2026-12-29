@@ -52,6 +52,9 @@ interface ProjectHealth {
   workers: PhWorker[];
   /** "$47.25", the workers' total; '' when no cost is known. */
   cost: string;
+  /** When you are needed again, beside main's activity; null for none, and
+   *  for a session kept from the last reading (TASK-0848). */
+  back: WkBack | null;
   /** The session a click on the cost opens; '' with none. */
   sessionId: string;
   /** "seen 25 min ago" for a session kept from the last reading, with no
@@ -190,6 +193,7 @@ function projectHealth(
       brief: c.brief, title: `${c.name}: ${c.doingTitle}`, note: c.note,
     })),
     cost,
+    back: facts?.live ? working.find((c) => c.main)?.back ?? null : null,
     sessionId: session?.session_id ?? '',
     seen,
     heldBy: heldCard?.name ?? '',
@@ -202,6 +206,14 @@ function projectHealth(
  *  else has given it one: a worker at work, or a failed CI run. */
 function projectEarnsCard(h: ProjectHealth): boolean {
   return h.workers.length > 0 || h.ciFailed;
+}
+
+/** What a card draws of the estimate, for the renderer to tell when a redraw
+ *  is due: a new reading, or the clock passing the latest time. Kept out of
+ *  `projectHealthKey` and `projectChangeKey`: a new time neither brings a
+ *  dismissed card back nor moves a project (TASK-0848). */
+function projectBackKey(h: ProjectHealth): string {
+  return h.back ? `${h.back.brief}|${h.back.title}` : '';
 }
 
 /** What a dismiss remembers about the card's workers and health (TASK-0420's

@@ -1,5 +1,5 @@
 version: 1
-updated: "2026-10-14T19:00Z"
+updated: "2026-12-29T12:47Z"
 
 template:
   replace_me: false
@@ -71,7 +71,7 @@ counters:
   CHG:
     last_date: 20260916
     # Rename CHG dated 20260507 inserted post-hoc; does not advance last_date.
-  FEAT: 187
+  FEAT: 189
   ISS: 333
   PHASE: 48
   REQ: 72
@@ -140,8 +140,9 @@ focus:
   # TASK-0630 is also adding build identity and an optional PNG attachment at authored evidence prompts. The existing note attachment endpoint stores the PNG under the affected check.
   # 2026-10-14, late: focus moves to FEAT-0157 (Edwin: "Can we first implement the rest of the features in this phase and then test!"). FEAT-0159 stays doing, waiting on TST-0096 step 9 and its review. FEAT-0157 waits on project-os-dev FEAT-0041 TASK-0198 for its line segment; TASK-0671, TASK-0672 and TASK-0675 can be built before that.
   # 2026-10-24: Edwin does not want the project facts on the line above the Claude prompt; he wants them in the agent strip above the cockpit's terminal, made taller to show a test run in progress and CI. FEAT-0162 plans the move; Edwin answered question 1 ('hide the whole line in cockpit terminals'); the tasks wait on questions 2 and 3 (FEAT-0162, Open questions). FEAT-0157 is narrowed by it.
-  feature: "FEAT-0187"
-  phase: "PHASE-046"
+  # 2026-12-29: Edwin asked to see on the worker card and the project card when each project's agent will need him again. FEAT-0189 is in PHASE-045: TASK-0847 and TASK-0848 are done. It waits on his TST-0125 and the independent review. It depends on project-os-dev FEAT-0045.
+  feature: "FEAT-0189"
+  phase: "PHASE-045"
   issue: ""
   # 2026-10-29: Edwin set the goal "implement and test" PHASE-047 (DES-0018) fully. Focus moves to FEAT-0170 / TASK-0753; FEAT-0167 stays doing.
   # 2026-10-29, later: FEAT-0170 is built and FEAT-0171 waits on its TST-0107 walk. Focus moves to FEAT-0172 / TASK-0756: the bar's card store and the bar itself were written before they had a task. TASK-0756 to TASK-0759 record what is built (doing); TASK-0760 to TASK-0762 are what remains. FEAT-0173 to FEAT-0178 are broken into TASK-0763 to TASK-0783 (backlog).
@@ -150,6 +151,14 @@ focus:
 items:
   # Pruned by retention policy (ADR-0018); the notes remain the archive.
   features:
+    FEAT-0189:
+      file: "docs/features/time-until-needed/FEAT-0189-The-Cockpit-Shows-When-Each-Project-Will-Need-You-Again.md"
+      title: "The worker card and the project card show when each project's agent will need you again"
+      status: doing
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      tasks: [TASK-0847, TASK-0848]
+      note: "PLANNED 2026-12-29 on Edwin's request ('file it and build the first version'). Depends on project-os-dev FEAT-0045, which defines the file the sidecar reads. Acceptance check TST-0125."
     FEAT-0187:
       file: "docs/features/main-model-switch/FEAT-0187-One-Cockpit-Setting-Chooses-Whether-Fable-Or-Opus-Is-The-Model-Edwin-Talks-To.md"
       title: "One cockpit setting chooses whether Fable or Opus is the model Edwin talks to"
@@ -1195,6 +1204,16 @@ items:
       file: "docs/features/cockpit-mcp/FEAT-0029-Cockpit-MCP-Server.md"
 
   tasks:
+    TASK-0847:
+      file: docs/features/time-until-needed/plan/tasks/TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate.md
+      status: done
+      parent: FEAT-0189
+      phase: "[[PHASE-045]]"
+    TASK-0848:
+      file: docs/features/time-until-needed/plan/tasks/TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again.md
+      status: done
+      parent: FEAT-0189
+      phase: "[[PHASE-045]]"
     TASK-0845:
       file: docs/features/checks-in-the-bar/plan/tasks/TASK-0845-The-Steps-A-Person-Runs-Are-Counted-Once-From-Command-And-Hand-Steps.md
       status: done
@@ -1270,16 +1289,6 @@ items:
       status: doing
       parent: FEAT-0184
       phase: "[[PHASE-047]]"
-    TASK-0818:
-      file: docs/features/question-notes/plan/tasks/TASK-0818-A-Whole-Card-Note-Reaches-The-Agent-And-A-Long-Option-Ends-With-An-Ellipsis.md
-      status: done
-      parent: FEAT-0184
-      phase: "[[PHASE-047]]"
-    TASK-0819:
-      file: docs/features/question-notes/plan/tasks/TASK-0819-A-Questions-Name-And-Each-Options-Label-And-Description-Reach-The-Bar-Apart.md
-      status: done
-      parent: FEAT-0184
-      phase: "[[PHASE-047]]"
     TASK-0820:
       file: docs/features/question-notes/plan/tasks/TASK-0820-A-Question-Card-Shows-A-Question-List-The-Current-Question-And-What-The-Agent-Receives.md
       status: doing
@@ -1304,16 +1313,6 @@ items:
       file: docs/features/agent-asks/plan/tasks/TASK-0816-An-Agent-Withdraws-An-Out-Of-Date-Question-And-Declining-A-Guessed-Note-Writes-Nothing.md
       status: done
       parent: FEAT-0173
-      phase: "[[PHASE-047]]"
-    TASK-0812:
-      file: docs/features/overview-workers/plan/tasks/TASK-0812-An-Issue-That-Waits-On-You-Carries-The-Attention-Dot-On-Its-Square.md
-      status: done
-      parent: FEAT-0168
-      phase: "[[PHASE-045]]"
-    TASK-0803:
-      file: docs/features/the-bar/plan/tasks/TASK-0803-Cmd-J-Reaches-The-Bar-From-Inside-A-Framed-Page.md
-      status: done
-      parent: FEAT-0172
       phase: "[[PHASE-047]]"
     TASK-0753:
       file: docs/features/shell-signed-answers/plan/tasks/TASK-0753-A-Framed-Page-Cannot-Make-A-Write.md
@@ -3656,8 +3655,8 @@ items:
       status: active
       owner: user:edwin
       goal: "A person opening a project sees what needs them, what is in flight and how far the work has travelled on one screen of a few kilobytes, and reaches the design, build, verification and issue flows one layer at a time, with the record behind a fold. Opened as a place to refine that idea, not as a commitment to build it."
-      features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169"]
-      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750", "TASK-0751", "TASK-0808", "TASK-0809", "TASK-0810", "TASK-0811", "TASK-0812", "TASK-0813", "TASK-0814", "TASK-0815"]
+      features: ["FEAT-0152", "FEAT-0153", "FEAT-0154", "FEAT-0160", "FEAT-0165", "FEAT-0166", "FEAT-0167", "FEAT-0168", "FEAT-0169", "FEAT-0189"]
+      tasks: ["TASK-0646", "TASK-0647", "TASK-0648", "TASK-0697", "TASK-0698", "TASK-0699", "TASK-0702", "TASK-0703", "TASK-0704", "TASK-0705", "TASK-0706", "TASK-0707", "TASK-0708", "TASK-0709", "TASK-0710", "TASK-0711", "TASK-0712", "TASK-0713", "TASK-0714", "TASK-0715", "TASK-0716", "TASK-0717", "TASK-0718", "TASK-0719", "TASK-0720", "TASK-0721", "TASK-0722", "TASK-0723", "TASK-0724", "TASK-0725", "TASK-0726", "TASK-0727", "TASK-0728", "TASK-0729", "TASK-0730", "TASK-0731", "TASK-0732", "TASK-0733", "TASK-0734", "TASK-0735", "TASK-0736", "TASK-0737", "TASK-0738", "TASK-0739", "TASK-0740", "TASK-0741", "TASK-0742", "TASK-0743", "TASK-0744", "TASK-0745", "TASK-0746", "TASK-0747", "TASK-0748", "TASK-0749", "TASK-0750", "TASK-0751", "TASK-0808", "TASK-0809", "TASK-0810", "TASK-0811", "TASK-0812", "TASK-0813", "TASK-0814", "TASK-0815", "TASK-0847", "TASK-0848"]
       note: "2026-10-26: home of DES-0017 (accepted), built by FEAT-0166 to FEAT-0169 and FEAT-0165 in that design's order, TASK-0702 first. DES-0017 decides none of D1 to D16. ---- ACTIVE since 2026-10-13 for FEAT-0160 only, by the route the phase note calls trying one option without committing to the model: Edwin asked for a draft window beside the present one. No design is accepted and D1 to D16 stay open; FEAT-0152/0153/0154 stay backlog. ---- OPENED 2026-09-17 as PLANNED, deliberately not active. Edwin: 'Document this fully as a new phase. (I am not fully convinced, so document it in such a way that we can refine over time)'. Home of DES-0015 (proposed, unaccepted). The note carries the five open decisions D1-D5 as a table with Edwin's stance, a refinement log, a 'How to refine this' section, and exit criteria written so the phase can close on a refusal: a verdict on the design, each decision recorded (D2 as an ADR because it narrows ADR-0028), budgets measured fleet-wide, each option built-and-walked OR declined with the reason, the ten-second test as an acceptance check, no new state or write path. Becomes active only when Edwin accepts the design and picks one feature. Order recommended C (FEAT-0152) -> A (FEAT-0153) -> B (FEAT-0154); B may belong to Deck. Nothing built. Focus stays on TASK-0631 (another session's)."
     PHASE-044:
       file: "docs/phases/PHASE-044-The-Walk-Page-Reads-As-A-Script.md"
@@ -3999,6 +3998,33 @@ items:
       file: "docs/risks/RISK-0004-Hook-Injection-Surface.md"
       mitigation_tasks: ["TASK-0633", "TASK-0634", "TASK-0635", "TASK-0636", "TASK-0637"]
   tests:
+    TST-0126:
+      file: "docs/features/time-until-needed/plan/tests/TST-0126-The-Sidecar-Serves-Only-An-Estimate-It-Can-Trust.md"
+      title: "The sidecar serves only an estimate it can trust"
+      status: active
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      scope: feature
+      level: unit
+      features: [FEAT-0189]
+    TST-0127:
+      file: "docs/features/time-until-needed/plan/tests/TST-0127-Both-Cards-Follow-The-Same-Rules-For-The-Estimate.md"
+      title: "Both cards follow the same rules for the estimate"
+      status: active
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      scope: feature
+      level: unit
+      features: [FEAT-0189]
+    TST-0125:
+      file: "docs/tests/acceptance/TST-0125-Both-Cards-Show-When-You-Are-Needed-Again.md"
+      title: "The worker card and the project card both show when you are needed again"
+      status: active
+      owner: user:edwin
+      phase: "[[PHASE-045-The-Cockpit-In-Layers]]"
+      scope: feature
+      level: acceptance
+      features: [FEAT-0189]
     TST-0123:
       file: "docs/tests/acceptance/TST-0123-Switching-To-Opus-Puts-The-Implementer-On-Sonnet-And-Switching-Back-Puts-It-On-Opus.md"
       title: "Switching the cockpit to Opus puts the implementer on Sonnet, and switching back to Fable puts it on Opus"
@@ -4405,6 +4431,11 @@ items:
       validates: ["TASK-0146", "ISS-0007"]
   workflows: {}
   changes:
+    CHG-20261229-Both-Cards-Show-When-You-Are-Needed-Again:
+      file: "docs/changes/CHG-20261229-Both-Cards-Show-When-You-Are-Needed-Again.md"
+      title: "The worker card and the project card show when you are needed again"
+      status: merged
+      features: ["FEAT-0189"]
     CHG-20260923-Complete-Codex-lifecycle-and-external-terminal-signals:
       file: "docs/changes/CHG-20260923-Complete-Codex-lifecycle-and-external-terminal-signals.md"
       title: "Complete Codex lifecycle and external terminal signals"
@@ -4771,11 +4802,11 @@ metrics:
     # 2026-07-17: deltas applied for FEAT-0018 close-out + FEAT-0028/0029
     # scaffolds on the pre-PHASE-007 baseline; the PHASE-007 batch recount
     # lands with that phase's own close-out.
-    features_total: 186
+    features_total: 187
     features_done: 146
-    tasks_total: 833
-    tasks_done: 786
-    tests_total: 58
+    tasks_total: 835
+    tasks_done: 788
+    tests_total: 60
     tests_passing: 0
     test_cases_total: 182
     test_cases_passing: 181
