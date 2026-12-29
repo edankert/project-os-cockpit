@@ -27,6 +27,7 @@ Primary entrypoints for this documentation system.
 - Taxonomy values: `../tools/instructions/TAXONOMY.md`
 - Traceability: `../tools/instructions/TRACEABILITY.md`
 - Syncing template updates: `../tools/instructions/SYNCING.md`
+- When the person is needed again (estimates): `../tools/instructions/ESTIMATES.md`
 
 ## This project specifically
 

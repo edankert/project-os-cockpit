@@ -238,3 +238,48 @@ old:
   TEST-ENTRYPOINT: []
   VERIFY-ACCEPTANCE: []
   VERIFY-COMMAND: []
+  CITATION:
+    - "tools/instructions/TESTING.md: SCHEMAS.md#The ride script and its results"
+  FIELD-UNDOCUMENTED:
+    - "amended_by"
+    - "asset"
+    - "commands"
+    - "date"
+    - "deferred"
+    - "exit_code"
+    - "fixes"
+    - "hand_steps"
+    - "ledgers"
+    - "mitigation_tasks"
+    - "origin"
+    - "phases"
+    - "preparing"
+    - "superseded_by"
+    - "verification_waiver"
+    - "version"
+    - "waiver_expires"
+    - "workflows"
+  FOCUS-MEMBERSHIP: []
+  INDEX-COVERAGE:
+    - "CLAUDE.md: ESTIMATES.md"
+    - "CLAUDE.md: MARKDOWN.md"
+    - "CLAUDE.md: TESTING.md"
+    - "CLAUDE.md: design-authoring"
+    - "CLAUDE.md: inbox-triage"
+    - "CLAUDE.md: phase-planning"
+    - "CLAUDE.md: project-derive"
+    - "CLAUDE.md: project-init"
+    - "CLAUDE.md: release-prep"
+    - "CLAUDE.md: release-test-prep"
+    - "CLAUDE.md: release-test-procedure"
+    - "CLAUDE.md: release-verification"
+    - "CLAUDE.md: test-authoring"
+    - "CLAUDE.md: workflow-authoring"
+    - "docs/INDEX.md: COCKPIT.md"
+    - "docs/INDEX.md: OBSIDIAN.md"
+    - "docs/INDEX.md: TEST-RUNS.md"
+    - "docs/INDEX.md: TESTING.md"
+    - "docs/INDEX.md: WRITING.md"
+    - "tools/instructions/README.md: COCKPIT.md"
+    - "tools/skills/README.md: cockpit-driving"
+  TASK-MEMBERSHIP: []
