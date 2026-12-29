@@ -7,7 +7,7 @@ status: doing
 phase: "[[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar]]"
 owner: user:edwin
 created: 2026-12-29
-updated: 2026-12-29
+updated: "2026-12-29"
 source:
   - "Edwin, 2026-12-29, in the bar on card 537c51a54737 (recorded in ADR-0048): 'Accept — option 1: Tick several options now (option 2): a question card can take more than one option, and A2UI waits until two real questions do not fit such a card'"
   - "Edwin, 2026-12-29, the remark with that answer: 'I think the reason none of the agents have asked for these type of questions is because they could not show these type of questions, if the agent has more possibilities I assume it would use them.'"
@@ -206,3 +206,15 @@ One trigger applies: the card's contract changes. The change only adds fields, a
 
 - Phase: [[PHASE-047-Everything-That-Waits-On-You-Is-Answered-In-One-Bar|PHASE-047]]
 - Plan: `plan/PLAN.md`
+
+## Decision record
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
+> 2 questions
+> → Accept:
+> 1. Which export formats do you want? → CSV, PDF
+> 2. Which one is the default? → CSV: Exports start as a table
+
+> [!note] Answered in the bar, asked by agent:claude — 2026-12-29 (user:edwin)
+> Test: which columns should an export have?
+> → Accept — options 1, 2, 3: Name, Date, Status
