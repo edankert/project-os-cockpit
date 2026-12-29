@@ -108,6 +108,22 @@ interface WkEstimate {
   /** The first expected time, to say how far it has moved; absent from a
    *  sidecar older than TASK-0851. */
   first?: string | null;
+  /** When the job began; absent from a sidecar older than TASK-0855, and null
+   *  when the file's is unusable. */
+  started?: string | null;
+}
+/** The estimate as a bar (TASK-0855), each part a fraction of its width. The
+ *  width runs from the start of the job to the latest time, or to now once
+ *  that has passed. */
+interface WkBar {
+  /** The time gone, up to the latest time. */
+  gone: number;
+  /** Where the job could finish: from the earliest to the latest time. */
+  softStart: number; softWidth: number;
+  /** The expected time. */
+  best: number;
+  /** The time past the latest one, drawn from where the soft end stops. */
+  over: number;
 }
 /** The estimate as a card says it: main's line, a project card's few words,
  *  and the hover. */
@@ -117,6 +133,8 @@ interface WkBack {
    *  what may need you sooner; null on a `Working for …` line, which has no
    *  estimate behind it (TASK-0851). */
   time: { back: number; earliest: number; latest: number; mayNeed: string } | null;
+  /** Null on a `Working for …` line, and with no usable start time. */
+  bar: WkBar | null;
 }
 /** A permission prompt held for a worker (FEAT-0159). No `agent_id` is main's. */
 interface WkHeld { session_id?: string; agent_id?: string; tool: string }
@@ -362,6 +380,28 @@ function wkAtWork(session: WkSession): boolean {
   return session.state === 'busy' || !!session.helper_running;
 }
 
+/** Where each part of the time bar sits (TASK-0855), from the same times as the
+ *  words; null with no start time to measure from. Inside the soft end the time
+ *  gone is drawn over the stripes, so what stays striped is still to come. */
+function estimateBar(
+  started: number, back: number, earliest: number, latest: number, nowMs: number,
+): WkBar | null {
+  if (![started, back, earliest, latest].every(Number.isFinite) || !(latest > started)) return null;
+  const since = (ms: number): number => Math.max(0, ms - started);
+  const now = since(nowMs);
+  const end = since(latest);
+  const width = Math.max(end, now);
+  const part = (ms: number): number => Math.min(1, ms / width);
+  const softStart = part(since(earliest));
+  return {
+    gone: part(Math.min(now, end)),
+    softStart,
+    softWidth: Math.max(0, part(end) - softStart),
+    best: part(since(back)),
+    over: part(Math.max(0, now - end)),
+  };
+}
+
 /** What both cards say about when you are needed again: the table in
  *  TASK-0851, shown when the table in FEAT-0189, "When a time shows", allows
  *  a time. Null for nothing to say. `held` is this session's open permission
@@ -404,12 +444,13 @@ function returnNotice(session: WkSession, held: WkHeld[], nowMs: number): WkBack
       mayNeed ? `May need you sooner: ${mayNeed}` : '',
       `Last revised ${clock(updated)}.`,
     ].filter(Boolean).join('\n');
-    return { line, brief, title, time: { back, earliest, latest, mayNeed } };
+    const bar = estimateBar(Date.parse(e.started ?? ''), back, earliest, latest, nowMs);
+    return { line, brief, title, time: { back, earliest, latest, mayNeed }, bar };
   }
   const worked = Math.floor((nowMs - started) / 60_000);
   if (!session.live || !wkAtWork(session) || !(worked >= 5)) return null;
   const line = `Working for ${wkMinutes(worked)}, no time given`;
-  return { line, brief: `for ${wkMinutes(worked)}`, title: `${line}\nSince ${clock(started)}.`, time: null };
+  return { line, brief: `for ${wkMinutes(worked)}`, title: `${line}\nSince ${clock(started)}.`, time: null, bar: null };
 }
 
 /** The agents that stopped, newest first. The sidecar serves each one until

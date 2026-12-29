@@ -6827,6 +6827,19 @@ textarea.ask-field { min-height: 92px; resize: vertical; }
 .wk-card-share[hidden] { display: none; }
 .wk-card-back { font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; }
 .wk-card-back[hidden] { display: none; }
+/* The estimate as a time bar (TASK-0855): the time gone in main's colour, the
+   range the job could finish in striped, the best guess as a mark, and the time
+   past the range in amber. It is moved in place, without a transition. The
+   project card's is small, with a plain tint for the range and no mark. */
+.est-bar { position: relative; display: block; flex: none; height: 6px; border-radius: 3px; overflow: hidden; background: var(--border); }
+.est-bar > i { position: absolute; top: 0; bottom: 0; }
+.est-soft { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--worker-main) 60%, transparent) 0 2px, color-mix(in srgb, var(--worker-main) 18%, transparent) 2px 5px); }
+.est-gone { background: var(--worker-main); }
+.est-over { background: var(--severity-medium); }
+.est-best { width: 2px; margin-left: -1px; background: var(--text); }
+.est-bar.is-small { width: 44px; height: 4px; border-radius: 2px; margin-left: auto; }
+.est-bar.is-small .est-soft { background: color-mix(in srgb, var(--worker-main) 38%, transparent); }
+.est-bar.is-small + .ws-card-back { margin-left: 0; }
 .nd-check { margin: 2px 0 4px; }
 
 /* ---- The bar above the terminal (FEAT-0172, DES-0018 round 3) ----

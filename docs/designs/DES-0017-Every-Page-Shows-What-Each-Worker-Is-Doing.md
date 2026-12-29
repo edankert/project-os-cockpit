@@ -141,6 +141,8 @@ The projects panel sits at the bottom of the left pane on every page.
 
 **When you are needed again** (amended 2026-12-29, FEAT-0189, TASK-0851). Main's line ends in the time left, "~25 min", while its session has an open estimate, with the full time and its range on hover. Past the expected time it reads "any moment", past the range "12 min over", and a session at work for 5 minutes or more with no estimate reads "for 12 min". It sits on that line, so the card keeps its size.
 
+**The time bar on a project card** (amended 2026-12-29, FEAT-0189, TASK-0855). A bar of 44 by 4 px sits on main's line, just before the time left. The time gone is in main's colour, the range the job could finish in is a plain lighter tint, and time past the range is amber. It has no best-guess mark, because stripes and marks are unreadable at that size. The activity text is cut first, never the bar or the time, so the card keeps its height. A project with no time from an estimate has no bar. The choice and the four others Edwin was offered are on the [progress bar options page](DES-0017-progress-bar-options.html), option 1.
+
 A failed CI run gives the card a red left edge. The open project's card has a blue outline. Clicking a card opens that project at the right place, as today. Under the cards, "4 finished today · sessions ›" stays as it is.
 
 ### The centre, on the overview
@@ -194,6 +196,17 @@ Below the context, one card per worker, the same card on every page (plate 3).
 
 **Main's card has one more line, under line 2, when there is something to say about when you are needed again** *(amended 2026-12-29, FEAT-0189, TASK-0851)*: "Needs you in ~25 min · 14:40 (14:25–15:10)", in local time, and a time on another day names the day. Past the expected time and still in the range it reads "Any moment, by 15:10"; past the range "12 min over, was 14:40", counted from the expected time. An expected time that moved 5 minutes or more since the first one adds "· moved 15 min later" or "sooner". A session at work for 5 minutes or more with no open estimate reads "Working for 12 min, no time given". Hovering shows what may need you sooner and when the time was last revised. While a helper works after the turn has ended, or the turn is over and the estimate is still open, line 2 reads "Working in the background" in place of "Waiting for you". It shows no time while a permission prompt is held, while the session needs your input, when the session is not live, or once the estimate is finished during the turn. An agent's card has no such line.
 
+**Under that line, the time bar with a soft end** *(amended 2026-12-29, FEAT-0189, TASK-0855)*: a full-width bar, 6 px high.
+
+| Part | Where it runs | How it looks |
+|---|---|---|
+| Time gone | from the start of the job to now | main's colour |
+| Soft end | from the earliest to the latest time | striped, in the same colour |
+| Best guess | at the expected time | a thin mark |
+| Over the range | from the latest time to now | amber |
+
+The full width runs from the start of the job to the latest time, and once that has passed, from the start to now. Inside the soft end the time gone covers the stripes, so what stays striped is still to come. When the agent moves its estimate later, the time gone takes a smaller share and the bar steps back. The bar shows only where a time from an estimate shows, and not at all when the file has no usable start time. It moves every 30 seconds without a transition. A screen reader is not given it, because the words beside it say the same; hovering shows the same text as the words. The design is option 1 on the [progress bar options page](DES-0017-progress-bar-options.html).
+
 **One line above the projects** *(added 2026-12-29, TASK-0852)* says how long you are free and which project needs you next: "Free for ~12 min · project-os-dev is next". While something waits it says how many wait instead, and never "Free". It takes two lines at most in the 239 px panel, and a long project name is cut before the time is. Hovering lists every project with an open estimate; clicking opens the next one. It changes no card and not the order of the projects.
 
 The workers are main first, then the agents in the order they started.
@@ -236,6 +249,7 @@ The footer shows the sidecar's state and the page's route on the left. On the ri
 - 2026-10-27 — "The squares" reuses the overview's squares (DES-0004) in place of a second colour code, at Edwin's request.
 - 2026-10-27 — Line 3 and the "Now, in detail" checklist show the tasks of the worker's feature, read from the notes, in place of Claude Code's to-do list (Edwin chose option A). A square now has one meaning: a note's status.
 - 2026-12-29 — Main's worker card and the project card say when you are needed again (FEAT-0189, Edwin's request of that day).
+- 2026-12-29 — Both cards also draw the estimate as a time bar with a soft end (TASK-0855; Edwin chose option 1 on the [progress bar options page](DES-0017-progress-bar-options.html)).
 
 ## Review
 

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five ways to draw "when am I needed?"</title>
+<style>
+:root{--bg:hsl(0 0% 11%);--panel:#1b1d1f;--raised:#232629;--border:hsl(0 0% 22%);--strong:hsl(0 0% 32%);--text:hsl(0 0% 87%);--muted:hsl(0 0% 65%);--faint:hsl(0 0% 50%);--main:#6f95f0;--amber:hsl(45 55% 60%);--done:hsl(160 28% 60%);--task:hsl(140 35% 60%);--link:hsl(212 50% 65%)}
+:root.light{--bg:hsl(0 0% 99%);--panel:hsl(0 0% 96%);--raised:#fff;--border:hsl(0 0% 86%);--strong:hsl(0 0% 76%);--text:hsl(0 0% 13%);--muted:hsl(0 0% 38%);--faint:hsl(0 0% 50%);--main:#1d4ed8;--amber:hsl(45 70% 40%);--done:hsl(160 28% 38%);--task:hsl(140 35% 38%);--link:hsl(212 48% 42%)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--panel);color:var(--text);font:14px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:26px 24px 60px}
+h1{font-size:23px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px}
+.ctl{position:sticky;top:0;z-index:5;background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:18px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--strong);border-radius:7px;padding:5px 11px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--link);box-shadow:0 0 0 1px var(--link)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+input[type=range]{flex:1;min-width:200px;accent-color:var(--link)}
+.clock{font-variant-numeric:tabular-nums;min-width:170px;color:var(--muted)}
+.opt{display:grid;grid-template-columns:250px minmax(0,1fr) 239px;gap:22px;align-items:start;padding:18px 0;border-top:1px solid var(--border)}
+.opt h2{font-size:16px;margin:0 0 4px}.opt p{margin:0;color:var(--muted);font-size:13px}
+.pick{display:inline-block;font-size:11px;font-weight:600;color:var(--done);border:1px solid var(--done);border-radius:9px;padding:0 8px;margin-bottom:5px}
+.lab{font-size:11px;color:var(--faint);margin-bottom:5px}
+.card{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px}
+.head{display:flex;align-items:center;gap:6px}.head b{font-size:12.5px}.head .m{color:var(--faint);font-size:11px}.head .c{margin-left:auto}
+.ring{width:13px;height:13px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--main);border-right-color:var(--main);flex:none}
+.doing{color:var(--muted);margin:2px 0}
+.back{font-size:11px;font-variant-numeric:tabular-nums;min-height:16px}
+.sq{display:flex;gap:4px;padding:6px 0 2px}.sq i{width:9px;height:9px;border-radius:2px;border:1.5px solid var(--task)}.sq i.on{background:var(--task)}
+.pl{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:11.5px;color:var(--muted);min-width:0}
+.pl .d{width:7px;height:7px;border-radius:50%;background:var(--main);flex:none}
+.pl .w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.pl .t{flex:none;font-size:11px;font-variant-numeric:tabular-nums}
+.pl .bar{width:44px;flex:none;margin:0;height:4px}.pl .bar .tick{display:none}.pl .bar .band{background:color-mix(in srgb,var(--main) 38%,transparent)}
+.git{font-size:10.5px;margin-top:4px;color:var(--done);display:flex}.git span{margin-left:auto;color:var(--amber)}
+.bar{position:relative;height:6px;border-radius:3px;background:var(--border);margin:5px 0 3px;overflow:hidden}
+.bar *{position:absolute;top:0;bottom:0;transition:left .3s,width .3s}
+.band{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--main) 60%,transparent) 0 2px,color-mix(in srgb,var(--main) 18%,transparent) 2px 5px)}
+.fill{left:0;background:var(--main)}.over{background:var(--amber)}
+.tick{width:2px;margin-left:-1px;background:var(--text)}
+.hide{visibility:hidden}
+.steps{display:flex;gap:3px;margin:5px 0 3px}.steps i{height:6px;flex:1;border-radius:2px;background:var(--border)}.steps i.on{background:var(--task)}.steps i.now{background:color-mix(in srgb,var(--task) 45%,var(--border))}
+.pl .steps{width:44px;flex:none;margin:0;gap:2px}.pl .steps i{height:4px}
+.wide{grid-column:2/4}
+.tl{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.tl .r{white-space:nowrap;display:grid;grid-template-columns:150px 1fr 74px;gap:10px;align-items:center;font-size:12px;height:22px}
+.tl .r>span:last-child{text-align:right;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.trk{position:relative;height:8px;border-radius:4px;background:var(--border)}
+.trk .rg{position:absolute;top:0;bottom:0;border-radius:4px}
+.trk .dot{position:absolute;top:-2px;width:12px;height:12px;border-radius:50%;margin-left:-6px;background:var(--main);border:2px solid var(--bg)}
+.ax{display:grid;grid-template-columns:150px 1fr 74px;gap:10px;font-size:10.5px;color:var(--faint)}.ax div{display:flex;justify-content:space-between}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:12px;color:var(--muted);align-items:center}.key span{display:inline-flex;align-items:center;gap:7px}.key .bar{width:34px;margin:0}
+@media(max-width:860px){.opt{grid-template-columns:1fr}.wide{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){.bar *{transition:none}}
+</style></head><body><main>
+<h1>Five ways to draw “when am I needed?”</h1>
+<p class="sub">Pick a job, press play, and watch all five at once. One second is about two minutes. The two real jobs use today's saved times; their task steps and the other projects are made up.</p>
+<div class="ctl">
+ <div class="row" id="jobs"></div>
+ <div class="row"><button id="play">Play</button><input id="t" type="range" min="0" max="60" step="0.25" aria-label="Minutes into the job"><span class="clock" id="clock"></span><button id="theme">Light</button></div>
+ <div class="key"><span><i class="bar"><i class="fill" style="width:100%"></i></i>time gone</span><span><i class="bar"><i class="band" style="left:0;width:100%"></i></i>could finish here</span><span><i class="bar" style="width:12px;background:none"><i class="tick" style="left:50%"></i></i>best guess</span><span><i class="bar"><i class="over" style="left:0;width:100%"></i></i>over the range</span></div>
+</div>
+<div id="opts"></div>
+</main><script>
+const JOBS=[
+ {n:'Goes to plan',est:[[0,40,30,55]],end:41,steps:[9,20,33,41]},
+ {n:'Estimate moves later',est:[[0,30,20,45],[22,48,40,65]],end:50,steps:[14,24,41,50]},
+ {n:'Runs over',est:[[0,25,18,35]],end:47,steps:[8,30,42,47]},
+ {n:'Real job today: 50 min expected, took 27',est:[[0,50,35,80],[25.75,37.75,31.75,50.75]],end:27.2,steps:[11,18,24,27.2]},
+ {n:'Real job today: 45 min expected, took 65',est:[[0,45,30,75],[5.4,50.4,35.4,80.4]],end:65.3,steps:[24,43,58,65.3]}];
+let job=1,t=26,timer=null;const $=s=>document.querySelector(s);
+const cur=()=>JOBS[job].est.filter(e=>e[0]<=t).pop();
+const hm=m=>{const x=Math.round(14*60+m);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
+const left=m=>m>10?Math.round(m/5)*5:Math.max(1,Math.floor(m));
+const pc=x=>Math.max(0,Math.min(100,x*100)).toFixed(2)+'%';
+function words(){const [,b,lo,hi]=cur(),mv=Math.round(b-JOBS[job].est[0][1]);
+ const m=Math.abs(mv)>=5?' · moved '+Math.abs(mv)+' min '+(mv>0?'later':'sooner'):'';
+ if(t>hi)return[Math.floor(t-b)+' min over, was '+hm(b)+m,Math.floor(t-b)+' min over'];
+ if(t>=b)return['Any moment, by '+hm(hi)+m,'any moment'];
+ return['Needs you in ~'+left(b-t)+' min · '+hm(b)+' ('+hm(lo)+'–'+hm(hi)+')'+m,'~'+left(b-t)+' min']}
+const bars={
+ soft(){const [,b,lo,hi]=cur(),s=Math.max(hi,t);return '<div class="bar"><i class="band" style="left:'+pc(lo/s)+';width:'+pc((hi-lo)/s)+'"></i><i class="fill" style="width:'+pc(Math.min(t,hi)/s)+'"></i>'+(t>hi?'<i class="over" style="left:'+pc(hi/s)+';width:'+pc((t-hi)/s)+'"></i>':'')+'<i class="tick" style="left:'+pc(b/s)+'"></i></div>'},
+ pct(){const b=cur()[1];return '<div class="bar"><i class="'+(t>b?'over':'fill')+'" style="left:0;width:'+pc(t/b)+'"></i></div>'},
+ count(){const b=cur()[1];return '<div class="bar"><i class="fill" style="width:'+pc((b-t)/60)+'"></i></div>'},
+ steps(){const s=JOBS[job].steps,n=s.filter(x=>x<=t).length;return '<div class="steps">'+s.map((x,i)=>'<i class="'+(i<n?'on':i===n?'now':'')+'"></i>').join('')+'</div>'}};
+const cards=(k,fin)=>{const w=words(),bar=fin?'':bars[k](),sq=JOBS[job].steps.map(x=>'<i class="'+(x<=t?'on':'')+'"></i>').join('');
+ const extra=k==='pct'&&!fin?' · '+Math.min(100,Math.round(t/cur()[1]*100))+'%':'';
+ return '<div><div class="lab">Workers</div><div class="card"><div class="head"><span class="ring"></span><b>main</b><span class="m">Opus 5.6</span><span class="c">$4.10</span></div><div class="doing">'+(fin?'Waiting for your next prompt':'Working in the background')+'</div>'+(fin?'':'<div class="back">'+w[0]+extra+'</div>'+bar)+'<div class="sq">'+sq+'</div></div></div>'+
+ '<div><div class="lab">Projects</div><div class="card"><div class="head"><b>project-os-cockpit</b><span class="c m">$4.10</span></div><div class="pl"><span class="d"></span><span class="w">'+(fin?'main ready for a prompt':'main working in the background')+'</span>'+(fin?'':bar+'<span class="t">'+w[1]+'</span>')+'</div><div class="git">✓ CI&nbsp; ✓ tests<span>2 not pushed</span></div></div></div>'};
+function lane(fin){const [,b,lo,hi]=cur(),P=[['project-os-cockpit',b,lo,hi,fin],['supernote-tone-fill',38,31,52],['supernote-comic-panels',74,58,100]];
+ return '<div class="wide"><div class="lab">One strip above the projects, all on the same clock</div><div class="tl">'+P.map(p=>{const d=p[1]-t,x=v=>pc((v-t)/60),need=p[4]||false;
+ return '<div class="r"><span>'+p[0]+'</span><div class="trk">'+(need?'':'<i class="rg band" style="left:'+x(p[2])+';width:calc('+x(p[3])+' - '+x(p[2])+')"></i><i class="dot" style="left:'+x(p[1])+(d<0?';background:var(--amber)':'')+'"></i>')+'</div><span>'+(need?'needs you':d<0?(t>p[3]?Math.floor(-d)+' min over':'any moment'):'~'+left(d)+' min')+'</span></div>'}).join('')+'<div class="ax"><span></span><div><span>now</span><span>15 min</span><span>30</span><span>45</span><span>1 hour</span></div><span></span></div></div></div>'}
+const O=[['soft','1. Time bar with a soft end','Fills with time. The striped part is where the job could finish, so a rough guess looks rough.',1],
+ ['pct','2. Percentage bar','Easy to read, but it promises too much. It sits at 100% while the job still runs.'],
+ ['count','3. Countdown bar','Shrinks to nothing. The full width is always one hour, so you can compare projects.'],
+ ['steps','4. Task steps','Shows real work done. It jumps, big and small tasks look the same, and the squares already say it.'],
+ ['lane','5. One strip for all projects','Shows which project comes back first. Best for planning, but it takes the most room.']];
+function draw(){const J=JOBS[job],fin=t>=J.end;$('#t').max=J.end+3;$('#t').value=t;
+ $('#clock').textContent=hm(t)+' · '+(fin?'finished after '+Math.round(J.end)+' min':Math.floor(t)+' min in');
+ document.querySelectorAll('#jobs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===job));
+ $('#opts').innerHTML=O.map(o=>'<section class="opt"><div>'+(o[3]?'<span class="pick">my choice</span>':'')+'<h2>'+o[1]+'</h2><p>'+o[2]+'</p></div>'+(o[0]==='lane'?lane(fin):cards(o[0],fin))+'</section>').join('')}
+function stop(){clearInterval(timer);timer=null;$('#play').textContent='Play'}
+$('#play').onclick=()=>{if(timer)return stop();if(t>=JOBS[job].end)t=0;$('#play').textContent='Pause';timer=setInterval(()=>{t+=.25;draw();if(t>=JOBS[job].end+2)stop()},120)};
+$('#t').oninput=e=>{stop();t=+e.target.value;draw()};
+$('#jobs').onclick=e=>{const b=e.target.closest('button');if(!b)return;stop();job=+b.dataset.j;t=0;draw();$('#play').click()};
+$('#theme').onclick=()=>{const l=document.documentElement.classList.toggle('light');$('#theme').textContent=l?'Dark':'Light'};
+const q=new URLSearchParams(location.search);if(q.has('j'))job=+q.get('j');if(q.has('t'))t=+q.get('t');if(q.has('light'))$('#theme').click();
+$('#jobs').innerHTML=JOBS.map((j,i)=>'<button data-j="'+i+'">'+j.n+'</button>').join('');draw();
+</script></body></html>

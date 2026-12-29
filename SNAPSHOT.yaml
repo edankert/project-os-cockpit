@@ -4502,6 +4502,11 @@ items:
       validates: ["TASK-0146", "ISS-0007"]
   workflows: {}
   changes:
+    CHG-20261229-Both-Cards-Draw-The-Estimate-As-A-Time-Bar:
+      file: "docs/changes/CHG-20261229-Both-Cards-Draw-The-Estimate-As-A-Time-Bar.md"
+      title: "Both cards draw the estimate as a time bar with a soft end"
+      status: merged
+      features: ["FEAT-0189"]
     CHG-20261229-A-Running-Helper-No-Longer-Calls-You-And-The-Cards-Say-How-Long-You-Are-Free:
       file: "docs/changes/CHG-20261229-A-Running-Helper-No-Longer-Calls-You-And-The-Cards-Say-How-Long-You-Are-Free.md"
       title: "A running helper no longer calls you, the cards lead with the time left, and one line says how long you are free"

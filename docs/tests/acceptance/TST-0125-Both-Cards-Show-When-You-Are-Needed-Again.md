@@ -16,7 +16,7 @@ command: ""
 last_verified: ""
 covers: ["[[FEAT-0189-The-Cockpit-Shows-When-Each-Project-Will-Need-You-Again]]"]
 issues: []
-tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]", "[[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed]]", "[[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed]]", "[[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free]]"]
+tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]", "[[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed]]", "[[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed]]", "[[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free]]", "[[TASK-0855-Both-Cards-Draw-The-Estimate-As-A-Time-Bar-With-A-Soft-End]]"]
 artifacts: []
 adequacy: ""
 mutation_score: ""
@@ -33,7 +33,7 @@ after: []
 
 ## Setup
 
-The cockpit runs a build with TASK-0850, TASK-0851 and TASK-0852: rebuild it and restart it once. The project you use has the template sync that carries [[project-os-dev#FEAT-0045-An-Agent-Says-When-It-Will-Need-You-Again]]. Have a job ready that takes about ten minutes, hands part of it to a sub-agent that runs in the background, and leaves no command running at the end.
+The cockpit runs a build with TASK-0850, TASK-0851, TASK-0852 and TASK-0855: rebuild it and restart it once. The project you use has the template sync that carries [[project-os-dev#FEAT-0045-An-Agent-Says-When-It-Will-Need-You-Again]]. Have a job ready that takes about ten minutes, hands part of it to a sub-agent that runs in the background, and leaves no command running at the end.
 
 ## Steps
 
@@ -49,10 +49,12 @@ The cockpit runs a build with TASK-0850, TASK-0851 and TASK-0852: rebuild it and
 
 - Step 2: the card shows a line such as "Needs you in ~10 min · 14:40 (14:35–14:50)". Hovering says what might need you sooner and when the time was last revised.
 - Step 3: the project's card shows the same time left, "~10 min".
+- Steps 2 and 3: under the time on main's card a bar shows the time gone in blue, a striped end where the job could finish, and a thin mark at the expected time. The project's card has a small bar just before "~10 min", with a lighter end and no mark. The activity text is cut, not the bar or the time, also with the left pane at its narrowest.
+- While the job runs, the blue part of both bars grows about every half minute. Past the striped end an amber part appears. When the agent moves the time later, the blue part steps back.
 - Step 4: the time is still there.
 - Step 5: the line reads "Free for ~10 min · <project> is next", and hovering lists the project with its time and range.
 - Step 6: no macOS notification, the project's dot does not turn amber, and main's card reads "Working in the background".
-- Step 7: one notification, the dot turns amber, and neither card shows a time.
+- Step 7: one notification, the dot turns amber, and neither card shows a time or a bar.
 
 ## Not this check
 

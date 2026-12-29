@@ -17047,6 +17047,38 @@ function buildWorkerSquare(item: WkSquare, card: WkCard): HTMLElement {
   return sq;
 }
 
+/** The estimate as a bar (TASK-0855): the worker card's full width, with the
+ *  best guess marked, or the project card's small one without. The words beside
+ *  it say the same, so a screen reader is not given it a second time. */
+function buildEstimateBar(bar: WkBar, title: string, small: boolean): HTMLElement {
+  const el = document.createElement('span');
+  el.className = small ? 'est-bar is-small' : 'est-bar';
+  el.title = title;
+  el.setAttribute('aria-hidden', 'true');
+  for (const part of small ? ['soft', 'gone', 'over'] : ['soft', 'gone', 'over', 'best']) {
+    const seg = document.createElement('i');
+    seg.className = `est-${part}`;
+    el.appendChild(seg);
+  }
+  setEstimateBar(el, bar);
+  return el;
+}
+
+/** Puts a bar's parts where they are now, on the elements already there. */
+function setEstimateBar(el: HTMLElement, bar: WkBar): void {
+  const pc = (x: number): string => `${(x * 100).toFixed(2)}%`;
+  const place = (part: string, left: number, width: number | null): void => {
+    const seg = el.querySelector<HTMLElement>(`.est-${part}`);
+    if (!seg) return;
+    seg.style.left = pc(left);
+    if (width !== null) seg.style.width = pc(width);
+  };
+  place('soft', bar.softStart, bar.softWidth);
+  place('gone', 0, bar.gone);
+  place('over', bar.softStart + bar.softWidth, bar.over);
+  place('best', bar.best, null);
+}
+
 /** One worker's card (DES-0017, plate 3). */
 function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): HTMLElement {
   const el = document.createElement('div');
@@ -17134,7 +17166,10 @@ function buildWorkerCard(card: WkCard, selectable: boolean, selected: boolean): 
   back.title = card.back?.title ?? '';
   back.hidden = !card.back;
 
-  el.append(head, doing, back, check, share, todo, notes);
+  el.append(head, doing, back);
+  // The same time as a bar, directly under the words (TASK-0855).
+  if (card.back?.bar) el.appendChild(buildEstimateBar(card.back.bar, card.back.title, false));
+  el.append(check, share, todo, notes);
   if (selectable) {
     el.classList.add('is-selectable');
     el.tabIndex = 0;
@@ -18288,6 +18323,7 @@ function buildAttentionRow(entry: AttentionEntry, asks: ApprovalView[] = []): HT
       // "back ~14:40" beside main's activity, on its line, so the card keeps
       // its size (TASK-0848).
       if (w.main && h.back) {
+        if (h.back.bar) el.appendChild(buildEstimateBar(h.back.bar, h.back.title, true));
         const back = document.createElement('span');
         back.className = 'ws-card-back';
         back.textContent = h.back.brief;
@@ -21159,9 +21195,27 @@ window.setInterval(updateLiveDurations, 30_000);
 let estimatesDrawn = '';
 function tickEstimates(): void {
   const key = JSON.stringify([workspaces.map((w) => projectBackKey(cardHealth(w.id))), currentFreeLine()]);
-  if (key === estimatesDrawn) return;
-  estimatesDrawn = key;
-  paintAttention(attentionEntries());
+  if (key !== estimatesDrawn) {
+    estimatesDrawn = key;
+    paintAttention(attentionEntries());
+  }
+  moveEstimateBars();
+}
+
+/** The bars move while the words stay (TASK-0855), so each one is moved where it
+ *  is: no card is rebuilt, and hover, focus and scroll stay. */
+function moveEstimateBars(): void {
+  const move = (card: HTMLElement | null, bar: WkBar | null | undefined): void => {
+    const el = card?.querySelector<HTMLElement>('.est-bar');
+    if (el && bar) setEstimateBar(el, bar);
+  };
+  for (const row of Array.from(attentionPanel.querySelectorAll<HTMLElement>('.ws-attention-row'))) {
+    move(row, cardHealth(row.dataset.wsId || '').back?.bar);
+  }
+  if (!activeId) return;
+  const held = approvalsByWs.get(activeId) ?? [];
+  const main = workerCards(sessionForCards(stripSession, stripActivity), held, null).find((c) => c.main);
+  move(workerCardsList.querySelector<HTMLElement>('.wk-card[data-key="main"]'), main?.back?.bar);
 }
 
 function tickTemperatures(): void {

@@ -22,6 +22,7 @@ from project_os_cockpit.agent_hooks import AgentSessionTracker
 from project_os_cockpit.events import EventBus
 
 SID = "0b7c2f1e-1111-4222-8333-444455556666"
+STARTED = "2026-12-29T13:00:00Z"
 FIELDS = {
     "back": "2026-12-29T13:40:00Z",
     "earliest": "2026-12-29T13:25:00Z",
@@ -35,7 +36,7 @@ FIELDS = {
 
 def _record(**over) -> dict:
     return {"format": "project-os/estimate", "version": 1, "session": SID,
-            "started": "2026-12-29T13:00:00Z", "revisions": [], **FIELDS, **over}
+            "started": STARTED, "revisions": [], **FIELDS, **over}
 
 
 def _put(root: Path, record, name: str = SID) -> Path:
@@ -61,7 +62,29 @@ def _served(tracker: AgentSessionTracker):
 def test_the_live_session_carries_the_estimate_and_unknown_keys_are_ignored(tmp_path: Path) -> None:
     tracker = _tracker(tmp_path)
     _put(tmp_path, _record(something_new={"a": 1}))
-    assert _served(tracker) == {**FIELDS, "first": None}
+    assert _served(tracker) == {**FIELDS, "first": None, "started": STARTED}
+
+
+@pytest.mark.parametrize("started, served", [
+    (STARTED, STARTED),
+    (FIELDS["earliest"], FIELDS["earliest"]),
+    ("2026-12-29T13:25:01Z", None),
+    ("soon", None), (None, None), (7, None), ("", None),
+], ids=["before", "at-earliest", "after-earliest", "damaged", "null", "number", "empty"])
+def test_the_jobs_start_is_served_and_a_bad_one_keeps_the_words(tmp_path: Path, started, served) -> None:
+    tracker = _tracker(tmp_path)
+    _put(tmp_path, _record(started=started))
+    got = _served(tracker)
+    assert got["started"] == served
+    assert got["back"] == FIELDS["back"]
+
+
+def test_a_file_with_no_start_serves_the_estimate(tmp_path: Path) -> None:
+    tracker = _tracker(tmp_path)
+    record = _record()
+    del record["started"]
+    _put(tmp_path, record)
+    assert _served(tracker) == {**FIELDS, "first": None, "started": None}
 
 
 @pytest.mark.parametrize("first, served", [
@@ -138,7 +161,7 @@ def test_optional_fields_may_be_null_and_finished_is_served(tmp_path: Path) -> N
     tracker = _tracker(tmp_path)
     _put(tmp_path, _record(item=None, may_need=None, finished="2026-12-29T13:30:00Z"))
     assert _served(tracker) == {**FIELDS, "item": None, "may_need": None, "first": None,
-                                "finished": "2026-12-29T13:30:00Z"}
+                                "started": STARTED, "finished": "2026-12-29T13:30:00Z"}
 
 
 @pytest.mark.parametrize("sid", ["../outside", "..", "a/../../outside", "{abs}", "a\\b", "", "x\x00y", "a" * 200])

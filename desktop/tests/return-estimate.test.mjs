@@ -21,7 +21,7 @@ const dist = path.join(here, '..', 'dist', 'renderer');
 const at = (h, m) => new Date(2026, 11, 29, h, m).toISOString();
 const NOW = Date.parse(at(14, 0));
 const estimate = (over = {}) => ({
-  back: at(14, 40), earliest: at(14, 25), latest: at(15, 10), updated: at(13, 55),
+  back: at(14, 40), earliest: at(14, 25), latest: at(15, 10), updated: at(13, 55), started: at(13, 0),
   may_need: 'A permission for the push.', finished: null, item: 'TASK-0848', ...over,
 });
 const session = (over = {}) => ({
@@ -36,7 +36,7 @@ before(async () => {
   sources = `${await read('worker-cards.js')}\n${await read('project-health.js')}\n`;
   renderer = await read('renderer.js');
   const ctx = vm.createContext({});
-  vm.runInContext(`${sources}globalThis.__wk = { workerCards, projectHealth, projectHealthKey, projectChangeKey, projectBackKey };`, ctx);
+  vm.runInContext(`${sources}globalThis.__wk = { workerCards, projectHealth, projectHealthKey, projectChangeKey, projectBackKey, estimateBar };`, ctx);
   wk = ctx.__wk;
 });
 
@@ -204,12 +204,16 @@ test('a new or revised time moves no project and brings back no dismissed card',
 class FakeEl {
   constructor(tag) {
     this.tag = tag; this.children = []; this.className = ''; this.title = ''; this.textContent = '';
-    this.dataset = {}; this.hidden = false;
-    this.classList = { add: (...cs) => { this.className = [this.className, ...cs].join(' '); } };
+    this.dataset = {}; this.hidden = false; this.style = {}; this.attrs = {};
+    this.classList = {
+      add: (...cs) => { this.className = [this.className, ...cs].join(' '); },
+      toggle: (c, on) => { if (on) this.classList.add(c); },
+    };
   }
+  querySelector(sel) { return this.find(sel.slice(1))[0] ?? null; }
   append(...nodes) { this.children.push(...nodes); }
   appendChild(node) { this.children.push(node); return node; }
-  setAttribute() {}
+  setAttribute(name, value) { this.attrs[name] = value; }
   addEventListener() {}
   find(cls) { return this.children.flatMap((c) => [...(c.className.split(/\s+/).includes(cls) ? [c] : []), ...c.find(cls)]); }
 }
@@ -236,8 +240,14 @@ function windowContext() {
     function paintAttention() { painted.push(clock); }
     function attentionEntries() { return []; }
     function currentFreeLine() { return null; }
-    ${['sessionForCards', 'cardRow', 'cardHealth', 'cardPart', 'buildAttentionRow', 'tickEstimates'].map(fn).join('\n')}
-    globalThis.__t = { buildAttentionRow, tickEstimates };`, ctx);
+    var panelRows = []; var mainCard = null;
+    var attentionPanel = { querySelectorAll: () => panelRows };
+    var workerCardsList = { querySelector: (sel) => (sel === '.wk-card[data-key="main"]' ? mainCard : null) };
+    function buildContextRing() { return document.createElement('span'); }
+    function cacheAt() { return null; } function cacheBadge() { return null; }
+    function workerCheckLine() { return ''; }
+    ${['sessionForCards', 'cardRow', 'cardHealth', 'cardPart', 'buildEstimateBar', 'setEstimateBar', 'buildAttentionRow', 'buildWorkerCard', 'moveEstimateBars', 'tickEstimates'].map(fn).join('\n')}
+    globalThis.__t = { buildAttentionRow, buildWorkerCard, tickEstimates };`, ctx);
   return ctx;
 }
 const entry = (ws) => ({ workspaceId: ws, name: ws, kind: 'project', message: '', ts: '' });
@@ -281,6 +291,139 @@ test('a changed time redraws the open card and the worker card, and a changed fi
   assert.match(draw, /const key = .*projectBackKey\(h\)/, 'the open card\'s key leaves the time out');
   const card = fn('buildWorkerCard');
   assert.match(card, /back\.textContent = card\.back\?\.line \?\? '';\s*back\.title = card\.back\?\.title \?\? '';\s*back\.hidden = !card\.back;/);
-  assert.match(card, /el\.append\(head, doing, back,/);
+  assert.match(card, /el\.append\(head, doing, back\);/);
   assert.match(renderer, /addEventListener\('cockpit:estimate', \(\) => \{\s*scheduleAgentSnapshotRefresh\(\);/);
+});
+
+// ---- the time bar (TASK-0855) --------------------------------------------
+
+/** The bar both cards carry at a time of day, in percent to one decimal. */
+const barAt = (s, now) => {
+  const [a, b] = both(s, [], now).map((x) => x?.bar ?? null);
+  assert.deepEqual(a, b, 'the two cards draw different bars');
+  return a && Object.fromEntries(Object.entries(a).map(([k, v]) => [k, Math.round(v * 1000) / 10]));
+};
+/** `minutes` of a width of `of` minutes, as barAt says it. */
+const share = (minutes, of) => Math.round((minutes / of) * 1000) / 10;
+
+test('on track: the time gone, the soft end and the best guess, over the job up to the latest time', () => {
+  // Started 13:00; earliest 85 min, expected 100, latest 130.
+  assert.deepEqual(barAt(session(), clockAt(14, 0)), {
+    gone: share(60, 130), softStart: share(85, 130), softWidth: share(45, 130), best: share(100, 130), over: 0,
+  });
+});
+
+test('inside the soft end the time gone runs over the stripes, which stay where they were', () => {
+  const bar = barAt(session(), clockAt(14, 50));
+  assert.equal(bar.gone, share(110, 130));
+  assert.ok(bar.gone > bar.softStart);
+  assert.equal(bar.softStart, share(85, 130));
+  assert.equal(bar.over, 0);
+});
+
+test('past the range: the width runs to now, and the amber part starts where the soft end stops', () => {
+  assert.deepEqual(barAt(session(), clockAt(15, 40)), {
+    gone: share(130, 160), softStart: share(85, 160), softWidth: share(45, 160), best: share(100, 160), over: share(30, 160),
+  });
+  const later = barAt(session(), clockAt(17, 0));
+  assert.ok(later.over > share(30, 160), 'the amber part grows');
+  assert.equal(Math.round(later.gone + later.over), 100);
+});
+
+test('a time moved later: the time gone takes a smaller share and the bar steps back', () => {
+  const moved = session({ estimate: estimate({ back: at(14, 55), latest: at(15, 40), first: at(14, 40) }) });
+  assert.ok(barAt(moved, NOW).gone < barAt(session(), NOW).gone);
+  assert.match(main(moved).back.line, /moved 15 min later/);
+});
+
+test('a clock before the start counts as nothing gone, and no part leaves the bar', () => {
+  assert.equal(barAt(session(), clockAt(12, 0)).gone, 0);
+  for (const s of [session(), session({ estimate: estimate({ started: at(14, 25) }) })]) {
+    for (const h of [12, 14, 15, 23]) {
+      for (const [part, v] of Object.entries(barAt(s, clockAt(h, 30)))) assert.ok(v >= 0 && v <= 100, `${part} ${v} at ${h}:30`);
+    }
+  }
+});
+
+test('no start time, or one that leaves no span: the words and no bar', () => {
+  for (const started of [undefined, null, 'soon']) {
+    const s = session({ estimate: estimate({ started }) });
+    assert.deepEqual(words(s), SHOWN, String(started));
+    assert.equal(barAt(s, NOW), null, String(started));
+  }
+  const flat = session({ estimate: estimate({ started: at(15, 10) }) });
+  assert.equal(barAt(flat, NOW), null, 'the latest time is not after the start');
+});
+
+test('a bar only where a time from an estimate shows', () => {
+  for (const s of [session({ estimate: null }), session({ estimate: estimate({ finished: at(13, 59) }) }), session({ state: 'needs-input' }), session({ live: false })]) {
+    assert.equal(barAt(s, NOW), null);
+  }
+  assert.equal(barAt(session({ state: 'waiting' }), NOW).gone, share(60, 130), 'a helper still works');
+  assert.deepEqual(both(session(), [{ session_id: 's1', tool: 'Bash' }]), HIDDEN, 'a held prompt');
+  const worked = main(session({ estimate: null, prompt_started: at(13, 48) })).back;
+  assert.equal(worked.line, 'Working for 12 min, no time given');
+  assert.equal(worked.bar, null);
+});
+
+const styles = (bar) => Object.fromEntries(bar.children.map((c) => [c.className, `${c.style.left ?? ''}+${c.style.width ?? ''}`]));
+
+test('each card draws the bar from the same numbers: under the time on the worker card, small and unmarked on the project card', () => {
+  const ctx = windowContext();
+  ctx.fleetHealth.set('ws2', row(session()));
+  const project = ctx.__t.buildAttentionRow(entry('ws2'));
+  const [line] = project.find('ws-card-worker');
+  assert.deepEqual(line.children.map((c) => c.className.split(' ')[0]), ['ws-card-dot', 'ws-card-worker-text', 'est-bar', 'ws-card-back']);
+  const small = line.children[2];
+  assert.equal(small.className, 'est-bar is-small');
+  assert.deepEqual(styles(small), { 'est-soft': '65.38%+34.62%', 'est-gone': '0.00%+46.15%', 'est-over': '100.00%+0.00%' });
+
+  const card = main(session());
+  const el = ctx.__t.buildWorkerCard(card, false, false);
+  const at2 = el.children.findIndex((c) => c.className === 'wk-card-back');
+  const big = el.children[at2 + 1];
+  assert.equal(big.className, 'est-bar');
+  assert.deepEqual(styles(big), { ...styles(small), 'est-best': '76.92%+' });
+  // The words beside it are read out; the bar is not, and its hover is theirs.
+  for (const bar of [small, big]) {
+    assert.equal(bar.attrs['aria-hidden'], 'true');
+    assert.equal(bar.title, card.back.title);
+  }
+  const none = ctx.__t.buildWorkerCard(main(session({ estimate: estimate({ started: null }) })), false, false);
+  assert.equal(none.find('est-bar').length, 0);
+});
+
+test('a bar that only moved is moved where it is: no card is rebuilt', () => {
+  const ctx = windowContext();
+  ctx.fleetHealth.set('ws2', row(session()));
+  vm.runInContext(`stripSession = ${JSON.stringify(session())}; stripSessionWs = "ws1";`, ctx);
+  const tick = (h, m) => { vm.runInContext(`clock = ${Date.parse(at(h, m))};`, ctx); ctx.__t.tickEstimates(); return ctx.painted.length; };
+  assert.equal(tick(14, 0), 1);
+  const project = ctx.__t.buildAttentionRow(entry('ws2'));
+  project.dataset.wsId = 'ws2';
+  const card = ctx.__t.buildWorkerCard(main(session()), false, false);
+  ctx.panelRows.push(project);
+  ctx.mainCard = card;
+  const bars = [project, card].map((c) => c.find('est-bar')[0]);
+  const gone = () => bars.map((b) => b.querySelector('.est-gone').style.width);
+  assert.deepEqual(gone(), ['46.15%', '46.15%']);
+  assert.equal(tick(14, 1), 1, 'the words stayed, and it repainted');
+  assert.deepEqual(gone(), ['46.92%', '46.92%']);
+  assert.deepEqual([project, card].map((c) => c.find('est-bar')[0]), bars, 'the same elements');
+});
+
+test('a bar arriving redraws, a bar moving does not; neither orders projects nor brings a card back', () => {
+  const rows = [session(), session({ estimate: estimate({ started: null }) }), session({ estimate: estimate({ started: at(13, 30) }) })].map((s) => row(s));
+  const [full, none, moved] = rows.map((r) => wk.projectHealth(r, [], NOW));
+  assert.notEqual(wk.projectBackKey(full), wk.projectBackKey(none));
+  assert.equal(wk.projectBackKey(full), wk.projectBackKey(moved));
+  assert.equal(new Set([full, none, moved].map((h) => wk.projectHealthKey(h))).size, 1);
+  assert.equal(new Set(rows.map((r) => JSON.stringify(wk.projectChangeKey(r, 'busy')))).size, 1);
+});
+
+test('the bar has no animation, so reduced motion has nothing to stop', async () => {
+  const css = await fs.readFile(path.join(dist, 'renderer.css'), 'utf-8');
+  const rules = css.match(/^\.est-[^{]*\{[^}]*\}/gm);
+  assert.ok(rules.length >= 8);
+  assert.doesNotMatch(rules.join('\n'), /transition|animation/);
 });

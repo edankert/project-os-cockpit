@@ -260,9 +260,11 @@ function freeLine(rows: PhFreeRow[], nowMs: number): PhFree | null {
 /** What a card draws of the estimate, for the renderer to tell when a redraw
  *  is due: a new reading, or the clock passing the latest time. Kept out of
  *  `projectHealthKey` and `projectChangeKey`: a new time neither brings a
- *  dismissed card back nor moves a project (TASK-0848). */
+ *  dismissed card back nor moves a project (TASK-0848). Whether there is a
+ *  bar is in it, and where the bar stands is not: a bar that only moved is
+ *  moved in place (TASK-0855). */
 function projectBackKey(h: ProjectHealth): string {
-  return h.back ? `${h.back.brief}|${h.back.title}` : '';
+  return h.back ? `${h.back.brief}|${h.back.title}|${h.back.bar ? 'bar' : ''}` : '';
 }
 
 /** What a dismiss remembers about the card's workers and health (TASK-0420's

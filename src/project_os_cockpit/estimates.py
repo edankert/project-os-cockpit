@@ -73,6 +73,11 @@ def read_estimate(project_root: Path, session_id: Any) -> dict[str, Any] | None:
     first = data.get("first")
     first = first.get("back") if isinstance(first, dict) else None
     out["first"] = first if test_runs._parse_time(first) is not None else None
+    # When the job began, for the cards' time bar (TASK-0855). It can be left
+    # out without hiding the words, so a bad one is served as none.
+    started = test_runs._parse_time(data.get("started"))
+    usable = started is not None and started <= times["earliest"]
+    out["started"] = data["started"] if usable else None
     finished = data.get("finished")
     if finished is not None and test_runs._parse_time(finished) is None:
         return None

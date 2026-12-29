@@ -11,7 +11,7 @@ updated: 2026-12-29
 source: ["Edwin, 2026-12-29: two prompts, verbatim under As requested"]
 goal: "Edwin sees on each project's cards when its agent will need him again, so he can plan his own time. The worker card and the project card show the same time by the same rules, and show nothing when he is needed now."
 requirements: []
-tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]", "[[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed]]", "[[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed]]", "[[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free]]"]
+tasks: ["[[TASK-0847-The-Sidecar-Serves-The-Sessions-Estimate]]", "[[TASK-0848-The-Worker-Card-And-The-Project-Card-Show-When-You-Are-Needed-Again]]", "[[TASK-0850-A-Running-Helper-Does-Not-Make-The-Cockpit-Say-You-Are-Needed]]", "[[TASK-0851-The-Cards-Lead-With-The-Time-Left-And-Never-Show-A-Time-That-Has-Passed]]", "[[TASK-0852-One-Line-Above-The-Projects-Says-How-Long-You-Are-Free]]", "[[TASK-0855-Both-Cards-Draw-The-Estimate-As-A-Time-Bar-With-A-Soft-End]]"]
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0125-Both-Cards-Show-When-You-Are-Needed-Again]]"
@@ -58,20 +58,26 @@ The one-main-agent mechanism in the second prompt is not filed here: it is being
 
 The third fix, a history that can be learned from, is in the template: [[project-os-dev#TASK-0244-The-Estimate-History-Leaves-Out-Waiting-And-Marks-A-Stopped-Job]].
 
+**Third round.** Edwin, 2026-12-29: "build the time bar with a soft end and the reminder".
+
+6. [[TASK-0855-Both-Cards-Draw-The-Estimate-As-A-Time-Bar-With-A-Soft-End|TASK-0855]]: both cards also draw the estimate as a bar. The reminder is in the template: [[project-os-dev#TASK-0245-The-Agent-Is-Reminded-To-Revise-Its-Estimate-When-A-Task-Finishes]].
+
 Out of scope in the first round: a list of sessions sorted by return time, estimates per sub-agent, notifications, Codex, and learning from past estimates. The second round changes notifications (TASK-0850) and shows the time worked for Codex too (TASK-0851).
 
 ## When a time shows
 
-| The session | What the cards show |
-|---|---|
-| working | the time |
-| turn finished or idle, and the estimate is still open, or a helper still works | the time: helpers are still working |
-| waiting for a permission or an answer | nothing |
-| not live | nothing |
-| any state, and the estimate is finished | nothing |
-| any case that shows a time, past the expected time and not past `latest` | that you are needed any moment, by `latest` |
-| any case that shows a time, past `latest` | how far over the expected time it is |
-| busy, or a helper works, for 5 minutes or more with no open estimate | how long it has worked, and that no time was given |
+| The session | What the cards show | The time bar |
+|---|---|---|
+| working | the time | yes |
+| turn finished or idle, and the estimate is still open, or a helper still works | the time: helpers are still working | yes |
+| waiting for a permission or an answer | nothing | none |
+| not live | nothing | none |
+| any state, and the estimate is finished | nothing | none |
+| any case that shows a time, past the expected time and not past `latest` | that you are needed any moment, by `latest` | yes, the time gone runs into the soft end |
+| any case that shows a time, past `latest` | how far over the expected time it is | yes, with an amber part past the soft end |
+| busy, or a helper works, for 5 minutes or more with no open estimate | how long it has worked, and that no time was given | none |
+
+A time from an estimate has a bar only when the file has a usable start time (`started`, not later than the earliest time). Without one, and with a sidecar older than TASK-0855, the words show alone.
 
 While a helper works after the turn has ended, the project also does not turn amber and no notification is sent (TASK-0850).
 
@@ -84,6 +90,7 @@ The second row needs care. After a turn ends the sidecar's state is `waiting`, n
 - [ ] A turn that ends while a helper works neither turns the project amber nor notifies Edwin; a question, a permission prompt and a finished job still do.
 - [ ] One line above the projects says how long Edwin is free and which project is next, and never says "Free" while something waits.
 - [ ] Both cards follow the table above, from the same function.
+- [ ] Both cards draw the estimate as a bar with a soft end, which moves while the job runs without rebuilding a card. At a panel width of 239 px the project card keeps one line per worker.
 - [ ] A revised estimate redraws both cards without a click.
 - [ ] A new or revised estimate does not change the order of the projects and does not bring back a dismissed card.
 - [x] The capability register has a row for it, in the same commit as the change note. Evidence: `shell.agents.return-time`; [[CHG-20261229-Both-Cards-Show-When-You-Are-Needed-Again]].
@@ -109,7 +116,7 @@ None that block the work.
 
 ## Verification
 
-Built and tested with automated tests on 2026-12-29 (TST-0126, TST-0127, TST-0129); the results are in [[CHG-20261229-Both-Cards-Show-When-You-Are-Needed-Again]] and, for the second round, [[CHG-20261229-A-Running-Helper-No-Longer-Calls-You-And-The-Cards-Say-How-Long-You-Are-Free]]. Nobody has looked at it in a running window. The other acceptance boxes wait for Edwin's run of TST-0125 in a running window, and the independent review follows, so the feature stays `doing`.
+Built and tested with automated tests on 2026-12-29 (TST-0126, TST-0127, TST-0129); the results are in [[CHG-20261229-Both-Cards-Show-When-You-Are-Needed-Again]] and, for the second round, [[CHG-20261229-A-Running-Helper-No-Longer-Calls-You-And-The-Cards-Say-How-Long-You-Are-Free]]. Nobody has looked at it in a running window. The other acceptance boxes wait for Edwin's run of TST-0125 in a running window, and the independent review follows, so the feature stays `doing`. The time bar (TASK-0855) was tested the same day and rendered in a headless browser with the built code; see [[CHG-20261229-Both-Cards-Draw-The-Estimate-As-A-Time-Bar]].
 
 ## Links
 
