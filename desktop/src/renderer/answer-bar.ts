@@ -490,7 +490,7 @@ function barQuestionHtml(card: BarCard, index: number, total: number, draft: Bar
     + (total > 1 ? `<span class="bar-count">card ${index + 1} of ${total}</span>` : '')
     + '<span class="bar-grow"></span>'
     + `<span class="bar-keys">${options.length ? `<kbd>1</kbd>–<kbd>${options.length}</kbd> ${several ? 'tick, any number' : 'choose'} · ` : ''}<kbd>n</kbd> note`
-    + `${many ? ' · <kbd>↑</kbd><kbd>↓</kbd> question' : ''}${total > 1 ? ' · <kbd>j</kbd><kbd>k</kbd> card' : ''} · <kbd>⌘⏎</kbd> accept</span></div>`;
+    + `${many ? ' · <kbd>↑</kbd><kbd>↓</kbd> question' : ''}${total > 1 ? ' · <kbd>j</kbd><kbd>k</kbd> card' : ''}${card.lapse ? '' : ' · <kbd>⌘⏎</kbd> accept'}</span></div>`;
 
   const assume = card.lapse
     ? `<div class="bar-assume bar-lapsed">No answer came in ${barEsc(card.lapse.hours ?? 24)} hours, so the agent went on with: ${barEsc(card.lapse.assumption)}. Answer to overturn it; the lapse stays on the record.</div>`

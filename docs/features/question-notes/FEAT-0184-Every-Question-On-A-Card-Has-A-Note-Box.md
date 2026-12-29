@@ -23,6 +23,7 @@ tasks:
   - "[[TASK-0821-The-Quiet-Bar-Says-What-The-Session-Is-On-And-What-Waits-Elsewhere]]"
   - "[[TASK-0822-The-Register-Rows-And-The-Tests-For-The-Redesigned-Bar]]"
   - "[[TASK-0823-Cockpit-Withdraw-Says-Why-It-Was-Refused]]"
+  - "[[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard]]"
 release: ""
 acceptance_exception: ""
 acceptance: ""

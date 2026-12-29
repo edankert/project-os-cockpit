@@ -498,3 +498,68 @@ test('ticking an option that asks for a note sends the keyboard to the note box;
   pick(2);
   assert.equal(api.barState.noteFocus, false, 'unticking sent the keyboard to the note box');
 });
+
+// ---- ⌘⏎ with the keyboard on the bar (TASK-0862) ----------------------------
+
+/** A keydown on the bar; says whether the bar took it from a focused button. */
+function press(bar, mods) {
+  let prevented = false;
+  const e = { key: 'Enter', target: { matches: () => false }, preventDefault() { prevented = true; },
+    metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...mods };
+  for (const fn of bar.listeners.keydown) fn(e);
+  return prevented;
+}
+const sent = (calls) => JSON.parse(JSON.stringify(calls));
+
+test('⌘⏎ and Ctrl+⏎ on the bar or an option accept the card once', async () => {
+  for (const mods of [{ metaKey: true }, { ctrlKey: true }]) {
+    const { bar, calls } = load();
+    assert.match(bar.innerHTML, /<kbd>⌘⏎<\/kbd> accept/);
+    assert.equal(press(bar, mods), true, 'a focused button would be pressed as well');
+    assert.equal(press(bar, mods), true);
+    await settle();
+    assert.deepEqual(sent(calls), [['answer', { card_id: 'c1', verb: 'accept' }]]);
+  }
+});
+
+test('⌘⏎ does nothing while Accept is off, and ticks no option', async () => {
+  const { bar, calls, api, key } = load({ card: SEVERAL });
+  assert.equal(press(bar, { metaKey: true }), true, 'the focused option would be ticked');
+  await settle();
+  assert.deepEqual(calls, []);
+  key(bar, '2');
+  press(bar, { metaKey: true });
+  await settle();
+  assert.deepEqual(sent(calls), [['answer', { card_id: 'm1', verb: 'accept', options: [2] }]]);
+  assert.deepEqual(ticks(api), []);
+});
+
+test('a held ⌘⏎ does not answer the next card', async () => {
+  const { bar, calls } = load();
+  press(bar, { metaKey: true, repeat: true });
+  await settle();
+  assert.deepEqual(calls, []);
+});
+
+test('⌘⏎ leaves alone a card without the hint, a lapsed card, a prompt and a quiet bar', async () => {
+  const lapsed = await intoLapsed();
+  assert.doesNotMatch(lapsed.bar.innerHTML, /⌘⏎/);
+  const plain = load({ card: { card_id: 't1', kind: 'triage', note_id: 'ISS-0001', note_rel: 'issues/ISS-0001.md',
+    title: 'Triage?', options: [], asked_by: 'agent' } });
+  assert.doesNotMatch(plain.bar.innerHTML, /⌘⏎/);
+  const prompt = load({ prompt: true });
+  const quiet = load({ cards: [] });
+  quiet.api.barState.cards = [];
+  for (const t of [lapsed, plain, prompt, quiet]) {
+    assert.equal(press(t.bar, { metaKey: true }), false);
+    await settle();
+    assert.deepEqual(t.calls, []);
+  }
+});
+
+test('other ⌘ keys pass through the bar untouched', async () => {
+  const { bar, calls } = load();
+  for (const k of ['a', '1', 'c', 'j', 'l']) assert.equal(press(bar, { key: k, metaKey: true }), false);
+  await settle();
+  assert.deepEqual(calls, []);
+});

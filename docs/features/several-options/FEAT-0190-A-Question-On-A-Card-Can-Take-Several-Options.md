@@ -19,13 +19,15 @@ tasks:
   - "[[TASK-0858-The-Question-Dialogs-Multi-Select-Becomes-A-Question-With-Ticks]]"
   - "[[TASK-0859-Cockpit-Ask-Can-Ask-For-Several-Options-And-Say-What-The-Card-Could-Not-Hold]]"
   - "[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]"
+  - "[[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label]]"
 release: ""
 acceptance_exception: ""
 acceptance: "[[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those]]"
 design: "[[DES-0018-One-Way-To-Answer-What-Waits-On-You]]"
-reviewed_by: ""
-review_date: ""
-review_verdict: ""
+reviewed_by: ["model:claude-opus-5-6 (independent-reviewer, round 1, A)", "model:claude-opus-5-6 (independent-reviewer, round 1, B)"]
+review_date: 2026-12-29
+review_verdict: changes-requested
+review_round: 1
 related:
   - "[[ADR-0048-Tick-Several-Now-And-Wait-With-A2UI]]"
   - "[[DES-0019-A-Form-An-Agent-Describes-In-A2UI-Drawn-In-The-Bar]]"
@@ -79,6 +81,7 @@ This section is the one place that states the shapes. The tasks refer to it.
 | Field | Where | Meaning |
 |---|---|---|
 | `several: true` | on a one-question card, or on an entry of `parts` | This question takes any number of its options. Absent means one option, so every stored card keeps its meaning. |
+| `labels: ["<label>", …]` | beside `options`, on the card or on an entry of `parts` | The options' own names, in the order of `options`. Claude Code's dialog has them apart, and an option is stored as "label: description". Absent when the asker has no separate names ([[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label\|TASK-0861]]). |
 | `wanted: "<text>"` | on the card only | What the agent wanted to ask and the card could not hold. Up to 200 characters. Absent when not given. |
 
 The sidecar refuses a card, and stores nothing, when:
@@ -107,7 +110,8 @@ A question that takes one option keeps today's behaviour, where options after th
 
 - One question: `Accept — options 1, 3: CSV, JSON; and keep the header row`. With one tick: `Accept — option 1: CSV`.
 - An entry of a several-question card: `2. Which formats? → CSV, JSON — and keep the header row`.
-- Each option is named by its label, the part before its description. The split is the rule the bar already uses (`barSplitOption`), so a label with "(Recommended)" keeps it.
+- Each option is named by its label, the part before its description. With `labels`, that is the label itself. Without, the split is the rule the bar already uses (`barSplitOption`), so a label with "(Recommended)" keeps it.
+- Two options of a question never get the same name. When the split would give them one, every option of that question is named by its full text.
 - A label that contains a comma is put in double quotes, so the list can be read back.
 - An option with no separate description is cut at 120 characters with "…". The stored card keeps the numbers and the full options.
 
@@ -180,7 +184,37 @@ EOF
 - Cockpit plugin tests (`command claude plugin test plugin/claude-code`): 87 passed.
 - An agent looked at the drawn cards in a harness and found no defect in this feature's code. What it saw is in [[TST-0130-Several-Options-Are-Ticked-In-The-Bar-And-The-Agent-Gets-Exactly-Those|TST-0130]], "Agent pre-walk".
 
-**Still owed.** Edwin's TST-0130, after a restart of the cockpit, and the independent review. The feature stays `doing` until both are done.
+**Edwin's check.** TST-0130 passed on 2026-12-29 in the running app (the macOS release ledger holds the result). No note was typed on the two cards, so that part rests on the agent's look.
+
+**Still owed.** The fixes from the review below, in [[TASK-0861-The-Record-Names-Each-Ticked-Option-By-Its-Whole-Label|TASK-0861]], and its second round. The feature stays `doing` until both are done.
+
+## Review
+
+Round 1, 2026-12-29. Two reviewers in clean contexts, both Opus 5.6, worked one after the other from one packet on commit `dd59f72b`. The packet's diff was 1,682 lines, over the 1,500 the playbook warns at; the size was accepted. Both returned **changes-requested** for the same defect and refuted nothing else.
+
+| Claim | Verdict | Evidence |
+|---|---|---|
+| The Decision record, the message and the preview name every ticked option | **refuted** | With "Python: 3.11" and "Python: 3.12" ticked, all three say `Which versions? → Python, Python`. `option_label` in `cards.py` cuts at the first ": ". |
+| The answer names the dialog's own labels | **refuted** | The same cut. A label over 60 characters is recorded with its description attached. |
+| The stored card names every ticked option | holds | It keeps the numbers and the full options. |
+| Tick boxes, click and digit keys, Accept sends exactly the ticks | holds | `answer-bar.test.mjs` and `answer-bar-wiring.test.mjs`; dropping the send line fails 3 tests. |
+| A question that takes one option looks and works as before | holds | Reviewer B compared the bar before and after on 18 card and key sequences: no difference. |
+| Each question keeps its own ticks and note | holds | The wiring test goes to the other question and back. |
+| A dialog question shows ticks and not the words "(any number may be chosen)" | holds | `ask-dialog.test.ts`; dropping `several` fails 3 plugin tests. |
+| `--several`, `"several": true` and `--help` | holds | The three tests in `test_cli_ask.py`, and `--help` was run. |
+| `--wanted` is stored and not shown | holds | `test_wanted_reaches_no_text_anyone_reads`; no read of it in `desktop/src`. |
+| Cards stored before this feature still work | holds | `test_cards_stored_before_several_options_load_list_and_answer`. |
+| The texts for agents, the change note, the register and the look at the bar | holds | Read in the diff. |
+| TST-0131, TST-0132 and TST-0133 fail when their behaviour is broken | holds | Reviewer A broke one guard for each: 9, 3 and 3 failures. No case had two options with the same words before the colon. |
+| TST-0130 fails when its behaviour is broken | not checked | It is Edwin's own check. |
+
+What else they noticed, and what was done:
+
+1. **Asking the same question again with other options returns the old card.** Fixed in TASK-0861.
+2. **`true` and `1.7` are read as option 1.** The bar never sends them. Fixed in TASK-0861.
+3. **The test notes still say their cases do not exist.** Fixed in TASK-0861.
+4. **"⌘⏎ accept" does nothing outside a text box.** It is older than this feature. Fixed in [[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard|TASK-0862]].
+5. **Edwin's try differs from TST-0130's steps:** CSV was the default, and no note was typed. The result in the ledger says so.
 
 ## Assumptions
 

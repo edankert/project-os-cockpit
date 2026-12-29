@@ -16,7 +16,7 @@ command: "cd desktop && npm run build && node --test tests/answer-bar.test.mjs t
 last_verified: ""
 covers: ["[[FEAT-0190-A-Question-On-A-Card-Can-Take-Several-Options]]"]
 issues: []
-tasks: ["[[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options]]", "[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]"]
+tasks: ["[[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options]]", "[[TASK-0860-The-Register-The-Change-Note-And-A-Look-At-The-Real-Bar]]", "[[TASK-0862-Command-Enter-Accepts-Wherever-The-Bar-Has-The-Keyboard]]"]
 artifacts: []
 adequacy: ""
 mutation_score: ""
@@ -40,6 +40,8 @@ This test proves that the bar ticks, unticks and sends several options, by mouse
 ## Expected results
 
 - Every case passes. The cases for this feature are listed in [[TASK-0857-The-Bar-Draws-Ticks-For-A-Question-That-Takes-Several-Options|TASK-0857]], "Definition of Done". They do not exist until those tasks are built; the files do.
+
+- ⌘⏎ and Ctrl+⏎ (TASK-0862), in `answer-bar-wiring.test.mjs`: they accept once from the bar or an option, do nothing while Accept is off or a key is held, leave a lapsed card, another kind of card, a permission prompt and a quiet bar alone, and let other ⌘ keys pass.
 
 ## Adequacy (who verifies this test?)
 

@@ -720,6 +720,17 @@ function barOnKey(e: KeyboardEvent): void {
     }
     return;
   }
+  // ⌘⏎ or Ctrl+⏎ with the keyboard on the bar or on anything in it
+  // (TASK-0862). Only a card whose key hint shows them: a question card that
+  // has not lapsed, and no permission prompt over it. preventDefault, or a
+  // focused button would be pressed as well. A held key sends nothing more.
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey) {
+    const card = barCurrent();
+    if (!card || barPrompts().length || !barIsQuestion(card) || card.lapse) return;
+    e.preventDefault();
+    if (!e.repeat && barAnswerEnabled(card, barState.draft, 'accept')) void barAnswer('accept');
+    return;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   // Esc leaves the lapsed cards (TASK-0788), then goes back to the list
